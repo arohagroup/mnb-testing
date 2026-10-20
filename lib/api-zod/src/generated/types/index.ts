@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accountGoodsReceiptNote';
+export * from './accountGoodsReceiptNoteLinesItem';
 export * from './getAccountClassifications200';
 export * from './getPaymentTotalsParams';
 export * from './getProcurementWorkspaceParams';

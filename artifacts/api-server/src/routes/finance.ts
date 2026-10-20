@@ -2,6 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { journalError } from "../lib/journal-errors";
 import { pool } from "@workspace/db";
+import { ListAccountGoodsReceiptsParams, ListAccountGoodsReceiptsResponse } from "@workspace/api-zod";
 import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, validateJournalLines } from "../lib/approval-links";
 import { ACCOUNT_CLASSIFICATIONS, assertJournalScope, canApproveJournal, canDecideJournal, isGroup, nextVoucherNumber, validateJournalHeader } from "../lib/accounting-rules";
 import { maintainAccount } from "../lib/account-maintenance";
@@ -243,6 +244,31 @@ router.get("/accounts", async (_req, res) => {
     };
     res.json(rows.map(a => ({ ...a, balance: aggregate(a.id), direct_balance: a.balance, is_group_account: isGroup(a,rows) })));
   } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/accounts/:id/goods-receipts", async (req, res): Promise<void> => {
+  const params = ListAccountGoodsReceiptsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid account identifier." });
+    return;
+  }
+  try {
+    const { rows } = await q(
+      `SELECT id::text AS id, COALESCE(no, '') AS no, COALESCE(date::text, '') AS date,
+              COALESCE(po_ref, '') AS "poRef", COALESCE(vendor, '') AS vendor,
+              COALESCE(branch, '') AS branch, account_id AS "accountId",
+              COALESCE(status, '') AS status, lines, COALESCE(remarks, '') AS remarks
+       FROM goods_receiving WHERE account_id = $1
+       ORDER BY goods_receiving.date DESC, goods_receiving.id DESC`,
+      [params.data.id],
+    );
+    res.json(ListAccountGoodsReceiptsResponse.parse(rows.map(row => ({
+      ...row,
+      lines: typeof row.lines === "string" ? JSON.parse(row.lines) : row.lines ?? [],
+    }))));
+  } catch {
+    res.status(500).json({ error: "Unable to load the account's goods receipt notes." });
+  }
 });
 
 router.get("/finance/account-classifications", (_req, res) => {

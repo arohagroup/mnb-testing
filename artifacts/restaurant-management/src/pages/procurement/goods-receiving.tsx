@@ -135,6 +135,7 @@ export default function GoodsReceiving() {
     mutationFn: (data: any) => api.goodsReceiving.create(data),
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
+      qc.invalidateQueries({ queryKey: ["account-goods-receipts"] });
       setCreateOpen(false);
       setForm(emptyForm());
       toast({ title: "GRN Created", description: `${saved.no} saved as Draft.` });
@@ -145,6 +146,7 @@ export default function GoodsReceiving() {
     mutationFn: ({ id, status }: { id: string; status: string }) => api.goodsReceiving.updateStatus(id, status),
     onSuccess: (updated) => {
       qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
+      qc.invalidateQueries({ queryKey: ["account-goods-receipts"] });
       setViewGRN(prev => prev ? { ...prev, status: updated.status } : prev);
       toast({ title: "Status Updated", description: `GRN is now ${updated.status}.` });
     },

@@ -8,6 +8,31 @@
 import * as zod from 'zod';
 
 
+/**
+ * @summary List GRNs explicitly assigned to a chart account
+ */
+
+
+
+export const ListAccountGoodsReceiptsParams = zod.object({
+  "id": zod.coerce.string().min(1)
+})
+
+export const ListAccountGoodsReceiptsResponseItem = zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "date": zod.string(),
+  "poRef": zod.string(),
+  "vendor": zod.string(),
+  "branch": zod.string(),
+  "accountId": zod.string(),
+  "status": zod.string(),
+  "lines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "remarks": zod.string()
+})
+export const ListAccountGoodsReceiptsResponse = zod.array(ListAccountGoodsReceiptsResponseItem)
+
+
 export const GetProcurementWorkspaceQueryParams = zod.object({
   "view": zod.enum(['purchase-returns', 'supplier-activity', 'payable', 'receipts', 'orders', 'suppliers'])
 })

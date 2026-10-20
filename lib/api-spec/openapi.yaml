@@ -19,6 +19,26 @@ tags:
   - name: inventory
     description: Inventory unit options
 paths:
+  /accounts/{id}/goods-receipts:
+    get:
+      operationId: listAccountGoodsReceipts
+      summary: List GRNs explicitly assigned to a chart account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Linked GRNs, including drafts; no ledger posting is implied
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountGoodsReceiptNote"
+        "400":
+          description: Invalid account identifier
   /procurement/workspace:
     $ref: "./procurement-workspace.yaml#/paths/~1procurement~1workspace"
   /procurement/purchase-returns:
@@ -268,6 +288,24 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    AccountGoodsReceiptNote:
+      type: object
+      required: [id, no, date, poRef, vendor, branch, accountId, status, lines, remarks]
+      properties:
+        id: { type: string }
+        no: { type: string }
+        date: { type: string }
+        poRef: { type: string }
+        vendor: { type: string }
+        branch: { type: string }
+        accountId: { type: string }
+        status: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        remarks: { type: string }
     HealthStatus:
       type: object
       properties:

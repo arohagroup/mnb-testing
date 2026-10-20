@@ -11,6 +11,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { AccountGoodsReceiptsDialog } from "./account-goods-receipts-dialog";
 
 const ACCOUNT_TYPES = ["Assets","Liabilities","Equity","Revenue","Cost of Goods Sold","Expenses","Other Income","Other Expenses"];
 
@@ -45,56 +46,6 @@ const PAYMENT_METHOD_FALLBACKS = [
 const EXPENSE_CATEGORY_FALLBACKS = ["HR & Training", "Insurance", "Maintenance", "Marketing", "Office", "Utilities"];
 const PURCHASE_CATEGORY_FALLBACKS = ["Dairy", "Dry Goods", "Meat & Poultry", "Packaging", "Produce", "Seafood"];
 
-interface GoodsReceiptLine {
-  item?: string;
-  orderedQty?: number;
-  receivedQty?: number;
-  unit?: string;
-  unitCost?: number;
-  ordered_qty?: number;
-  received_qty?: number;
-  unit_cost?: number;
-}
-
-interface GoodsReceiptNote {
-  id: string | number;
-  no: string;
-  date?: string;
-  poRef?: string;
-  vendor?: string;
-  branch?: string;
-  accountId?: string | number | null;
-  status?: string;
-  lines?: GoodsReceiptLine[] | string | null;
-  remarks?: string;
-}
-
-function goodsReceiptLines(note: GoodsReceiptNote): GoodsReceiptLine[] {
-  if (Array.isArray(note.lines)) return note.lines;
-  if (typeof note.lines !== "string") return [];
-  try {
-    const parsed = JSON.parse(note.lines);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function goodsReceiptTotal(note: GoodsReceiptNote): number {
-  return goodsReceiptLines(note).reduce((total, line) => {
-    const quantity = Number(line.receivedQty ?? line.received_qty ?? 0);
-    const unitCost = Number(line.unitCost ?? line.unit_cost ?? 0);
-    return total + (Number.isFinite(quantity) && Number.isFinite(unitCost) ? quantity * unitCost : 0);
-  }, 0);
-}
-
-function formatGoodsReceiptDate(date?: string): string {
-  if (!date) return "—";
-  const value = date.slice(0, 10);
-  const [year, month, day] = value.split("-");
-  return year && month && day ? `${day}/${month}/${year}` : value;
-}
-
 const mappingTypesFor = (field: string) => {
   if (field === "expenseCategoryAccounts") return ["Expenses"];
   if (field === "payrollExpense" || field === "operatingExpense") return ["Expenses"];
@@ -126,15 +77,6 @@ export default function ChartOfAccounts() {
   const { data: paymentMethods = [] } = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
   const { data: expenses = [] } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
-  const goodsReceivingQuery = useQuery<GoodsReceiptNote[]>({
-    queryKey: ["goodsReceiving"],
-    queryFn: api.goodsReceiving.list,
-  });
-  const goodsReceiving = Array.isArray(goodsReceivingQuery.data) ? goodsReceivingQuery.data : [];
-  const linkedGoodsReceipts = useMemo(() => {
-    if (!selectedAccountForNotes) return [];
-    return goodsReceiving.filter(note => String(note.accountId ?? "") === String(selectedAccountForNotes.id));
-  }, [goodsReceiving, selectedAccountForNotes]);
   const postingEventsQuery = useQuery({ queryKey: ["finance-posting-events"], queryFn: api.finance.postingEvents });
   const accounts: any[] = Array.isArray(raw) ? raw : [];
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
@@ -577,79 +519,7 @@ export default function ChartOfAccounts() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!selectedAccountForNotes} onOpenChange={open => !open && setSelectedAccountForNotes(null)}>
-        <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              Goods Receipt Notes — {selectedAccountForNotes?.code} {selectedAccountForNotes?.name}
-            </DialogTitle>
-            <DialogDescription>
-              Notes are listed here when this account was selected on the GRN. This reference does not change the account balance or post a journal entry.
-            </DialogDescription>
-          </DialogHeader>
-
-          {goodsReceivingQuery.isLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading linked goods receipt notes…</p>
-          ) : goodsReceivingQuery.isError ? (
-            <div className="py-8 text-center space-y-3">
-              <p role="alert" className="text-sm text-destructive">Unable to load goods receipt notes.</p>
-              <Button variant="outline" className="rounded-xl" onClick={() => goodsReceivingQuery.refetch()}>Try again</Button>
-            </div>
-          ) : linkedGoodsReceipts.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No goods receipt notes are assigned to this account yet. Select it in the Account field when creating a GRN.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {linkedGoodsReceipts.map(note => {
-                const lines = goodsReceiptLines(note);
-                return (
-                  <Card key={note.id} className="rounded-xl p-4 space-y-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-semibold text-primary">{note.no || `GRN #${note.id}`}</h3>
-                        <p className="text-xs text-muted-foreground">{formatGoodsReceiptDate(note.date)}</p>
-                      </div>
-                      {note.status && <Badge variant="outline">{note.status}</Badge>}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
-                      <p><span className="text-muted-foreground">Vendor: </span>{note.vendor || "—"}</p>
-                      <p><span className="text-muted-foreground">Branch: </span>{note.branch || "—"}</p>
-                      <p><span className="text-muted-foreground">PO Ref: </span>{note.poRef || "—"}</p>
-                    </div>
-                    {lines.length > 0 && (
-                      <div className="rounded-lg border divide-y">
-                        {lines.map((line, index) => {
-                          const received = Number(line.receivedQty ?? line.received_qty ?? 0);
-                          const unitCost = Number(line.unitCost ?? line.unit_cost ?? 0);
-                          return (
-                            <div key={`${note.id}-line-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                              <span className="font-medium">{line.item || "Item"}</span>
-                              <span className="text-muted-foreground">
-                                {Number.isFinite(received) ? received : 0} {line.unit || ""}
-                                {Number.isFinite(unitCost) && ` × BHD ${unitCost.toFixed(3)}`}
-                              </span>
-                              <span className="font-medium">BHD {(Number.isFinite(received) && Number.isFinite(unitCost) ? received * unitCost : 0).toFixed(3)}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {note.remarks && <p className="text-sm text-muted-foreground">Remarks: {note.remarks}</p>}
-                    <div className="border-t pt-2 flex justify-between text-sm font-semibold">
-                      <span>Total received</span>
-                      <span>BHD {goodsReceiptTotal(note).toFixed(3)}</span>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" className="rounded-xl" onClick={() => setSelectedAccountForNotes(null)}>Close</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AccountGoodsReceiptsDialog account={selectedAccountForNotes} onClose={() => setSelectedAccountForNotes(null)} />
     </div>
   );
 }

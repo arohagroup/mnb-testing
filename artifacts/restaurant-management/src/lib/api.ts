@@ -362,6 +362,7 @@ export const api = {
   accounts: {
     classifications: () => request<Record<string, string[]>>("/finance/account-classifications"),
     list:         ()                           => request<any[]>("/accounts").then(financeAliases),
+    goodsReceipts: (id: string)                => request<any[]>(`/accounts/${encodeURIComponent(id)}/goods-receipts`),
     create:       (data: any)                  => request<any>("/accounts", { method: "POST", body: JSON.stringify(data) }),
     update:       (id: string, data: any)      => request<any>(`/accounts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/accounts/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),

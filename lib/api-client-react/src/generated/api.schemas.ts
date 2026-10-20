@@ -5,6 +5,21 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AccountGoodsReceiptNoteLinesItem = { [key: string]: unknown };
+
+export interface AccountGoodsReceiptNote {
+  id: string;
+  no: string;
+  date: string;
+  poRef: string;
+  vendor: string;
+  branch: string;
+  accountId: string;
+  status: string;
+  lines: AccountGoodsReceiptNoteLinesItem[];
+  remarks: string;
+}
+
 export interface HealthStatus {
   status: string;
 }

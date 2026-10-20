@@ -20,3 +20,4 @@
 - [PostgreSQL audit tests](postgres-audit-testing.md) — validate JSON parameter types against real PostgreSQL; pin pooled temporary-table tests inside one rollback-only transaction.
 - [Supplier purchase credits](purchase-credit-business-rules.md) — Purchase Return is an invoice-linked financial credit, separate from operational GRN returns; never double-count invoices as new LPO debt.
 - [PostgreSQL development snapshots](postgres-development-snapshots.md) — cross-major production copies need source-matched dump tools, atomic restores, and seeding disabled to preserve the snapshot.
+- [Account document links](account-document-links.md) — selected GRN accounts provide document lookup from Chart of Accounts, separate from ledger posting.

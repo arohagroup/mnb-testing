@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountGoodsReceiptNote,
   GetAccountClassifications200,
   GetPaymentTotalsParams,
   GetProcurementWorkspaceParams,
@@ -73,6 +74,107 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListAccountGoodsReceiptsUrl = (id: string,) => {
+
+
+
+
+  return `/api/accounts/${id}/goods-receipts`
+}
+
+/**
+ * @summary List GRNs explicitly assigned to a chart account
+ */
+export const listAccountGoodsReceipts = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AccountGoodsReceiptNote[]> => {
+
+  return customFetch<AccountGoodsReceiptNote[]>(getListAccountGoodsReceiptsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccountGoodsReceiptsQueryKey = (id: string,) => {
+    return [
+    `/api/accounts/${id}/goods-receipts`
+    ] as const;
+    }
+
+
+export const getListAccountGoodsReceiptsQueryOptions = <TData = Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccountGoodsReceiptsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccountGoodsReceipts>>> = ({ signal }) => listAccountGoodsReceipts(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAccountGoodsReceiptsQueryResult = NonNullable<Awaited<ReturnType<typeof listAccountGoodsReceipts>>>
+export type ListAccountGoodsReceiptsQueryError = ErrorType<void>
+
+
+export function useListAccountGoodsReceipts<TData = Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountGoodsReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountGoodsReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountGoodsReceipts<TData = Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountGoodsReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountGoodsReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountGoodsReceipts<TData = Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List GRNs explicitly assigned to a chart account
+ */
+
+export function useListAccountGoodsReceipts<TData = Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAccountGoodsReceiptsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetProcurementWorkspaceUrl = (params: GetProcurementWorkspaceParams,) => {
   const normalizedParams = new URLSearchParams();

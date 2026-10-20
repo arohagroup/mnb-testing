@@ -11,6 +11,7 @@ vi.mock("@/lib/api", () => ({
     accounts: {
       list: vi.fn(),
       classifications: vi.fn(),
+      goodsReceipts: vi.fn(),
     },
     config: {
       branches: vi.fn(),
@@ -27,9 +28,6 @@ vi.mock("@/lib/api", () => ({
       list: vi.fn(),
     },
     purchaseEntries: {
-      list: vi.fn(),
-    },
-    goodsReceiving: {
       list: vi.fn(),
     },
   },
@@ -81,7 +79,7 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.paymentMethods.list).mockResolvedValue([] as any);
     vi.mocked(api.expenses.list).mockResolvedValue([] as any);
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
-    vi.mocked(api.goodsReceiving.list).mockResolvedValue([
+    vi.mocked(api.accounts.goodsReceipts).mockResolvedValue([
       {
         id: "grn-furniture",
         no: "GRN-2026-007",
@@ -111,8 +109,9 @@ describe("Chart of Accounts GRN links", () => {
     expect(screen.getByText("Desk")).toBeTruthy();
     expect(screen.getAllByText("BHD 100.000")).toHaveLength(2);
     expect(screen.queryByText("GRN-2026-008")).toBeNull();
+    expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-furniture");
 
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Close GRN notes" }));
     await user.click(screen.getByRole("button", { name: "View goods receipt notes for Cash in Hand" }));
     expect(await screen.findByText("No goods receipt notes are assigned to this account yet. Select it in the Account field when creating a GRN.")).toBeTruthy();
   });
