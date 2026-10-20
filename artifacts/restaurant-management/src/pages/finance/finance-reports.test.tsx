@@ -157,6 +157,18 @@ const trialBalanceRows = [
     closing_debit: 0,
     closing_credit: 100,
   },
+  {
+    id: "expense-zero",
+    code: "5000",
+    name: "Zero Balance Expense",
+    type: "Expenses",
+    opening_debit: 0,
+    opening_credit: 0,
+    period_debit: 0,
+    period_credit: 0,
+    closing_debit: 0,
+    closing_credit: 0,
+  },
 ];
 
 function renderWithQuery(ui: ReactElement) {
@@ -222,6 +234,7 @@ describe("finance report interactions", () => {
 
     const assets = await screen.findByRole("button", { name: /Assets \(2 accounts\)/ });
     const cashLink = screen.getByRole("link", { name: "Open general ledger for 1000 Cash" });
+    expect(screen.getByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeTruthy();
     expect(cashLink.getAttribute("href")).toBe("/finance/general-ledger?accountId=cash");
 
     await user.click(assets);

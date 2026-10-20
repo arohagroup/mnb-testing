@@ -651,11 +651,13 @@ router.get("/trial-balance", async (_req, res) => {
         closing_debit: Math.max(closingNet, 0),
         closing_credit: Math.max(-closingNet, 0),
       };
-    }).filter((r: any) =>
-      r.period_debit > 0 || r.period_credit > 0 ||
-      r.opening_debit > 0 || r.opening_credit > 0 ||
-      r.closing_debit > 0 || r.closing_credit > 0,
-    );
+    }).filter((r: any) => {
+      const hasActivityOrBalance =
+        r.period_debit > 0 || r.period_credit > 0 ||
+        r.opening_debit > 0 || r.opening_credit > 0 ||
+        r.closing_debit > 0 || r.closing_credit > 0;
+      return hasActivityOrBalance || (r.status === "Active" && !isGroup(r, accs));
+    });
     res.json(rows);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });

@@ -17,6 +17,9 @@ let fixtureMode = false;
 const accounts = [
   { id: "acct-cash-sentinel", code: "1000", name: "Cash Sentinel", type: "Assets", balance: 421.75 },
   { id: "acct-sales-sentinel", code: "4000", name: "Sales Sentinel", type: "Revenue", balance: 421.75 },
+  { id: "acct-zero-expense", code: "5000", name: "Zero Balance Expense", type: "Expenses", balance: 0, status: "Active", is_group_account: false },
+  { id: "acct-zero-group", code: "6000", name: "Zero Balance Group", type: "Assets", balance: 0, status: "Active", is_group_account: true },
+  { id: "acct-inactive-zero", code: "7000", name: "Inactive Zero Account", type: "Expenses", balance: 0, status: "Inactive", is_group_account: false },
 ];
 
 const postedJournals = [
@@ -302,13 +305,18 @@ test("accounting reports change when the database journal fixture changes", asyn
   assert.equal(ledger.body.lines[0].journal_lines[0].accountName, "Cash Sentinel");
 
   const trialBalance = await getJson("/trial-balance");
-  assert.equal(trialBalance.body.length, 2);
+  assert.equal(trialBalance.body.length, 3);
   assert.equal(trialBalance.body[0].opening_debit, 100);
   assert.equal(trialBalance.body[0].period_debit, 321.75);
   assert.equal(trialBalance.body[0].closing_debit, 421.75);
   assert.equal(trialBalance.body[1].opening_credit, 100);
   assert.equal(trialBalance.body[1].period_credit, 321.75);
   assert.equal(trialBalance.body[1].closing_credit, 421.75);
+  assert.equal(trialBalance.body[2].id, "acct-zero-expense");
+  assert.equal(trialBalance.body[2].opening_debit, 0);
+  assert.equal(trialBalance.body[2].period_debit, 0);
+  assert.equal(trialBalance.body[2].closing_credit, 0);
+  assert.ok(!trialBalance.body.some((row: any) => ["acct-zero-group", "acct-inactive-zero"].includes(row.id)));
 
   const pnl = await getJson("/pnl");
   assert.equal(pnl.body.length, 1);

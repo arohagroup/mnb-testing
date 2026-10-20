@@ -40,7 +40,7 @@ export default function TrialBalance() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Trial Balance</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Opening balances plus posted journal activity. Select a section to expand it, or an account to open its ledger.</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Active posting accounts, opening balances, and posted journal activity. Select a section to expand it, or an account to open its ledger.</p>
         </div>
         {!isLoading && items.length > 0 && (
           <div className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium ${isBalanced ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
@@ -73,7 +73,7 @@ export default function TrialBalance() {
         </Card>
       ) : items.length === 0 ? (
         <Card className="rounded-2xl border p-12 text-center text-muted-foreground">
-          No posted journal entries found. Post journal entries to generate the trial balance.
+          No active posting accounts or account balances were found.
         </Card>
       ) : (
         <Card className="rounded-2xl border overflow-hidden">
