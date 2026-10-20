@@ -695,9 +695,33 @@ router.get("/pnl", async (_req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 router.get("/balance-sheet", async (_req, res) => {
   try {
-    const { rows } = await q(
-      `SELECT * FROM accounts WHERE type IN ('Assets','Liabilities','Equity') ORDER BY code`
+    const { rows: accounts } = await q(`SELECT * FROM accounts ORDER BY code`);
+    const balanceSheetTypes = new Set(["Assets", "Liabilities", "Equity"]);
+    const profitLossTypes = new Set(["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"]);
+    const rows = accounts
+      .filter((account: any) => balanceSheetTypes.has(String(account.type)))
+      .map((account: any) => ({
+        ...account,
+        statement_balance: roundLedgerAmount(
+          account.type === "Assets"
+            ? signedAccountBalance(account)
+            : -signedAccountBalance(account),
+        ),
+      }));
+    const unclosedPnlBalance = roundLedgerAmount(
+      -accounts
+        .filter((account: any) => profitLossTypes.has(String(account.type)))
+        .reduce((sum: number, account: any) => sum + signedAccountBalance(account), 0),
     );
+    rows.push({
+      id: "calculated-unclosed-pnl",
+      code: "",
+      name: "Unclosed Profit & Loss balance",
+      type: "Equity",
+      balance: unclosedPnlBalance,
+      statement_balance: unclosedPnlBalance,
+      is_calculated: true,
+    });
     res.json(rows);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });

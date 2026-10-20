@@ -12,10 +12,11 @@ export default function BalanceSheet() {
   const liabilities = items.filter(r => r.type === "Liabilities");
   const equity      = items.filter(r => r.type === "Equity");
 
-  const totalAssets      = assets.reduce((s,r)      => s + (Number(r.balance)||0), 0);
-  const totalLiabilities = liabilities.reduce((s,r) => s + (Number(r.balance)||0), 0);
-  const totalEquity      = equity.reduce((s,r)      => s + (Number(r.balance)||0), 0);
-  const isBalanced       = Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 1;
+  const statementBalance = (r: any) => Number(r.statement_balance) || 0;
+  const totalAssets      = assets.reduce((s,r)      => s + statementBalance(r), 0);
+  const totalLiabilities = liabilities.reduce((s,r) => s + statementBalance(r), 0);
+  const totalEquity      = equity.reduce((s,r)      => s + statementBalance(r), 0);
+  const isBalanced       = Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 0.001;
 
   const Section = ({ title, rows, total, colorClass }: { title: string; rows: any[]; total: number; colorClass: string }) => (
     <Card className="rounded-2xl border overflow-hidden">
@@ -29,12 +30,12 @@ export default function BalanceSheet() {
               <p className="font-medium">{r.name}</p>
               <p className="text-xs text-muted-foreground">{r.code}{r.parent_id ? " (sub)" : ""}</p>
             </div>
-            <p className="font-semibold">{fmtBHD(Math.abs(Number(r.balance)||0))}</p>
+            <p className="font-semibold">{fmtBHD(statementBalance(r))}</p>
           </div>
         ))}
         <div className="flex justify-between px-6 py-3 bg-muted/20 font-bold text-sm border-t">
           <span>Total {title}</span>
-          <span>{fmtBHD(Math.abs(total))}</span>
+          <span>{fmtBHD(total)}</span>
         </div>
       </div>
     </Card>

@@ -6,12 +6,14 @@ import type { ReactElement } from "react";
 import { api } from "@/lib/api";
 import GeneralLedger from "./general-ledger";
 import TrialBalance from "./trial-balance";
+import BalanceSheet from "./balance-sheet";
 
 vi.mock("@/lib/api", () => ({
   api: {
     finance: {
       generalLedger: vi.fn(),
       trialBalance: vi.fn(),
+      balanceSheet: vi.fn(),
     },
     config: {
       branches: vi.fn(),
@@ -171,6 +173,13 @@ const trialBalanceRows = [
   },
 ];
 
+const balanceSheetRows = [
+  { id: "asset", code: "12047", name: "Al Salam Bank", type: "Assets", statement_balance: -389721 },
+  { id: "payable", code: "13000", name: "Salary Payable", type: "Liabilities", statement_balance: -5750 },
+  { id: "capital", code: "14012", name: "Owner Current Account", type: "Equity", statement_balance: -1000 },
+  { id: "calculated-unclosed-pnl", code: "", name: "Unclosed Profit & Loss balance", type: "Equity", statement_balance: -382971 },
+];
+
 function renderWithQuery(ui: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -193,6 +202,7 @@ describe("finance report interactions", () => {
   beforeEach(() => {
     mockLedger();
     vi.mocked(api.finance.trialBalance).mockResolvedValue(trialBalanceRows as Awaited<ReturnType<typeof api.finance.trialBalance>>);
+    vi.mocked(api.finance.balanceSheet).mockResolvedValue(balanceSheetRows as Awaited<ReturnType<typeof api.finance.balanceSheet>>);
   });
 
   afterEach(() => {
@@ -244,6 +254,15 @@ describe("finance report interactions", () => {
     await user.click(assets);
     expect(assets.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeTruthy();
+  });
+
+  it("includes unclosed Profit & Loss in Equity and preserves abnormal balance signs", async () => {
+    renderWithQuery(<BalanceSheet />);
+
+    expect(await screen.findByText("Unclosed Profit & Loss balance")).toBeTruthy();
+    expect(screen.getByText("✓ Balanced")).toBeTruthy();
+    expect(screen.getByText("BHD -389721.000 = BHD -389721.000")).toBeTruthy();
+    expect(screen.getByText("BHD -382971.000")).toBeTruthy();
   });
 
   it("opens the selected account's filtered General Ledger from its URL", async () => {

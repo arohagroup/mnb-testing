@@ -321,6 +321,12 @@ test("accounting reports change when the database journal fixture changes", asyn
   const pnl = await getJson("/pnl");
   assert.equal(pnl.body.length, 1);
   assert.equal(pnl.body[0].period_amount, 321.75);
+  const balanceSheet = await getJson("/balance-sheet");
+  const cashOnBalanceSheet = balanceSheet.body.find((row: any) => row.id === "acct-cash-sentinel");
+  const unclosedPnl = balanceSheet.body.find((row: any) => row.id === "calculated-unclosed-pnl");
+  assert.equal(cashOnBalanceSheet.statement_balance, 421.75);
+  assert.equal(unclosedPnl.statement_balance, 421.75);
+  assert.equal(cashOnBalanceSheet.statement_balance, unclosedPnl.statement_balance);
   const reportJournalQueries = queryLog.filter(({ sql }) => /FROM journal_entries/i.test(sql));
   assert.ok(reportJournalQueries.length > 0, "report queries should read journal entries");
   assert.ok(
