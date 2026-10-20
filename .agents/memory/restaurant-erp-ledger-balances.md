@@ -14,3 +14,9 @@ For the all-time Trial Balance, include every active posting (leaf) account even
 **Why:** Hiding all zero-value rows made active account types appear missing from the Trial Balance, while showing empty groups or inactive accounts would add clutter and could duplicate hierarchy totals.
 
 **How to apply:** Keep this inclusion rule specific to the all-time Trial Balance and preserve existing nonzero/history rows; do not infer new account classifications or modify ledger data to make accounts appear.
+
+The Balance Sheet includes the signed, unclosed Profit & Loss account balance as a separate equity line. Present each balance on its normal side without applying absolute values, so abnormal-side balances remain visible and the statement can reconcile without changing journal data.
+
+**Why:** The user approved showing unclosed Profit & Loss separately in Equity after the report omitted it and appeared out of balance; absolute values obscured abnormal debit/credit sides.
+
+**How to apply:** Derive the line from current account balances using the ledger's account-type sign rules. Keep it clearly labeled as unclosed Profit & Loss, and preserve negative signs in detail rows and totals.
