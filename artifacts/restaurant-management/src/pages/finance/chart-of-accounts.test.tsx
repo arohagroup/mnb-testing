@@ -1,0 +1,119 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import ChartOfAccounts from "./chart-of-accounts";
+
+vi.mock("@/lib/api", () => ({
+  api: {
+    accounts: {
+      list: vi.fn(),
+      classifications: vi.fn(),
+    },
+    config: {
+      branches: vi.fn(),
+    },
+    finance: {
+      accountMappings: vi.fn(),
+      bankAccounts: vi.fn(),
+      postingEvents: vi.fn(),
+    },
+    paymentMethods: {
+      list: vi.fn(),
+    },
+    expenses: {
+      list: vi.fn(),
+    },
+    purchaseEntries: {
+      list: vi.fn(),
+    },
+    goodsReceiving: {
+      list: vi.fn(),
+    },
+  },
+}));
+
+function renderWithQuery(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+}
+
+describe("Chart of Accounts GRN links", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("opens the GRNs assigned to the selected account and shows an empty state for another account", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      {
+        id: "account-furniture",
+        code: "10000",
+        name: "Furniture & Fixture",
+        type: "Assets",
+        classification: "Fixed Assets",
+        status: "Active",
+        branch: "Head Office",
+        balance: 0,
+        is_group_account: false,
+        created_date: "2026-10-03",
+      },
+      {
+        id: "account-cash",
+        code: "12000",
+        name: "Cash in Hand",
+        type: "Assets",
+        classification: "Current Assets",
+        status: "Active",
+        branch: "Head Office",
+        balance: 0,
+        is_group_account: false,
+        created_date: "2026-10-03",
+      },
+    ] as any);
+    vi.mocked(api.accounts.classifications).mockResolvedValue({} as any);
+    vi.mocked(api.config.branches).mockResolvedValue([] as any);
+    vi.mocked(api.finance.accountMappings).mockResolvedValue({} as any);
+    vi.mocked(api.finance.bankAccounts).mockResolvedValue([] as any);
+    vi.mocked(api.finance.postingEvents).mockResolvedValue({ events: [] } as any);
+    vi.mocked(api.paymentMethods.list).mockResolvedValue([] as any);
+    vi.mocked(api.expenses.list).mockResolvedValue([] as any);
+    vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
+    vi.mocked(api.goodsReceiving.list).mockResolvedValue([
+      {
+        id: "grn-furniture",
+        no: "GRN-2026-007",
+        date: "2026-10-20",
+        poRef: "PO-2026-010",
+        vendor: "North Supplies",
+        branch: "Head Office",
+        accountId: "account-furniture",
+        status: "Draft",
+        remarks: "Equipment received",
+        lines: [{ item: "Desk", orderedQty: 1, receivedQty: 1, unit: "pcs", unitCost: 100 }],
+      },
+      {
+        id: "grn-unassigned",
+        no: "GRN-2026-008",
+        accountId: null,
+        status: "Draft",
+        lines: [],
+      },
+    ] as any);
+
+    renderWithQuery(<ChartOfAccounts />);
+
+    await user.click(await screen.findByRole("button", { name: "View goods receipt notes for Furniture & Fixture" }));
+    expect(await screen.findByText("GRN-2026-007")).toBeTruthy();
+    expect(screen.getByText("North Supplies")).toBeTruthy();
+    expect(screen.getByText("Desk")).toBeTruthy();
+    expect(screen.getAllByText("BHD 100.000")).toHaveLength(2);
+    expect(screen.queryByText("GRN-2026-008")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "View goods receipt notes for Cash in Hand" }));
+    expect(await screen.findByText("No goods receipt notes are assigned to this account yet. Select it in the Account field when creating a GRN.")).toBeTruthy();
+  });
+});
