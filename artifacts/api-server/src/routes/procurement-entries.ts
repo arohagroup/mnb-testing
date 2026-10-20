@@ -22,7 +22,27 @@ function camelize(obj: any): any {
   return obj;
 }
 
+async function loadChartAccountOptions() {
+  const { rows } = await pool.query(
+    `SELECT a.id, a.code, a.name, a.type, a.status,
+            (COALESCE(a.is_group_account, false) OR EXISTS (
+              SELECT 1 FROM accounts child WHERE child.parent_id = a.id
+            )) AS is_group_account
+     FROM accounts a
+     ORDER BY a.code, a.name`,
+  );
+  return camelize(rows);
+}
+
 // ─── Purchase Entries ───────────────────────────────────────────────────────
+
+router.get("/purchase-entries/account-options", async (_req, res) => {
+  try {
+    res.json(await loadChartAccountOptions());
+  } catch {
+    res.status(500).json({ error: "Failed to load chart of accounts." });
+  }
+});
 
 router.get("/purchase-entries", async (_req, res) => {
   const { rows } = await pool.query(
@@ -33,12 +53,24 @@ router.get("/purchase-entries", async (_req, res) => {
 
 router.post("/purchase-entries", async (req, res) => {
   const { vendor, date, invoiceNo, item, category, quantity, unitPrice, vat } = req.body;
+  const requestedAccountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
+  const accountId = requestedAccountId || null;
   const qty = Number(quantity);
   const price = Number(unitPrice);
   const purchaseCategory = category || "Other";
   if (!vendor || !item || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
     res.status(400).json({ error: "Vendor, item, quantity, and unit price are required and must be valid." });
     return;
+  }
+  if (accountId) {
+    const { rows: matchingAccounts } = await pool.query(
+      "SELECT id FROM accounts WHERE id=$1",
+      [accountId],
+    );
+    if (!matchingAccounts.length) {
+      res.status(400).json({ error: "Choose an account from the chart of accounts." });
+      return;
+    }
   }
   let vatRate: number;
   try {
@@ -69,9 +101,9 @@ router.post("/purchase-entries", async (req, res) => {
   }
 
   const { rows } = await pool.query(
-    `INSERT INTO purchase_entries (no, vendor, date, invoice_no, item, category, quantity, unit_price, vat, total, status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Draft') RETURNING *`,
-    [nextNo, vendor, date || new Date().toISOString().slice(0, 10), invoiceNo || "", item, purchaseCategory, qty, price, vatRate, total]
+    `INSERT INTO purchase_entries (no, vendor, date, invoice_no, item, category, quantity, unit_price, vat, total, account_id, status)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Draft') RETURNING *`,
+    [nextNo, vendor, date || new Date().toISOString().slice(0, 10), invoiceNo || "", item, purchaseCategory, qty, price, vatRate, total, accountId]
   );
   res.status(201).json(camelize(rows[0]));
 });
@@ -142,16 +174,8 @@ router.patch("/purchase-entries/:id/status", async (req, res) => {
 
 router.get("/goods-receiving/account-options", async (_req, res) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT a.id, a.code, a.name, a.type, a.status,
-              (COALESCE(a.is_group_account, false) OR EXISTS (
-                SELECT 1 FROM accounts child WHERE child.parent_id = a.id
-              )) AS is_group_account
-       FROM accounts a
-       ORDER BY a.code, a.name`,
-    );
-    res.json(camelize(rows));
-  } catch (error) {
+    res.json(await loadChartAccountOptions());
+  } catch {
     res.status(500).json({ error: "Failed to load chart of accounts." });
   }
 });

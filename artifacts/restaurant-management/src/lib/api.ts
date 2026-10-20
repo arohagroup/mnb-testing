@@ -336,6 +336,7 @@ export const api = {
   // Purchase Entries
   purchaseEntries: {
     list:         ()                           => request<any[]>("/purchase-entries"),
+    accountOptions: ()                         => request<any[]>("/purchase-entries/account-options"),
     create:       (data: any)                  => request<any>("/purchase-entries", { method: "POST", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/purchase-entries/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
   },
