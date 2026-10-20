@@ -1,0 +1,286 @@
+/workspace$ ssh root@165.232.189.96    
+The authenticity of host '165.232.189.96 (165.232.189.96)' can't be established.
+ED25519 key fingerprint is SHA256:ouPGR6cInFgtJMkpIOOTUO1mXD0zV/fRYWvoF9LEbLw.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '165.232.189.96' (ED25519) to the list of known hosts.
+root@165.232.189.96's password: 
+Welcome to Ubuntu 24.04.4 LTS (GNU/Linux 6.8.0-139-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+
+ System information as of Fri Oct  2 04:07:59 UTC 2026
+
+  System load:  0.15               Processes:             136
+  Usage of /:   64.0% of 23.17GB   Users logged in:       0
+  Memory usage: 55%                IPv4 address for eth0: 165.232.189.96
+  Swap usage:   46%                IPv4 address for eth0: 10.47.0.6
+
+Expanded Security Maintenance for Applications is not enabled.
+
+63 updates can be applied immediately.
+2 of these updates are standard security updates.
+To see these additional updates run: apt list --upgradable
+
+Enable ESM Apps to receive additional future security updates.
+See https://ubuntu.com/esm or run: sudo pro status
+
+
+*** System restart required ***
+Last login: Wed Sep 30 14:49:12 2026 from 8.234.68.156
+root@vela-spa:~# cd /var/www/rms-restaurant-management-system
+root@vela-spa:/var/www/rms-restaurant-management-system# git pull
+Username for 'https://github.com': akhilshetty123
+Password for 'https://akhilshetty123@github.com': 
+remote: Enumerating objects: 392, done.
+remote: Counting objects: 100% (392/392), done.
+remote: Compressing objects: 100% (76/76), done.
+remote: Total 280 (delta 203), reused 280 (delta 203), pack-reused 0 (from 0)
+Receiving objects: 100% (280/280), 622.73 KiB | 6.10 MiB/s, done.
+Resolving deltas: 100% (203/203), completed with 92 local objects.
+From https://github.com/akhilshetty123/rms-restaurant-management-system
+   a6868e5..a9386a5  main       -> origin/main
+Updating a6868e5..a9386a5
+Fast-forward
+ .agents/memory/MEMORY.md                                                     |   6 +-
+ .agents/memory/openapi-codegen-runtime.md                                    |  10 +
+ .agents/memory/pos-finance-posting.md                                        |  10 +
+ .agents/memory/restaurant-erp-excel-imports.md                               |  12 +
+ .agents/memory/restaurant-erp-finance-posting.md                             |   4 +-
+ .agents/memory/restaurant-erp-ledger-balances.md                             |  10 +
+ .agents/memory/restaurant-erp-production-preview.md                          |   8 +-
+ .agents/memory/restaurant-erp-setup.md                                       |   8 +
+ .replit                                                                      |   2 +-
+ artifacts/api-server/src/lib/finance-posting.ts                              | 119 +++++++-
+ artifacts/api-server/src/lib/tax-calculations.ts                             | 197 +++++++++++++
+ artifacts/api-server/src/routes/admin.ts                                     |   3 +-
+ artifacts/api-server/src/routes/analytics.ts                                 |  61 ++--
+ artifacts/api-server/src/routes/approvals.ts                                 |   3 +-
+ artifacts/api-server/src/routes/crm-loyalty.ts                               |   9 +-
+ artifacts/api-server/src/routes/delivery.ts                                  |   7 +-
+ artifacts/api-server/src/routes/finance.ts                                   | 497 ++++++++++++++++++++++++++++---
+ artifacts/api-server/src/routes/hr-attendance.ts                             |   3 +-
+ artifacts/api-server/src/routes/hr-leaves.ts                                 |   3 +-
+ artifacts/api-server/src/routes/hr-performance.ts                            |   3 +-
+ artifacts/api-server/src/routes/invoicing.ts                                 |  80 ++++-
+ artifacts/api-server/src/routes/operations.ts                                | 196 +++++++++++--
+ artifacts/api-server/src/routes/procurement-entries.ts                       |  30 +-
+ artifacts/api-server/src/routes/procurement.ts                               | 206 +++++++++++--
+ artifacts/api-server/src/routes/product-mix.ts                               |   3 +-
+ artifacts/api-server/src/routes/shifts.ts                                    |   3 +-
+ artifacts/api-server/src/routes/timesheets.ts                                |   3 +-
+ artifacts/api-server/src/seed.ts                                             |  19 +-
+ artifacts/api-server/tests/finance/finance-api.test.ts                       | 193 +++++++++++-
+ artifacts/api-server/tests/finance/finance-ui-source.test.mjs                |   2 +-
+ artifacts/api-server/tests/pos-payments/pos-payment-api.test.ts              | 169 +++++++++++
+ artifacts/api-server/tests/pos-payments/pos-payment-test-db.ts               |  72 ++++-
+ artifacts/restaurant-management/package.json                                 |   1 +
+ artifacts/restaurant-management/src/components/excel-bulk-import.tsx         | 382 ++++++++++++++++++++++++
+ artifacts/restaurant-management/src/data/accounts.ts                         |   2 +
+ artifacts/restaurant-management/src/data/finance-data.ts                     |   4 +
+ artifacts/restaurant-management/src/data/product-mix-data.ts                 |  21 +-
+ artifacts/restaurant-management/src/data/shared-data.ts                      |  28 +-
+ artifacts/restaurant-management/src/lib/api.ts                               |  38 ++-
+ artifacts/restaurant-management/src/lib/excel-import-master-data.ts          | 326 +++++++++++++++++++++
+ artifacts/restaurant-management/src/lib/excel-import-transactions.ts         | 340 +++++++++++++++++++++
+ artifacts/restaurant-management/src/lib/excel-import-utils.ts                |  54 ++++
+ artifacts/restaurant-management/src/pages/analytics/product-mix.tsx          |   2 +-
+ artifacts/restaurant-management/src/pages/crm/customers.tsx                  |  10 +
+ artifacts/restaurant-management/src/pages/dashboard-roles-super-admin.tsx    |  72 +----
+ artifacts/restaurant-management/src/pages/dashboard.tsx                      | 157 ++++------
+ artifacts/restaurant-management/src/pages/finance/balance-sheet.tsx          |  11 +-
+ artifacts/restaurant-management/src/pages/finance/bank.tsx                   |  11 +-
+ artifacts/restaurant-management/src/pages/finance/cash-bank-ledger.tsx       |  15 +-
+ artifacts/restaurant-management/src/pages/finance/cash-closing.tsx           |   9 +-
+ artifacts/restaurant-management/src/pages/finance/cashier-adjustment.tsx     |   9 +-
+ artifacts/restaurant-management/src/pages/finance/chart-of-accounts.tsx      |  16 +-
+ artifacts/restaurant-management/src/pages/finance/expenses.tsx               |   9 +-
+ artifacts/restaurant-management/src/pages/finance/finance-reports.test.tsx   | 268 +++++++++++++++++
+ artifacts/restaurant-management/src/pages/finance/fixed-assets.tsx           |   9 +-
+ artifacts/restaurant-management/src/pages/finance/general-ledger.tsx         | 161 +++++++++-
+ artifacts/restaurant-management/src/pages/finance/journal-entries.tsx        |  15 +-
+ artifacts/restaurant-management/src/pages/finance/journal-register.tsx       |   9 +-
+ artifacts/restaurant-management/src/pages/finance/payable.tsx                |  74 +++--
+ artifacts/restaurant-management/src/pages/finance/petty-cash.tsx             |   9 +-
+ artifacts/restaurant-management/src/pages/finance/pnl.tsx                    |   9 +-
+ artifacts/restaurant-management/src/pages/finance/receivable.tsx             | 143 +++++++--
+ artifacts/restaurant-management/src/pages/finance/revenue.tsx                |  30 +-
+ artifacts/restaurant-management/src/pages/finance/trial-balance.tsx          |  61 +++-
+ artifacts/restaurant-management/src/pages/finance/vat.tsx                    |  46 ++-
+ artifacts/restaurant-management/src/pages/hr/employees.tsx                   |  10 +
+ artifacts/restaurant-management/src/pages/inventory/inventory-management.tsx |  27 +-
+ artifacts/restaurant-management/src/pages/invoicing/back-office-invoice.tsx  |  83 ++++--
+ artifacts/restaurant-management/src/pages/pos-terminal.tsx                   | 113 +++++--
+ artifacts/restaurant-management/src/pages/pos.tsx                            |  28 +-
+ artifacts/restaurant-management/src/pages/procurement/purchase-entry.tsx     |  58 +++-
+ artifacts/restaurant-management/src/pages/procurement/purchase-orders.tsx    |  15 +-
+ artifacts/restaurant-management/src/pages/procurement/vendor-payments.tsx    |  25 +-
+ artifacts/restaurant-management/src/pages/procurement/vendors.tsx            |  15 +
+ artifacts/restaurant-management/src/pages/reports/orders.tsx                 |  29 +-
+ artifacts/restaurant-management/src/pages/reports/revenue.tsx                | 143 ++++-----
+ artifacts/restaurant-management/src/pages/reports/tables-report.tsx          |  27 +-
+ artifacts/restaurant-management/src/test/setup.ts                            |   6 +
+ artifacts/restaurant-management/vitest.config.ts                             |  20 ++
+ attached_assets/image_1790780512322.png                                      | Bin 0 -> 43864 bytes
+ attached_assets/image_1790914981023.png                                      | Bin 0 -> 44385 bytes
+ attached_assets/image_1790915811113.png                                      | Bin 0 -> 299375 bytes
+ attached_assets/image_1790917150273.png                                      | Bin 0 -> 171668 bytes
+ lib/api-client-react/src/generated/api.schemas.ts                            |  40 +++
+ lib/api-client-react/tsconfig.json                                           |   2 +-
+ lib/api-spec/openapi.yaml                                                    |  56 ++++
+ lib/api-zod/src/generated/api.ts                                             |  66 ++++-
+ lib/api-zod/src/generated/types/index.ts                                     |   2 +
+ lib/api-zod/src/generated/types/order.ts                                     |   2 +
+ lib/api-zod/src/generated/types/orderInput.ts                                |  18 ++
+ lib/api-zod/src/generated/types/orderInputOrderType.ts                       |  16 +
+ lib/api-zod/src/generated/types/orderItemInput.ts                            |  21 ++
+ package.json                                                                 |  10 +-
+ pnpm-lock.yaml                                                               | 745 ++++++++++++++++++++++++++++++++++++++++++++++-
+ scripts/post-merge.sh                                                        |  14 +-
+ 95 files changed, 5244 insertions(+), 649 deletions(-)
+ create mode 100644 .agents/memory/openapi-codegen-runtime.md
+ create mode 100644 .agents/memory/pos-finance-posting.md
+ create mode 100644 .agents/memory/restaurant-erp-excel-imports.md
+ create mode 100644 .agents/memory/restaurant-erp-ledger-balances.md
+ create mode 100644 artifacts/api-server/src/lib/tax-calculations.ts
+ create mode 100644 artifacts/restaurant-management/src/components/excel-bulk-import.tsx
+ create mode 100644 artifacts/restaurant-management/src/lib/excel-import-master-data.ts
+ create mode 100644 artifacts/restaurant-management/src/lib/excel-import-transactions.ts
+ create mode 100644 artifacts/restaurant-management/src/lib/excel-import-utils.ts
+ create mode 100644 artifacts/restaurant-management/src/pages/finance/finance-reports.test.tsx
+ create mode 100644 artifacts/restaurant-management/src/test/setup.ts
+ create mode 100644 artifacts/restaurant-management/vitest.config.ts
+ create mode 100644 attached_assets/image_1790780512322.png
+ create mode 100644 attached_assets/image_1790914981023.png
+ create mode 100644 attached_assets/image_1790915811113.png
+ create mode 100644 attached_assets/image_1790917150273.png
+ create mode 100644 lib/api-zod/src/generated/types/orderInputOrderType.ts
+ create mode 100644 lib/api-zod/src/generated/types/orderItemInput.ts
+root@vela-spa:/var/www/rms-restaurant-management-system# pnpm install
+Scope: all 9 workspace projects
+Lockfile is up to date, resolution step is skipped
+Packages: +82 -2
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
+
+   ╭─────────────────────────────────────────╮
+   │                                         │
+   │   Update available! 10.34.1 → 12.8.1.   │
+   │   Changelog: https://pnpm.io/v/12.8.1   │
+   │    To update, run: pnpm add -g pnpm     │
+   │                                         │
+   ╰─────────────────────────────────────────╯
+
+Progress: resolved 82, reused 14, downloaded 68, added 82, done
+
+devDependencies:
++ @testing-library/dom 10.4.1
++ @testing-library/react 16.3.3
++ @testing-library/user-event 14.6.7
++ jsdom 26.1.0
++ vitest 4.1.11
+
+. preinstall$ sh -c 'rm -f package-lock.json yarn.lock; case "$npm_config_user_agent" in pnpm/*) ;; *) echo "Use pnpm instead" >&…
+└─ Done in 27ms
+╭ Warning ───────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                            │
+│   Ignored build scripts: @clerk/shared@3.47.8.                                             │
+│   Run "pnpm approve-builds" to pick which dependencies should be allowed to run scripts.   │
+│                                                                                            │
+╰────────────────────────────────────────────────────────────────────────────────────────────╯
+Done in 7.1s using pnpm v10.34.1
+root@vela-spa:/var/www/rms-restaurant-management-system# cd artifacts/api-server
+pnpm build
+
+> @workspace/api-server@0.0.0 build /var/www/rms-restaurant-management-system/artifacts/api-server
+> node ./build.mjs
+
+
+  dist/index.mjs                       2.7mb ⚠️
+  dist/pino-worker.mjs               153.4kb
+  dist/pino-file.mjs                 142.1kb
+  dist/pino-pretty.mjs               114.6kb
+  dist/thread-stream-worker.mjs        7.3kb
+  dist/index.mjs.map                   4.6mb
+  dist/pino-worker.mjs.map           256.9kb
+  dist/pino-file.mjs.map             229.1kb
+  dist/pino-pretty.mjs.map           204.0kb
+  dist/thread-stream-worker.mjs.map   12.0kb
+
+⚡ Done in 1670ms
+root@vela-spa:/var/www/rms-restaurant-management-system/artifacts/api-server# cd ../restaurant-management
+export PORT=4012
+export BASE_PATH=/
+pnpm build
+ 
+
+> @workspace/restaurant-management@0.0.0 build /var/www/rms-restaurant-management-system/artifacts/restaurant-management
+> vite build --config vite.config.ts
+
+vite v7.3.3 building client environment for production...
+src/components/ui/tooltip.tsx (2:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+src/components/ui/avatar.tsx (2:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+src/components/ui/label.tsx (2:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+src/components/ui/select.tsx (2:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+src/components/ui/sheet.tsx (2:0): Error when using sourcemap for reporting an error: Can't resolve original location of error.
+✓ 2952 modules transformed.
+
+<--- Last few GCs --->
+
+[658771:0x2bed8230]    43171 ms: Mark-Compact 469.1 (490.9) -> 465.4 (491.9) MB, 1216.80 / 0.00 ms  (average mu = 0.690, current mu = 0.265) allocation failure; scavenge might not succeed
+[658771:0x2bed8230]    44866 ms: Mark-Compact 470.0 (492.3) -> 466.5 (492.8) MB, 1389.58 / 0.00 ms  (average mu = 0.514, current mu = 0.180) allocation failure; scavenge might not succeed
+
+
+<--- JS stacktrace --->
+
+FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 0xb76db1 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]
+ 2: 0xee62f0 v8::Utils::ReportOOMFailure(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [node]
+ 3: 0xee65d7 v8::internal::V8::FatalProcessOutOfMemory(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [node]
+ 4: 0x10f82d5  [node]
+ 5: 0x1110158 v8::internal::Heap::CollectGarbage(v8::internal::AllocationSpace, v8::internal::GarbageCollectionReason, v8::GCCallbackFlags) [node]
+ 6: 0x10e6271 v8::internal::HeapAllocator::AllocateRawWithLightRetrySlowPath(int, v8::internal::AllocationType, v8::internal::AllocationOrigin, v8::internal::AllocationAlignment) [node]
+ 7: 0x10e7405 v8::internal::HeapAllocator::AllocateRawWithRetryOrFailSlowPath(int, v8::internal::AllocationType, v8::internal::AllocationOrigin, v8::internal::AllocationAlignment) [node]
+ 8: 0x10c4a56 v8::internal::Factory::NewFillerObject(int, v8::internal::AllocationAlignment, v8::internal::AllocationType, v8::internal::AllocationOrigin) [node]
+ 9: 0x1520596 v8::internal::Runtime_AllocateInYoungGeneration(int, unsigned long*, v8::internal::Isolate*) [node]
+10: 0x1959ef6  [node]
+Aborted (core dumped)
+ ELIFECYCLE  Command failed with exit code 134.
+root@vela-spa:/var/www/rms-restaurant-management-system/artifacts/restaurant-management# cd /var/www/rms-restaurant-management-system
+ 
+export NODE_ENV=production
+export SESSION_SECRET="$(sed -n 's/^SESSION_SECRET=//p' .env | head -n 1)"
+root@vela-spa:/var/www/rms-restaurant-management-system# if [ -z "$SESSION_SECRET" ]; then
+  echo "SESSION_SECRET is missing. Deployment stopped."
+  exit 1
+fi
+root@vela-spa:/var/www/rms-restaurant-management-system# pm2 restart rms-restaurant --update-env
+pm2 save
+[PM2] Applying action restartProcessId on app [rms-restaurant](ids: [ 9 ])
+[PM2] [rms-restaurant](9) ✓
+┌────┬────────────────────┬──────────┬──────┬───────────┬──────────┬──────────┐
+│ id │ name               │ mode     │ ↺    │ status    │ cpu      │ memory   │
+├────┼────────────────────┼──────────┼──────┼───────────┼──────────┼──────────┤
+│ 11 │ aroha-main-website │ fork     │ 1    │ online    │ 0%       │ 30.8mb   │
+│ 2  │ aroha-website      │ fork     │ 0    │ online    │ 0%       │ 10.8mb   │
+│ 4  │ arohcart           │ fork     │ 0    │ online    │ 0%       │ 17.6mb   │
+│ 8  │ coastal-tourism    │ fork     │ 0    │ online    │ 0%       │ 14.5mb   │
+│ 7  │ hospital-mgmt      │ fork     │ 0    │ online    │ 0%       │ 15.5mb   │
+│ 5  │ krs                │ fork     │ 0    │ online    │ 0%       │ 3.9mb    │
+│ 6  │ krs-api            │ fork     │ 0    │ online    │ 0%       │ 4.0mb    │
+│ 1  │ ocean-adventures   │ fork     │ 0    │ online    │ 0%       │ 16.8mb   │
+│ 12 │ ocean-adventures-… │ fork     │ 691  │ stopped   │ 0%       │ 0b       │
+│ 13 │ ocean-adventures-… │ fork     │ 0    │ online    │ 0%       │ 16.6mb   │
+│ 9  │ rms-restaurant     │ fork     │ 2    │ online    │ 0%       │ 26.0mb   │
+│ 3  │ swastha-spa        │ fork     │ 0    │ online    │ 0%       │ 15.5mb   │
+│ 10 │ v-care             │ fork     │ 0    │ online    │ 0%       │ 18.3mb   │
+│ 0  │ vela-spa           │ fork     │ 0    │ online    │ 4.5%     │ 15.4mb   │
+└────┴────────────────────┴──────────┴──────┴───────────┴──────────┴──────────┘
+[PM2] Saving current process list...
+[PM2] Successfully saved in /root/.pm2/dump.pm2
+root@vela-spa:/var/www/rms-restaurant-management-system# echo "Deployment completed successfully."
+Deployment completed successfully.
+root@vela-spa:/var/www/rms-restaurant-management-system# 

@@ -1,0 +1,21 @@
+# Agent Memory
+
+- [Restaurant ERP shared-data architecture](restaurant-erp-shared-data.md) — all pages use shared-data.ts as single source of truth; interface alias pattern used for backward compat.
+- [Restaurant ERP Backend Integration](restaurant-erp-backend.md) — all 12 DB tables seeded, API routes wired, frontend pages use React Query; key field mappers in api.ts.
+- [Restaurant ERP Replit Setup](restaurant-erp-setup.md) — imported projects with artifact.toml but empty listArtifacts() need verifyAndReplaceArtifactToml to re-register; router=application ignores [[ports]].
+- [Restaurant ERP local sign-in](restaurant-erp-local-sign-in.md) — use embedded username/password sign-in with signed local sessions; do not restore the Clerk redirect without approval.
+- [Restaurant ERP outlet migration](restaurant-erp-outlet-migration.md) — preserve legacy Restaurant 1/2/3 staff assignments until an administrator explicitly maps them to named outlets.
+- [Restaurant ERP PDF branding](restaurant-erp-pdf-branding.md) — staff-access PDFs use the canonical restaurant logo from the project, not the alternate red MNB mark.
+- [Dashboard API cache handling](dashboard-api-cache-handling.md) — dashboard reads bypass browser revalidation so missing query data is never silently displayed as a zero balance.
+- [Linked module approvals](linked-module-approvals.md) — approval records link to source rows; decisions and resubmissions must update source and workflow state atomically.
+- [Per-page module access](per-page-module-access.md) — explicit sidebar page grants use exact routes; permission-group summaries may use route prefixes.
+- [Production preview and cleanup safety](restaurant-erp-production-preview.md) — preserve POS/menu data, disable non-POS demo seeding, and keep pre-cleanup orders out of reports.
+- [Finance posting policy](restaurant-erp-finance-posting.md) — post only new finalized activity; keep ambiguous mappings/data in review and never backfill history.
+- [Finance ledger balance semantics](restaurant-erp-ledger-balances.md) — opening = current normal-side balance less posted movement; use a period cutoff if report dates are added.
+- [Neon TLS compatibility](neon-tls-compatibility.md) — pg warns that `sslmode=require` changes semantics in a future major; preserve hostname verification explicitly.
+- [POS finance posting](pos-finance-posting.md) — post only new itemized POS sales through configured mappings; keep incomplete details unmapped in review and never backfill history.
+- [Restaurant ERP Excel imports](restaurant-erp-excel-imports.md) — import through existing create workflows, keep transactions Draft, and confirm approval or opening-stock side effects.
+- [OpenAPI codegen runtime](openapi-codegen-runtime.md) — Orval Zod generation uses `Map.groupBy`, which is unavailable in this workspace's Node 20 runtime.
+- [Accounting business review](accounting-business-review.md) — no inferred legacy classifications; keep ambiguous hierarchy changes for review and approval powers explicit.
+- [PostgreSQL audit tests](postgres-audit-testing.md) — validate JSON parameter types against real PostgreSQL; pin pooled temporary-table tests inside one rollback-only transaction.
+- [Supplier purchase credits](purchase-credit-business-rules.md) — Purchase Return is an invoice-linked financial credit, separate from operational GRN returns; never double-count invoices as new LPO debt.

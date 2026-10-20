@@ -1,0 +1,613 @@
+import { Router } from "express";
+import { db } from "@workspace/db";
+import { orders, restaurantTables, inventoryItems } from "@workspace/db/schema";
+import { eq, and, gte, inArray, sql } from "drizzle-orm";
+import { pool } from "@workspace/db";
+import { randomUUID } from "node:crypto";
+import { CreateOrderBody } from "@workspace/api-zod";
+import { assignedBranch } from "../middlewares/authorization";
+import { validatePaymentAllocations } from "../lib/pos-payments";
+import { buildPosOrderLines, createFinancePostingEvent } from "../lib/finance-posting";
+import { buildRecipeConsumptionLines, postInventoryMovement } from "../lib/inventory-posting";
+import { calculatePosTax, loadTaxSettings } from "../lib/tax-calculations";
+
+const router = Router();
+const getTodayDate = () => new Date().toISOString().slice(0, 10);
+const REPORT_START_DATE = "2026-10-02";
+const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+// ── /api/operations/stats?location=all|<name> ─────────────────────────
+router.get("/operations/stats", async (req, res) => {
+  const loc = (req.query.location as string) ?? "all";
+  const isAll = loc === "all";
+  const today = getTodayDate();
+
+  // Today's revenue + order count
+  const revenueRows = await db
+    .select({
+      revenue: sql<string>`COALESCE(SUM(${orders.amount}), 0)`,
+      totalOrders: sql<number>`COUNT(*)`,
+    })
+    .from(orders)
+    .where(
+      isAll
+        ? and(eq(orders.date, today), gte(orders.date, REPORT_START_DATE))
+        : and(eq(orders.date, today), eq(orders.location, loc), gte(orders.date, REPORT_START_DATE))
+    );
+
+  // Table stats
+  const tableRows = await db
+    .select({ status: restaurantTables.status })
+    .from(restaurantTables)
+    .where(isAll ? undefined : eq(restaurantTables.location, loc));
+
+  const occupied  = tableRows.filter(t => t.status === "Occupied").length;
+  const reserved  = tableRows.filter(t => t.status === "Reserved").length;
+  const available = tableRows.filter(t => t.status === "Available").length;
+
+  // Inventory alert count
+  const invRows = await db
+    .select({ id: inventoryItems.id })
+    .from(inventoryItems)
+    .where(
+      isAll
+        ? inArray(inventoryItems.status, ["Critical", "Low"])
+        : and(
+            eq(inventoryItems.location, loc),
+            inArray(inventoryItems.status, ["Critical", "Low"])
+          )
+    );
+
+  res.json({
+    revenue: Math.round(Number(revenueRows[0]?.revenue ?? 0)),
+    totalOrders: Number(revenueRows[0]?.totalOrders ?? 0),
+    activeTables: occupied + reserved,
+    occupiedTables: occupied,
+    availableTables: available,
+    inventoryAlerts: invRows.length,
+  });
+});
+
+// ── /api/operations/revenue-trend?location=all|<name> ────────────────
+router.get("/operations/revenue-trend", async (req, res) => {
+  const loc = (req.query.location as string) ?? "all";
+  const isAll = loc === "all";
+
+  const rows = await db
+    .select({
+      dayOfWeek: orders.dayOfWeek,
+      revenue: sql<string>`SUM(${orders.amount})`,
+    })
+    .from(orders)
+    .where(
+      isAll
+        ? gte(orders.date, REPORT_START_DATE)
+        : and(gte(orders.date, REPORT_START_DATE), eq(orders.location, loc))
+    )
+    .groupBy(orders.dayOfWeek);
+
+  const map: Record<string, number> = {};
+  for (const r of rows) map[r.dayOfWeek] = Math.round(Number(r.revenue));
+
+  const trend = rows.length
+    ? DAY_ORDER.map(name => ({ name, revenue: map[name] ?? 0 }))
+    : [];
+  res.json(trend);
+});
+
+// ── /api/operations/orders?location=all|<name> ───────────────────────
+router.get("/operations/orders", async (req, res) => {
+  const loc = (req.query.location as string) ?? "all";
+  const isAll = loc === "all";
+  const today = getTodayDate();
+
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(
+      isAll
+        ? and(eq(orders.date, today), gte(orders.date, REPORT_START_DATE))
+        : and(eq(orders.date, today), eq(orders.location, loc), gte(orders.date, REPORT_START_DATE))
+    )
+    .limit(12);
+
+  res.json(
+    rows.map(o => ({
+      id: o.orderNo,
+      restaurant: o.location,
+      table: o.tableNo,
+      amount: Number(o.amount),
+      status: o.status,
+    }))
+  );
+});
+
+// ── /api/operations/location-performance ─────────────────────────────
+router.get("/operations/location-performance", async (req, res) => {
+  const branch = assignedBranch(req);
+  const rows = await db
+    .select({
+      name: orders.location,
+      revenue: sql<string>`SUM(${orders.amount})`,
+    })
+    .from(orders)
+    .where(
+      branch
+        ? and(gte(orders.date, REPORT_START_DATE), eq(orders.location, branch))
+        : gte(orders.date, REPORT_START_DATE)
+    )
+    .groupBy(orders.location)
+    .orderBy(sql`SUM(${orders.amount}) DESC`);
+
+  res.json(rows.map(r => ({ name: r.name, revenue: Math.round(Number(r.revenue)) })));
+});
+
+// ── /api/restaurant-tables?location=<name> ───────────────────────────
+router.get("/restaurant-tables", async (req, res) => {
+  const loc = assignedBranch(req) ?? (req.query.location as string) ?? "";
+  const rows = await db
+    .select()
+    .from(restaurantTables)
+    .where(loc && loc !== "all" ? eq(restaurantTables.location, loc) : undefined);
+
+  res.json(
+    rows.map(t => ({
+      id: t.id,
+      number: t.number,
+      zone: t.zone,
+      location: t.location,
+      capacity: t.capacity,
+      status: t.status,
+      bill: t.bill ? Number(t.bill) : undefined,
+      seated: t.seated ?? undefined,
+      reservationName: t.reservationName ?? undefined,
+      time: t.reservationTime ?? undefined,
+    }))
+  );
+});
+
+// ── GET /api/orders?location=all|<name>&status=all|<status> ──────────
+router.get("/orders", async (req, res) => {
+  try {
+    const loc    = assignedBranch(req) ?? (req.query.location as string) ?? "all";
+    const status = (req.query.status  as string) ?? "all";
+    const params: any[] = [];
+    const clauses: string[] = [];
+    if (loc !== "all")    { params.push(loc);    clauses.push(`o.location=$${params.length}`); }
+    if (status !== "all") { params.push(status); clauses.push(`o.status=$${params.length}`); }
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+
+    const { rows: itemTableCheck } = await pool.query(
+      "SELECT to_regclass('public.order_items') IS NOT NULL AS available",
+    );
+    const itemFields = itemTableCheck[0]?.available
+      ? `COALESCE(
+           JSON_AGG(
+             JSON_BUILD_OBJECT('name', oi.item_name, 'quantity', oi.quantity, 'unitPrice', oi.unit_price::float)
+             ORDER BY oi.item_name
+           ) FILTER (WHERE oi.id IS NOT NULL),
+           '[]'::json
+         ) AS items`
+      : "'[]'::json AS items";
+    const itemJoin = itemTableCheck[0]?.available
+      ? "LEFT JOIN order_items oi ON oi.order_id = o.id"
+      : "";
+    const itemGroup = itemTableCheck[0]?.available
+      ? ", o.id, o.order_no, o.date, o.day_of_week, o.location, o.table_no, o.amount, o.status"
+      : "";
+    const q = `
+      SELECT
+        o.id, o.order_no, o.date, o.day_of_week, o.location, o.table_no,
+        o.amount::float AS amount, o.status,
+        ${itemFields},
+        COALESCE((
+          SELECT JSON_AGG(JSON_BUILD_OBJECT(
+            'payment_method_id', op.payment_method_id,
+            'method_type', op.method_type,
+            'method_name', op.method_name,
+            'amount', op.amount::float,
+            'tendered_amount', op.tendered_amount::float,
+            'change_amount', op.change_amount::float,
+            'reference', op.reference
+          ) ORDER BY op.created_at)
+          FROM order_payments op WHERE op.order_id = o.id
+        ), '[]'::json) AS payments
+      FROM orders o
+      ${itemJoin}
+      ${where}
+      ${itemGroup ? `GROUP BY ${itemGroup.slice(2)}` : ""}
+      ORDER BY o.date DESC, o.id DESC LIMIT 200
+    `;
+    const { rows } = await pool.query(q, params);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── PATCH /api/restaurant-tables/:id ─────────────────────────────────
+router.patch("/restaurant-tables/:id", async (req, res) => {
+  const { status, bill, seated, reservationName, reservationTime } = req.body;
+  const sets: string[] = [];
+  const vals: any[] = [];
+  let i = 1;
+  if (status !== undefined)          { sets.push(`status=$${i++}`);           vals.push(status); }
+  if (bill !== undefined)            { sets.push(`bill=$${i++}`);             vals.push(bill); }
+  if (seated !== undefined)          { sets.push(`seated=$${i++}`);           vals.push(seated); }
+  if (reservationName !== undefined) { sets.push(`reservation_name=$${i++}`); vals.push(reservationName); }
+  if (reservationTime !== undefined) { sets.push(`reservation_time=$${i++}`); vals.push(reservationTime); }
+  if (!sets.length) return res.status(400).json({ error: "Nothing to update" });
+  vals.push(req.params.id);
+  let where = `id=$${i}`;
+  const branch = assignedBranch(req);
+  if (branch) {
+    vals.push(branch);
+    where += ` AND location=$${++i}`;
+  }
+  const { rows } = await pool.query(
+    `UPDATE restaurant_tables SET ${sets.join(",")} WHERE ${where} RETURNING *`, vals
+  );
+  if (!rows.length) return res.status(404).json({ error: "Not found" });
+  res.json(rows[0]);
+});
+
+// ── POST /api/orders ──────────────────────────────────────────────────
+router.post("/orders", async (req, res): Promise<void> => {
+  const parsed = CreateOrderBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid order or payment details.", details: parsed.error.flatten() });
+    return;
+  }
+
+  const {
+    tableNo, tableId, amount, paymentMode, payments, status = "Served",
+    items, subtotal, discount, discountPercent, vat, serviceCharge, orderType,
+  } = parsed.data;
+  const location = assignedBranch(req) ?? parsed.data.location;
+  if (!location) {
+    res.status(400).json({ error: "A restaurant location is required." });
+    return;
+  }
+
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query("SELECT pg_advisory_xact_lock(6283740291)");
+
+    let authoritativeAmount = Number(amount);
+    let taxCalculation: ReturnType<typeof calculatePosTax> | undefined;
+    if (items?.length) {
+      try {
+        const settings = await loadTaxSettings(client);
+        const requestedDiscountPercent = discountPercent ??
+          (Number(subtotal) > 0 ? Number(discount ?? 0) / Number(subtotal) * 100 : 0);
+        taxCalculation = calculatePosTax(settings, {
+          items: items.map((item: any) => ({
+            ...item,
+            category: item.category ?? "",
+          })),
+          discountPercent: requestedDiscountPercent,
+          orderType: orderType ?? "dine-in",
+        });
+      } catch (error: any) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        res.status(400).json({ error: error?.message ?? "POS tax settings could not be applied." });
+        return;
+      }
+      authoritativeAmount = taxCalculation.total;
+      if (authoritativeAmount <= 0 || Math.round(authoritativeAmount * 1000) !== Math.round(Number(amount) * 1000)) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        res.status(409).json({
+          error: "The POS total changed after tax settings were applied. Refresh the checkout and confirm the new total.",
+          expectedAmount: authoritativeAmount,
+        });
+        return;
+      }
+    }
+
+    const methodIds = [...new Set(payments.map(payment => payment.paymentMethodId))];
+    const { rows: configuredMethods } = await client.query(
+      `SELECT id, name, type, enabled FROM payment_methods
+       WHERE id = ANY($1::text[]) AND enabled = TRUE`,
+      [methodIds],
+    );
+    const allocationResult = validatePaymentAllocations(
+      paymentMode,
+      authoritativeAmount,
+      payments,
+      configuredMethods,
+    );
+    if (!allocationResult.valid) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(400).json({ error: allocationResult.error });
+      return;
+    }
+
+    if (tableId) {
+      const { rows: updatedTables } = await client.query(
+        `UPDATE restaurant_tables SET status = 'Available', bill = NULL
+         WHERE id = $1 AND location = $2 RETURNING id`,
+        [tableId, location],
+      );
+      if (!updatedTables.length) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        res.status(404).json({ error: "The selected table was not found at this location." });
+        return;
+      }
+    }
+
+    const { rows: sequenceRows } = await client.query(
+      `SELECT COALESCE(MAX(substring(order_no from 5)::bigint), 0) AS last_order_number
+       FROM orders
+       WHERE order_no ~ '^ORD-[0-9]+$'`,
+    );
+    const lastOrderNumber = Number(sequenceRows[0]?.last_order_number ?? 0);
+    const nextOrderNumber = lastOrderNumber + 1;
+    const id = `ORD-${String(nextOrderNumber).padStart(5, "0")}`;
+    const businessDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bahrain",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const businessDateForWeekday = new Date(`${businessDate}T12:00:00.000Z`);
+    const dayOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][businessDateForWeekday.getUTCDay()];
+    const roundedAmount = (Math.round(authoritativeAmount * 1000) / 1000).toFixed(3);
+    const { rows } = await client.query(
+      `INSERT INTO orders(id,order_no,date,day_of_week,location,table_no,amount,status)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [id, id, businessDate, dayOfWeek, location, tableNo, roundedAmount, status],
+    );
+
+    for (const payment of allocationResult.payments) {
+      await client.query(
+        `INSERT INTO order_payments(
+           id, order_id, payment_method_id, method_type, method_name,
+           amount, tendered_amount, change_amount, reference
+         ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          randomUUID(),
+          id,
+          payment.paymentMethodId,
+          payment.methodType,
+          payment.methodName,
+          payment.amount.toFixed(3),
+          payment.tenderedAmount.toFixed(3),
+          payment.changeAmount.toFixed(3),
+          payment.reference,
+        ],
+      );
+    }
+
+      const sourcePayload = {
+        amount: Number(rows[0].amount),
+        items: taxCalculation?.items ?? items?.map((item: any) => ({
+          itemId: item.itemId,
+          name: item.name,
+          category: item.category ?? "",
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unitPrice),
+          lineTotal: Number(item.lineTotal),
+        })),
+        subtotal: taxCalculation?.subtotal ?? (subtotal === undefined ? undefined : Number(subtotal)),
+        discount: taxCalculation?.discount ?? (discount === undefined ? undefined : Number(discount)),
+        discountPercent: taxCalculation?.discountPercent ?? (discountPercent === undefined ? undefined : Number(discountPercent)),
+        vat: taxCalculation?.vat ?? (vat === undefined ? undefined : Number(vat)),
+        itemVat: taxCalculation?.itemVat,
+        serviceCharge: taxCalculation?.serviceCharge ?? (serviceCharge === undefined ? undefined : Number(serviceCharge)),
+        serviceChargeVat: taxCalculation?.serviceChargeVat,
+        netItems: taxCalculation?.netItems,
+        vatInclusive: taxCalculation?.vatInclusive,
+        taxSnapshot: taxCalculation?.taxSnapshot,
+        orderType: taxCalculation?.orderType ?? orderType ?? "dine-in",
+        payments: allocationResult.payments.map(payment => ({
+          paymentMethodId: payment.paymentMethodId,
+          methodType: payment.methodType,
+          methodName: payment.methodName,
+          amount: payment.amount,
+          tenderedAmount: payment.tenderedAmount,
+          reference: payment.reference,
+        })),
+      };
+      const isServed = status === "Served";
+      const posPosting = isServed
+        ? await buildPosOrderLines(client, sourcePayload)
+        : { lines: undefined, reason: "POS order is not served yet; finance posting will wait for finalization" };
+      await createFinancePostingEvent(client, {
+        sourceType: "pos_order", sourceId: id, eventType: isServed ? "served" : "awaiting_service",
+        sourcePayload,
+        lines: posPosting.lines,
+        reason: posPosting.reason ?? "Required POS accounting mapping or detail is missing",
+       description: `POS order ${id}`, date: businessDate, branch: location,
+     });
+    if (isServed && (sourcePayload.items ?? []).length) {
+      const consumptionLines = await buildRecipeConsumptionLines(client, sourcePayload.items ?? []);
+      await postInventoryMovement(client, {
+        sourceType: "pos_order", sourceId: id, eventType: "served",
+        branch: location, createdBy: "system",
+        lines: consumptionLines,
+      });
+    }
+    await client.query("COMMIT");
+    transactionOpen = false;
+    res.status(201).json({
+      ...rows[0],
+      amount: Number(rows[0].amount),
+      payments: allocationResult.payments.map(payment => ({
+        payment_method_id: payment.paymentMethodId,
+        method_type: payment.methodType,
+        method_name: payment.methodName,
+        amount: payment.amount,
+        tendered_amount: payment.tenderedAmount,
+        change_amount: payment.changeAmount,
+        reference: payment.reference,
+      })),
+    });
+  } catch (error: any) {
+    if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
+    req.log.error({ err: error }, "Unable to complete POS order");
+    res.status(500).json({ error: "The order could not be saved. No payment record was created." });
+  } finally {
+    client.release();
+  }
+});
+
+// ── PATCH /api/orders/:id/status ─────────────────────────────────────
+router.patch("/orders/:id/status", async (req, res) => {
+  const { status } = req.body;
+  const allowed = ["Preparing", "Ready", "Served"];
+  if (!status || !allowed.includes(status)) {
+    return res.status(400).json({ error: `status must be one of: ${allowed.join(", ")}` });
+  }
+  const branch = assignedBranch(req);
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    const selectQuery = branch
+      ? `SELECT * FROM orders WHERE id=$1 AND location=$2 FOR UPDATE`
+      : `SELECT * FROM orders WHERE id=$1 FOR UPDATE`;
+    const selectParams = branch ? [req.params.id, branch] : [req.params.id];
+    const current = await client.query(selectQuery, selectParams);
+    if (!current.rows[0]) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    const order = current.rows[0];
+    const updateQuery = branch
+      ? `UPDATE orders SET status=$1 WHERE id=$2 AND location=$3 RETURNING *`
+      : `UPDATE orders SET status=$1 WHERE id=$2 RETURNING *`;
+    const updateParams = branch ? [status, req.params.id, branch] : [status, req.params.id];
+    const updated = await client.query(updateQuery, updateParams);
+    if (!updated.rows[0]) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    // Only a newly served order can post. The creation-time snapshot lets a
+    // later Ready/Preparing -> Served transition post without reconstructing
+    // missing cart or tender details from mutable operational data.
+    if (status === "Served" && order.status !== "Served") {
+      const pending = await client.query(
+        `SELECT * FROM finance_posting_events
+         WHERE source_type=$1 AND source_id=$2 AND event_type=$3 FOR UPDATE`,
+        ["pos_order", order.id, "awaiting_service"],
+      );
+      if (pending.rows[0]) {
+        const rawPayload = pending.rows[0].source_payload;
+        const sourcePayload = typeof rawPayload === "string" ? JSON.parse(rawPayload) : rawPayload;
+        const posPosting = await buildPosOrderLines(client, sourcePayload);
+        await createFinancePostingEvent(client, {
+          sourceType: "pos_order",
+          sourceId: order.id,
+          eventType: "served",
+          sourcePayload,
+          lines: posPosting.lines,
+          reason: posPosting.reason ?? "Required POS accounting mapping or detail is missing",
+          description: sourcePayload.description ?? `POS order ${order.id}`,
+          date: sourcePayload.date ?? order.date,
+          branch: sourcePayload.branch ?? order.location,
+        });
+        if (sourcePayload.items?.length) {
+          const consumptionLines = await buildRecipeConsumptionLines(client, sourcePayload.items);
+          await postInventoryMovement(client, {
+            sourceType: "pos_order", sourceId: order.id, eventType: "served",
+            branch: sourcePayload.branch ?? order.location, createdBy: "system",
+            lines: consumptionLines,
+          });
+        }
+        await client.query(`DELETE FROM finance_posting_events WHERE id=$1`, [pending.rows[0].id]);
+      }
+    }
+
+    await client.query("COMMIT");
+    transactionOpen = false;
+    res.json(updated.rows[0]);
+  } catch (error: any) {
+    if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
+    req.log.error({ err: error }, "Unable to update POS order status");
+    res.status(500).json({ error: "The order status could not be updated." });
+  } finally {
+    client.release();
+  }
+});
+
+// ── GET /api/inventory-items?location=all|<name>&category=<cat>&status=<s>&full=1 ──
+router.get("/inventory-items", async (req, res) => {
+  const loc      = (req.query.location as string) ?? "all";
+  const category = (req.query.category as string) ?? "all";
+  const status   = (req.query.status   as string) ?? "all";
+  const full     = req.query.full === "1"; // if true, return all items; else only alerts
+
+  const params: any[] = [];
+  const clauses: string[] = [];
+  if (loc !== "all")      { params.push(loc);      clauses.push(`location=$${params.length}`); }
+  if (category !== "all") { params.push(category); clauses.push(`category=$${params.length}`); }
+  if (status !== "all")   { params.push(status);   clauses.push(`status=$${params.length}`); }
+  if (!full && loc === "all" && category === "all" && status === "all") {
+    clauses.push(`status IN ('Critical','Low')`); // legacy dashboard view
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const { rows } = await pool.query(
+    `SELECT * FROM inventory_items ${where} ORDER BY category, item`,
+    params
+  );
+  res.json(rows);
+});
+
+// ── POST /api/inventory-items ─────────────────────────────────────────
+router.post("/inventory-items", async (req, res) => {
+  try {
+    const { item, category, currentStock, minStock, unit, location, unitCost } = req.body;
+    const { rows: cnt } = await pool.query("SELECT COUNT(*) FROM inventory_items");
+    const seq = parseInt(cnt[0].count) + 1;
+    const id = `INV-${String(seq).padStart(4, "0")}`;
+    const stock = parseFloat(currentStock ?? "0");
+    const min   = parseFloat(minStock ?? "0");
+    const cost  = parseFloat(unitCost ?? "0");
+    const st    = stock <= 0 ? "Critical" : stock <= min ? "Low" : "OK";
+    const { rows } = await pool.query(
+      `INSERT INTO inventory_items(id,item,category,current_stock,min_stock,unit,location,status,unit_cost)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [id, item, category, String(stock), String(min), unit, location, st, cost.toFixed(3)]
+    );
+    res.status(201).json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── PATCH /api/inventory-items/:id ───────────────────────────────────
+router.patch("/inventory-items/:id", async (req, res) => {
+  try {
+    const { item, category, currentStock, minStock, unit, location, unitCost } = req.body;
+    const sets: string[] = []; const vals: any[] = []; let i = 1;
+    if (item          !== undefined) { sets.push(`item=$${i++}`);          vals.push(item); }
+    if (category      !== undefined) { sets.push(`category=$${i++}`);      vals.push(category); }
+    if (unit          !== undefined) { sets.push(`unit=$${i++}`);          vals.push(unit); }
+    if (location      !== undefined) { sets.push(`location=$${i++}`);      vals.push(location); }
+    if (unitCost      !== undefined) { sets.push(`unit_cost=$${i++}`);     vals.push(parseFloat(unitCost).toFixed(3)); }
+    if (currentStock  !== undefined) { sets.push(`current_stock=$${i++}`); vals.push(String(currentStock)); }
+    if (minStock      !== undefined) { sets.push(`min_stock=$${i++}`);     vals.push(String(minStock)); }
+    // recalculate status
+    const { rows: cur } = await pool.query("SELECT * FROM inventory_items WHERE id=$1", [req.params.id]);
+    if (!cur.length) return res.status(404).json({ error: "Not found" });
+    const cs  = parseFloat(currentStock  ?? cur[0].current_stock);
+    const ms  = parseFloat(minStock      ?? cur[0].min_stock);
+    const st  = cs <= 0 ? "Critical" : cs <= ms ? "Low" : "OK";
+    sets.push(`status=$${i++}`); vals.push(st);
+    vals.push(req.params.id);
+    const { rows } = await pool.query(
+      `UPDATE inventory_items SET ${sets.join(",")} WHERE id=$${i} RETURNING *`, vals
+    );
+    res.json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+export default router;

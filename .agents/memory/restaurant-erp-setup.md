@@ -1,0 +1,34 @@
+---
+name: Restaurant ERP Replit Setup
+description: How the artifact registration and preview routing was fixed for this imported project
+---
+
+# Artifact Registration Fix
+
+When this project was imported from GitHub, the artifact.toml files existed on disk but the artifacts weren't registered with Replit (listArtifacts returned empty). This caused the preview proxy to return 502 because the application router had no route entries.
+
+## The fix
+
+Calling `verifyAndReplaceArtifactToml` with the existing artifact.toml (even unchanged) triggered re-registration of all three artifacts:
+- `artifacts/restaurant-management` (web, previewPath `/`)
+- `artifacts/api-server` (api)
+- `artifacts/mockup-sandbox` (design)
+
+Once registered, their managed workflows appeared and the proxy routed correctly.
+
+**Why:** The project uses `router = "application"` in `.replit` deployment config, which relies entirely on registered artifacts for routing. Port mappings in `[[ports]]` alone are not sufficient with this router mode.
+
+## Managed workflow names (use these, not manual configureWorkflow)
+- `artifacts/restaurant-management: web`
+- `artifacts/api-server: API Server`
+- `artifacts/mockup-sandbox: Component Preview Server`
+
+**How to apply:** For any imported project that has artifact.toml files but empty listArtifacts(), call verifyAndReplaceArtifactToml (writing the existing content to a sibling .edit.toml temp file) to re-register.
+
+## Post-merge dependency and schema setup
+
+Post-merge setup should reconcile workspace manifests and the pnpm lockfile before its final frozen install. Run a database schema push only when the merged change touches the schema source or Drizzle config; do not force through an interactive schema conflict.
+
+**Why:** Merged package changes can leave the lockfile stale, while unconditional Drizzle pushes can prompt on unrelated UI/test changes and may touch data unnecessarily.
+
+**How to apply:** Regenerate a stale lockfile, verify it with a frozen install, and gate schema pushes on changed database schema/config paths. Resolve schema prompts through review rather than a blind force.

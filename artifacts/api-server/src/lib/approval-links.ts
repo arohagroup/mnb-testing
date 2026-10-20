@@ -1,0 +1,459 @@
+import { randomUUID } from "node:crypto";
+import { pool } from "@workspace/db";
+import { isGroup } from "./accounting-rules";
+
+export const APPROVAL_STATUSES = ["Pending", "Approved", "Rejected", "Returned"] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+export type ApprovalType =
+  | "Purchase Request"
+  | "Purchase Order"
+  | "Expense"
+  | "Leave Request"
+  | "Stock Adjustment"
+  | "Vendor Creation"
+  | "Asset Purchase"
+  | "Journal Entry";
+
+type Queryable = {
+  query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
+};
+
+export interface ApprovalSubmission {
+  type: ApprovalType;
+  sourceType: string;
+  sourceId: string;
+  sourceNo: string;
+  sourcePath: string;
+  submittedById: string;
+  submittedBy: string;
+  date?: string;
+  amount?: number | null;
+  description: string;
+}
+
+let schemaPromise: Promise<void> | null = null;
+
+export function ensureApprovalLinkSchema(): Promise<void> {
+  if (process.env.NODE_ENV === "production") return Promise.resolve();
+
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS approvals (
+          id TEXT PRIMARY KEY,
+          type TEXT NOT NULL,
+          submitted_by TEXT NOT NULL,
+          date TEXT NOT NULL,
+          amount NUMERIC,
+          description TEXT DEFAULT '',
+          status TEXT DEFAULT 'Pending',
+          comment TEXT DEFAULT '',
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+      `);
+      await pool.query(`
+        ALTER TABLE approvals
+          ADD COLUMN IF NOT EXISTS source_type TEXT,
+          ADD COLUMN IF NOT EXISTS source_id TEXT,
+          ADD COLUMN IF NOT EXISTS source_no TEXT,
+          ADD COLUMN IF NOT EXISTS source_path TEXT,
+          ADD COLUMN IF NOT EXISTS submitted_by_id TEXT,
+          ADD COLUMN IF NOT EXISTS decided_by_id TEXT,
+          ADD COLUMN IF NOT EXISTS decided_by TEXT,
+          ADD COLUMN IF NOT EXISTS decided_at TIMESTAMPTZ
+      `);
+      await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS approvals_source_unique
+        ON approvals(source_type, source_id)
+        WHERE source_type IS NOT NULL AND source_id IS NOT NULL
+      `);
+      await pool.query(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS approval_status TEXT DEFAULT 'Approved'`);
+      await pool.query(`ALTER TABLE fixed_assets ADD COLUMN IF NOT EXISTS approval_status TEXT DEFAULT 'Approved'`);
+    })().catch((error) => {
+      schemaPromise = null;
+      throw error;
+    });
+  }
+  return schemaPromise;
+}
+
+async function setSourceStatus(
+  client: Queryable,
+  sourceType: string,
+  sourceId: string,
+  status: ApprovalStatus,
+  actor: string,
+  comment: string,
+) {
+  const sourceStatus = {
+    stock_adjustment: { Approved: "Approved", Rejected: "Rejected", Returned: "Draft", Pending: "Pending" },
+    purchase_request: { Approved: "Approved", Rejected: "Rejected", Returned: "Draft", Pending: "Pending" },
+    purchase_order: { Approved: "Approved", Rejected: "Cancelled", Returned: "Draft", Pending: "Pending" },
+    leave_request: { Approved: "Approved", Rejected: "Rejected", Returned: "Pending", Pending: "Pending" },
+    vendor: { Approved: "Active", Rejected: "Inactive", Returned: "Pending", Pending: "Pending" },
+  } as const;
+
+  if (sourceType === "stock_adjustment") {
+    await client.query(`UPDATE stock_adjustments SET status=$1 WHERE id::text=$2`, [sourceStatus.stock_adjustment[status], sourceId]);
+  } else if (sourceType === "purchase_request") {
+    await client.query(`UPDATE purchase_requests SET status=$1, updated_at=NOW() WHERE id=$2`, [sourceStatus.purchase_request[status], sourceId]);
+  } else if (sourceType === "purchase_order") {
+    await client.query(`UPDATE purchase_orders SET status=$1, updated_at=NOW() WHERE id=$2`, [sourceStatus.purchase_order[status], sourceId]);
+  } else if (sourceType === "leave_request") {
+    await client.query(
+      `UPDATE hr_leaves SET status=$1, approved_by=$2, notes=$3, updated_at=NOW() WHERE id=$4`,
+      [sourceStatus.leave_request[status], actor, comment, sourceId],
+    );
+  } else if (sourceType === "expense") {
+    await client.query(`UPDATE expenses SET approval_status=$1, updated_at=NOW() WHERE id=$2`, [status, sourceId]);
+  } else if (sourceType === "asset_purchase") {
+    await client.query(
+      `UPDATE fixed_assets
+       SET approval_status=$1,
+           history=COALESCE(history, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+             'id', $2, 'date', TO_CHAR(CURRENT_DATE, 'DD Mon YYYY'),
+             'description', $3, 'user', $4
+           )),
+           updated_at=NOW()
+       WHERE id=$5`,
+      [
+        status,
+        `h-${Date.now()}`,
+        comment || `Asset purchase ${status.toLowerCase()}`,
+        actor,
+        sourceId,
+      ],
+    );
+  } else if (sourceType === "vendor") {
+    await client.query(`UPDATE vendors SET status=$1, updated_at=NOW() WHERE id=$2`, [sourceStatus.vendor[status], sourceId]);
+  } else if (sourceType === "journal_entry") {
+    const journalStatus = status === "Pending" ? "Pending Approval" : status === "Returned" ? "Draft" : status;
+    try {
+    await client.query(
+      `UPDATE journal_entries SET status=$1, approval_history=COALESCE(approval_history, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+         'date', NOW(), 'action', $2::text, 'by', $3::text, 'comment', $4::text
+       )), updated_at=NOW() WHERE id=$5`,
+      [journalStatus, status, actor, comment || "", sourceId],
+    );
+    } catch (error: any) {
+      error.journalId = sourceId;
+      error.queryLocation = "approval-links.setSourceStatus / journal_entries status and approval_history";
+      error.parameterTypes = {
+        $1: "journalStatus:text", $2: "historyAction:text",
+        $3: "actorName:text", $4: "comment:text", $5: "sourceId:text",
+      };
+      throw error;
+    }
+  }
+}
+
+type JournalClient = Queryable & { query: Queryable["query"] };
+
+/**
+ * Posts a journal inside the caller's transaction.  There is deliberately no
+ * schema-level posting link yet, so the Posted row check and advisory
+ * transaction lock provide retry/idempotency protection until that migration
+ * is safe across the two existing finance seed universes.
+ */
+export async function postJournalEntry(client: JournalClient, journalId: string, actor: { id: string; name: string }) {
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`journal_entry:${journalId}`]);
+  const found = await client.query(`SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE`, [journalId]);
+  const journal = found.rows[0];
+  if (!journal) {
+    const error = new Error("Journal entry not found") as Error & { statusCode?: number };
+    error.statusCode = 404;
+    throw error;
+  }
+  if (journal.status === "Posted") return journal;
+  if (journal.status !== "Approved") {
+    const error = new Error(`Only approved journal entries can be posted (current status: ${journal.status})`) as Error & { statusCode?: number };
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const accounts = await client.query(`SELECT * FROM accounts FOR UPDATE`);
+  const validation = validateJournalLines(journal.lines, accounts.rows, true);
+  if (!validation.ok) {
+    const error = new Error(validation.error) as Error & { statusCode?: number };
+    error.statusCode = 400;
+    throw error;
+  }
+  for (const line of validation.lines) {
+    const account = accounts.rows.find((a: any) => a.id === line.accountId);
+    if (account.branch && ![journal.branch, "All Branches"].includes(account.branch)) {
+      throw Object.assign(new Error(`Account ${account.code} is not available to branch ${journal.branch}`), { statusCode: 400 });
+    }
+  }
+  const originalReference = journal.reference_no || "";
+  const history = Array.isArray(journal.approval_history)
+    ? journal.approval_history
+    : (journal.approval_history ? JSON.parse(journal.approval_history) : []);
+  history.push({
+    date: new Date().toISOString(),
+    action: "Posted",
+    by: actor.name,
+    actorId: actor.id,
+    reference: originalReference || null,
+  });
+  for (const line of validation.lines) {
+    const account = accounts.rows.find((row: any) => row.id === line.accountId);
+    const debit = line.debit;
+    const credit = line.credit;
+    const delta = ["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"].includes(account.type)
+      ? debit - credit
+      : credit - debit;
+    await client.query(`UPDATE accounts SET balance=COALESCE(balance,0)+$1, updated_at=NOW() WHERE id=$2`, [delta, account.id]);
+  }
+  const updated = await client.query(
+    `UPDATE journal_entries SET status='Posted', approval_history=$1, updated_at=NOW() WHERE id=$2 RETURNING *`,
+    [JSON.stringify(history), journalId],
+  );
+  return updated.rows[0];
+}
+
+export function validateJournalLines(raw: unknown, accounts: any[], requireBalanced = true) {
+  const lines = typeof raw === "string" ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : raw;
+  if (!Array.isArray(lines) || lines.length < 2) return { ok: false as const, error: "A journal entry requires at least two lines" };
+  const accountIds = new Set(accounts.map((account) => account.id));
+  const childIds = new Set(accounts.filter((account) => account.parent_id || account.parentId).map((account) => account.parent_id || account.parentId));
+  const normalized: any[] = [];
+  let debitTotal = 0;
+  let creditTotal = 0;
+  for (const [index, rawLine] of lines.entries()) {
+    if (!rawLine || typeof rawLine !== "object") return { ok: false as const, error: `Line ${index + 1} is malformed` };
+    const line = rawLine as any;
+    const debit = Number(line.debit ?? 0);
+    const credit = Number(line.credit ?? 0);
+    if (!line.accountId || !accountIds.has(line.accountId)) return { ok: false as const, error: `Line ${index + 1} references a missing account` };
+    const account = accounts.find((candidate) => candidate.id === line.accountId);
+    if (account.status && account.status !== "Active") return { ok: false as const, error: `Account ${account.code || line.accountId} is inactive` };
+    if (isGroup(account, accounts)) return { ok: false as const, error: `Account ${account.code || line.accountId} is a group account and cannot receive postings` };
+    if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit < 0 || credit < 0) return { ok: false as const, error: `Line ${index + 1} contains an invalid amount` };
+    if ((debit > 0) === (credit > 0)) return { ok: false as const, error: `Line ${index + 1} must contain exactly one debit or credit amount` };
+    const debitMilli = debit * 1000;
+    const creditMilli = credit * 1000;
+    if (Math.abs(debitMilli - Math.round(debitMilli)) > 1e-8 || Math.abs(creditMilli - Math.round(creditMilli)) > 1e-8) return { ok: false as const, error: `Line ${index + 1} exceeds three decimal places` };
+    debitTotal += debit;
+    creditTotal += credit;
+    normalized.push({ ...line, debit, credit });
+  }
+  if (debitTotal <= 0 || creditTotal <= 0) return { ok: false as const, error: "A journal entry must have non-zero debit and credit totals" };
+  if (requireBalanced && Math.round(debitTotal * 1000) !== Math.round(creditTotal * 1000)) return { ok: false as const, error: "Journal entry debits and credits must balance" };
+  return { ok: true as const, lines: normalized, debitTotal, creditTotal };
+}
+
+export function reverseJournalLines(lines: any[]) {
+  return lines.map((line) => ({ ...line, debit: line.credit, credit: line.debit }));
+}
+
+export async function submitForApproval(input: ApprovalSubmission) {
+  await ensureApprovalLinkSchema();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    if (input.sourceType === "journal_entry") {
+      const found = await client.query("SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE", [input.sourceId]);
+      const journal = found.rows[0];
+      if (!journal || !["Draft", "Returned"].includes(journal.status)) {
+        throw Object.assign(new Error("Only draft journals can be submitted"), { statusCode: 409 });
+      }
+      const accounts = await client.query("SELECT * FROM accounts");
+      const validation = validateJournalLines(journal.lines, accounts.rows);
+      if (!validation.ok) throw Object.assign(new Error(validation.error), { statusCode: 400 });
+      input.amount = validation.debitTotal;
+      input.description = journal.description;
+    }
+    const existing = await client.query(
+      `SELECT * FROM approvals WHERE source_type=$1 AND source_id=$2 FOR UPDATE`,
+      [input.sourceType, input.sourceId],
+    );
+    let row: any;
+    if (existing.rows[0]) {
+      if (existing.rows[0].status === "Pending") {
+        await client.query("COMMIT");
+        return existing.rows[0];
+      }
+      const updated = await client.query(
+        `UPDATE approvals SET
+           type=$1, source_no=$2, source_path=$3, submitted_by_id=$4, submitted_by=$5,
+           date=$6, amount=$7, description=$8, status='Pending', comment='',
+           decided_by_id=NULL, decided_by=NULL, decided_at=NULL, updated_at=NOW()
+         WHERE source_type=$9 AND source_id=$10
+         RETURNING *`,
+        [
+          input.type, input.sourceNo, input.sourcePath, input.submittedById, input.submittedBy,
+          input.date ?? new Date().toISOString().slice(0, 10), input.amount ?? null, input.description,
+          input.sourceType, input.sourceId,
+        ],
+      );
+      row = updated.rows[0];
+    } else {
+      const created = await client.query(
+        `INSERT INTO approvals (
+           id,type,submitted_by,date,amount,description,status,source_type,source_id,source_no,
+           source_path,submitted_by_id
+         ) VALUES ($1,$2,$3,$4,$5,$6,'Pending',$7,$8,$9,$10,$11)
+         RETURNING *`,
+        [
+          `APR-${randomUUID()}`,
+          input.type,
+          input.submittedBy,
+          input.date ?? new Date().toISOString().slice(0, 10),
+          input.amount ?? null,
+          input.description,
+          input.sourceType,
+          input.sourceId,
+          input.sourceNo,
+          input.sourcePath,
+          input.submittedById,
+        ],
+      );
+      row = created.rows[0];
+    }
+    await setSourceStatus(client, input.sourceType, input.sourceId, "Pending", input.submittedBy, "");
+    await client.query("COMMIT");
+    return row;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function decideApproval(
+  approvalId: string,
+  status: ApprovalStatus,
+  comment: string,
+  actor: { id: string; name: string; canApproveOwnJournal?: boolean },
+) {
+  await ensureApprovalLinkSchema();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query(`SELECT * FROM approvals WHERE id=$1 FOR UPDATE`, [approvalId]);
+    const approval = current.rows[0];
+    if (!approval) {
+      const error = new Error("Approval request not found") as Error & { statusCode?: number };
+      error.statusCode = 404;
+      throw error;
+    }
+    if (approval.source_type === "journal_entry" && !actor.canApproveOwnJournal &&
+        approval.submitted_by_id && approval.submitted_by_id === actor.id) {
+      const error = new Error(
+        "A journal submitter needs Accounts & Finance approval permission to decide their own entry.",
+      ) as Error & { statusCode?: number };
+      error.statusCode = 403;
+      throw error;
+    }
+    if (approval.source_type === "journal_entry") {
+      const source = await client.query("SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE", [approval.source_id]);
+      const journal = source.rows[0];
+      if (!journal || journal.status !== "Pending Approval") throw Object.assign(new Error("Journal must be Pending Approval"), { statusCode: 409 });
+      const history = typeof journal.approval_history === "string" ? JSON.parse(journal.approval_history) : journal.approval_history;
+      if (!actor.canApproveOwnJournal &&
+          (history?.[0]?.actorId === actor.id || (!history?.[0]?.actorId && journal.created_by === actor.name))) {
+        throw Object.assign(new Error("The journal creator cannot approve their own entry"), { statusCode: 403 });
+      }
+    }
+    if (approval.status !== "Pending") {
+      const error = new Error("Only pending requests can be actioned") as Error & { statusCode?: number };
+      error.statusCode = 409;
+      throw error;
+    }
+    if (approval.source_type && approval.source_id) {
+      await setSourceStatus(client, approval.source_type, approval.source_id, status, actor.name, comment);
+    if (status === "Approved" && (approval.source_type === "expense" || approval.source_type === "asset_purchase")) {
+      await createApprovedSourcePosting(client, approval.source_type, approval.source_id, actor);
+    }
+    if (status === "Approved" && approval.source_type === "stock_adjustment") {
+      await createApprovedStockAdjustmentPosting(client, approval.source_id, actor);
+    }
+    }
+    const updated = await client.query(
+      `UPDATE approvals SET status=$1, comment=$2, decided_by_id=$3, decided_by=$4,
+       decided_at=NOW(), updated_at=NOW() WHERE id=$5 RETURNING *`,
+      [status, comment, actor.id, actor.name, approvalId],
+    );
+    await client.query("COMMIT");
+    return updated.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function createApprovedSourcePosting(
+  client: JournalClient,
+  sourceType: string,
+  sourceId: string,
+  actor: { id: string; name: string },
+) {
+  const { createFinancePostingEvent } = await import("./finance-posting");
+  const mappingsResult = await client.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);
+  let mappings: any = {};
+  let mappingError: string | undefined;
+  try { mappings = mappingsResult.rows[0]?.value ? JSON.parse(mappingsResult.rows[0].value) : {}; } catch {
+    mappingError = "Stored finance account mappings are not valid JSON";
+  }
+  if (sourceType === "expense") {
+    const source = await client.query(`SELECT * FROM expenses WHERE id=$1 FOR UPDATE`, [sourceId]);
+    const row = source.rows[0];
+    if (!row) return;
+    const accountId = mappings.expenseCategoryAccounts?.[row.category];
+    const amount = Number(row.amount);
+    return createFinancePostingEvent(client, {
+      sourceType, sourceId, eventType: "approved",
+      sourcePayload: { category: row.category, amount: row.amount },
+      description: `Expense ${row.no || sourceId}`,
+      date: row.date, branch: row.branch, createdBy: actor.name,
+      reason: mappingError ?? (accountId && mappings.accountsPayable
+        ? undefined
+        : !accountId
+          ? `No explicit expense mapping for category ${row.category}`
+          : "Accounts-payable mapping is required"),
+      lines: accountId && mappings.accountsPayable
+        ? [{ accountId, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
+        : undefined,
+    }, actor);
+  }
+  const source = await client.query(`SELECT * FROM fixed_assets WHERE id=$1 FOR UPDATE`, [sourceId]);
+  const row = source.rows[0];
+  if (!row) return;
+  const amount = Number(row.purchase_value ?? row.purchaseValue);
+  return createFinancePostingEvent(client, {
+    sourceType, sourceId, eventType: "approved",
+    sourcePayload: { purchase_value: row.purchase_value ?? row.purchaseValue },
+    description: `Asset purchase ${row.code || sourceId}`,
+    date: row.purchase_date ?? row.purchaseDate, branch: row.branch, createdBy: actor.name,
+    reason: mappingError ?? (mappings.fixedAssets && mappings.accountsPayable ? undefined : "Fixed-assets and accounts-payable mappings are required"),
+    lines: mappings.fixedAssets && mappings.accountsPayable
+      ? [{ accountId: mappings.fixedAssets, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
+      : undefined,
+  }, actor);
+}
+
+async function createApprovedStockAdjustmentPosting(
+  client: JournalClient,
+  sourceId: string,
+  actor: { id: string; name: string },
+) {
+  const { postInventoryMovement } = await import("./inventory-posting");
+  const source = await client.query(`SELECT * FROM stock_adjustments WHERE id=$1 FOR UPDATE`, [sourceId]);
+  const row = source.rows[0];
+  if (!row) return;
+  const lines = Array.isArray(row.lines) ? row.lines : [];
+  return postInventoryMovement(client, {
+    sourceType: "stock_adjustment", sourceId: String(row.id), eventType: "approved",
+    branch: row.branch, createdBy: actor.name,
+    lines: lines.map((line: any) => ({
+      itemName: String(line.item),
+      quantity: Number(line.actualQty) - Number(line.systemQty),
+      unit: line.unit,
+      unitCost: Number(line.unitCost) || undefined,
+    })),
+  });
+}

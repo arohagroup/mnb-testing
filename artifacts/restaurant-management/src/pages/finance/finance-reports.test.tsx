@@ -1,0 +1,268 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { api } from "@/lib/api";
+import GeneralLedger from "./general-ledger";
+import TrialBalance from "./trial-balance";
+
+vi.mock("@/lib/api", () => ({
+  api: {
+    finance: {
+      generalLedger: vi.fn(),
+      trialBalance: vi.fn(),
+    },
+    config: {
+      branches: vi.fn(),
+    },
+  },
+}));
+
+const accounts = [
+  { id: "cash", code: "1000", name: "Cash", opening_balance: 100, closing_balance: 200 },
+  { id: "sales", code: "4000", name: "Sales", opening_balance: 0, closing_balance: 100 },
+];
+
+const journalLines = [
+  {
+    accountId: "cash",
+    accountName: "Cash",
+    accountCode: "1000",
+    description: "Cash received",
+    branch: "Main",
+    costCenter: "Head Office",
+    debit: 100,
+    credit: 0,
+  },
+  {
+    accountId: "sales",
+    accountName: "Sales",
+    accountCode: "4000",
+    description: "Operating revenue",
+    branch: "Main",
+    costCenter: "Restaurant",
+    debit: 0,
+    credit: 100,
+  },
+];
+
+const ledgerLines = [
+  {
+    id: "line-jv-cash",
+    voucher: "JV-100",
+    voucher_type: "JV",
+    date: "2026-09-01",
+    reference_no: "REF-JV",
+    status: "Posted",
+    branch: "Main",
+    created_by: "Finance Tester",
+    created_at: "2026-09-01T09:30:00.000Z",
+    account_id: "cash",
+    account_code: "1000",
+    account_name: "Cash",
+    description: "Cash received",
+    debit: 100,
+    credit: 0,
+    balance: 200,
+    opening_balance: 100,
+    journal_description: "Journal voucher header",
+    journal_lines: journalLines,
+  },
+  {
+    id: "line-jv-sales",
+    voucher: "JV-101",
+    voucher_type: "JV",
+    date: "2026-09-02",
+    account_id: "sales",
+    account_code: "4000",
+    account_name: "Sales",
+    description: "Revenue adjustment",
+    debit: 0,
+    credit: 25,
+    balance: 75,
+    journal_lines: [],
+  },
+  {
+    id: "line-rv",
+    voucher: "RV-200",
+    voucher_type: "RV",
+    date: "2026-09-03",
+    reference_no: "REF-RV",
+    status: "Posted",
+    branch: "Main",
+    created_by: "Finance Tester",
+    created_at: "2026-09-03T10:15:00.000Z",
+    account_id: "cash",
+    account_code: "1000",
+    account_name: "Cash",
+    description: "Receipt from customer",
+    debit: 100,
+    credit: 0,
+    balance: 300,
+    opening_balance: 200,
+    journal_description: "Receipt customer payment",
+    journal_lines: journalLines,
+  },
+  {
+    id: "line-bpv",
+    voucher: "BPV-300",
+    voucher_type: "BPV",
+    date: "2026-09-04",
+    account_id: "cash",
+    account_code: "1000",
+    account_name: "Cash",
+    description: "Bank payment",
+    debit: 0,
+    credit: 20,
+    balance: 280,
+    journal_lines: [],
+  },
+];
+
+const trialBalanceRows = [
+  {
+    id: "cash",
+    code: "1000",
+    name: "Cash",
+    type: "Assets",
+    opening_debit: 100,
+    opening_credit: 0,
+    period_debit: 100,
+    period_credit: 0,
+    closing_debit: 200,
+    closing_credit: 0,
+  },
+  {
+    id: "bank",
+    code: "1010",
+    name: "Bank",
+    type: "Assets",
+    opening_debit: 50,
+    opening_credit: 0,
+    period_debit: 25,
+    period_credit: 0,
+    closing_debit: 75,
+    closing_credit: 0,
+  },
+  {
+    id: "sales",
+    code: "4000",
+    name: "Sales",
+    type: "Revenue",
+    opening_debit: 0,
+    opening_credit: 0,
+    period_debit: 0,
+    period_credit: 100,
+    closing_debit: 0,
+    closing_credit: 100,
+  },
+];
+
+function renderWithQuery(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
+
+function mockLedger() {
+  vi.mocked(api.finance.generalLedger).mockResolvedValue({
+    accounts,
+    lines: ledgerLines,
+  } as Awaited<ReturnType<typeof api.finance.generalLedger>>);
+  vi.mocked(api.config.branches).mockResolvedValue(["Main"] as Awaited<ReturnType<typeof api.config.branches>>);
+}
+
+describe("finance report interactions", () => {
+  beforeEach(() => {
+    mockLedger();
+    vi.mocked(api.finance.trialBalance).mockResolvedValue(trialBalanceRows as Awaited<ReturnType<typeof api.finance.trialBalance>>);
+  });
+
+  afterEach(() => {
+    window.history.replaceState({}, "", "/");
+    vi.clearAllMocks();
+  });
+
+  it("filters ledger rows by JV and RV and restores all rows when filters are cleared", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<GeneralLedger />);
+    const voucherType = screen.getByRole("combobox", { name: "Filter by voucher type" });
+
+    expect(await screen.findByRole("button", { name: "JV-100" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "JV-101" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "RV-200" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "BPV-300" })).toBeTruthy();
+
+    await user.selectOptions(voucherType, "JV");
+    expect(screen.getByRole("button", { name: "JV-100" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "JV-101" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "RV-200" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "BPV-300" })).toBeNull();
+
+    await user.selectOptions(voucherType, "RV");
+    expect(screen.getByRole("button", { name: "RV-200" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "JV-100" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "BPV-300" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("button", { name: "JV-100" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "JV-101" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "RV-200" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "BPV-300" })).toBeTruthy();
+  });
+
+  it("collapses and expands Trial Balance groups and links each account to its ledger", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<TrialBalance />);
+
+    const assets = await screen.findByRole("button", { name: /Assets \(2 accounts\)/ });
+    const cashLink = screen.getByRole("link", { name: "Open general ledger for 1000 Cash" });
+    expect(cashLink.getAttribute("href")).toBe("/finance/general-ledger?accountId=cash");
+
+    await user.click(assets);
+    expect(assets.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
+
+    await user.click(assets);
+    expect(assets.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeTruthy();
+  });
+
+  it("opens the selected account's filtered General Ledger from its URL", async () => {
+    window.history.replaceState({}, "", "/finance/general-ledger?accountId=cash");
+    mockLedger();
+    renderWithQuery(<GeneralLedger />);
+
+    expect(await screen.findByRole("button", { name: "JV-100" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "RV-200" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "JV-101" })).toBeNull();
+    expect(screen.getByRole("button", { name: "BPV-300" })).toBeTruthy();
+    expect((screen.getByRole("combobox", { name: "Filter by account" }) as HTMLSelectElement).value).toBe("cash");
+  });
+
+  it("shows voucher metadata and every journal account line in the detail dialog", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<GeneralLedger />);
+    await user.click(await screen.findByRole("button", { name: "RV-200" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Journal RV-200")).toBeTruthy();
+    expect(dialog.textContent).toContain("Receipt customer payment");
+    expect(dialog.textContent).toContain("2026-09-03");
+    expect(dialog.textContent).toContain("REF-RV");
+    expect(dialog.textContent).toContain("Posted");
+    expect(dialog.textContent).toContain("Main");
+    expect(dialog.textContent).toContain("Finance Tester");
+    expect(dialog.textContent).toContain("Cash received");
+    expect(dialog.textContent).toContain("Operating revenue");
+    expect(dialog.textContent).toContain("Head Office");
+    expect(dialog.textContent).toContain("Restaurant");
+    expect(dialog.textContent).toContain("Cash");
+    expect(dialog.textContent).toContain("Sales");
+  });
+});

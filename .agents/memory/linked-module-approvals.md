@@ -1,0 +1,10 @@
+---
+name: Linked module approvals
+description: Durable consistency rules for source-module records and the centralized approval workflow.
+---
+
+Every live approval must use a stable source type and source identifier, with one workflow record per source row. Approval decisions and resubmissions must update the workflow record and source status in the same database transaction. Legacy seeded approvals remain readable without source links.
+
+**Why:** Independent workflow rows drift from their source modules, allow duplicate submissions, and can show a decision that the operational record never received.
+
+**How to apply:** Derive submitter and decision-maker identity from the authenticated staff session, keep the source link unique, send source-module approvals through the shared workflow service, and preserve unlinked legacy records as read-only history.

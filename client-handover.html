@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Restaurant Management System — Client Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700&display=swap');
+
+  :root {
+    --navy:   #0f2137;
+    --gold:   #c8963e;
+    --gold2:  #e8b96a;
+    --slate:  #334155;
+    --muted:  #64748b;
+    --light:  #f8fafc;
+    --border: #e2e8f0;
+    --green:  #166534;
+    --green-bg: #f0fdf4;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 13px; }
+  body { font-family: 'Inter', sans-serif; color: #1e293b; background: #fff; line-height: 1.6; }
+
+  /* ── PAGE STRUCTURE ── */
+  .page { max-width: 900px; margin: 0 auto; padding: 0 32px; }
+
+  /* ── COVER ── */
+  .cover {
+    min-height: 100vh;
+    background: linear-gradient(155deg, var(--navy) 0%, #1a3c5e 60%, #0f2137 100%);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 60px 40px; position: relative; overflow: hidden;
+  }
+  .cover::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 30% 20%, rgba(200,150,62,0.15) 0%, transparent 60%),
+                radial-gradient(ellipse at 70% 80%, rgba(200,150,62,0.1) 0%, transparent 50%);
+  }
+  .cover-logo {
+    width: 80px; height: 80px; background: var(--gold); border-radius: 20px;
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 28px;
+    font-size: 36px; position: relative; z-index: 1;
+    box-shadow: 0 8px 32px rgba(200,150,62,0.4);
+  }
+  .cover-badge {
+    display: inline-block; background: rgba(200,150,62,0.2); border: 1px solid rgba(200,150,62,0.4);
+    color: var(--gold2); font-size: 11px; font-weight: 600; letter-spacing: 2px;
+    text-transform: uppercase; padding: 6px 18px; border-radius: 20px; margin-bottom: 20px;
+    position: relative; z-index: 1;
+  }
+  .cover h1 {
+    font-family: 'Playfair Display', serif; font-size: 46px; color: #fff;
+    line-height: 1.15; margin-bottom: 16px; position: relative; z-index: 1;
+  }
+  .cover h1 span { color: var(--gold2); }
+  .cover-sub {
+    font-size: 15px; color: rgba(255,255,255,0.65); max-width: 500px;
+    margin: 0 auto 40px; position: relative; z-index: 1; font-weight: 300;
+  }
+  .cover-url {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px; padding: 12px 22px; color: #fff; font-size: 14px; font-weight: 500;
+    position: relative; z-index: 1; text-decoration: none;
+  }
+  .cover-url span { color: var(--gold2); }
+  .cover-meta {
+    position: absolute; bottom: 40px; left: 0; right: 0; text-align: center;
+    color: rgba(255,255,255,0.35); font-size: 11px; letter-spacing: 0.5px;
+  }
+
+  /* ── TOC ── */
+  .toc-page { padding: 60px 32px; background: var(--light); border-bottom: 1px solid var(--border); }
+  .toc-page h2 { font-size: 22px; font-weight: 700; color: var(--navy); margin-bottom: 28px; }
+  .toc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .toc-item {
+    display: flex; align-items: center; gap-12px; padding: 10px 14px;
+    background: #fff; border-radius: 8px; border: 1px solid var(--border);
+    text-decoration: none; color: var(--slate); font-size: 12.5px; font-weight: 500;
+    gap: 10px;
+  }
+  .toc-item:hover { border-color: var(--gold); }
+  .toc-num { font-size: 11px; color: var(--gold); font-weight: 700; min-width: 20px; }
+  .toc-item .toc-icon { font-size: 16px; }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    background: var(--navy); color: #fff;
+    padding: 48px 32px 36px; margin: 0 -32px;
+    position: relative; overflow: hidden;
+  }
+  .section-header::after {
+    content: ''; position: absolute; right: -20px; top: -20px;
+    width: 180px; height: 180px; border-radius: 50%;
+    background: rgba(200,150,62,0.12);
+  }
+  .section-number {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; background: var(--gold); border-radius: 10px;
+    font-weight: 800; font-size: 14px; color: var(--navy); margin-bottom: 12px;
+  }
+  .section-header h2 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+  .section-header p { color: rgba(255,255,255,0.65); font-size: 14px; font-weight: 300; max-width: 560px; }
+  .section-link {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 14px;
+    background: rgba(200,150,62,0.2); border: 1px solid rgba(200,150,62,0.4);
+    color: var(--gold2); font-size: 12px; font-weight: 600; padding: 6px 14px;
+    border-radius: 6px; text-decoration: none;
+  }
+
+  /* ── CONTENT AREA ── */
+  .content { padding: 36px 0; }
+
+  /* ── FEATURE CARD ── */
+  .feature-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px 22px; margin-bottom: 16px;
+    border-left: 4px solid var(--gold);
+  }
+  .feature-card h3 { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .feature-card p { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+
+  /* ── HIGHLIGHT BOX ── */
+  .highlight {
+    background: linear-gradient(135deg, #fffbeb, #fef3c7);
+    border: 1px solid #fcd34d; border-radius: 10px;
+    padding: 16px 20px; margin: 20px 0;
+  }
+  .highlight .hl-title { font-size: 12px; font-weight: 700; color: #92400e; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .highlight p { font-size: 12.5px; color: #78350f; }
+
+  /* ── FEATURE GRID ── */
+  .feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+  .feat-item {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .feat-item .feat-icon { font-size: 20px; margin-bottom: 8px; }
+  .feat-item h4 { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+  .feat-item p { font-size: 11.5px; color: var(--muted); line-height: 1.65; }
+
+  /* ── BULLET LIST ── */
+  .bullet-list { list-style: none; margin: 12px 0; }
+  .bullet-list li {
+    padding: 7px 0 7px 22px; border-bottom: 1px solid #f1f5f9;
+    font-size: 12.5px; color: var(--slate); position: relative;
+  }
+  .bullet-list li:last-child { border: 0; }
+  .bullet-list li::before { content: '✓'; position: absolute; left: 0; color: var(--gold); font-weight: 700; }
+
+  /* ── KPI ROW ── */
+  .kpi-row { display: flex; gap: 12px; margin: 20px 0; }
+  .kpi-box {
+    flex: 1; background: var(--light); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; text-align: center;
+  }
+  .kpi-box .kpi-val { font-size: 22px; font-weight: 800; color: var(--navy); }
+  .kpi-box .kpi-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── MODULE URL TAG ── */
+  .url-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1;
+    font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 5px;
+    font-family: monospace; margin-bottom: 14px; text-decoration: none;
+  }
+
+  /* ── SUB-MODULE ── */
+  .sub-module { margin: 28px 0; }
+  .sub-module-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+    padding-bottom: 10px; border-bottom: 2px solid var(--border);
+  }
+  .sub-module-icon { font-size: 22px; }
+  .sub-module-header h3 { font-size: 16px; font-weight: 700; color: var(--navy); }
+  .sub-module-header .sm-url { font-size: 11px; color: var(--muted); font-family: monospace; margin-left: auto; }
+
+  /* ── DIVIDER ── */
+  .divider { border: 0; border-top: 2px solid var(--border); margin: 48px 0; }
+
+  /* ── FOOTER ── */
+  .doc-footer {
+    background: var(--navy); color: rgba(255,255,255,0.6);
+    padding: 40px 32px; text-align: center; font-size: 12px;
+    margin: 0 -32px; margin-top: 60px;
+  }
+  .doc-footer strong { color: #fff; }
+  .doc-footer .footer-url { color: var(--gold2); font-weight: 600; }
+
+  /* ── GREEN BADGE ── */
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 600; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-blue  { background: #eff6ff; color: #1d4ed8; }
+  .badge-gold  { background: #fffbeb; color: #92400e; }
+
+  /* ── PRINT ── */
+  @media print {
+    .cover { min-height: auto; padding: 80px 40px; page-break-after: always; }
+    .toc-page { page-break-after: always; }
+    .section-header { page-break-before: always; }
+    body { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     COVER PAGE
+════════════════════════════════════════════════════ -->
+<div class="cover">
+  <div class="cover-logo">🍽️</div>
+  <div class="cover-badge">Client Delivery Document</div>
+  <h1>Restaurant<br/><span>Management System</span></h1>
+  <p class="cover-sub">A complete guide to every feature of your new platform — written in plain language so your whole team can get started immediately.</p>
+  <a class="cover-url" href="https://rms.arohagroup.com/" target="_blank">
+    🌐 <span>https://rms.arohagroup.com/</span>
+  </a>
+  <div class="cover-meta">Prepared by Aroha Group &nbsp;·&nbsp; Confidential &nbsp;·&nbsp; 2026</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     TABLE OF CONTENTS
+════════════════════════════════════════════════════ -->
+<div class="toc-page page">
+  <h2>📋 What's Inside</h2>
+  <div class="toc-grid">
+    <a class="toc-item" href="#exec-dashboard"><span class="toc-num">01</span><span class="toc-icon">📊</span> Executive Dashboard</a>
+    <a class="toc-item" href="#role-dashboards"><span class="toc-num">02</span><span class="toc-icon">👤</span> Role Dashboards</a>
+    <a class="toc-item" href="#restaurant-ops"><span class="toc-num">03</span><span class="toc-icon">🍴</span> Restaurant Operations</a>
+    <a class="toc-item" href="#inventory"><span class="toc-num">04</span><span class="toc-icon">📦</span> Inventory & Warehouse</a>
+    <a class="toc-item" href="#production"><span class="toc-num">05</span><span class="toc-icon">🏭</span> Production</a>
+    <a class="toc-item" href="#procurement"><span class="toc-num">06</span><span class="toc-icon">🛒</span> Procurement</a>
+    <a class="toc-item" href="#finance"><span class="toc-num">07</span><span class="toc-icon">💰</span> Accounts & Finance</a>
+    <a class="toc-item" href="#analytics"><span class="toc-num">08</span><span class="toc-icon">📈</span> Sales & Analytics</a>
+    <a class="toc-item" href="#hr"><span class="toc-num">09</span><span class="toc-icon">👥</span> Human Resources</a>
+    <a class="toc-item" href="#delivery"><span class="toc-num">10</span><span class="toc-icon">🛵</span> Delivery Integrations</a>
+    <a class="toc-item" href="#crm"><span class="toc-num">11</span><span class="toc-icon">❤️</span> CRM & Loyalty</a>
+    <a class="toc-item" href="#admin"><span class="toc-num">12</span><span class="toc-icon">🔐</span> Administration</a>
+    <a class="toc-item" href="#reports"><span class="toc-num">13</span><span class="toc-icon">📄</span> Reports</a>
+    <a class="toc-item" href="#settings"><span class="toc-num">14</span><span class="toc-icon">⚙️</span> Settings</a>
+  </div>
+</div>
+
+<div class="page">
+
+<!-- ═══════════════════════════════════════════════════
+     01 · EXECUTIVE DASHBOARD
+════════════════════════════════════════════════════ -->
+<div id="exec-dashboard">
+  <div class="section-header">
+    <div class="section-number">01</div>
+    <h2>📊 Executive Dashboard</h2>
+    <p>Your bird's-eye view of the entire business — all critical numbers in one place, updated in real time.</p>
+    <a class="section-link" href="https://rms.arohagroup.com/dashboard" target="_blank">
+      🔗 https://rms.arohagroup.com/dashboard
+    </a>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:20px;">
+      The Executive Dashboard is the first thing you see when you log in. Think of it as the control tower of your restaurant group. Without opening a single report or spreadsheet, you immediately know how the business is performing today, this week, and this month.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">💵</div>
+        <h4>Today's Revenue</h4>
+        <p>Shows exactly how much money the restaurants have collected today across all branches, updated live as orders are placed and closed.</p>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🧾</div>
+        <h4>Total Orders</h4>
+        <p>The number of orders taken today — dine-in, takeaway, and delivery all counted together so you never have to add them up manually.</p>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🍽️</div>
+        <h4>Average Bill Value</h4>
+        <p>How much each customer is spending on average. A rising number means upselling is working; a falling number may signal a problem to investigate.</p>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📍</div>
+        <h4>Branch Performance</h4>
+        <p>See every branch ranked by revenue side by side. Instantly spot which locations are thriving and which may need attention or support.</p>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📅</div>
+        <h4>Revenue Trend Chart</h4>
+        <p>A visual chart showing daily revenue over the past 30 days. Patterns like weekend spikes or mid-week dips become instantly visible.</p>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🔔</div>
+        <h4>Live Alerts & Notifications</h4>
+        <p>Important events — like low stock levels or a large order — appear as instant notifications so nothing slips through the cracks.</p>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🏆</div>
+        <h4>Top-Selling Items</h4>
+        <p>The dishes generating the most revenue right now. Use this to keep your kitchen stocked with the right ingredients for your bestsellers.</p>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">👤</div>
+        <h4>Active Staff & Tables</h4>
+        <p>How many tables are currently occupied and how many staff members are logged in — giving you a live snapshot of the dining room floor.</p>
+      </div>
+    </div>
+
+    <div class="highlight">
+      <div class="hl-title">💡 Why this matters for you</div>
+      <p>Instead of calling each branch manager every morning or waiting for end-of-day reports, you open this one page and have a complete picture of the whole business within seconds. It is designed for owners and senior managers who need the full truth fast.</p>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     02 · ROLE DASHBOARDS
+════════════════════════════════════════════════════ -->
+<div id="role-dashboards">
+  <div class="section-header">
+    <div class="section-number">02</div>
+    <h2>👤 Role Dashboards</h2>
+    <p>Personalised dashboards for every type of user — cashiers, kitchen staff, branch managers, and finance teams each see what they need and nothing they don't.</p>
+    <a class="section-link" href="https://rms.arohagroup.com/dashboard/roles" target="_blank">
+      🔗 https://rms.arohagroup.com/dashboard/roles
+    </a>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      Not everyone in your team needs to see everything. A cashier just needs today's orders and payment totals. A branch manager needs their branch numbers. A finance officer needs invoices and payables. Role Dashboards give each person a focused, distraction-free view built exactly for their job.
+    </p>
+    <ul class="bullet-list">
+      <li><strong>Cashier View</strong> — Current open tables, orders waiting for payment, and today's cash/card totals.</li>
+      <li><strong>Kitchen Manager View</strong> — Incoming orders, preparation queue, and average ticket time.</li>
+      <li><strong>Branch Manager View</strong> — Branch-specific revenue, staff attendance, and table occupancy for their location only.</li>
+      <li><strong>Finance View</strong> — Outstanding invoices, today's income vs. expenses, and accounts that need attention.</li>
+      <li><strong>HR Manager View</strong> — Who is present today, pending leave requests, and payroll due dates.</li>
+      <li><strong>Owner / CEO View</strong> — Full cross-branch summary identical to the Executive Dashboard.</li>
+    </ul>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     03 · RESTAURANT OPERATIONS
+════════════════════════════════════════════════════ -->
+<div id="restaurant-ops">
+  <div class="section-header">
+    <div class="section-number">03</div>
+    <h2>🍴 Restaurant Operations</h2>
+    <p>Everything that happens on the floor and at the counter — from taking an order to printing a receipt.</p>
+  </div>
+  <div class="content">
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🖥️</span>
+        <h3>POS Terminal</h3>
+        <span class="sm-url">rms.arohagroup.com/pos-terminal</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);margin-bottom:12px;">The point-of-sale screen your cashiers use to take orders, apply discounts, split bills, and collect payment. It works for dine-in, takeaway, and walk-in customers and is designed to be fast enough for peak service.</p>
+      <ul class="bullet-list">
+        <li>Select items from the menu with a single tap — no typing required.</li>
+        <li>Apply discounts or promotional codes directly at the till.</li>
+        <li>Split a single bill between multiple customers (e.g. splitting a table of 6).</li>
+        <li>Accept cash, card, Benefit Pay, online payment, or corporate account in one transaction.</li>
+        <li>Print or email the receipt instantly when payment is complete.</li>
+        <li>Void or modify an order before it is sent to the kitchen.</li>
+      </ul>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📋</span>
+        <h3>Menu Management</h3>
+        <span class="sm-url">rms.arohagroup.com/pos</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);margin-bottom:12px;">Add, remove, or update your menu items anytime without calling a developer. Changes appear immediately on the POS and the QR ordering system.</p>
+      <ul class="bullet-list">
+        <li>Create categories (Starters, Mains, Desserts, Beverages) and nest items inside them.</li>
+        <li>Set prices, attach photos, write descriptions, and mark allergens.</li>
+        <li>Mark items as "Available" or "86'd" (sold out) in seconds during service.</li>
+        <li>Set different prices for dine-in vs. takeaway if needed.</li>
+        <li>Add combo deals and set meals as bundled items with one price.</li>
+      </ul>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🪑</span>
+        <h3>Table Management</h3>
+        <span class="sm-url">rms.arohagroup.com/tables</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);margin-bottom:12px;">A visual floor plan of your restaurant showing every table's current status — free, occupied, or reserved. Staff can see at a glance where customers are seated and how long they have been waiting.</p>
+      <ul class="bullet-list">
+        <li>Colour-coded tables: green = available, red = occupied, yellow = reserved.</li>
+        <li>Assign a table to a waiter so accountability is always clear.</li>
+        <li>Merge two tables for a large group with one action.</li>
+        <li>Transfer a party from one table to another if they want to move.</li>
+        <li>See how long each table has been occupied — helps turn tables faster during busy periods.</li>
+      </ul>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🧾</span>
+        <h3>Invoicing Suite</h3>
+        <span class="sm-url">rms.arohagroup.com/invoicing</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);margin-bottom:12px;">All customer-facing financial documents — invoices, quotations, and refunds — are managed here. Every document is properly formatted with VAT as required by Bahrain's NBR regulations.</p>
+      <ul class="bullet-list">
+        <li><strong>Invoices</strong> — Generate tax-compliant invoices for corporate clients and delivery platforms.</li>
+        <li><strong>Quotations</strong> — Send price quotes for events, catering, and large orders before the job is confirmed.</li>
+        <li><strong>Sales Returns</strong> — Process refunds and record the reason, ensuring your accounts stay accurate.</li>
+        <li><strong>Back-Office Invoice</strong> — Handle invoice adjustments and corrections without affecting the customer-facing copy.</li>
+      </ul>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📱</span>
+        <h3>QR Ordering</h3>
+        <span class="sm-url">rms.arohagroup.com/qr-ordering</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);margin-bottom:12px;">Customers scan a QR code on their table with their phone and browse your menu, place an order, and pay — all without a waiter. Orders land directly in the kitchen display. This speeds up service and reduces the pressure on floor staff during peak hours.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📺</span>
+        <h3>Kitchen Display System (KDS)</h3>
+        <span class="sm-url">rms.arohagroup.com/kds</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);margin-bottom:12px;">A screen mounted in the kitchen that shows every active order in real time — replacing paper tickets. As soon as a cashier enters an order at the POS or a customer orders via QR, it appears on the KDS instantly. Kitchen staff tap the screen to mark orders as ready, which notifies the waiter to collect.</p>
+      <ul class="bullet-list">
+        <li>Orders are colour-coded by urgency — items waiting too long turn red automatically.</li>
+        <li>Each order shows the table number, items ordered, and any special instructions.</li>
+        <li>Sound alert plays when a new order arrives so nothing is missed.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     04 · INVENTORY & WAREHOUSE
+════════════════════════════════════════════════════ -->
+<div id="inventory">
+  <div class="section-header">
+    <div class="section-number">04</div>
+    <h2>📦 Inventory & Warehouse</h2>
+    <p>Know exactly what you have, where it is, and when you need to reorder — for every branch and every item.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      Running out of a key ingredient mid-service is one of the most costly mistakes in hospitality. This module makes sure it never happens by tracking every item from the moment it arrives at your store until it is used or wasted.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">📊</div>
+        <h4>Inventory Management</h4>
+        <p>Live count of every ingredient and product in your stores. The system alerts you when an item falls below the minimum quantity you set.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">rms.arohagroup.com/inventory</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🏬</div>
+        <h4>Warehouse Management</h4>
+        <p>Manage your central store or commissary — track what goes in from suppliers and what goes out to each branch.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">rms.arohagroup.com/warehouse</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🔄</div>
+        <h4>Stock Transfers</h4>
+        <p>If one branch runs low, transfer stock from another branch or the warehouse. The movement is recorded automatically so accounts remain accurate.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">rms.arohagroup.com/inventory/stock-transfers</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">✏️</div>
+        <h4>Stock Adjustments</h4>
+        <p>After a physical count, correct any discrepancies with a documented reason. Every change is logged so you know who changed what and why.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">rms.arohagroup.com/inventory/stock-adjustments</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🗑️</div>
+        <h4>Wastage Management</h4>
+        <p>Record spoiled or discarded items with the quantity and reason. This information feeds directly into your cost reports so you can see where losses are happening.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">rms.arohagroup.com/inventory/wastage</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📖</div>
+        <h4>Recipe Management</h4>
+        <p>Define the exact ingredients and quantities needed for each dish. When a dish is sold, the system automatically deducts those ingredients from stock — no manual counting needed.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">rms.arohagroup.com/inventory/recipes</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     05 · PRODUCTION
+════════════════════════════════════════════════════ -->
+<div id="production">
+  <div class="section-header">
+    <div class="section-number">05</div>
+    <h2>🏭 Production</h2>
+    <p>Track everything your kitchen produces — from sauces to pre-prepared ingredients — before it reaches the plate.</p>
+    <a class="section-link" href="https://rms.arohagroup.com/production/entries" target="_blank">
+      🔗 https://rms.arohagroup.com/production/entries
+    </a>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      Many restaurants pre-prepare certain items each morning — sauces, dough, marinated proteins. Production Entries let you record this work formally: how many kilos of a sauce were made, which raw ingredients were used, and what the output cost. This keeps your food-cost accounting accurate and removes guesswork from your margins.
+    </p>
+    <ul class="bullet-list">
+      <li>Log each production run with the date, ingredients consumed, and finished quantity produced.</li>
+      <li>The raw ingredients used are automatically deducted from inventory the moment you save the entry.</li>
+      <li>The finished product (e.g. "Prepared Hummus") is added to inventory and becomes available to sell.</li>
+      <li>Compare actual production cost against the expected cost from your recipe card to spot waste or portioning errors.</li>
+    </ul>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     06 · PROCUREMENT
+════════════════════════════════════════════════════ -->
+<div id="procurement">
+  <div class="section-header">
+    <div class="section-number">06</div>
+    <h2>🛒 Procurement</h2>
+    <p>Manage every supplier relationship and purchase — from raising a request to confirming delivery and paying the invoice.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      Procurement is the full journey from "we need more chicken" to "the supplier has been paid." Every step is documented, approved, and recorded so there are no surprise costs at the end of the month.
+    </p>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🏢</span>
+        <h3>Vendor Management</h3>
+        <span class="sm-url">rms.arohagroup.com/procurement/vendors</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">Maintain a database of all your suppliers with their contact details, VAT numbers, payment terms, and delivery schedules. Compare vendors side by side when choosing who to order from.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📝</span>
+        <h3>Purchase Requests</h3>
+        <span class="sm-url">rms.arohagroup.com/procurement/requests</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">A branch manager or store keeper raises a request — "We need 50 kg of flour." The request goes to the purchasing manager for approval before any money is committed. This prevents unauthorised spending.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📄</span>
+        <h3>Purchase Orders</h3>
+        <span class="sm-url">rms.arohagroup.com/procurement/orders</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">Once a request is approved, a formal purchase order (PO) is created and sent to the supplier. It shows exactly what was ordered, at what price, and the expected delivery date — creating a legal record of the agreement.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📬</span>
+        <h3>Goods Receiving</h3>
+        <span class="sm-url">rms.arohagroup.com/procurement/receiving</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">When the delivery arrives, staff record what was actually received against what was ordered. Short deliveries or quality issues are flagged instantly. The received items are automatically added to inventory stock.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">💳</span>
+        <h3>Vendor Payments</h3>
+        <span class="sm-url">rms.arohagroup.com/procurement/vendor-payments</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">Track what is owed to each supplier and record payments as they are made. Outstanding balances are always visible, so you never accidentally miss a payment and damage a supplier relationship.</p>
+    </div>
+
+    <div class="highlight">
+      <div class="hl-title">💡 The full paper trail</div>
+      <p>Every purchase in your restaurant — from a bag of spices to a commercial fridge — flows through Request → Approval → Purchase Order → Delivery → Payment. This makes audits painless and prevents fraud at every step of the purchasing process.</p>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     07 · ACCOUNTS & FINANCE
+════════════════════════════════════════════════════ -->
+<div id="finance">
+  <div class="section-header">
+    <div class="section-number">07</div>
+    <h2>💰 Accounts & Finance</h2>
+    <p>A complete accounting system built for restaurant groups — VAT-compliant, multi-branch, and always up to date.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:20px;">
+      The Finance module is a full double-entry accounting system. Every sale, purchase, payment, and expense is automatically recorded in the right ledger. Your accountant will have everything they need at the end of the month without chasing anyone for data.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">📒</div>
+        <h4>Chart of Accounts</h4>
+        <p>The master list of every financial account in your business — assets, liabilities, income, and expenses — organised for easy reading.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/chart-of-accounts</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📔</div>
+        <h4>General Ledger</h4>
+        <p>Every financial transaction your business has ever made, in date order, with running balances. The foundation of your accounting records.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/general-ledger</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📑</div>
+        <h4>Journal Entries</h4>
+        <p>Manual accounting adjustments — for depreciation, accruals, or corrections — made by your accountant and kept in a fully auditable log.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/journal-entries</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">⚖️</div>
+        <h4>Trial Balance</h4>
+        <p>A snapshot confirming that your total debits equal your total credits — the first check your accountant runs before closing the books.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/trial-balance</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📈</div>
+        <h4>Profit & Loss (P&L)</h4>
+        <p>How much the business earned and spent in any period. The single most important number for understanding if you are making money.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/pnl</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🏛️</div>
+        <h4>Balance Sheet</h4>
+        <p>What the business owns (assets) vs. what it owes (liabilities). Shows the overall financial health and net worth of the company.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/balance-sheet</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📤</div>
+        <h4>Accounts Payable</h4>
+        <p>All money you owe to suppliers and vendors, with due dates. Prevents late payments and the penalties that come with them.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/payable</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📥</div>
+        <h4>Accounts Receivable</h4>
+        <p>All money owed to you — from corporate clients, catering events, or delivery platforms. Chase outstanding payments without losing track.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/receivable</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🏦</div>
+        <h4>Cash & Bank Ledger</h4>
+        <p>Track every movement of cash and bank transfers. Know your exact cash position at any moment across all accounts.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/cash-bank-ledger</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🧮</div>
+        <h4>Daily Cash Closing</h4>
+        <p>At the end of each shift, cashiers count the till and the system compares it against what the POS recorded. Any discrepancy is flagged for investigation.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/cash-closing</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🧾</div>
+        <h4>VAT Reports</h4>
+        <p>Generates the exact figures you need for your quarterly VAT return to Bahrain's National Bureau for Revenue (NBR) — properly separated by rate.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/vat</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">💼</div>
+        <h4>Expenses</h4>
+        <p>Record operational expenses like utilities, rent, repairs, and staff meals. These flow automatically into your P&L to give a true picture of profitability.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/finance/expenses</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     08 · SALES & ANALYTICS
+════════════════════════════════════════════════════ -->
+<div id="analytics">
+  <div class="section-header">
+    <div class="section-number">08</div>
+    <h2>📈 Sales & Analytics</h2>
+    <p>Deeper intelligence about what's selling, what's not, and where your biggest opportunities are hiding.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      The analytics section turns your raw sales data into clear charts and tables that help you make smarter decisions — like which menu items to promote, which branches need support, and what time of day drives the most revenue.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">💹</div>
+        <h4>Sales Reports</h4>
+        <p>A detailed breakdown of sales by day, week, branch, and item category. Filter by any date range to compare periods or investigate a specific day.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/analytics/sales</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📊</div>
+        <h4>Revenue Analytics</h4>
+        <p>See exactly where each Bahraini Dinar of revenue comes from — dine-in, takeaway, delivery, corporate — and how the mix is changing over time.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/analytics/revenue</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🏅</div>
+        <h4>Restaurant Performance</h4>
+        <p>Side-by-side comparison of all your branches on the metrics that matter — revenue, covers served, average bill, and table turn time.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/analytics/performance</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🍛</div>
+        <h4>Product Mix Analysis</h4>
+        <p>Find out which dishes are your stars (high sales, high profit), which are plough horses (high sales, low profit), and which are dogs (low sales, low profit). This is the data behind smart menu engineering.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/analytics/product-mix</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📦</div>
+        <h4>Inventory Analytics</h4>
+        <p>See which ingredients are being used fastest, where waste is highest, and which items are consistently running out before the end of the week.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/analytics/inventory</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📋</div>
+        <h4>Executive Reports</h4>
+        <p>A summary report built for senior leadership — one page that captures the key financial and operational metrics for any period you choose.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/analytics/executive</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     09 · HUMAN RESOURCES
+════════════════════════════════════════════════════ -->
+<div id="hr">
+  <div class="section-header">
+    <div class="section-number">09</div>
+    <h2>👥 Human Resources</h2>
+    <p>Manage your entire workforce from hire to payroll — all in one place, no paperwork required.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      Running a restaurant group means managing dozens or even hundreds of staff across multiple locations and shift patterns. The HR module handles this complexity so your managers spend time with their teams, not on spreadsheets.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">👤</div>
+        <h4>Employee Management</h4>
+        <p>A complete digital file for every employee — personal details, job title, branch, salary, visa expiry, and emergency contacts. Find any employee in seconds.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/hr/employees</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">⏱️</div>
+        <h4>Attendance Management</h4>
+        <p>Daily record of who is present, late, or absent at each branch. Attendance data flows automatically into payroll calculations.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/hr/attendance</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📅</div>
+        <h4>Shift Scheduling</h4>
+        <p>Plan and publish staff schedules for the week or month. Staff can see their shifts, and managers can swap or adjust them without back-and-forth phone calls.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/hr/shifts</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🕐</div>
+        <h4>Timesheets</h4>
+        <p>Detailed record of actual hours worked by each employee. Compare against the scheduled hours to calculate overtime accurately and fairly.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/hr/timesheets</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🌴</div>
+        <h4>Leave Management</h4>
+        <p>Staff submit leave requests through the system. Managers approve or decline with one click. Leave balances update automatically and are visible to both parties.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/hr/leaves</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">💵</div>
+        <h4>Payroll Management</h4>
+        <p>Calculate monthly salaries — including basic pay, allowances, overtime, and deductions — with a single action. Generate payslips and record payments. No manual calculations needed.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/hr/payroll</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">⭐</div>
+        <h4>Performance Tracking</h4>
+        <p>Conduct formal performance reviews for each employee with ratings on punctuality, quality of work, teamwork, and customer service. Reviews are stored permanently for HR records.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/hr/performance</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     10 · DELIVERY INTEGRATIONS
+════════════════════════════════════════════════════ -->
+<div id="delivery">
+  <div class="section-header">
+    <div class="section-number">10</div>
+    <h2>🛵 Delivery Integrations</h2>
+    <p>Manage Talabat and Jahez orders, menus, and performance from inside the same system — no more switching between apps.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      If your restaurants are listed on Talabat and Jahez, orders from both platforms flow directly into this system. You manage everything in one place instead of juggling two separate tablets on the counter.
+    </p>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🟠</span>
+        <h3>Talabat Integration</h3>
+        <span class="sm-url">rms.arohagroup.com/delivery/talabat</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">View your Talabat-specific sales KPIs, top-selling items, customer ratings, and order history. See revenue from Talabat separately from your dine-in sales for accurate platform-by-platform reporting.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🔴</span>
+        <h3>Jahez Integration</h3>
+        <span class="sm-url">rms.arohagroup.com/delivery/jahez</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">Same as the Talabat dashboard but scoped to Jahez orders and analytics. Compare your performance on both platforms without logging into either app.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📋</span>
+        <h3>Delivery Orders</h3>
+        <span class="sm-url">rms.arohagroup.com/delivery/orders</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">All delivery orders from Talabat and Jahez in one table. Filter by platform, status (pending, preparing, dispatched, delivered), or date. Update order status and see order details in one place.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🔄</span>
+        <h3>Menu Synchronisation</h3>
+        <span class="sm-url">rms.arohagroup.com/delivery/menu-sync</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">Update your delivery menu once in this system and push the changes to Talabat and Jahez simultaneously. No more logging into each platform separately to update prices or mark items as unavailable.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">📊</span>
+        <h3>Delivery Analytics</h3>
+        <span class="sm-url">rms.arohagroup.com/delivery/analytics</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">Compare Talabat vs. Jahez revenue, order volume, and top items side by side. Understand which platform is more profitable and where to focus your marketing budget.</p>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     11 · CRM & LOYALTY
+════════════════════════════════════════════════════ -->
+<div id="crm">
+  <div class="section-header">
+    <div class="section-number">11</div>
+    <h2>❤️ CRM & Loyalty</h2>
+    <p>Build lasting relationships with your guests — reward loyal customers, manage memberships, and learn from their feedback.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      Bringing a new customer in costs far more than keeping an existing one happy. The CRM module helps you retain your best guests with a points-based loyalty programme, exclusive membership plans, and a structured way to respond to feedback.
+    </p>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">🌟</span>
+        <h3>Loyalty Programme</h3>
+        <span class="sm-url">rms.arohagroup.com/crm/loyalty</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);margin-bottom:10px;">Customers earn points every time they visit. Points can be redeemed for discounts or free items. The system automatically upgrades customers through four tiers:</p>
+      <ul class="bullet-list">
+        <li><strong>Bronze</strong> — New members. Start earning from the first visit.</li>
+        <li><strong>Silver</strong> — Regular guests who visit at least monthly.</li>
+        <li><strong>Gold</strong> — Frequent diners with high spend. Receive priority service.</li>
+        <li><strong>Platinum</strong> — Your most loyal, highest-value customers. Exclusive perks.</li>
+      </ul>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">💳</span>
+        <h3>Membership Plans</h3>
+        <span class="sm-url">rms.arohagroup.com/crm/membership</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">Sell subscription memberships (monthly or annual) that give members benefits like free delivery, priority booking, or a fixed monthly dining credit. Memberships create predictable recurring revenue for the business.</p>
+    </div>
+
+    <div class="sub-module">
+      <div class="sub-module-header">
+        <span class="sub-module-icon">⭐</span>
+        <h3>Customer Feedback</h3>
+        <span class="sm-url">rms.arohagroup.com/crm/feedback</span>
+      </div>
+      <p style="font-size:12.5px;color:var(--slate);">All customer reviews and complaints are collected here, with sentiment analysis showing whether a comment is positive, neutral, or negative. Managers can write a response directly in the system, which is sent back to the customer. No feedback ever goes unanswered.</p>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     12 · ADMINISTRATION
+════════════════════════════════════════════════════ -->
+<div id="admin">
+  <div class="section-header">
+    <div class="section-number">12</div>
+    <h2>🔐 Administration</h2>
+    <p>Control who has access to what — and keep a complete audit trail of every action taken in the system.</p>
+  </div>
+  <div class="content">
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">👥</div>
+        <h4>User Management</h4>
+        <p>Create accounts for every team member with their role, branch, and contact details. Deactivate an account instantly when someone leaves — they lose access immediately, protecting your data.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/admin/users</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🔑</div>
+        <h4>Roles & Permissions</h4>
+        <p>Define exactly what each role can do. A cashier can take orders but cannot change prices. A branch manager can see their branch but not others. You are in full control of who sees what.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/admin/roles</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">📜</div>
+        <h4>Activity Logs</h4>
+        <p>Every action in the system is recorded — who logged in, who changed a price, who approved a purchase. If something goes wrong, you can trace exactly what happened and when.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/admin/logs</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">⚙️</div>
+        <h4>System Settings</h4>
+        <p>Global configuration — business name, receipt settings, notification preferences, security rules like session timeout and two-factor authentication. Managed by your IT administrator.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/admin/settings</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">✅</div>
+        <h4>Approval Workflow</h4>
+        <p>Certain actions — large purchases, refunds over a threshold, menu price changes — require sign-off from a senior manager before they take effect. This two-step approval prevents costly mistakes.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/admin/approvals</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     13 · REPORTS
+════════════════════════════════════════════════════ -->
+<div id="reports">
+  <div class="section-header">
+    <div class="section-number">13</div>
+    <h2>📄 Reports</h2>
+    <p>Ready-made reports for management, accountants, and auditors — covering inventory, sales, HR, procurement, and finance.</p>
+  </div>
+  <div class="content">
+    <p style="font-size:13px;color:var(--slate);margin-bottom:16px;">
+      These are formatted, printable reports you can share with your accountant, management team, or auditors without any extra work. Every report pulls live data from the system.
+    </p>
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">📦</div>
+        <h4>Inventory Ledger</h4>
+        <p>A complete record of every item that entered or left your stores — receipts, transfers, adjustments, and sales — in chronological order.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/reports/inventory-ledger</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">💎</div>
+        <h4>Stock Valuation</h4>
+        <p>The total financial value of all stock currently in your stores. Essential for balance sheet reporting and understanding how much capital is tied up in inventory.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/reports/stock-valuation</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">💹</div>
+        <h4>Sales Report</h4>
+        <p>Revenue, order volume, top items, and branch comparisons for any date range you choose — with charts and a day-by-day breakdown table.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/reports/sales</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🛒</div>
+        <h4>Procurement Report</h4>
+        <p>All purchase orders and vendor spending for a period — how much was spent, with whom, and what is still outstanding. Perfect for supplier negotiations.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/reports/procurement</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">👥</div>
+        <h4>HR Report</h4>
+        <p>Staff headcount, attendance rate, leave taken, performance scores, and payroll totals for any month — everything HR needs in one download.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/reports/hr</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">💰</div>
+        <h4>Financial Report</h4>
+        <p>P&L summary, journal entry counts, VAT collected, purchase costs, and cash closing totals — a complete financial snapshot for any period.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/reports/financial</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     14 · SETTINGS
+════════════════════════════════════════════════════ -->
+<div id="settings">
+  <div class="section-header">
+    <div class="section-number">14</div>
+    <h2>⚙️ Settings</h2>
+    <p>Configure your business details, payment options, tax rules, and notification preferences — all from one place.</p>
+  </div>
+  <div class="content">
+
+    <div class="feature-grid">
+      <div class="feat-item">
+        <div class="feat-icon">🏢</div>
+        <h4>Company & Branches</h4>
+        <p>Your company legal name, VAT registration, address, and contact details. Manage all branch locations — add new branches or update existing ones as the business grows.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/settings/company-branches</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🍴</div>
+        <h4>Restaurant Configuration</h4>
+        <p>Operational settings — opening hours for each day of the week, seating capacity, order types (dine-in / takeaway / delivery), kitchen display settings, and receipt branding.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/settings/restaurant</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">💳</div>
+        <h4>Payment Methods</h4>
+        <p>Enable or disable each payment type (Cash, Card, Benefit Pay, Online, Corporate Account, Gift Voucher, Apple Pay). Set processing fees per method where applicable.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/settings/payments</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🧾</div>
+        <h4>Tax & VAT Settings</h4>
+        <p>Set your VAT rate and registration number, configure service charges, define tax rates per food category (food, beverages, alcohol, delivery fee), and set your price rounding method.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/settings/tax</span>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon">🔔</div>
+        <h4>Notification Settings</h4>
+        <p>Control which alerts are sent to whom and through which channel (Email, SMS, Push). Separate controls for order alerts, inventory warnings, finance summaries, HR events, and system alerts.</p>
+        <br/><span style="font-size:10.5px;color:#64748b;font-family:monospace;">/settings/notifications</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider"/>
+
+<!-- ═══════════════════════════════════════════════════
+     QUICK REFERENCE
+════════════════════════════════════════════════════ -->
+<div style="background:var(--navy);border-radius:16px;padding:36px;margin:20px 0;">
+  <h2 style="color:#fff;font-size:20px;margin-bottom:6px;">🔗 Quick Link Reference</h2>
+  <p style="color:rgba(255,255,255,0.55);font-size:12.5px;margin-bottom:24px;">Bookmark these URLs for your most-used pages.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Executive Dashboard</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/dashboard</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">POS Terminal</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/pos-terminal</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Table Management</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/tables</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Kitchen Display (KDS)</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/kds</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Profit & Loss</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/finance/pnl</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">VAT Reports</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/finance/vat</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Payroll Management</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/hr/payroll</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Inventory Management</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/inventory</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Purchase Orders</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/procurement/orders</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Delivery Orders</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/delivery/orders</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Loyalty Programme</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/crm/loyalty</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">User Management</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/admin/users</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Sales Reports</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/reports/sales</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.07);border-radius:8px;padding:10px 14px;">
+        <div style="font-size:10px;color:rgba(255,255,255,0.4);margin-bottom:2px;">Company Settings</div>
+        <div style="color:var(--gold2);font-size:11.5px;font-family:monospace;">rms.arohagroup.com/settings/company-branches</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end .page -->
+
+<!-- ═══════════════════════════════════════════════════
+     FOOTER
+════════════════════════════════════════════════════ -->
+<div class="doc-footer page">
+  <p style="font-size:18px;margin-bottom:8px;">🍽️</p>
+  <p><strong>Restaurant Management System</strong></p>
+  <p style="margin:6px 0;">Live at: <span class="footer-url">https://rms.arohagroup.com/</span></p>
+  <p style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.3);">This document is confidential and intended solely for the named client. All module links use the production domain. &nbsp;·&nbsp; Prepared by Aroha Group &nbsp;·&nbsp; 2026</p>
+</div>
+
+</body>
+</html>

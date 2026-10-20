@@ -1,0 +1,16 @@
+---
+name: Restaurant ERP outlet migration
+description: Rules for moving staff authorization from legacy branch labels to the eight named restaurant outlets.
+---
+
+Do not infer a mapping from legacy `Restaurant 1`, `Restaurant 2`, or `Restaurant 3` staff assignments to the eight named outlets. Preserve those assignments as legacy access until a Super Admin explicitly selects the correct outlet or outlets for each staff member.
+
+**Why:** The historic labels do not identify a corresponding named location. Guessing a mapping could grant staff access to the wrong outlet or remove their intended access.
+
+**How to apply:** Show legacy assignments clearly in administration screens and require an administrator to choose from the canonical eight-outlet list before converting the account to multi-outlet access.
+
+Confirmed historical record labels may be mapped to a canonical outlet only for read-scoping: Muharraq Souq → Muharraq, Juffair Square → Juffair, and Riffa Views → Riffa. This does not change staff assignments.
+
+**Why:** These names are explicit record aliases, unlike the ambiguous Restaurant 1/2/3 staff labels. The mapping allows branch-scoped finance and staff data without granting access to unrelated outlet records.
+
+**How to apply:** Keep record aliases explicit and conservative. Do not infer aliases for unrecognized branch labels, and do not reuse these aliases to migrate staff outlet access.

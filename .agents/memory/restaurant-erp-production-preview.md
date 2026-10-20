@@ -1,0 +1,16 @@
+---
+name: Restaurant ERP production preview safety
+description: Operational constraints for intentionally routing the preview API to the live Neon database.
+---
+
+A preview connected to production Neon is write-capable: POS orders and settings changes affect live data. Never route a development-mode API to production because development startup paths seed demo records and create schema.
+
+**Why:** This project selects `PRODUCTION_NEON_DATABASE_URL` in production mode, while development startup enables seeders and schema initializers. Live payment schema must be applied explicitly before the production-mode API serves payment features.
+
+**How to apply:** For an intentional production-backed preview, use the development-only `USE_PRODUCTION_DATABASE` switch that runs the API with `NODE_ENV=production`, verify the Neon schema and apply any approved versioned migration before restarting, and keep the switch disabled otherwise. Do not copy the production URL into `NEON_DATABASE_URL` or `DATABASE_URL`, and do not use an unreviewed schema push against production.
+
+For the 2026-10-02 clean-slate reset, remove non-POS sample business rows and prevent their reseeding. Preserve POS orders, order lines and payments, menu/catalog, restaurant tables, payment methods, tax setup, and access/operational setup. All business and finance reports must exclude pre-cutover POS orders, legacy invoices, and back-office invoices without filtering the POS-terminal queries.
+
+**Why:** The user explicitly asked for non-POS modules to show no sample data while keeping POS Terminal and Menu Management intact. Existing POS orders are needed by the terminal but had been leaking into sales and finance reports.
+
+**How to apply:** Build an exact candidate list from current seed code, check dependencies and counts, delete atomically, disable non-POS demo seeders, and use the cleanup date as the lower bound for non-POS sales aggregates. Keep POS order queries unfiltered; never broadly truncate production.

@@ -1,0 +1,272 @@
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { api } from "@/lib/api";
+
+const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+export default function GeneralLedger() {
+  const [search, setSearch] = useState("");
+  const [filterAccount, setFilterAccount] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("accountId") ?? "",
+  );
+  const [filterBranch, setFilterBranch] = useState("");
+  const [filterVoucherType, setFilterVoucherType] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [selectedLine, setSelectedLine] = useState<any | null>(null);
+
+  const { data, isLoading, isError } = useQuery({ queryKey: ["general-ledger"], queryFn: api.finance.generalLedger });
+  const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+
+  const accounts: any[] = (data as any)?.accounts ?? [];
+  const allLines: any[] = (data as any)?.lines ?? [];
+
+  const filtered = useMemo(() => {
+    return allLines.filter(l => {
+      const q = search.toLowerCase();
+      const matchQ = !q ||
+        (l.description || "").toLowerCase().includes(q) ||
+        (l.voucher || "").toLowerCase().includes(q) ||
+        (l.reference_no || "").toLowerCase().includes(q) ||
+        ((l.accountName || l.account_name) || "").toLowerCase().includes(q);
+      const matchAcc = !filterAccount || (l.accountId ?? l.account_id) === filterAccount;
+      const matchBranch = !filterBranch || l.branch === filterBranch;
+      const matchVoucherType = !filterVoucherType || (l.voucherType ?? l.voucher_type) === filterVoucherType;
+      return matchQ && matchAcc && matchBranch && matchVoucherType &&
+        (!dateFrom || l.date >= dateFrom) && (!dateTo || l.date <= dateTo);
+    });
+  }, [allLines, search, filterAccount, filterBranch, filterVoucherType, dateFrom, dateTo]);
+
+  const totalDebit  = filtered.reduce((s, l) => s + Number(l.debit),  0);
+  const totalCredit = filtered.reduce((s, l) => s + Number(l.credit), 0);
+  const selectedAccount = accounts.find((account) => String(account.id) === filterAccount);
+  const accountLines = allLines.filter(l => String(l.account_id ?? l.accountId) === filterAccount);
+  const opening = Number(selectedAccount?.opening_balance ?? 0) + accountLines.filter(l => dateFrom && l.date < dateFrom).reduce((s,l)=>s+Number(l.debit)-Number(l.credit),0);
+  const closing = opening + accountLines.filter(l=>(!dateFrom || l.date >= dateFrom) && (!dateTo || l.date<=dateTo)).reduce((s,l)=>s+Number(l.debit)-Number(l.credit),0);
+  const selectedAccountLines = filtered.filter((line) => String(line.account_id ?? line.accountId) === filterAccount);
+  const selectedAccountDebit = selectedAccountLines.reduce((sum, line) => sum + Number(line.debit ?? 0), 0);
+  const selectedAccountCredit = selectedAccountLines.reduce((sum, line) => sum + Number(line.credit ?? 0), 0);
+  const journalLines: any[] = Array.isArray(selectedLine?.journal_lines) ? selectedLine.journal_lines : [];
+  const approvalHistory: any[] = Array.isArray(selectedLine?.approval_history) ? selectedLine.approval_history : [];
+
+  return (
+    <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">General Ledger</h1>
+        <p className="text-muted-foreground text-sm mt-0.5">All posted journal entry lines by account</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card className="rounded-2xl border p-5 bg-muted/30">
+          <p className="text-sm text-muted-foreground">Total Lines</p>
+          <p className="text-2xl font-bold mt-1">{filtered.length}</p>
+        </Card>
+        <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20">
+          <p className="text-sm text-muted-foreground">Total Debit</p>
+          <p className="text-2xl font-bold text-blue-700 mt-1">{fmtBHD(totalDebit)}</p>
+        </Card>
+        <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20">
+          <p className="text-sm text-muted-foreground">Total Credit</p>
+          <p className="text-2xl font-bold text-emerald-700 mt-1">{fmtBHD(totalCredit)}</p>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3">
+        <label className="text-xs">From date<Input aria-label="From date" type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></label>
+        <label className="text-xs">To date<Input aria-label="To date" type="date" min={dateFrom} value={dateTo} onChange={e=>setDateTo(e.target.value)} /></label>
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
+          <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search voucher, reference, account, description…" className="pl-9 rounded-xl"/>
+        </div>
+        <select aria-label="Filter by voucher type" className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterVoucherType} onChange={e=>setFilterVoucherType(e.target.value)}>
+          <option value="">All Voucher Types</option>
+          <option value="JV">JV — Journal Voucher</option>
+          <option value="RV">RV — Receipt Voucher</option>
+        </select>
+        <select aria-label="Filter by account" className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterAccount} onChange={e=>setFilterAccount(e.target.value)}>
+          <option value="">All Accounts</option>
+          {accounts.map((a:any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+        </select>
+        <select aria-label="Filter by branch" className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
+          <option value="">All Branches</option>
+          {(Array.isArray(branches) ? branches : []).map((b:string) => <option key={b}>{b}</option>)}
+        </select>
+        {(search||filterAccount||filterBranch||filterVoucherType) && (
+          <button onClick={()=>{setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");}} className="text-sm text-muted-foreground underline">Clear filters</button>
+        )}
+      </div>
+
+      {selectedAccount && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            ["Period Opening Balance", opening],
+            ["Filtered Debit", selectedAccountDebit],
+            ["Filtered Credit", selectedAccountCredit],
+            ["Period Closing Balance", closing],
+          ].map(([label, value]) => (
+            <Card key={String(label)} className="rounded-xl border p-4">
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <p className="mt-1 font-semibold tabular-nums">{fmtBHD(Number(value))}</p>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="text-center py-12 text-muted-foreground">Loading general ledger…</div>
+      ) : isError && data === undefined ? (
+        <Card role="alert" className="rounded-2xl border border-destructive/30 p-6 text-sm text-destructive">
+          Unable to load the general ledger. Please try again.
+        </Card>
+      ) : allLines.length === 0 ? (
+        <Card className="rounded-2xl border p-12 text-center text-muted-foreground">
+          No posted journal entries yet. Post journal entries to populate the general ledger.
+        </Card>
+      ) : (
+        <Card className="rounded-2xl border overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40 border-b">
+                <tr>
+                  {["Date","Voucher","Type","Account","Description","Branch","Debit","Credit","Balance"].map(h => (
+                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filtered.length === 0 ? (
+                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No entries match your filters</td></tr>
+                ) : filtered.map((l: any) => (
+                  <tr key={l.id ?? `${l.voucher}:${l.account_id}:${l.date}`} className="hover:bg-muted/20">
+                    <td className="px-4 py-2.5 text-muted-foreground">{l.date}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-primary">
+                      <button type="button" className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm" onClick={() => setSelectedLine(l)}>
+                        {l.voucher}
+                      </button>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge variant="outline" className="text-xs">{l.voucherType ?? l.voucher_type}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <p className="font-medium text-xs">{l.accountName ?? l.account_name}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{l.accountCode ?? l.account_code}</p>
+                    </td>
+                    <td className="px-4 py-2.5 max-w-xs truncate text-xs">{l.description}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{l.branch}</td>
+                    <td className="px-4 py-2.5 text-blue-700 font-medium">{Number(l.debit) > 0 ? fmtBHD(Number(l.debit)) : "—"}</td>
+                    <td className="px-4 py-2.5 text-emerald-700 font-medium">{Number(l.credit) > 0 ? fmtBHD(Number(l.credit)) : "—"}</td>
+                    <td className="px-4 py-2.5 font-semibold">{fmtBHD(Number(l.balance))}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="bg-muted/20 border-t font-bold">
+                <tr>
+                  <td colSpan={6} className="px-4 py-3 text-right">Totals</td>
+                  <td className="px-4 py-3 text-blue-700">{fmtBHD(totalDebit)}</td>
+                  <td className="px-4 py-3 text-emerald-700">{fmtBHD(totalCredit)}</td>
+                  <td/>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Card>
+      )}
+      {isError && data !== undefined && (
+        <p role="status" className="text-sm text-amber-700">Could not refresh the general ledger. Showing the last loaded data.</p>
+      )}
+      <Dialog open={!!selectedLine} onOpenChange={(open) => { if (!open) setSelectedLine(null); }}>
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{selectedLine ? `Journal ${selectedLine.voucher}` : "Journal details"}</DialogTitle>
+          </DialogHeader>
+          {selectedLine && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                {[
+                  ["Voucher Type", selectedLine.voucher_type ?? selectedLine.voucherType],
+                  ["Date", selectedLine.date],
+                  ["Reference", selectedLine.reference_no || "—"],
+                  ["Status", selectedLine.status || "—"],
+                  ["Branch", selectedLine.branch || "—"],
+                  ["Created By", selectedLine.created_by || "—"],
+                  ["Created At", selectedLine.created_at ? new Date(selectedLine.created_at).toLocaleString() : "—"],
+                  ["Account", `${selectedLine.account_code ?? ""} ${selectedLine.account_name ?? ""}`.trim()],
+                  ["Opening Balance", fmtBHD(Number(selectedLine.opening_balance ?? 0))],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="mt-1 font-medium break-words">{String(value ?? "—")}</p>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold mb-1">Journal description</h3>
+                <p className="text-sm text-muted-foreground">{selectedLine.journal_description || selectedLine.description || "—"}</p>
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold mb-2">All accounts in this voucher</h3>
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Account</th>
+                        <th className="px-3 py-2 text-left">Line description</th>
+                        <th className="px-3 py-2 text-left">Branch</th>
+                        <th className="px-3 py-2 text-left">Cost center</th>
+                        <th className="px-3 py-2 text-right">Debit</th>
+                        <th className="px-3 py-2 text-right">Credit</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {journalLines.length === 0 ? (
+                        <tr><td colSpan={6} className="px-3 py-5 text-center text-muted-foreground">No journal line details are available.</td></tr>
+                      ) : journalLines.map((line, index) => (
+                        <tr key={`${line.accountId}:${index}`} className={line.accountId === selectedLine.account_id ? "bg-primary/5" : ""}>
+                          <td className="px-3 py-2">
+                            <div className="font-medium">{line.accountName}</div>
+                            <div className="font-mono text-xs text-muted-foreground">{line.accountCode}</div>
+                          </td>
+                          <td className="px-3 py-2 text-muted-foreground">{line.description || "—"}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{line.branch || "—"}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{line.costCenter || "—"}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{Number(line.debit) > 0 ? fmtBHD(Number(line.debit)) : "—"}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{Number(line.credit) > 0 ? fmtBHD(Number(line.credit)) : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              {approvalHistory.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold mb-2">Approval history</h3>
+                  <div className="space-y-2">
+                    {approvalHistory.map((item, index) => (
+                      <div key={`${item.action ?? "action"}:${index}`} className="flex flex-wrap gap-x-3 gap-y-1 rounded-lg border p-3 text-sm">
+                        <span className="font-medium">{item.action || "Update"}</span>
+                        <span className="text-muted-foreground">{item.by || "—"}</span>
+                        <span className="text-muted-foreground">{item.date || "—"}</span>
+                        {item.reference && <span className="text-muted-foreground">Reference: {item.reference}</span>}
+                        {item.comment && <span className="w-full text-muted-foreground">{item.comment}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="flex justify-end text-sm font-semibold">
+                Running balance after this line: {fmtBHD(Number(selectedLine.balance))}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

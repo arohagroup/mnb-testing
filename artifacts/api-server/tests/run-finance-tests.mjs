@@ -1,0 +1,85 @@
+import { build } from "esbuild";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const testsDir = path.dirname(fileURLToPath(import.meta.url));
+const artifactDir = path.resolve(testsDir, "..");
+const repoRoot = path.resolve(artifactDir, "../..");
+const tempDir = await mkdtemp(path.join(artifactDir, ".finance-tests-"));
+const bundledApiTests = path.join(tempDir, "finance-api.test.mjs");
+
+try {
+  await build({
+    entryPoints: [path.join(testsDir, "finance/finance-api.test.ts")],
+    outfile: bundledApiTests,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    alias: {
+      "@workspace/db": path.join(testsDir, "finance/finance-test-db.ts"),
+    },
+    external: ["express", "drizzle-orm"],
+    logLevel: "silent",
+  });
+
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--test",
+      bundledApiTests,
+      path.join(testsDir, "finance/finance-ui-source.test.mjs"),
+    ],
+    {
+      cwd: repoRoot,
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        FINANCE_REPO_ROOT: repoRoot,
+      },
+    },
+  );
+
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
+  const controls = path.join(tempDir, "accounting-controls.test.mjs");
+  await build({
+    entryPoints: [path.join(testsDir,"finance/accounting-controls.test.ts")],
+    outfile: controls, bundle:true, platform:"node",format:"esm",
+    alias: {"@workspace/db":path.join(testsDir,"finance/finance-test-db.ts")},
+    external:["express","drizzle-orm"],logLevel:"silent",
+  });
+  const controlsResult = spawnSync(process.execPath,["--test",controls],{
+    cwd:repoRoot,stdio:"inherit",env:{...process.env,NODE_ENV:"production"},
+  });
+  if (controlsResult.status !== 0) process.exitCode = controlsResult.status ?? 1;
+  const clientBundle = path.join(tempDir,"finance-client.mjs");
+  await build({
+    entryPoints:[path.join(repoRoot,"artifacts/restaurant-management/src/lib/api.ts")],
+    outfile:clientBundle,bundle:true,platform:"node",format:"esm",logLevel:"silent",
+  });
+  const originalFetch = globalThis.fetch;
+  try {
+    const { api } = await import(clientBundle);
+    globalThis.fetch = async () => new Response(JSON.stringify([
+      {id:"g",is_group_account:true,created_date:"2026-10-05",balance:0},
+    ]),{status:200});
+    const [group] = await api.accounts.list();
+    assert.equal(group.is_group_account,true);
+    assert.equal(group.isGroupAccount,true);
+    assert.equal(group.created_date,"2026-10-05");
+    globalThis.fetch = async () => new Response(JSON.stringify([
+      {voucher_type:"RV",approval_history:[{action:"Approved"}]},
+    ]),{status:200});
+    const [journal] = await api.journalEntries.list();
+    assert.equal(journal.voucher_type,"RV");
+    assert.equal(journal.approval_history[0].action,"Approved");
+    console.log("Finance API naming compatibility regression checks passed");
+  } finally { globalThis.fetch = originalFetch; }
+} finally {
+  await rm(tempDir, { recursive: true, force: true });
+}

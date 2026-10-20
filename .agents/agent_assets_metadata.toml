@@ -1,0 +1,100 @@
+uploads = []
+
+[[generated]]
+id = "Om6wNFbz5CmjgU1418ZPg"
+uri = "file://artifacts/restaurant-management/public/images/hummus.png"
+type = "image"
+title = "Hummus plate"
+
+[[generated]]
+id = "sBSplQaXyHtZfAZgp0GOl"
+uri = "file://artifacts/restaurant-management/public/images/grilled-chicken.png"
+type = "image"
+title = "Grilled chicken"
+
+[[generated]]
+id = "dleuYgaYvJvGcw5zOGNM8"
+uri = "file://artifacts/restaurant-management/public/images/seafood-platter.png"
+type = "image"
+title = "Seafood platter"
+
+[[generated]]
+id = "pSqk8VBlW5gUiOzF2rbiP"
+uri = "file://artifacts/restaurant-management/public/images/double-smash-burger.png"
+type = "image"
+title = "Double smash burger"
+
+[[generated]]
+id = "kRheAuGuIsRosRZTZY4Qs"
+uri = "file://artifacts/restaurant-management/public/images/margherita-pizza.png"
+type = "image"
+title = "Margherita pizza"
+
+[[generated]]
+id = "u4elRDE4VD9dq2t-czLLr"
+uri = "file://artifacts/restaurant-management/public/images/chocolate-cake.png"
+type = "image"
+title = "Chocolate cake"
+
+[[generated]]
+id = "SFA31PxLcqq-KTmu3IgZZ"
+uri = "file://artifacts/restaurant-management/public/images/fresh-juice.png"
+type = "image"
+title = "Fresh juice"
+
+[[generated]]
+id = "FchyMNlHnYN-kZWHnHi-Q"
+uri = "file://artifacts/restaurant-management/public/images/lamb-machboos.png"
+type = "image"
+title = "Lamb machboos"
+
+[[generated]]
+id = "PXr8tV-HAhshZCMf0phuP"
+uri = "file://attached_assets/generated_images/a_premium_restaurant_management_9d99.png"
+type = "image"
+title = "generated_image"
+
+[[outputs]]
+id = "h9MDNKL1HyvtRGHDyLfs-"
+uri = "file://artifacts/restaurant-management/public/og-image.png"
+type = "image"
+title = "TableOS — OG Preview Image (1200×630)"
+logical_id = "3940d445-9371-444f-8676-8f1f1a52eb54"
+
+[[outputs]]
+id = "sKatzV8RJNM2GTC8ZSNJu"
+uri = "file://Restaurant_Management_System_Overview.pdf"
+type = "pdf"
+title = "Restaurant Management System – Client Overview"
+description = "13 pages — 'Developed by Aroha Group' added to cover page."
+logical_id = "af14daf5-3707-46ce-8524-79d61921c8f2"
+
+[[outputs]]
+id = "YkW3ROQ1wd93xbunkf8-1"
+uri = "file://client-handover.html"
+type = "text"
+title = "Restaurant Management System — Client Guide"
+description = "Full client handover document with plain-language explanations of all 14 modules, every feature, and direct links using your rms.arohagroup.com domain. Open in browser → File → Print → Save as PDF."
+logical_id = "221e00f2-85b9-4c3e-9b07-65aeed1171d2"
+
+[[outputs]]
+id = "rnOcUD6xDFyY9v3e-46x-"
+uri = "file://RMS-Client-Guide.pdf"
+type = "pdf"
+title = "RMS Client Guide — Footer Pinned to Bottom"
+description = "Updated PDF — 'Prepared by Aroha Group | Confidential | 2026' now sits at the very bottom of the cover page."
+logical_id = "3bd09971-39bc-4dfe-bdda-088dc2434ffb"
+
+[[outputs]]
+id = "0ZSIlH3aVp9dUJoeMlfHO"
+uri = "file://RMS-Staff-Access-and-Credential-Handoff.pdf"
+type = "pdf"
+title = "RMS Staff Access and Credentials (Clean Role-Only)"
+description = "Updated credential handoff PDF with personal names and department labels removed. It keeps role labels, usernames, passwords, statuses, and outlet scopes."
+logical_id = "0ffcde34-4d63-435a-a6ae-ba35db8ee22d"
+content_hash = "sha256:87fb6ea9c0c0489c1c8ecad937b30728b9670688113def6e76ef0b4862eb7c3d"
+size = 30917
+mtime_ms = 1787594035298
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:b4f0db3b-d0d1-495b-8481-bccc4d84e54b/0ffcde34-4d63-435a-a6ae-ba35db8ee22d/1a6e023d-7a0a-48fe-8051-9c13bcae0c0d"
+storage_version_token = "1787594042607320"
+content_type = "application/pdf"

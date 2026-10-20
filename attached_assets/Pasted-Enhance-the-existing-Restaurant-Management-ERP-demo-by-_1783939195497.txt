@@ -1,0 +1,237 @@
+Enhance the existing Restaurant Management ERP demo by enabling the following modules and adding them to the sidebar. Maintain the current UI/UX, theme, navigation structure, and responsive design. Use mock data only. No backend is required.
+
+====================================================
+1. CHART OF ACCOUNTS
+====================================================
+
+Create a complete Chart of Accounts module.
+
+Features:
+- View Chart of Accounts
+- Add Account
+- Edit Account
+- Delete Account
+- Activate / Deactivate Account
+
+Account Types:
+- Assets
+- Liabilities
+- Equity
+- Revenue
+- Cost of Goods Sold
+- Expenses
+
+Sample Accounts:
+
+Assets
+- Cash
+- Bank Account
+- Inventory
+- Fixed Assets
+
+Liabilities
+- Accounts Payable
+- VAT Payable
+
+Revenue
+- Restaurant Sales
+- Delivery Sales
+
+Expenses
+- Salaries
+- Rent
+- Utilities
+- Purchases
+- Marketing
+
+Table Columns:
+- Account Code
+- Account Name
+- Account Type
+- Parent Account
+- Status
+
+Buttons:
+- Add Account
+- Edit
+- Delete
+- View Ledger
+
+====================================================
+2. GENERAL LEDGER
+====================================================
+
+Create a General Ledger module.
+
+Features:
+- Ledger Entries
+- Date Filter
+- Account Filter
+- Export PDF
+- Export Excel
+
+Columns:
+- Date
+- Voucher Number
+- Account
+- Description
+- Debit
+- Credit
+- Balance
+
+Sample Data:
+01/08/2026
+Restaurant Sales
+Debit 0
+Credit 250 BHD
+
+01/08/2026
+Cash
+Debit 250 BHD
+Credit 0
+
+Show running balance.
+
+====================================================
+3. JOURNAL ENTRY
+====================================================
+
+Create Manual Journal Entry page.
+
+Fields:
+- Journal Number
+- Date
+- Description
+
+Debit Section
+- Account
+- Amount
+
+Credit Section
+- Account
+- Amount
+
+Buttons:
+- Add Row
+- Save Draft
+- Submit
+- Cancel
+
+Show mock success message after saving.
+
+====================================================
+4. PURCHASE ENTRY
+====================================================
+
+Create Purchase Entry module.
+
+Fields:
+- Purchase Number
+- Vendor
+- Purchase Date
+- Invoice Number
+- Item
+- Category
+- Quantity
+- Unit Price
+- VAT
+- Total
+
+Status:
+- Draft
+- Approved
+- Received
+- Paid
+
+Buttons:
+- Save
+- Submit
+- Print
+
+Purchase List Columns:
+- Purchase No
+- Vendor
+- Amount
+- Status
+- Date
+
+====================================================
+5. EMPLOYEE TIMESHEET
+====================================================
+
+Create Timesheet module inside HR.
+
+Features:
+- Daily Timesheet
+- Weekly Timesheet
+- Monthly Timesheet
+
+Fields:
+- Employee
+- Department
+- Project/Task
+- Description
+- Start Time
+- End Time
+- Total Hours
+- Status
+
+Status:
+- Draft
+- Submitted
+- Approved
+- Rejected
+
+Reports:
+- Employee Hours
+- Department Hours
+- Weekly Summary
+
+====================================================
+6. SIDEBAR
+====================================================
+
+Update sidebar.
+
+Accounts & Finance
+
+- Chart of Accounts
+- General Ledger
+- Journal Entries
+- Accounts Payable
+- Accounts Receivable
+- Expense Management
+- Bank Reconciliation
+- Profit & Loss
+- Balance Sheet
+
+HR
+
+- Employee Management
+- Attendance
+- Timesheets
+- Shift Scheduling
+- Leave Management
+- Payroll
+
+Procurement
+
+- Vendors
+- Purchase Requests
+- Purchase Orders
+- Purchase Entry
+- Goods Receiving
+- Vendor Payments
+
+====================================================
+UI REQUIREMENTS
+====================================================
+
+- Use the existing dashboard theme.
+- Match current cards, tables, colors and spacing.
+- Use professional enterprise design.
+- Use realistic mock data.
+- Keep everything responsive.
+- No backend required.
+- All pages should be fully navigable from the sidebar.
+- Display success notifications for create/edit actions using mock data only.

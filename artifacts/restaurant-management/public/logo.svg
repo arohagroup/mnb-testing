@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" role="img" aria-labelledby="title">
+  <title>Mohammed Noor Bukhari Restaurant</title>
+  <rect width="180" height="180" rx="38" fill="#991b1b"/>
+  <path d="M44 52h92v17H44zM53 82h74v45c0 13-10 23-23 23H76c-13 0-23-10-23-23z" fill="#fff"/>
+  <path d="M65 43v12m25-12v12m25-12v12M75 91v35m30-35v35" stroke="#991b1b" stroke-width="7" stroke-linecap="round"/>
+  <text x="90" y="172" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#fff">MNB</text>
+</svg>

@@ -1,0 +1,321 @@
+URGENT BUG FIX — JV APPROVAL WORKFLOW
+
+The Journal Voucher JV-2026-003 is now correctly showing:
+
+Debit:
+Account 12047 - Al Salam (BHD)-10997100100
+BHD 2,000
+
+Credit:
+Account 12000 - Cash in Hand
+BHD 2,000
+
+Total Debit = BHD 2,000
+Total Credit = BHD 2,000
+
+The JV data is balanced and should NOT be changed.
+
+When clicking:
+
+"Advance to Pending Approval"
+
+the application throws this backend error:
+
+"could not determine data type of parameter $2"
+
+This appears to be a PostgreSQL/backend parameter binding or SQL query issue, NOT a debit/credit balancing issue.
+
+DO NOT modify the JV amount or account simply to hide this error.
+
+==================================================
+1. TRACE THE EXACT APPROVAL API
+==================================================
+
+Find the frontend action behind:
+
+"Advance to Pending Approval"
+
+Trace the complete flow:
+
+Frontend button
+→ API/request
+→ backend controller/route
+→ service/business logic
+→ database query
+→ approval history/status update
+
+Identify the exact SQL query that throws:
+
+"could not determine data type of parameter $2"
+
+Do not guess.
+
+Check the server logs/stack trace and identify the exact query and parameter values.
+
+==================================================
+2. CHECK ALL PARAMETERS
+==================================================
+
+Inspect every parameter passed to the approval query.
+
+Especially inspect:
+
+$1
+$2
+$3
+etc.
+
+Determine what $2 represents.
+
+Possible values may include:
+
+- JV ID
+- User ID
+- Status
+- Approval status
+- Timestamp
+- Branch ID
+- Approved By
+- Submitted By
+- Remarks
+- Nullable field
+
+Make sure every parameter has the correct PostgreSQL type.
+
+Do not rely on PostgreSQL to infer the type when the parameter can be NULL.
+
+For example, if a nullable parameter is being passed, explicitly cast it to the correct database type where necessary.
+
+Examples:
+
+$2::uuid
+$2::integer
+$2::text
+$2::timestamp
+$2::timestamp with time zone
+
+Use the actual database column type. Do NOT blindly use these examples.
+
+==================================================
+3. CHECK APPROVAL STATUS UPDATE
+==================================================
+
+Verify the database operation used when moving:
+
+DRAFT
+→
+PENDING APPROVAL
+
+The operation should correctly update the JV status and approval metadata.
+
+For example, conceptually:
+
+status = 'PENDING_APPROVAL'
+submitted_by = current_user_id
+submitted_at = current_timestamp
+
+Use the existing schema and naming conventions.
+
+Make sure nullable fields are handled correctly.
+
+==================================================
+4. CHECK APPROVAL HISTORY INSERT
+==================================================
+
+The screenshot already shows:
+
+Saved by Ahmed K. Al-Rashidi
+Draft edited by Ahmed K. Al-Rashidi
+Draft edited by Ahmed K. Al-Rashidi
+etc.
+
+Therefore, inspect the approval-history/audit-history insertion that occurs during:
+
+DRAFT → PENDING APPROVAL
+
+Check whether any parameter in the history INSERT is NULL or has an ambiguous type.
+
+For example:
+
+user_id
+action
+old_status
+new_status
+comments
+created_at
+
+Make sure each parameter maps to the correct database column type.
+
+==================================================
+5. CHECK USER ID TYPE
+==================================================
+
+Inspect the authenticated user's ID used during the approval transition.
+
+Verify:
+
+- Frontend sends the correct user identifier.
+- Backend receives it correctly.
+- Backend converts it to the correct type if required.
+- Database column type matches the supplied parameter.
+
+Do not convert IDs blindly.
+
+Use the actual type defined in the database schema.
+
+==================================================
+6. CHECK STATUS TYPE
+==================================================
+
+Inspect how JV status is stored.
+
+If status is:
+
+TEXT/VARCHAR:
+use the correct string value.
+
+If status is:
+ENUM:
+use the correct enum value/type.
+
+If status uses numeric IDs:
+use the correct integer value.
+
+Do not mix:
+
+'DRAFT'
+'PENDING APPROVAL'
+'PENDING_APPROVAL'
+
+unless that is actually how the existing database is defined.
+
+Use the existing canonical status values throughout the application.
+
+==================================================
+7. DO NOT BREAK EXISTING DATA
+==================================================
+
+Do NOT:
+
+- Delete JV-2026-003
+- Recreate the JV
+- Change the BHD 2,000 amount
+- Change account 12047 unnecessarily
+- Create another bank account
+- Create unnecessary child accounts
+- Delete approval history
+- Reset accounting data
+
+Fix the approval workflow itself.
+
+==================================================
+8. TEST THE COMPLETE WORKFLOW
+==================================================
+
+After fixing the backend issue, test:
+
+TEST 1:
+Create Draft JV.
+
+TEST 2:
+Open Draft JV.
+
+TEST 3:
+Click "Advance to Pending Approval".
+
+Expected:
+
+No database error.
+
+Status changes:
+
+DRAFT
+→
+PENDING_APPROVAL
+
+Approval history records the submission.
+
+TEST 4:
+Open Pending Approval JV.
+
+TEST 5:
+Approve it.
+
+Expected:
+
+PENDING_APPROVAL
+→
+APPROVED
+
+TEST 6:
+Post it.
+
+Expected:
+
+APPROVED
+→
+POSTED
+
+TEST 7:
+Verify the General Ledger is updated only after posting.
+
+TEST 8:
+Verify account balances are updated only after posting.
+
+TEST 9:
+Verify the JV cannot be posted twice.
+
+==================================================
+9. CHECK BOTH FRONTEND AND BACKEND
+==================================================
+
+Do not fix this only in the frontend.
+
+The backend/API must correctly validate and process the approval transition.
+
+Also make sure API errors are returned with useful messages.
+
+If the database throws an error, log:
+
+- Endpoint
+- JV ID
+- User ID
+- Status
+- Parameter names/types
+- Database query location
+
+Do NOT expose sensitive database details to normal users.
+
+==================================================
+10. REGRESSION CHECK
+==================================================
+
+After fixing this error, verify:
+
+- Creating a JV works.
+- Editing a Draft JV works.
+- Saving a Draft works.
+- Submitting for approval works.
+- Approving works.
+- Rejecting works.
+- Sending back to Draft works if supported.
+- Posting works.
+- General Ledger works.
+- Account balances work.
+- Approval history works.
+- Branch information is preserved.
+- Existing JVs remain intact.
+
+IMPORTANT:
+
+Do not simply catch/suppress the PostgreSQL error.
+
+Do not show a fake success message.
+
+Fix the underlying database/API query so the transaction is actually completed.
+
+After fixing, provide the exact root cause of:
+
+"could not determine data type of parameter $2"
+
+and explain which parameter/query was corrected.

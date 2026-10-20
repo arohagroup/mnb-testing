@@ -1,0 +1,425 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Search, Plus, Package, CheckCircle2, FileCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
+import { listInventoryUnits } from "@workspace/api-client-react";
+
+const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
+const fmtDate = (d: string) => {
+  if (!d) return "";
+  const [y, m, day] = d.substring(0, 10).split("-");
+  return `${day} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m)-1]} ${y}`;
+};
+
+type GRNStatus = "Draft" | "Verified" | "Posted";
+
+interface GRNLine { item: string; orderedQty: number; receivedQty: number; unit: string; unitCost: number; }
+interface GRN {
+  id: string; no: string; date: string; poRef: string; vendor: string;
+  branch: string; status: GRNStatus; lines: GRNLine[]; remarks: string;
+}
+interface InventoryItemOption { item: string; unit: string; }
+
+
+const STATUS_COLORS: Record<GRNStatus, string> = {
+  Draft:    "bg-slate-100 text-slate-600 border-slate-200",
+  Verified: "bg-blue-100 text-blue-700 border-blue-200",
+  Posted:   "bg-emerald-100 text-emerald-700 border-emerald-200",
+};
+
+const emptyLine = (): GRNLine => ({ item: "", orderedQty: 0, receivedQty: 0, unit: "kg", unitCost: 0 });
+const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", date: "", remarks: "", lines: [emptyLine()] });
+
+function uniqueOptions(values: Array<string | null | undefined>) {
+  const options = new Map<string, string>();
+  for (const value of values) {
+    const label = value?.trim();
+    if (label && !options.has(label.toLowerCase())) options.set(label.toLowerCase(), label);
+  }
+  return [...options.values()];
+}
+
+function buildInventoryItemOptions(rows: any[]): InventoryItemOption[] {
+  const options = new Map<string, InventoryItemOption>();
+  for (const row of rows) {
+    const item = String(row.item ?? "").trim();
+    if (!item) continue;
+    const key = item.toLowerCase();
+    const unit = String(row.unit ?? "").trim();
+    const current = options.get(key);
+    if (!current || (!current.unit && unit)) options.set(key, { item, unit });
+  }
+  return [...options.values()].sort((a, b) => a.item.localeCompare(b.item));
+}
+
+export default function GoodsReceiving() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<GRNStatus | null>(null);
+  const [viewGRN, setViewGRN] = useState<GRN | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm());
+  const { data: inventoryItems = [], isLoading: inventoryItemsLoading } = useQuery<any[]>({
+    queryKey: ["grn-inventory-items"],
+    queryFn: () => api.operations.inventoryAll(),
+    enabled: createOpen,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const { data: inventoryUnits = [], isLoading: inventoryUnitsLoading } = useQuery<string[]>({
+    queryKey: ["inventory-units"],
+    queryFn: () => listInventoryUnits(),
+    enabled: createOpen,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const inventoryItemOptions = buildInventoryItemOptions(inventoryItems);
+  const unitOptions = uniqueOptions([
+    ...inventoryUnits,
+    ...inventoryItemOptions.map(option => option.unit),
+    ...form.lines.map(line => line.unit),
+  ]);
+
+  const { data: grns = [], isLoading } = useQuery<GRN[]>({
+    queryKey: ["goodsReceiving"],
+    queryFn: () => api.goodsReceiving.list(),
+  });
+
+  const { data: vendors = [] } = useQuery<any[]>({
+    queryKey: ["vendors"],
+    queryFn: api.vendors.list,
+  });
+  const { data: branches = [] } = useQuery<string[]>({
+    queryKey: ["branches"],
+    queryFn: () => api.config.branches(),
+  });
+
+  const { data: purchaseOrders = [] } = useQuery<any[]>({
+    queryKey: ["purchase-orders"],
+    queryFn: api.purchaseOrders.list,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => api.goodsReceiving.create(data),
+    onSuccess: (saved) => {
+      qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
+      setCreateOpen(false);
+      setForm(emptyForm());
+      toast({ title: "GRN Created", description: `${saved.no} saved as Draft.` });
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => api.goodsReceiving.updateStatus(id, status),
+    onSuccess: (updated) => {
+      qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
+      setViewGRN(prev => prev ? { ...prev, status: updated.status } : prev);
+      toast({ title: "Status Updated", description: `GRN is now ${updated.status}.` });
+    },
+  });
+
+  const filtered = grns.filter(g => {
+    const q = search.toLowerCase();
+    return (g.no.toLowerCase().includes(q) || g.vendor.toLowerCase().includes(q) || g.poRef.toLowerCase().includes(q))
+      && (!statusFilter || g.status === statusFilter);
+  });
+
+  const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Number(l.receivedQty) * Number(l.unitCost), 0);
+
+  const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
+  const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
+  const updateLine = (i: number, f: Partial<GRNLine>) => setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, ...f } : l) }));
+  const selectInventoryItem = (lineIndex: number, itemName: string) => {
+    const selected = inventoryItemOptions.find(option => option.item === itemName);
+    updateLine(lineIndex, {
+      item: selected?.item ?? itemName,
+      ...(selected?.unit ? { unit: selected.unit } : {}),
+    });
+  };
+
+  const handleCreate = () => {
+    if (!form.vendor || form.lines.some(l => !l.item)) {
+      toast({ title: "Validation Error", description: "Vendor and all line items are required.", variant: "destructive" }); return;
+    }
+    createMutation.mutate({ vendor: form.vendor, branch: form.branch, poRef: form.poRef, date: form.date || undefined, remarks: form.remarks, lines: form.lines });
+  };
+
+  // KPIs
+  const kpis = [
+    { label: "Total GRNs",  value: grns.length,                                          sub: "All time" },
+    { label: "Posted",      value: grns.filter(g => g.status === "Posted").length,        sub: "Inventory updated" },
+    { label: "Pending",     value: grns.filter(g => g.status !== "Posted").length,        sub: "Draft + Verified" },
+    { label: "Total Value", value: fmtBHD(grns.filter(g => g.status !== "Draft").reduce((s, g) => s + grnTotal(g), 0)), sub: "Verified + Posted" },
+  ];
+
+  return (
+    <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Goods Receipt Note</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">Record incoming goods and reconcile with purchase orders</p>
+        </div>
+        <div className="flex gap-2">
+          <div className="relative w-60">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search GRNs…" className="pl-9 rounded-xl" />
+          </div>
+          <Button onClick={() => setCreateOpen(true)} className="rounded-xl gap-2 shrink-0"><Plus className="w-4 h-4" /> New GRN</Button>
+        </div>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {kpis.map(k => (
+          <Card key={k.label} className="rounded-2xl border-border/50 p-5 shadow-sm">
+            <p className="text-sm text-muted-foreground font-medium">{k.label}</p>
+            <p className="text-2xl font-bold mt-1">{k.value}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{k.sub}</p>
+          </Card>
+        ))}
+      </div>
+
+      {/* Status pills */}
+      <div className="flex flex-wrap gap-2">
+        {([null, "Draft", "Verified", "Posted"] as (GRNStatus | null)[]).map(s => (
+          <button key={s ?? "all"} onClick={() => setStatusFilter(s)}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${statusFilter === s ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}>
+            {s ?? "All"} ({s ? grns.filter(g => g.status === s).length : grns.length})
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
+        <div className="hidden md:grid grid-cols-[1fr_1fr_1.5fr_1fr_1fr_1fr] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+          <span>GRN No</span><span>PO Ref</span><span>Vendor</span><span>Branch</span><span>Date</span><span className="text-right">Total / Status</span>
+        </div>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading GRNs…</div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center py-20 gap-3 text-muted-foreground">
+            <Package className="w-12 h-12 opacity-20" /><p className="text-sm">No GRNs found.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border/50">
+            {filtered.map(g => (
+              <div key={g.id} onClick={() => setViewGRN(g)}
+                className="grid md:grid-cols-[1fr_1fr_1.5fr_1fr_1fr_1fr] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/20 transition-colors cursor-pointer">
+                <span className="font-semibold text-primary text-sm">{g.no}</span>
+                <span className="text-sm text-muted-foreground">{g.poRef || "—"}</span>
+                <span className="text-sm font-medium hidden md:block">{g.vendor}</span>
+                <span className="text-sm text-muted-foreground hidden md:block">{g.branch}</span>
+                <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(g.date)}</span>
+                <div className="flex items-center gap-2 justify-end">
+                  <span className="text-sm font-bold hidden md:block">{fmtBHD(grnTotal(g))}</span>
+                  <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[g.status]}`}>{g.status}</Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* View Dialog */}
+      <Dialog open={!!viewGRN} onOpenChange={v => !v && setViewGRN(null)}>
+        <DialogContent className="sm:max-w-[640px] rounded-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{viewGRN?.no}</DialogTitle>
+            <DialogDescription>PO Ref: {viewGRN?.poRef || "—"} · {viewGRN?.vendor} · {fmtDate(viewGRN?.date ?? "")}</DialogDescription>
+          </DialogHeader>
+          {viewGRN && (
+            <div className="space-y-4 py-2">
+              <div className="flex items-center gap-3">
+                <Badge variant="outline" className={`border ${STATUS_COLORS[viewGRN.status]}`}>{viewGRN.status}</Badge>
+                <span className="text-sm text-muted-foreground">{viewGRN.branch}</span>
+                {viewGRN.remarks && <span className="text-sm text-muted-foreground italic border-l-2 border-primary/30 pl-3">"{viewGRN.remarks}"</span>}
+              </div>
+
+              {/* Lines table */}
+              <Card className="rounded-xl overflow-hidden border-border/50">
+                <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  <span>Item</span><span className="text-center">Ordered</span><span className="text-center">Received</span><span className="text-center">Unit</span><span className="text-right">Amount</span>
+                </div>
+                {viewGRN.lines.map((l, i) => (
+                  <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-2.5 border-t border-border/50 text-sm">
+                    <span className="font-medium">{l.item}</span>
+                    <span className="text-center text-muted-foreground">{Number(l.orderedQty)}</span>
+                    <span className={`text-center font-semibold ${Number(l.receivedQty) < Number(l.orderedQty) ? "text-amber-600" : "text-emerald-600"}`}>{Number(l.receivedQty)}</span>
+                    <span className="text-center text-muted-foreground">{l.unit}</span>
+                    <span className="text-right font-semibold">{fmtBHD(Number(l.receivedQty) * Number(l.unitCost))}</span>
+                  </div>
+                ))}
+                <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-3 bg-muted/30 border-t-2 border-border text-sm font-bold">
+                  <span className="col-span-4">Total Received</span>
+                  <span className="text-right text-primary">{fmtBHD(grnTotal(viewGRN))}</span>
+                </div>
+              </Card>
+
+              {/* Accounting entry */}
+              <div className="bg-muted/30 rounded-xl p-3 text-xs text-muted-foreground space-y-1">
+                <p className="font-semibold text-foreground text-sm mb-2">Accounting Entry (on Post)</p>
+                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 font-bold uppercase tracking-wider text-[10px]"><span>Account</span><span className="text-right">Dr</span><span className="text-right">Cr</span></div>
+                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>Inventory / Stock</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span><span className="text-right">—</span></div>
+                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>Accounts Payable</span><span className="text-right">—</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span></div>
+              </div>
+
+              {/* Status actions */}
+              <div className="flex gap-2 pt-1 flex-wrap">
+                {viewGRN.status === "Draft" && (
+                  <Button size="sm" variant="outline" className="rounded-xl border-blue-300 text-blue-700 gap-1.5"
+                    onClick={() => statusMutation.mutate({ id: viewGRN.id, status: "Verified" })}
+                    disabled={statusMutation.isPending}>
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Verify GRN
+                  </Button>
+                )}
+                {viewGRN.status === "Verified" && (
+                  <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                    onClick={() => statusMutation.mutate({ id: viewGRN.id, status: "Posted" })}
+                    disabled={statusMutation.isPending}>
+                    <FileCheck className="w-3.5 h-3.5" /> Post to Inventory
+                  </Button>
+                )}
+                {viewGRN.status === "Posted" && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <FileCheck className="w-3.5 h-3.5 text-emerald-600" /> Posted — inventory has been updated.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setViewGRN(null)} className="rounded-xl">Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-[700px] rounded-2xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+          <div className="p-6 pb-4 border-b border-border/50 sticky top-0 bg-background/95 backdrop-blur z-10">
+            <DialogHeader>
+              <DialogTitle>New Goods Receipt Note</DialogTitle>
+              <DialogDescription>Record goods received against a purchase order.</DialogDescription>
+            </DialogHeader>
+          </div>
+          <div className="p-6 space-y-5">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>PO Reference</Label>
+                {purchaseOrders.length > 0 ? (
+                  <select value={form.poRef} onChange={e => setForm(p => ({ ...p, poRef: e.target.value }))}
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                    <option value="">— None / Direct —</option>
+                    {purchaseOrders.map((po: any) => <option key={po.id} value={po.poNumber}>{po.poNumber} — {po.vendorName}</option>)}
+                  </select>
+                ) : (
+                  <Input value={form.poRef} onChange={e => setForm(p => ({ ...p, poRef: e.target.value }))} placeholder="PO-2026-XXX" className="rounded-xl" />
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>Vendor *</Label>
+                {vendors.length > 0 ? (
+                  <select value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                    <option value="">— Select vendor —</option>
+                    {vendors.map((v: any) => <option key={v.id} value={v.name}>{v.name}</option>)}
+                  </select>
+                ) : (
+                  <Input value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))} placeholder="Vendor name" className="rounded-xl" />
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>Branch</Label>
+                <select value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  {branches.map(b => <option key={b}>{b}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label>Receiving Date</Label>
+                <Input type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="rounded-xl" />
+              </div>
+              <div className="col-span-2 space-y-2">
+                <Label>Remarks</Label>
+                <Input value={form.remarks} onChange={e => setForm(p => ({ ...p, remarks: e.target.value }))} placeholder="Any discrepancies or notes…" className="rounded-xl" />
+              </div>
+            </div>
+
+            {/* Line items */}
+            <div className="space-y-3 pt-2 border-t border-border/50">
+              <div className="flex items-center justify-between">
+                <Label className="text-base font-bold">Line Items</Label>
+                <Button variant="outline" size="sm" onClick={addLine} className="rounded-lg text-xs h-7 gap-1"><Plus className="w-3 h-3" /> Add Line</Button>
+              </div>
+              <Card className="rounded-xl overflow-hidden border-border/50">
+                <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  <span>Item</span><span>Ordered</span><span>Received</span><span>Unit</span><span>Unit Cost</span><span></span>
+                </div>
+                {form.lines.map((l, i) => (
+                  <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 border-t border-border/50 items-center">
+                    <Select value={l.item} onValueChange={value => selectInventoryItem(i, value)}>
+                      <SelectTrigger className="rounded-lg text-sm h-8">
+                        <SelectValue placeholder={inventoryItemsLoading ? "Loading items…" : "Select item"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {inventoryItemsLoading ? (
+                          <SelectItem value="__loading_inventory_items__" disabled>Loading items…</SelectItem>
+                        ) : inventoryItemOptions.length ? (
+                          inventoryItemOptions.map(option => (
+                            <SelectItem key={option.item} value={option.item}>{option.item}</SelectItem>
+                          ))
+                        ) : (
+                          <SelectItem value="__no_inventory_items__" disabled>No inventory items found</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                    <Input type="number" min="0" value={l.orderedQty} onChange={e => updateLine(i, { orderedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
+                    <Input type="number" min="0" value={l.receivedQty} onChange={e => updateLine(i, { receivedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
+                    <Select value={l.unit} onValueChange={unit => updateLine(i, { unit })}>
+                      <SelectTrigger disabled={inventoryUnitsLoading} className="rounded-lg text-sm h-8">
+                        <SelectValue placeholder="Unit" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {unitOptions.map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Input type="number" min="0" step="0.001" value={l.unitCost} onChange={e => updateLine(i, { unitCost: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
+                    <Button variant="ghost" size="icon" onClick={() => removeLine(i)} disabled={form.lines.length === 1}
+                      className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50 rounded-md text-lg">×</Button>
+                  </div>
+                ))}
+              </Card>
+              {/* Preview total */}
+              <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200/50 rounded-xl px-4 py-3 flex items-center justify-between">
+                <span className="text-sm text-blue-700 font-medium">Estimated Received Value</span>
+                <span className="text-base font-bold text-blue-700 tabular-nums">
+                  {fmtBHD(form.lines.reduce((s, l) => s + Number(l.receivedQty) * Number(l.unitCost), 0))}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="p-6 pt-4 border-t border-border/50 sticky bottom-0 bg-background/95 backdrop-blur z-10 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
+            <Button onClick={handleCreate} disabled={createMutation.isPending} className="rounded-xl gap-2">
+              <Package className="w-4 h-4" />
+              {createMutation.isPending ? "Saving…" : "Create GRN"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

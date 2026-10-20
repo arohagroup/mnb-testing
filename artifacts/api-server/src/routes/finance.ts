@@ -1,0 +1,1506 @@
+import { Router } from "express";
+import { randomUUID } from "node:crypto";
+import { journalError } from "../lib/journal-errors";
+import { pool } from "@workspace/db";
+import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, validateJournalLines } from "../lib/approval-links";
+import { ACCOUNT_CLASSIFICATIONS, assertJournalScope, canApproveJournal, canDecideJournal, isGroup, nextVoucherNumber, validateJournalHeader } from "../lib/accounting-rules";
+import { maintainAccount } from "../lib/account-maintenance";
+import { getPosPaymentTotals } from "../lib/pos-payments";
+import { orderBalances } from "../lib/purchase-credit-policy";
+import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
+import {
+  buildInvoiceReceiptLines,
+  createFinancePostingEvent,
+  createFinancePostingEventTransactionally,
+  isFinancePostingEventRetryable,
+  retryFinancePostingEvent,
+} from "../lib/finance-posting";
+
+const router = Router();
+const REVENUE_REPORT_START_DATE = "2026-10-02";
+
+// ─── helpers ────────────────────────────────────────────────────────────────
+const q = (sql: string, params: any[] = []) => pool.query(sql, params);
+const num = (v: any) => (v == null ? 0 : Number(v));
+const mapApproval = (r: any) => ({
+  id: r.id, type: r.type, submittedBy: r.submitted_by, date: r.date,
+  amount: r.amount == null ? null : Number(r.amount), description: r.description,
+  status: r.status, comment: r.comment ?? "", sourceType: r.source_type ?? null,
+  sourceId: r.source_id ?? null, sourceNo: r.source_no ?? null,
+  sourcePath: r.source_path ?? null, decidedBy: r.decided_by ?? null, decidedAt: r.decided_at ?? null,
+});
+
+export const ACCOUNT_MAPPING_TYPES = {
+  accountsReceivable: "Assets",
+  accountsPayable: "Liabilities",
+  cashOnHand: "Assets",
+  pettyCash: "Assets",
+  vatControl: "Liabilities",
+  salesRevenue: "Revenue",
+  serviceChargeRevenue: "Revenue",
+  operatingExpense: "Expenses",
+  payrollExpense: "Expenses",
+  fixedAssets: "Assets",
+  cashOverage: "Other Income",
+  cashShortage: "Other Expenses",
+} as const;
+
+export type FinanceAccountMappings = {
+  [K in keyof typeof ACCOUNT_MAPPING_TYPES]?: string;
+} & {
+  bankAccounts?: Record<string, string>;
+  paymentMethodAccounts?: Record<string, string>;
+  expenseCategoryAccounts?: Record<string, string>;
+  purchaseCategoryAccounts?: Record<string, string>;
+  vatInputControl?: string;
+};
+
+/**
+ * Validate mappings against the current chart without applying defaults.
+ * Kept independent of the database so the finance fake harness can exercise
+ * the same rules as the HTTP endpoint.
+ */
+export function validateAccountMappings(
+  value: unknown,
+  accounts: any[],
+  bankAccounts: any[],
+): { ok: true; mappings: FinanceAccountMappings } | { ok: false; error: string } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { ok: false, error: "Account mappings must be an object" };
+  }
+  const input = value as Record<string, unknown>;
+  const allowed = new Set([
+    ...Object.keys(ACCOUNT_MAPPING_TYPES), "bankAccounts", "paymentMethodAccounts",
+    "expenseCategoryAccounts", "purchaseCategoryAccounts", "vatInputControl",
+  ]);
+  const unknown = Object.keys(input).find((key) => !allowed.has(key));
+  if (unknown) return { ok: false, error: `Unknown account mapping field: ${unknown}` };
+  const children = new Set(
+    accounts.map((account: any) => account.parent_id ?? account.parentId).filter(Boolean).map(String),
+  );
+  const byId = new Map(accounts.map((account: any) => [String(account.id), account]));
+  for (const [field, expectedType] of Object.entries(ACCOUNT_MAPPING_TYPES)) {
+    if (input[field] === undefined) continue;
+    const id = input[field];
+    if (typeof id !== "string" || !id) return { ok: false, error: `${field} must be a non-empty account ID` };
+    const account = byId.get(id);
+    if (!account || account.status !== "Active" || isGroup(account, accounts)) {
+      return { ok: false, error: `${field} must reference an active leaf account` };
+    }
+    if (account.type !== expectedType) {
+      return { ok: false, error: `${field} must reference an account of type ${expectedType}` };
+    }
+  }
+  if (input.bankAccounts !== undefined) {
+    if (!input.bankAccounts || typeof input.bankAccounts !== "object" || Array.isArray(input.bankAccounts)) {
+      return { ok: false, error: "bankAccounts must be an object" };
+    }
+    const validBankIds = new Set(bankAccounts.map((bank: any) => String(bank.id)));
+    for (const [bankId, accountId] of Object.entries(input.bankAccounts as Record<string, unknown>)) {
+      if (!validBankIds.has(bankId)) return { ok: false, error: `Unknown bank account ID: ${bankId}` };
+      if (typeof accountId !== "string" || !accountId) {
+        return { ok: false, error: `bankAccounts.${bankId} must be a non-empty account ID` };
+      }
+      const account = byId.get(accountId);
+      if (!account || account.status !== "Active" || isGroup(account, accounts) || account.type !== "Assets") {
+        return { ok: false, error: `bankAccounts.${bankId} must reference an active leaf Assets account` };
+      }
+    }
+  }
+  const validateMap = (field: string, expectedTypes: string[]) => {
+    if (input[field] === undefined) return null;
+    if (!input[field] || typeof input[field] !== "object" || Array.isArray(input[field])) {
+      return `${field} must be an object`;
+    }
+    for (const [key, accountId] of Object.entries(input[field] as Record<string, unknown>)) {
+      if (!key || typeof accountId !== "string" || !accountId) return `${field}.${key} must be a non-empty account ID`;
+      const account = byId.get(accountId);
+      if (!account || account.status !== "Active" || isGroup(account, accounts) || !expectedTypes.includes(account.type)) {
+        return `${field}.${key} must reference an active leaf account of type ${expectedTypes.join(" or ")}`;
+      }
+    }
+    return null;
+  };
+  for (const [field, types] of [
+    ["paymentMethodAccounts", ["Assets", "Liabilities"]],
+    ["expenseCategoryAccounts", ["Expenses"]],
+    ["purchaseCategoryAccounts", ["Assets", "Cost of Goods Sold", "Expenses"]],
+  ] as const) {
+    const error = validateMap(field, [...types]);
+    if (error) return { ok: false, error };
+  }
+  if (input.vatInputControl !== undefined) {
+    const id = input.vatInputControl;
+    const account = typeof id === "string" ? byId.get(id) : undefined;
+    if (!account || account.status !== "Active" || isGroup(account, accounts) || account.type !== "Assets") {
+      return { ok: false, error: "vatInputControl must reference an active leaf Assets account" };
+    }
+  }
+  return { ok: true, mappings: input as FinanceAccountMappings };
+}
+
+async function readAccountMappings() {
+  const { rows } = await q(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);
+  if (!rows[0]?.value) return {};
+  try {
+    const parsed = JSON.parse(rows[0].value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    throw Object.assign(new Error("Stored finance account mappings are not valid JSON"), { statusCode: 500 });
+  }
+}
+
+router.get("/finance/account-mappings", async (_req, res) => {
+  try {
+    const mappings = await readAccountMappings();
+    if (Object.keys(mappings).length) {
+      const [accounts, bankAccounts] = await Promise.all([q(`SELECT * FROM accounts`), q(`SELECT * FROM bank_accounts`)]);
+      const validation = validateAccountMappings(mappings, accounts.rows, bankAccounts.rows);
+      if (!validation.ok) { res.status(409).json({ error: `Stored account mappings require review: ${validation.error}` }); return; }
+    }
+    res.json(mappings);
+  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+});
+
+router.put("/finance/account-mappings", async (req, res) => {
+  try {
+    if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    const [accounts, bankAccounts] = await Promise.all([
+      q(`SELECT * FROM accounts`),
+      q(`SELECT * FROM bank_accounts`),
+    ]);
+    const validation = validateAccountMappings(req.body, accounts.rows, bankAccounts.rows);
+    if (!validation.ok) { res.status(400).json({ error: validation.error }); return; }
+    await q(
+      `INSERT INTO company_settings (key,value) VALUES ($1,$2)
+       ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`,
+      ["finance_account_mappings", JSON.stringify(validation.mappings)],
+    );
+    res.json(validation.mappings);
+  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+});
+
+router.get("/finance/posting-events", async (req, res) => {
+  try {
+    const values: any[] = [];
+    const where: string[] = [];
+    const status = String(req.query.status ?? "NeedsReview");
+    if (status !== "all") {
+      values.push(status);
+      where.push(`status=$${values.length}`);
+    }
+    if (req.query.sourceType) {
+      values.push(String(req.query.sourceType));
+      where.push(`source_type=$${values.length}`);
+    }
+    // Awaiting-service POS snapshots are held for status transition handling,
+    // not shown as finance review work until the order is finalized.
+    where.push(`NOT (source_type='pos_order' AND event_type='awaiting_service')`);
+    const limit = Math.min(Math.max(Number(req.query.limit ?? 100) || 100, 1), 500);
+    values.push(limit);
+    const { rows } = await q(
+      `SELECT id,source_type,source_id,event_type,journal_id,status,reason,created_at,updated_at
+       FROM finance_posting_events ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+       ORDER BY updated_at DESC LIMIT $${values.length}`,
+      values,
+    );
+    res.json({ events: rows.map((event: any) => ({
+      ...event,
+      retryable: isFinancePostingEventRetryable(event),
+    })) });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/finance/posting-events/:id/retry", async (req, res) => {
+  if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await retryFinancePostingEvent(client, req.params.id, {
+      id: req.staff.id,
+      name: req.staff.name,
+    });
+    await client.query("COMMIT");
+    res.json(result);
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 409).json({ error: e.message });
+  } finally {
+    client.release();
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CHART OF ACCOUNTS
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/accounts", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM accounts ORDER BY code`);
+    const aggregate = (id: string, visited = new Set<string>()): number => {
+      if (visited.has(id)) return 0;
+      const next = new Set(visited).add(id);
+      return num(rows.find(a => a.id === id)?.balance) + rows.filter(a => a.parent_id === id).reduce((sum,a) => sum + aggregate(a.id,next),0);
+    };
+    res.json(rows.map(a => ({ ...a, balance: aggregate(a.id), direct_balance: a.balance, is_group_account: isGroup(a,rows) })));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/finance/account-classifications", (_req, res) => {
+  res.json(ACCOUNT_CLASSIFICATIONS);
+});
+
+router.post("/accounts", async (req, res) => {
+  try {
+    res.status(201).json(await maintainAccount(req.staff, req.body));
+   } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+ });
+
+router.put("/accounts/:id", async (req, res) => {
+  try {
+    res.json(await maintainAccount(req.staff, req.body, req.params.id));
+  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+});
+
+router.patch("/accounts/:id/status", async (req, res) => {
+  try {
+    res.json(await maintainAccount(req.staff, {status:req.body.status}, req.params.id, req.body.status === "Inactive"));
+  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+});
+
+router.delete("/accounts/:id", async (req, res) => {
+  try {
+    await maintainAccount(req.staff, {}, req.params.id, true);
+    res.json({ ok: true, deactivated: true });
+  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// JOURNAL ENTRIES
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/journal-entries", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM journal_entries ORDER BY date DESC, no DESC`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/journal-entries", async (req, res) => {
+  let client: any;
+  try {
+    const b = req.body;
+    const actor = req.staff;
+    if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    if (typeof b.date !== "string" || !b.date || typeof b.description !== "string" || !b.description.trim() || typeof b.branch !== "string" || !b.branch) {
+      res.status(400).json({ error: "Date, branch, and description are required" }); return;
+    }
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const id = `je-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const accounts = await client.query(`SELECT * FROM accounts`);
+    const validation = validateJournalLines(b.lines, accounts.rows, true);
+    if (!validation.ok) { const error = new Error(validation.error); (error as any).statusCode = 400; throw error; }
+    await validateJournalHeader(client, {...b, lines:validation.lines}, accounts.rows);
+    const no = await nextVoucherNumber(client,b.voucherType || "JV",b.date);
+    const history = [{ date: new Date().toISOString(), action: "Saved", by: actor.name, actorId: actor.id }];
+    const { rows } = await client.query(
+      `INSERT INTO journal_entries (id,no,date,branch,voucher_type,reference_no,description,status,created_by,lines,approval_history)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [id, no, b.date, b.branch, b.voucherType || "JV", b.referenceNo || "",
+       b.description.trim(), "Draft", actor.name, JSON.stringify(validation.lines), JSON.stringify(history)]
+    );
+    await client.query("COMMIT");
+    res.status(201).json(rows[0]);
+  } catch (e: any) { if (client) await client.query("ROLLBACK").catch(() => undefined); res.status(e.statusCode ?? 500).json({ error: e.message }); }
+  finally { client?.release(); }
+});
+
+router.put("/journal-entries/:id", async (req, res) => {
+  let client: any;
+  try {
+    const b = req.body;
+    const actor = req.staff;
+    if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    if (typeof b.date !== "string" || !b.date || typeof b.branch !== "string" || !b.branch ||
+        typeof b.description !== "string" || !b.description.trim()) {
+      res.status(400).json({ error: "Date, branch, and description are required" }); return;
+    }
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const current = await client.query(`SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE`, [req.params.id]);
+    if (!current.rows[0]) { await client.query("ROLLBACK"); res.status(404).json({ error: "Not found" }); return; }
+    assertJournalScope(actor, current.rows[0]);
+    if (!["Draft", "Returned"].includes(current.rows[0].status)) {
+      await client.query("ROLLBACK");
+      res.status(409).json({ error: "Only draft or returned journal entries can be edited" }); return;
+    }
+    const accounts = await client.query(`SELECT * FROM accounts`);
+    const validation = validateJournalLines(b.lines, accounts.rows, true);
+    if (!validation.ok) { await client.query("ROLLBACK"); res.status(400).json({ error: validation.error }); return; }
+    await validateJournalHeader(client, {...b,lines:validation.lines}, accounts.rows);
+    if (b.voucherType !== current.rows[0].voucher_type) {
+      throw Object.assign(new Error("Voucher type cannot change after its number is assigned; create a new draft"), {statusCode:400});
+    }
+    const { rows } = await client.query(
+      `UPDATE journal_entries SET date=$1,branch=$2,voucher_type=$3,reference_no=$4,description=$5,
+       status='Draft',lines=$6,updated_at=NOW(),
+       approval_history=COALESCE(approval_history,'[]'::jsonb)||$8::jsonb WHERE id=$7 RETURNING *`,
+      [b.date, b.branch, b.voucherType, b.referenceNo || "", b.description, JSON.stringify(validation.lines), req.params.id,
+       JSON.stringify([{date:new Date().toISOString(),action:"Draft edited",by:actor.name,actorId:actor.id}])]
+    );
+    await client.query("COMMIT");
+    res.json(rows[0]);
+  } catch (e: any) { if (client) await client.query("ROLLBACK").catch(() => undefined); res.status(e.statusCode ?? 500).json({ error: e.message }); }
+  finally { client?.release(); }
+});
+
+router.patch("/journal-entries/:id/status", async (req, res) => {
+  try {
+    const actor = req.staff;
+    if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    const { rows } = await q(`SELECT * FROM journal_entries WHERE id=$1`, [req.params.id]);
+    const journal = rows[0];
+    if (!journal) { res.status(404).json({ error: "Not found" }); return; }
+    assertJournalScope(actor, journal);
+    const requested = req.body.status;
+    if (requested === "Posted") {
+      if (!canDecideJournal(actor)) { res.status(403).json({ error: "Posting requires an administrator with accounting access" }); return; }
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const posted = await postJournalEntry(client, journal.id, actor);
+        await client.query("COMMIT");
+        res.json(posted);
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+      return;
+    }
+    if (requested !== "Pending Approval") {
+      res.status(409).json({ error: "Journal approval and posting decisions must be made in the Approval Workflow" }); return;
+    }
+    if (!["Draft", "Returned"].includes(journal.status)) {
+      res.status(409).json({ error: "Only draft or returned journal entries can be submitted" }); return;
+    }
+    const accounts = await q(`SELECT * FROM accounts`);
+    const validation = validateJournalLines(journal.lines, accounts.rows, true);
+    if (!validation.ok) { res.status(400).json({ error: validation.error }); return; }
+    await submitForApproval({
+      type: "Journal Entry",
+      sourceType: "journal_entry",
+      sourceId: journal.id,
+      sourceNo: journal.no,
+      sourcePath: "/finance/journal-entries",
+      submittedById: actor.id,
+      submittedBy: actor.name,
+      date: journal.date,
+      amount: validation.debitTotal,
+      description: journal.description,
+    });
+    const updated = await q(`SELECT * FROM journal_entries WHERE id=$1`, [journal.id]);
+    res.json(updated.rows[0] || journal);
+  } catch (e: any) { journalError(req, res, e); }
+});
+
+router.delete("/journal-entries/:id", async (req, res) => {
+  try {
+    const current = await q("SELECT * FROM journal_entries WHERE id=$1", [req.params.id]);
+    if (!current.rows[0]) { res.status(404).json({ error: "Journal not found" }); return; }
+    assertJournalScope(req.staff, current.rows[0]);
+    const { rows } = await q(
+      `DELETE FROM journal_entries WHERE id=$1 AND status IN ('Draft','Returned') RETURNING id`,
+      [req.params.id],
+    );
+    if (!rows[0]) { res.status(409).json({ error: "Only draft or returned journal entries can be deleted; posted entries require a reversal" }); return; }
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/journal-entries/:id/reverse", async (req, res) => {
+  let client: any;
+  try {
+    const actor = req.staff;
+    const reason = typeof req.body.reason === "string" ? req.body.reason.trim() : "";
+    if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    if (!reason) { res.status(400).json({ error: "A non-empty reversal reason is required" }); return; }
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`journal_reversal:${req.params.id}`]);
+    const originalResult = await client.query(`SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE`, [req.params.id]);
+    const original = originalResult.rows[0];
+    if (!original) { await client.query("ROLLBACK"); res.status(404).json({ error: "Journal entry not found" }); return; }
+    assertJournalScope(actor, original);
+    if (original.status !== "Posted") {
+      await client.query("ROLLBACK");
+      res.status(409).json({ error: "Only posted journal entries can be reversed" }); return;
+    }
+    const marker = `Reversal of journal ${original.id} (${original.no})`;
+    const existing = await client.query(
+      `SELECT * FROM journal_entries WHERE description LIKE $1 AND status NOT IN ('Rejected','Cancelled') ORDER BY created_at DESC LIMIT 1`,
+      [`${marker}%`],
+    );
+    if (existing.rows[0]) {
+      await client.query("ROLLBACK");
+      res.status(409).json({ error: "An active reversal already exists for this journal entry", reversal: existing.rows[0] }); return;
+    }
+    const accounts = await client.query(`SELECT * FROM accounts`);
+    const validation = validateJournalLines(original.lines, accounts.rows, true);
+    if (!validation.ok) { await client.query("ROLLBACK"); res.status(409).json({ error: `Original journal is not valid for reversal: ${validation.error}` }); return; }
+    const reversalDate = new Date().toISOString().slice(0,10);
+    const no = await nextVoucherNumber(client,original.voucher_type || "JV",reversalDate);
+    const id = `je-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const reversalLines = reverseJournalLines(validation.lines);
+    const history = [{
+      date: new Date().toISOString().slice(0, 10),
+      action: "Reversal Draft Created",
+      by: actor.name,
+      actorId: actor.id,
+      originalJournalId: original.id,
+      originalJournalNo: original.no,
+      reason,
+    }];
+    const { rows } = await client.query(
+      `INSERT INTO journal_entries (id,no,date,branch,voucher_type,reference_no,description,status,created_by,lines,approval_history)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'Draft',$8,$9,$10) RETURNING *`,
+      [
+        id, no, reversalDate, original.branch, original.voucher_type || "JV",
+        `REVERSAL:${original.reference_no || original.no}`,
+        `${marker} — ${reason}`,
+        actor.name, JSON.stringify(reversalLines), JSON.stringify(history),
+      ],
+    );
+    await client.query("COMMIT");
+    res.status(201).json(rows[0]);
+  } catch (e: any) {
+    if (client) await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally { client?.release(); }
+});
+
+// Finance-scoped maker/checker queue.  The central admin queue remains
+// available for non-finance approvals, while this path is covered by the
+// existing /finance module permission.
+router.get("/finance/journal-approvals", async (_req, res) => {
+  try {
+    await ensureApprovalLinkSchema();
+    const { rows } = await q(
+      `SELECT * FROM approvals WHERE source_type='journal_entry' ORDER BY created_at DESC`,
+    );
+    res.json(rows.map(mapApproval));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/finance/journal-approvals/:id/status", async (req, res) => {
+  try {
+    const status = req.body.status;
+    if (!["Approved", "Rejected", "Returned"].includes(status)) {
+      res.status(400).json({ error: "Journal decisions must be Approved, Rejected, or Returned" }); return;
+    }
+    if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    if (!canApproveJournal(req.staff)) { res.status(403).json({ error: "Journal decisions require Accounts & Finance access" }); return; }
+    const approval = await q("SELECT source_id,source_type FROM approvals WHERE id=$1", [req.params.id]);
+    if (approval.rows[0]?.source_type !== "journal_entry") { res.status(404).json({ error: "Journal approval not found" }); return; }
+    const journal = await q("SELECT * FROM journal_entries WHERE id=$1", [approval.rows[0].source_id]);
+    if (!journal.rows[0]) { res.status(404).json({ error: "Journal not found" }); return; }
+    res.locals.journalId = journal.rows[0].id;
+    assertJournalScope(req.staff, journal.rows[0]);
+    const row = await decideApproval(
+      req.params.id,
+      status,
+      typeof req.body.comment === "string" ? req.body.comment : "",
+      { id: req.staff.id, name: req.staff.name, canApproveOwnJournal: canApproveJournal(req.staff) },
+    );
+    res.json(mapApproval(row));
+  } catch (e: any) { journalError(req, res, e); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// JOURNAL REGISTER (read-only view of journal entries)
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/journal-register", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM journal_entries ORDER BY date DESC, no DESC`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// GENERAL LEDGER (account-based view)
+// ══════════════════════════════════════════════════════════════════════════════
+const debitNormalAccountTypes = new Set(["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"]);
+const roundLedgerAmount = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
+const signedAccountBalance = (account: any) => {
+  const balance = num(account.balance);
+  return debitNormalAccountTypes.has(String(account.type)) ? balance : -balance;
+};
+
+router.get("/general-ledger", async (_req, res) => {
+  try {
+    const { rows: accs } = await q(`SELECT * FROM accounts ORDER BY code`);
+    const { rows: jes } = await q(`SELECT * FROM journal_entries WHERE status='Posted' ORDER BY date, no`);
+    const movementTotals: Record<string, { debit: number; credit: number }> = {};
+    for (const je of jes) {
+      const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
+      for (const line of jLines) {
+        const accountId = String(line.accountId ?? line.account_id ?? "");
+        if (!movementTotals[accountId]) movementTotals[accountId] = { debit: 0, credit: 0 };
+        movementTotals[accountId].debit += num(line.debit);
+        movementTotals[accountId].credit += num(line.credit);
+      }
+    }
+    const accountById = new Map(accs.map((account: any) => [String(account.id), account]));
+    const ledgerAccounts = accs.map((account: any) => {
+      const movement = movementTotals[String(account.id)] ?? { debit: 0, credit: 0 };
+      const closingBalance = roundLedgerAmount(signedAccountBalance(account));
+      const openingBalance = roundLedgerAmount(closingBalance - movement.debit + movement.credit);
+      return {
+        ...account,
+        opening_balance: openingBalance,
+        opening_debit: Math.max(openingBalance, 0),
+        opening_credit: Math.max(-openingBalance, 0),
+        period_debit: roundLedgerAmount(movement.debit),
+        period_credit: roundLedgerAmount(movement.credit),
+        closing_balance: closingBalance,
+        closing_debit: Math.max(closingBalance, 0),
+        closing_credit: Math.max(-closingBalance, 0),
+      };
+    });
+    const ledgerAccountById = new Map(ledgerAccounts.map((account: any) => [String(account.id), account]));
+    const lines: any[] = [];
+    const runningBal: Record<string, number> = Object.fromEntries(
+      ledgerAccounts.map((account: any) => [String(account.id), account.opening_balance]),
+    );
+    for (const je of jes) {
+      const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
+      const detailLines = jLines.map((line: any, index: number) => {
+        const accountId = String(line.accountId ?? line.account_id ?? "");
+        const account = accountById.get(accountId);
+        return {
+          lineNumber: index + 1,
+          accountId,
+          accountCode: account?.code ?? "",
+          accountName: account?.name ?? accountId,
+          description: line.description || je.description,
+          branch: line.branch ?? je.branch ?? "",
+          costCenter: line.costCenter ?? line.cost_center ?? "",
+          debit: num(line.debit),
+          credit: num(line.credit),
+        };
+      });
+      for (const l of jLines) {
+        const accountId = String(l.accountId ?? l.account_id ?? "");
+        const acc = accountById.get(accountId);
+        const debit = num(l.debit);
+        const credit = num(l.credit);
+        runningBal[accountId] = roundLedgerAmount((runningBal[accountId] ?? 0) + debit - credit);
+        lines.push({
+          id: `${je.id ?? je.no}:${accountId}:${lines.length}`,
+          journal_id: je.id,
+          date: je.date,
+          voucher: je.no,
+          voucher_type: je.voucher_type,
+          reference_no: je.reference_no ?? "",
+          journal_description: je.description ?? "",
+          branch: je.branch ?? "",
+          account_id: accountId,
+          account_code: acc?.code ?? "",
+          account_name: acc?.name ?? accountId,
+          description: l.description || je.description,
+          debit, credit, balance: runningBal[accountId],
+          opening_balance: ledgerAccountById.get(accountId)?.opening_balance ?? 0,
+          created_by: je.created_by ?? "",
+          created_at: je.created_at ?? null,
+          updated_at: je.updated_at ?? null,
+          approval_history: je.approval_history ?? [],
+          status: je.status,
+          journal_lines: detailLines,
+        });
+      }
+    }
+    res.json({ accounts: ledgerAccounts, lines });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TRIAL BALANCE
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/trial-balance", async (_req, res) => {
+  try {
+    const { rows: accs } = await q(`SELECT * FROM accounts ORDER BY code`);
+    const { rows: jes }  = await q(`SELECT * FROM journal_entries WHERE status='Posted'`);
+    const totals: Record<string, { debit: number; credit: number }> = {};
+    for (const je of jes) {
+      const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
+      for (const l of jLines) {
+        if (!totals[l.accountId]) totals[l.accountId] = { debit: 0, credit: 0 };
+        totals[l.accountId].debit  += Number(l.debit)  || 0;
+        totals[l.accountId].credit += Number(l.credit) || 0;
+      }
+    }
+    const rows = accs.map((a: any) => {
+      const t = totals[a.id] || { debit: 0, credit: 0 };
+      const periodNet = t.debit - t.credit;
+      const closingNet = roundLedgerAmount(signedAccountBalance(a));
+      const openingNet = roundLedgerAmount(closingNet - periodNet);
+      return {
+        ...a,
+        opening_balance: openingNet,
+        opening_debit: Math.max(openingNet, 0),
+        opening_credit: Math.max(-openingNet, 0),
+        period_debit: roundLedgerAmount(t.debit),
+        period_credit: roundLedgerAmount(t.credit),
+        closing_balance: closingNet,
+        closing_debit: Math.max(closingNet, 0),
+        closing_credit: Math.max(-closingNet, 0),
+      };
+    }).filter((r: any) =>
+      r.period_debit > 0 || r.period_credit > 0 ||
+      r.opening_debit > 0 || r.opening_credit > 0 ||
+      r.closing_debit > 0 || r.closing_credit > 0,
+    );
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PROFIT & LOSS
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/pnl", async (_req, res) => {
+  try {
+    const { rows: accs } = await q(
+      `SELECT * FROM accounts WHERE type IN ('Revenue','Cost of Goods Sold','Expenses','Other Income','Other Expenses') ORDER BY code`
+    );
+    const { rows: jes } = await q(`SELECT * FROM journal_entries WHERE status='Posted'`);
+    const totals: Record<string, number> = {};
+    for (const je of jes) {
+      const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
+      for (const l of jLines) {
+        totals[l.accountId] = (totals[l.accountId] || 0) + (Number(l.debit) || 0) - (Number(l.credit) || 0);
+      }
+    }
+    const creditNormalTypes = new Set(["Revenue", "Other Income"]);
+    const rows = accs.map((a: any) => ({
+      ...a,
+      // Journal movements are debit minus credit. Income accounts have a
+      // credit-normal balance; expenses and costs have a debit-normal balance.
+      // Do not substitute stored account balances for period activity.
+      period_amount: (creditNormalTypes.has(a.type) ? -1 : 1) * (totals[a.id] ?? 0),
+    }));
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// BALANCE SHEET
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/balance-sheet", async (_req, res) => {
+  try {
+    const { rows } = await q(
+      `SELECT * FROM accounts WHERE type IN ('Assets','Liabilities','Equity') ORDER BY code`
+    );
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ACCOUNTS PAYABLE
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/accounts-payable", async (req, res) => {
+  try {
+    const { rows: allPoRows } = await q(
+      `SELECT po.*, v.name as vendor_name
+       FROM purchase_orders po LEFT JOIN vendors v ON po.vendor_id=v.id
+       WHERE po.status <> 'Cancelled' ORDER BY po.date DESC`
+    );
+    const poRows = allPoRows.filter((order: any) => req.staff && purchaseBranchAllowed(req.staff, order.branch));
+    const { rows: allPayments } = await q(`SELECT * FROM vendor_payments ORDER BY date DESC`);
+    const { rows: allCredits } = await q(`SELECT * FROM purchase_returns WHERE status='Confirmed' ORDER BY date DESC`);
+    const purchaseCredits = allCredits.filter((credit: any) => req.staff && purchaseBranchAllowed(req.staff, credit.branch));
+    const ordersByIdOrNo = new Map<string, any>();
+    for (const order of poRows) {
+      ordersByIdOrNo.set(String(order.id), order);
+      ordersByIdOrNo.set(String(order.no), order);
+    }
+    const payments = allPayments.filter((payment: any) => {
+      if (req.staff && globalPurchaseScope(req.staff)) return true;
+      const order = ordersByIdOrNo.get(String(payment.po_ref ?? ""));
+      return Boolean(order && (
+        (payment.vendor_id && order.vendor_id && payment.vendor_id === order.vendor_id)
+        || ((!payment.vendor_id || !order.vendor_id)
+          && String(payment.vendor_name).trim().toLowerCase() === String(order.vendor_name).trim().toLowerCase())
+      ));
+    });
+    const paidByOrder = new Map<string, number>();
+    const unallocatedPayments: any[] = [];
+    for (const payment of payments) {
+      if (payment.status !== "Completed" || String(payment.currency ?? "BHD") !== "BHD") continue;
+      const po = ordersByIdOrNo.get(String(payment.po_ref ?? "").trim());
+      const vendorMatches = po && (
+        (payment.vendor_id && po.vendor_id && String(payment.vendor_id) === String(po.vendor_id)) ||
+        ((!payment.vendor_id || !po.vendor_id) &&
+          String(payment.vendor_name ?? "").trim().toLowerCase() === String(po.vendor_name ?? "").trim().toLowerCase())
+      );
+      if (!po || !vendorMatches) {
+        unallocatedPayments.push(payment);
+        continue;
+      }
+      paidByOrder.set(String(po.id), (paidByOrder.get(String(po.id)) ?? 0) + num(payment.amount));
+    }
+    const purchaseOrdersWithBalances = poRows.map((order: any) => {
+      const balance = orderBalances(order, payments, purchaseCredits);
+      const isPayable = String(order.status) === "Received";
+      return {
+        ...order,
+        paid_amount: balance.paid,
+        credit_amount: balance.credit,
+        supplier_credit: isPayable ? balance.supplierCredit : 0,
+        outstanding_amount: isPayable ? balance.outstanding : 0,
+        remaining_commitment: balance.outstanding,
+        is_payable: isPayable,
+      };
+    });
+    const { rows: needsReview } = await q(
+      `SELECT id, source_type, source_id, reason, updated_at FROM finance_posting_events
+       WHERE status='NeedsReview' AND source_type IN ('purchase_entry','goods_receiving','purchase_return','vendor_payment')
+       ORDER BY updated_at DESC`,
+    );
+    res.json({
+      purchase_orders: purchaseOrdersWithBalances, payments, purchase_credits: purchaseCredits, unallocated_payments: unallocatedPayments,
+      // This report totals purchase_orders/vendor_payments/purchase_returns directly; it does not read the
+      // GL's AP control account. Anything listed here has not reached the ledger, so the two can disagree
+      // until each row is resolved via /finance/posting-events/:id/retry.
+      needs_review: needsReview,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ACCOUNTS RECEIVABLE
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/accounts-receivable", async (_req, res) => {
+  try {
+    const { rows: legacyAll } = await q(
+      `SELECT i.*, c.name as customer_name_full
+       FROM invoices i LEFT JOIN customers c ON i.customer_id=c.id ORDER BY i.date DESC`
+    );
+    const { rows: backOfficeAll } = await q(
+      `SELECT * FROM back_office_invoices ORDER BY due_date DESC, date DESC`
+    );
+    const { rows: receiptEvents } = await q(
+      `SELECT source_payload FROM finance_posting_events
+       WHERE source_type=$1 AND event_type=$2`,
+      ["invoice_receipt", "received"],
+    );
+    const receiptTotals = new Map<string, number>();
+    for (const event of receiptEvents) {
+      let payload: any;
+      try {
+        payload = typeof event.source_payload === "string" ? JSON.parse(event.source_payload) : event.source_payload;
+      } catch {
+        continue;
+      }
+      const sourceType = String(payload?.sourceType ?? "");
+      const invoiceId = String(payload?.invoiceId ?? "");
+      if (!["legacy", "back_office"].includes(sourceType) || !invoiceId) continue;
+      const key = `${sourceType}:${invoiceId}`;
+      receiptTotals.set(key, (receiptTotals.get(key) ?? 0) + num(payload.amount));
+    }
+    const addReceiptBalances = (rows: any[], sourceType: "legacy" | "back_office") =>
+      rows.map((invoice: any) => {
+        const total = num(invoice.total ?? invoice.grand_total);
+        const storedDue = invoice.amount_due === undefined ? total : num(invoice.amount_due);
+        const receiptPaidAmount = receiptTotals.get(`${sourceType}:${invoice.id}`) ?? 0;
+        const paidAmount = sourceType === "back_office"
+          ? Math.max(0, total - storedDue)
+          : receiptPaidAmount;
+        const amountDue = sourceType === "back_office"
+          ? Math.max(0, storedDue)
+          : String(invoice.status) === "Paid" && paidAmount === 0
+            ? 0
+            : Math.max(0, total - paidAmount);
+        return {
+          ...invoice,
+          paid_amount: paidAmount,
+          amount_due: amountDue,
+          status: paidAmount > 0 && amountDue === 0 ? "Paid" : paidAmount > 0 ? "Partially Paid" : invoice.status,
+        };
+      });
+    const legacyWithBalances = addReceiptBalances(legacyAll, "legacy");
+    const backOfficeWithBalances = addReceiptBalances(backOfficeAll, "back_office");
+    const legacyUnpaid = legacyWithBalances.filter((invoice: any) =>
+      !["Cancelled", "Paid", "Draft"].includes(String(invoice.status)) && num(invoice.amount_due) > 0,
+    );
+    const backOfficeUnpaid = backOfficeWithBalances.filter((invoice: any) =>
+      !["Cancelled", "Paid", "Draft"].includes(String(invoice.status)) && num(invoice.amount_due) > 0,
+    );
+    const { rows: needsReview } = await q(
+      `SELECT id, source_type, source_id, reason, updated_at FROM finance_posting_events
+       WHERE status='NeedsReview' AND source_type IN ('invoice','invoice_receipt','sales_return')
+       ORDER BY updated_at DESC`,
+    );
+    res.json({
+      // Keep both invoice stores source-tagged: there is no reliable cross-store
+      // invoice identity, so callers must not silently combine their balances.
+      sources: {
+        legacy: { unpaid: legacyUnpaid, all: legacyWithBalances },
+        back_office: { unpaid: backOfficeUnpaid, all: backOfficeWithBalances },
+      },
+      unpaid: legacyUnpaid,
+      all: legacyWithBalances,
+      // These haven't reached the GL yet, so this report and the GL's AR control
+      // account can disagree until each row is resolved.
+      needs_review: needsReview,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/invoice-receipts", async (req, res) => {
+  const sourceType = String(req.body?.sourceType ?? "");
+  const invoiceId = String(req.body?.invoiceId ?? "").trim();
+  const amount = Number(req.body?.amount);
+  const paymentMethodId = String(req.body?.paymentMethodId ?? "").trim();
+  const date = String(req.body?.date ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const reference = String(req.body?.reference ?? "").trim();
+  if (!["legacy", "back_office"].includes(sourceType) || !invoiceId ||
+      !Number.isFinite(amount) || amount <= 0 || !paymentMethodId ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T00:00:00Z`))) {
+    res.status(400).json({ error: "Invoice source, invoice, positive amount, payment method, and valid receipt date are required." });
+    return;
+  }
+
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+    const paymentMethods = await client.query(
+      `SELECT id, name FROM payment_methods WHERE id=$1 AND enabled=TRUE`,
+      [paymentMethodId],
+    );
+    if (!paymentMethods.rows[0]) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(400).json({ error: "Select an enabled payment method." });
+      return;
+    }
+
+    const tableName = sourceType === "back_office" ? "back_office_invoices" : "invoices";
+    const invoiceResult = await client.query(
+      `SELECT * FROM ${tableName} WHERE id=$1 FOR UPDATE`,
+      [invoiceId],
+    );
+    const invoice = invoiceResult.rows[0];
+    if (!invoice) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(404).json({ error: "Invoice not found in the selected source." });
+      return;
+    }
+    if (["Draft", "Cancelled"].includes(String(invoice.status))) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(409).json({ error: "Draft or cancelled invoices cannot receive payments." });
+      return;
+    }
+    const total = num(invoice.total ?? invoice.grand_total);
+    const receiptRows = await client.query(
+      `SELECT source_payload FROM finance_posting_events
+       WHERE source_type=$1 AND event_type=$2`,
+      ["invoice_receipt", "received"],
+    );
+    const alreadyReceived = receiptRows.rows.reduce((sum: number, row: any) => {
+      let payload: any;
+      try {
+        payload = typeof row.source_payload === "string" ? JSON.parse(row.source_payload) : row.source_payload;
+      } catch {
+        return sum;
+      }
+      return payload?.sourceType === sourceType && String(payload?.invoiceId) === invoiceId
+        ? sum + num(payload.amount)
+        : sum;
+    }, 0);
+    const storedDue = sourceType === "back_office" && invoice.amount_due !== undefined
+      ? num(invoice.amount_due)
+      : total;
+    const outstanding = sourceType === "back_office"
+      ? Math.max(0, storedDue)
+      : String(invoice.status) === "Paid"
+        ? 0
+        : Math.max(0, storedDue - alreadyReceived);
+    if (amount > outstanding + 0.0005) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(409).json({ error: "Receipt exceeds the invoice balance.", amountDue: outstanding });
+      return;
+    }
+
+    const receiptId = randomUUID();
+    const branch = invoice.branch ?? invoice.location ?? "Head Office";
+    const payload = {
+      sourceType,
+      invoiceId,
+      amount: Math.round(amount * 1000) / 1000,
+      paymentMethodId,
+      paymentMethodName: paymentMethods.rows[0].name,
+      reference,
+    };
+    const posting = await buildInvoiceReceiptLines(client, payload);
+    const event = await createFinancePostingEvent(client, {
+      sourceType: "invoice_receipt",
+      sourceId: receiptId,
+      eventType: "received",
+      sourcePayload: payload,
+      lines: posting.lines,
+      reason: posting.reason,
+      description: `Receipt for invoice ${invoice.no ?? invoice.id}`,
+      date,
+      branch,
+    });
+    const newDue = Math.max(0, outstanding - amount);
+    if (sourceType === "back_office") {
+      await client.query(
+        `UPDATE back_office_invoices
+         SET amount_due=$1, status=$2, updated_at=NOW()
+         WHERE id=$3`,
+        [newDue.toFixed(3), newDue === 0 ? "Paid" : "Unpaid", invoiceId],
+      );
+    }
+    await client.query("COMMIT");
+    transactionOpen = false;
+    res.status(201).json({
+      id: receiptId,
+      invoice_id: invoiceId,
+      source_type: sourceType,
+      date,
+      amount: Math.round(amount * 1000) / 1000,
+      amount_due: newDue,
+      status: event.status,
+      reason: event.reason,
+    });
+  } catch (e: any) {
+    if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
+    req.log.error({ err: e }, "Unable to record invoice receipt");
+    res.status(500).json({ error: "The invoice receipt could not be recorded." });
+  } finally {
+    client.release();
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CASH & BANK LEDGER
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/bank-accounts", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM bank_accounts ORDER BY code`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/bank-transactions", async (req, res) => {
+  try {
+    const { account } = req.query;
+    const { rows } = account
+      ? await q(`SELECT * FROM bank_transactions WHERE bank_account_id=$1 ORDER BY date,id`, [account])
+      : await q(`SELECT * FROM bank_transactions ORDER BY date,id`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CASHIER ADJUSTMENTS
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/cashier-adjustments", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM cashier_adjustments ORDER BY date DESC, no DESC`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/cashier-adjustments", async (req, res) => {
+  try {
+    const b = req.body;
+    const { rows: cnt } = await q(`SELECT COUNT(*) FROM cashier_adjustments`);
+    const no = `CA-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
+    const id = `ca-${Date.now()}`;
+    const exp = num(b.expectedCash), act = num(b.actualCash);
+    const type = act >= exp ? "Excess" : "Short";
+    const { rows } = await q(
+      `INSERT INTO cashier_adjustments (id,no,date,branch,cashier,shift,expected_cash,actual_cash,type,approved_by,remarks)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [id, no, b.date, b.branch, b.cashier, b.shift, exp, act, type, b.approvedBy || "", b.remarks || ""]
+    );
+    if (Math.abs(act - exp) >= 0.0005) {
+      const mappings = await readAccountMappings();
+      const amount = Math.abs(act - exp);
+      const lines = act > exp && mappings.cashOnHand && mappings.cashOverage
+        ? [{ accountId: mappings.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings.cashOverage, debit: 0, credit: amount }]
+        : act < exp && mappings.cashShortage && mappings.cashOnHand
+          ? [{ accountId: mappings.cashShortage, debit: amount, credit: 0 }, { accountId: mappings.cashOnHand, debit: 0, credit: amount }]
+          : undefined;
+      await createFinancePostingEventTransactionally(pool, {
+        sourceType: "cashier_adjustment", sourceId: id, eventType: "recorded",
+        sourcePayload: { expected_cash: exp, actual_cash: act }, lines, date: b.date, branch: b.branch,
+        description: `Cashier adjustment ${no} (${b.cashier})`,
+        reason: lines ? undefined : "Cash variance overage/shortage mappings are required",
+      });
+    }
+    res.status(201).json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete("/cashier-adjustments/:id", async (req, res) => {
+  try {
+    await q(`DELETE FROM cashier_adjustments WHERE id=$1`, [req.params.id]);
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// REVENUE MANAGEMENT
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/revenue-management", async (_req, res) => {
+  try {
+    const { rows: invs } = await q(
+      `SELECT * FROM invoices
+       WHERE status NOT IN ('Cancelled','Draft') AND date >= $1
+       ORDER BY date`,
+      [REVENUE_REPORT_START_DATE],
+    );
+    const { rows: backOfficeRows } = await q(
+      `SELECT * FROM back_office_invoices
+       WHERE status NOT IN ('Cancelled','Draft') AND date >= $1
+       ORDER BY date`,
+      [REVENUE_REPORT_START_DATE],
+    );
+    const { rows: posOrders } = await q(
+      `SELECT id, order_no, date, location, amount, status
+       FROM orders WHERE status='Served' AND date >= $1 ORDER BY date, id`,
+      [REVENUE_REPORT_START_DATE],
+    );
+    // Keep source records separate in the response while including both live
+    // invoices and served POS orders in the revenue totals.
+    const byBranch: Record<string, number> = {};
+    const byMonth:  Record<string, number> = {};
+    const byChannel: Record<string, number> = {};
+    let total = 0;
+    const addRevenue = (amount: number, branch: string, date: string, channel: string) => {
+      const amt = amount;
+      total += amt;
+      byBranch[branch] = (byBranch[branch] || 0) + amt;
+      const month = (date || "").slice(0, 7);
+      byMonth[month] = (byMonth[month] || 0) + amt;
+      byChannel[channel] = (byChannel[channel] || 0) + amt;
+    };
+    for (const inv of invs) {
+      addRevenue(num(inv.total), inv.location || "Unknown", inv.date || "", inv.order_type || inv.channel || "Dine-in");
+    }
+    const normalizedPosOrders = posOrders.map((order: any) => ({
+      ...order,
+      no: order.order_no || order.id,
+      total: num(order.amount),
+      source: "POS",
+    }));
+    const normalizedBackOfficeInvoices = backOfficeRows.map((invoice: any) => ({
+      ...invoice,
+      total: num(invoice.total),
+      location: invoice.branch || "Unknown",
+      source: "Back-office invoice",
+    }));
+    for (const order of normalizedPosOrders) {
+      addRevenue(num(order.amount), order.location || "Unknown", order.date || "", "POS");
+    }
+    for (const invoice of normalizedBackOfficeInvoices) {
+      addRevenue(num(invoice.total), invoice.location, invoice.date || "", "Back-office invoice");
+    }
+    res.json({
+      total,
+      legacy_invoice_revenue: invs.reduce((sum: number, invoice: any) => sum + num(invoice.total), 0),
+      pos_revenue: normalizedPosOrders.reduce((sum: number, order: any) => sum + num(order.amount), 0),
+      back_office_invoice_revenue: normalizedBackOfficeInvoices.reduce((sum: number, invoice: any) => sum + num(invoice.total), 0),
+      pos_orders: normalizedPosOrders,
+      back_office_invoices: normalizedBackOfficeInvoices,
+      source_integrity_note: "POS, legacy invoices, and back-office invoices are kept source-tagged. Cross-source overlap is not inferred or removed from combined totals.",
+      by_branch:  Object.entries(byBranch).map(([name, value]) => ({ name, value })),
+      by_month:   Object.entries(byMonth).map(([name, value])  => ({ name, value })),
+      by_channel: Object.entries(byChannel).map(([name, value])=> ({ name, value })),
+      invoices: invs,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// BANK RECONCILIATION
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/bank-reconciliation", async (_req, res) => {
+  try {
+    const { rows: accs } = await q(`SELECT * FROM bank_accounts ORDER BY code`);
+    const { rows: txns } = await q(`SELECT * FROM bank_transactions ORDER BY date,id`);
+    res.json({ accounts: accs, transactions: txns });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/bank-transactions/:id/reconcile", async (req, res) => {
+  try {
+    const { rows: txnRows } = await q(`SELECT * FROM bank_transactions WHERE id=$1`, [req.params.id]);
+    const txn = txnRows[0];
+    if (!txn) { res.status(404).json({ error: "Bank transaction not found" }); return; }
+
+    let matchedSourceType: string | null = null;
+    let matchedSourceId: string | null = null;
+    if (req.body.reconciled === "Yes") {
+      const amount = Number(txn.debit) > 0 ? Number(txn.debit) : Number(txn.credit);
+      const { rows: bankAccount } = await q(`SELECT * FROM bank_accounts WHERE id=$1`, [txn.bank_account_id]);
+      const bankName = bankAccount[0]?.bank_name ?? bankAccount[0]?.name;
+      // Best-effort match only: an exact reference hit first, otherwise the same
+      // bank and amount within a few days. No match found still allows manual
+      // reconciliation — this only adds visibility, it never blocks the toggle.
+      const { rows: byReference } = txn.reference
+        ? await q(
+            `SELECT id FROM vendor_payments WHERE reference=$1 AND status='Completed' AND ABS(amount-$2) < 0.001 LIMIT 1`,
+            [txn.reference, amount],
+          )
+        : { rows: [] };
+      const match = byReference[0] ?? (await q(
+        `SELECT id FROM vendor_payments
+         WHERE status='Completed' AND ABS(amount-$1) < 0.001 AND ABS(date::date - $2::date) <= 3
+           AND ($3::text IS NULL OR bank=$3) LIMIT 1`,
+        [amount, txn.date, bankName ?? null],
+      )).rows[0];
+      if (match) { matchedSourceType = "vendor_payment"; matchedSourceId = String(match.id); }
+    }
+    const { rows } = await q(
+      `UPDATE bank_transactions SET reconciled=$1, matched_source_type=$2, matched_source_id=$3 WHERE id=$4 RETURNING *`,
+      [req.body.reconciled, matchedSourceType, matchedSourceId, req.params.id],
+    );
+    res.json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// VAT REPORTS
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/vat-reports", async (_req, res) => {
+  try {
+    let vatSettings: any = null;
+    try {
+      const { rows } = await q(`SELECT data FROM tax_settings WHERE section=$1`, ["vat"]);
+      const raw = rows[0]?.data;
+      vatSettings = typeof raw === "string" ? JSON.parse(raw) : raw;
+    } catch {
+      // Transaction VAT amounts below come from stored source values. Settings
+      // are only used to display the configured standard rate.
+    }
+    const vatRegistered = typeof vatSettings?.vatRegistered === "boolean" ? vatSettings.vatRegistered : null;
+    const configuredRate = Number(vatSettings?.vatRate);
+    const VAT_RATE = vatRegistered === false || !Number.isFinite(configuredRate) || configuredRate < 0
+      ? null
+      : configuredRate / 100;
+    // Output VAT from invoices
+    const { rows: invs } = await q(
+      `SELECT i.*, c.name as customer_name FROM invoices i LEFT JOIN customers c ON i.customer_id=c.id
+       WHERE i.status NOT IN ('Cancelled','Draft') ORDER BY i.date`
+    );
+    const invoiceOutputLines = invs.map((inv: any) => ({
+      date: inv.date, reference: inv.no, party: inv.customer_name || inv.customer_name_full || "Customer",
+      description: `Invoice sale — ${inv.no}`, net_amount: num(inv.subtotal), vat_amount: num(inv.vat),
+      type: "output", source: "Legacy invoice",
+    }));
+    const { rows: backOfficeInvoices } = await q(
+      `SELECT * FROM back_office_invoices
+       WHERE status NOT IN ('Cancelled','Draft') ORDER BY date`,
+    );
+    const backOfficeOutputLines = backOfficeInvoices.map((invoice: any) => ({
+      date: invoice.date,
+      reference: invoice.no,
+      party: invoice.customer_name || "Customer",
+      description: `Back-office invoice — ${invoice.no}`,
+      net_amount: num(invoice.subtotal),
+      vat_amount: num(invoice.vat),
+      type: "output",
+      source: "Back-office invoice",
+    }));
+    const { rows: posEvents } = await q(
+      `SELECT id, source_id, status, source_payload FROM finance_posting_events
+       WHERE source_type=$1 AND event_type=$2 ORDER BY created_at`,
+      ["pos_order", "served"],
+    );
+    const posOutputLines: any[] = [];
+    for (const event of posEvents) {
+      let payload: any;
+      try {
+        payload = typeof event.source_payload === "string"
+          ? JSON.parse(event.source_payload)
+          : event.source_payload;
+      } catch {
+        payload = null;
+      }
+      const subtotal = Number(payload?.subtotal);
+      const discount = Number(payload?.discount ?? 0);
+      const vat = Number(payload?.vat);
+      if (!Array.isArray(payload?.items) || payload.items.length === 0 ||
+          !Number.isFinite(subtotal) || !Number.isFinite(discount) || !Number.isFinite(vat) ||
+          subtotal - discount < 0) continue;
+      posOutputLines.push({
+        date: payload.date,
+        reference: event.source_id,
+        party: "POS customer",
+        description: `POS sale — ${event.source_id}`,
+        net_amount: Number.isFinite(Number(payload.netItems))
+          ? Number(payload.netItems)
+          : subtotal - discount - (payload.vatInclusive === true ? Number(payload.itemVat ?? vat) : 0),
+        vat_amount: vat,
+        type: "output",
+        source: "POS",
+        posting_status: event.status,
+        service_charge_amount: num(payload.serviceCharge),
+      });
+    }
+    const outputLines = [...invoiceOutputLines, ...backOfficeOutputLines, ...posOutputLines];
+    // Input VAT from purchase entries
+    const { rows: pes } = await q(
+      `SELECT pe.*, v.name as vendor_name FROM purchase_entries pe LEFT JOIN vendors v ON pe.vendor_id=v.id
+       WHERE pe.status NOT IN ('Draft','Cancelled') ORDER BY pe.date`
+    );
+    const inputLines = pes.map((pe: any) => ({
+      date: pe.date, reference: pe.no, party: pe.vendor_name || "Vendor",
+      description: `Purchase — ${pe.item || pe.no}`, net_amount: num(pe.unit_price) * num(pe.quantity),
+      vat_amount: num(pe.unit_price) * num(pe.quantity) * num(pe.vat) / 100,
+      vat_rate: num(pe.vat), type: "input", source: "Purchase entry",
+    }));
+    const totalOutput = outputLines.reduce((s: number, l: any) => s + l.vat_amount, 0);
+    const totalInput  = inputLines.reduce((s: number, l: any)  => s + l.vat_amount, 0);
+    res.json({
+      vat_rate: VAT_RATE,
+      vat_registered: vatRegistered,
+      unclassified_pos_count: posEvents.length - posOutputLines.length,
+      source_integrity_note: "POS, legacy invoices, and back-office invoices are kept source-tagged. Cross-source overlap is not inferred or removed from combined totals.",
+      output_lines: outputLines,
+      input_lines:  inputLines,
+      total_output: totalOutput,
+      total_input:  totalInput,
+      net_payable:  totalOutput - totalInput,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CASH CLOSINGS
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/cash-closings", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM cash_closings ORDER BY date DESC, no DESC`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/cash-closings", async (req, res) => {
+  try {
+    const b = req.body;
+    const validDate = (value: unknown) => {
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (!validDate(b.date) || !String(b.cashier ?? "").trim() || !String(b.branch ?? "").trim()) {
+      res.status(400).json({ error: "A valid date, cashier, and branch are required." });
+      return;
+    }
+    const posTotals = await getPosPaymentTotals(b.date, b.date, b.branch);
+    let declaredPaymentTotals: Array<{
+      payment_method_id: string;
+      method_type: string;
+      method_name: string;
+      amount: number;
+    }>;
+    if (Array.isArray(b.paymentSales)) {
+      const methodsById = new Map(posTotals.payment_totals.map(method => [method.payment_method_id, method]));
+      const seen = new Set<string>();
+      declaredPaymentTotals = [];
+      for (const line of b.paymentSales) {
+        const methodId = String(line.paymentMethodId ?? "");
+        const method = methodsById.get(methodId);
+        const amount = Number(line.amount);
+        if (!method || seen.has(methodId) || !Number.isFinite(amount) || amount < 0 ||
+          Math.abs(amount * 1000 - Math.round(amount * 1000)) > 0.00001) {
+          res.status(400).json({ error: "Closing amounts must use unique configured methods and valid BHD amounts." });
+          return;
+        }
+        seen.add(methodId);
+        declaredPaymentTotals.push({
+          payment_method_id: method.payment_method_id,
+          method_type: method.method_type,
+          method_name: method.method_name,
+          amount: Math.round(amount * 1000) / 1000,
+        });
+      }
+    } else {
+      declaredPaymentTotals = [
+        { payment_method_id: "legacy-cash", method_type: "cash", method_name: "Cash", amount: num(b.cashSales) },
+        { payment_method_id: "legacy-card", method_type: "card", method_name: "Card", amount: num(b.cardSales) },
+        { payment_method_id: "legacy-benefit", method_type: "benefit", method_name: "BenefitPay", amount: num(b.benefitPaySales) },
+      ];
+    }
+    const salesByType = (type: string) =>
+      declaredPaymentTotals.filter(method => method.method_type === type).reduce((sum, method) => sum + method.amount, 0);
+    const cashSales = salesByType("cash");
+    const cardSales = salesByType("card");
+    const benefitPaySales = salesByType("benefit");
+    const { rows: cnt } = await q(`SELECT COUNT(*) FROM cash_closings`);
+    const no = `CC-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
+    const id = `cc-${Date.now()}`;
+    const total = declaredPaymentTotals.reduce((sum, method) => sum + method.amount, 0);
+    const expected = num(b.openingCash) + cashSales;
+    const diff = num(b.closingCash) - expected;
+    const status = Math.abs(diff) < 0.0005 ? "Balanced" : diff > 0 ? "Over" : "Short";
+    const paymentTotalsSnapshot = {
+      payment_totals: posTotals.payment_totals,
+      total_amount: posTotals.total_amount,
+      unrecorded_order_count: posTotals.unrecorded_order_count,
+      unrecorded_amount: posTotals.unrecorded_amount,
+    };
+    const { rows } = await q(
+      `INSERT INTO cash_closings (
+         id,no,date,cashier,branch,shift,opening_cash,cash_sales,card_sales,benefit_pay_sales,
+         total_sales,expected_cash,closing_cash,difference,status,notes,payment_totals_snapshot,declared_payment_totals
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb,$18::jsonb) RETURNING *`,
+       [id, no, b.date, b.cashier, b.branch, b.shift,
+        num(b.openingCash), cashSales, cardSales, benefitPaySales,
+        total, expected, num(b.closingCash), diff, status, b.notes || "",
+        JSON.stringify(paymentTotalsSnapshot), JSON.stringify(declaredPaymentTotals)]
+     );
+     if (Math.abs(diff) >= 0.0005) {
+       const mappings = await readAccountMappings();
+       const amount = Math.abs(diff);
+       const lines = diff > 0 && mappings.cashOnHand && mappings.cashOverage
+         ? [{ accountId: mappings.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings.cashOverage, debit: 0, credit: amount }]
+         : diff < 0 && mappings.cashShortage && mappings.cashOnHand
+           ? [{ accountId: mappings.cashShortage, debit: amount, credit: 0 }, { accountId: mappings.cashOnHand, debit: 0, credit: amount }]
+           : undefined;
+       await createFinancePostingEventTransactionally(pool, {
+         sourceType: "cash_closing", sourceId: id, eventType: "variance",
+         sourcePayload: { difference: rows[0].difference }, lines, date: b.date, branch: b.branch,
+         description: `Cash closing variance ${no}`,
+         reason: lines ? undefined : "Cash variance overage/shortage mappings are required",
+       });
+     }
+     res.status(201).json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete("/cash-closings/:id", async (req, res) => {
+  try {
+    await q(`DELETE FROM cash_closings WHERE id=$1`, [req.params.id]);
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PETTY CASH
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/petty-cash", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM petty_cash_vouchers ORDER BY date DESC, no DESC`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/petty-cash", async (req, res) => {
+  try {
+    const b = req.body;
+    const { rows: cnt } = await q(`SELECT COUNT(*) FROM petty_cash_vouchers`);
+    const no = `PC-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
+    const id = `pc-${Date.now()}`;
+    const { rows } = await q(
+      `INSERT INTO petty_cash_vouchers (id,no,date,category,amount,description,branch,payee,status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [id, no, b.date, b.category, num(b.amount), b.description, b.branch, b.payee || "", "Paid"]
+    );
+     const mappings = await readAccountMappings();
+     const expenseAccount = mappings.expenseCategoryAccounts?.[b.category];
+     const amount = num(b.amount);
+     await createFinancePostingEventTransactionally(pool, {
+       sourceType: "petty_cash", sourceId: id, eventType: "paid",
+      sourcePayload: { category: rows[0].category, amount: rows[0].amount },
+       lines: expenseAccount && mappings.pettyCash
+         ? [{ accountId: expenseAccount, debit: amount, credit: 0 }, { accountId: mappings.pettyCash, debit: 0, credit: amount }]
+         : undefined,
+       reason: expenseAccount && mappings.pettyCash ? undefined : `Explicit category and petty cash mappings are required for ${b.category}`,
+      description: `Petty cash ${id}`, date: b.date, branch: b.branch,
+     });
+    res.status(201).json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.delete("/petty-cash/:id", async (req, res) => {
+  try {
+    await q(`DELETE FROM petty_cash_vouchers WHERE id=$1`, [req.params.id]);
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FIXED ASSETS
+// ══════════════════════════════════════════════════════════════════════════════
+router.get("/fixed-assets", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT * FROM fixed_assets ORDER BY code`);
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/fixed-assets", async (req, res) => {
+  try {
+    const b = req.body;
+    const { rows: cnt } = await q(`SELECT COUNT(*) FROM fixed_assets`);
+    const code = `FA-${String(Number(cnt[0].count)+1).padStart(4,"0")}`;
+    const id = `fa-${Date.now()}`;
+    const history = [{ id: `h-${Date.now()}`, date: new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}), description: "Asset purchased and registered", user: b.createdBy || "Admin" }];
+    const { rows } = await q(
+      `INSERT INTO fixed_assets (id,code,name,category,purchase_date,purchase_value,vendor,warranty_expiry,branch,assigned_to,status,history)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [id, code, b.name, b.category, b.purchaseDate, num(b.purchaseValue),
+       b.vendor, b.warrantyExpiry || "", b.branch, b.assignedTo || "", "Active", JSON.stringify(history)]
+    );
+    await submitForApproval({
+      type: "Asset Purchase",
+      sourceType: "asset_purchase",
+      sourceId: id,
+      sourceNo: code,
+      sourcePath: "/finance/fixed-assets",
+      submittedById: req.staff!.id,
+      submittedBy: req.staff!.name,
+      date: b.purchaseDate,
+      amount: num(b.purchaseValue),
+      description: `${b.name} from ${b.vendor} for ${b.branch}`,
+    });
+    res.status(201).json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/fixed-assets/:id/status", async (req, res) => {
+  try {
+    const { rows: [asset] } = await q(`SELECT * FROM fixed_assets WHERE id=$1`, [req.params.id]);
+    if (!asset) { res.status(404).json({ error: "Not found" }); return; }
+    const history: any[] = Array.isArray(asset.history) ? asset.history : JSON.parse(asset.history || "[]");
+    history.push({ id: `h-${Date.now()}`, date: new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}), description: req.body.note || `Status changed to ${req.body.status}`, user: req.body.changedBy || "Admin" });
+    const { rows } = await q(
+      `UPDATE fixed_assets SET status=$1,history=$2,updated_at=NOW() WHERE id=$3 RETURNING *`,
+      [req.body.status, JSON.stringify(history), req.params.id]
+    );
+    res.json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.put("/fixed-assets/:id", async (req, res) => {
+  try {
+    const b = req.body;
+    const { rows } = await q(
+      `UPDATE fixed_assets SET name=$1,category=$2,purchase_date=$3,purchase_value=$4,vendor=$5,
+       warranty_expiry=$6,branch=$7,assigned_to=$8,updated_at=NOW() WHERE id=$9 RETURNING *`,
+      [b.name, b.category, b.purchaseDate, num(b.purchaseValue), b.vendor, b.warrantyExpiry, b.branch, b.assignedTo, req.params.id]
+    );
+    if (!rows[0]) { res.status(404).json({ error: "Not found" }); return; }
+    res.json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+export default router;

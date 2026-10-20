@@ -1,0 +1,683 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import express from "express";
+import expensesRouter from "../../src/routes/expenses";
+import financeRouter from "../../src/routes/finance";
+import { setFinanceTestQueryHandler } from "./finance-test-db";
+import { postJournalEntry, reverseJournalLines, validateJournalLines } from "../../src/lib/approval-links";
+import { isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
+import { validateAccountMappings } from "../../src/routes/finance";
+import { getPermissionForPath } from "../../src/middlewares/authorization";
+
+type QueryLog = { sql: string; params: unknown[] };
+
+const queryLog: QueryLog[] = [];
+let fixtureMode = false;
+
+const accounts = [
+  { id: "acct-cash-sentinel", code: "1000", name: "Cash Sentinel", type: "Assets", balance: 421.75 },
+  { id: "acct-sales-sentinel", code: "4000", name: "Sales Sentinel", type: "Revenue", balance: 421.75 },
+];
+
+const postedJournals = [
+  {
+    id: "je-sentinel",
+    no: "JV-SENTINEL",
+    date: "2026-09-12",
+    branch: "Sentinel Outlet",
+    voucher_type: "JV",
+    reference_no: "REF-SENTINEL",
+    description: "Sentinel finance test entry",
+    created_by: "Finance Test",
+    created_at: "2026-09-12T09:30:00.000Z",
+    status: "Posted",
+    lines: [
+      { accountId: "acct-cash-sentinel", debit: 321.75, credit: 0, description: "Cash received" },
+      { accountId: "acct-sales-sentinel", debit: 0, credit: 321.75, description: "Sales earned" },
+    ],
+  },
+  {
+    id: "je-draft-sentinel",
+    no: "JV-DRAFT-SENTINEL",
+    date: "2026-09-13",
+    branch: "Sentinel Outlet",
+    voucher_type: "JV",
+    description: "This draft must not reach posted-ledger reports",
+    status: "Draft",
+    lines: [{ accountId: "acct-sales-sentinel", debit: 900, credit: 0 }],
+  },
+];
+
+test("hyphen-delimited finance routes receive the finance permission", () => {
+  assert.equal(getPermissionForPath("/journal-entries"), "finance");
+  assert.equal(getPermissionForPath("/journal-entries/je-1/reverse"), "finance");
+  assert.equal(getPermissionForPath("/journal-register"), "finance");
+  assert.equal(getPermissionForPath("/cash-closings"), "finance");
+  assert.equal(getPermissionForPath("/unregistered-module"), undefined);
+});
+
+const invoices = [
+  {
+    id: "invoice-sentinel",
+    no: "INV-SENTINEL",
+    date: "2026-09-12",
+    location: "Sentinel Outlet",
+    order_type: "Dine-in",
+    customer_id: "customer-sentinel",
+    customer_name: "Sentinel Customer",
+    subtotal: 300,
+    vat: 30,
+    total: 330,
+    status: "Confirmed",
+  },
+  {
+    id: "invoice-zero-vat",
+    no: "INV-ZERO-VAT",
+    date: "2026-09-14",
+    location: "Second Outlet",
+    order_type: "Delivery",
+    subtotal: 100,
+    vat: 0,
+    total: 100,
+    status: "Confirmed",
+  },
+  { id: "draft-invoice", no: "DRAFT-1", date: "2026-09-13", total: 800, subtotal: 800, vat: 0, status: "Draft" },
+  { id: "cancelled-invoice", no: "VOID-1", date: "2026-09-14", total: 700, subtotal: 700, vat: 0, status: "Cancelled" },
+];
+
+const backOfficeInvoices = [
+  { id: "bo-open", no: "BO-OPEN", date: "2026-09-10", due_date: "2026-09-20", customer_name: "Back Office Customer",
+    subtotal: 50, vat: 5, total: 55, amount_due: 35, status: "Unpaid" },
+  { id: "bo-paid", no: "BO-PAID", date: "2026-09-01", due_date: "2026-09-10", customer_name: "Paid Customer",
+    subtotal: 100, vat: 10, total: 110, amount_due: 0, status: "Paid" },
+  { id: "bo-draft", no: "BO-DRAFT", date: "2026-09-14", due_date: "2026-09-30", customer_name: "Draft Customer",
+    subtotal: 200, vat: 20, total: 220, amount_due: 220, status: "Draft" },
+];
+
+const posOrders = [
+  { id: "ORD-POS-SENTINEL", order_no: "ORD-POS-SENTINEL", date: "2026-09-14", location: "Sentinel Outlet", amount: 110, status: "Served" },
+];
+
+const postCutoffRevenueInvoices = [
+  { id: "invoice-current", no: "INV-CURRENT", date: "2026-10-02", location: "Current Outlet",
+    order_type: "Dine-in", total: 80, status: "Confirmed" },
+];
+
+const postCutoffBackOfficeInvoices = [
+  { id: "bo-current", no: "BO-CURRENT", date: "2026-10-02", branch: "Current Outlet",
+    total: 50, status: "Unpaid" },
+];
+
+const postCutoffPosOrders = [
+  { id: "ORD-POS-CURRENT", order_no: "ORD-POS-CURRENT", date: "2026-10-02",
+    location: "Current Outlet", amount: 100, status: "Served" },
+];
+
+const posFinanceEvents = [
+  {
+    id: "pos-event-sentinel", source_id: "ORD-POS-SENTINEL", status: "Posted",
+    source_payload: {
+      subtotal: 100, discount: 10, vat: 9, serviceCharge: 0,
+      items: [{ itemId: "meal", name: "Meal", quantity: 1, unitPrice: 100, lineTotal: 100 }],
+      date: "2026-09-14", branch: "Sentinel Outlet",
+    },
+  },
+  {
+    id: "pos-event-legacy", source_id: "ORD-OLD", status: "NeedsReview",
+    source_payload: { amount: 50 },
+  },
+];
+
+const purchaseEntries = [
+  { id: 1, no: "PUR-VAT-SENTINEL", date: "2026-09-14", vendor_name: "Supplier", item: "Produce",
+    quantity: 2, unit_price: 5, vat: 10, total: 11, status: "Received" },
+];
+
+function rowsFor(sql: string, params: unknown[] = []): unknown[] {
+  if (/SELECT COUNT\(\*\) FROM cash_closings/i.test(sql)) return [{ count: "0" }];
+  if (/INSERT INTO cash_closings/i.test(sql)) {
+    const p = params;
+    return [{
+      id: p[0], no: p[1], date: p[2], cashier: p[3], branch: p[4], shift: p[5],
+      opening_cash: p[6], cash_sales: p[7], card_sales: p[8], benefit_pay_sales: p[9],
+      total_sales: p[10], expected_cash: p[11], closing_cash: p[12], difference: p[13], status: p[14],
+      payment_totals_snapshot: p[16], declared_payment_totals: p[17],
+    }];
+  }
+  if (/FROM payment_methods\b/i.test(sql)) {
+    return [
+      { id: "pm-cash", name: "Cash", type: "cash" },
+      { id: "pm-card", name: "Card", type: "card" },
+    ];
+  }
+  if (/FROM order_payments p\b/i.test(sql)) return [];
+  if (/FROM orders o\s+LEFT JOIN order_payments/i.test(sql)) {
+    return [{ order_count: "0", amount: "0", total_amount: "0" }];
+  }
+  if (!fixtureMode) return [];
+
+  if (/FROM accounts\b/i.test(sql)) {
+    return /type IN \('Revenue','Cost of Goods Sold','Expenses','Other Income','Other Expenses'\)/i.test(sql)
+      ? accounts.filter((a) => a.type === "Revenue")
+      : /type IN \('Assets','Liabilities','Equity'\)/i.test(sql)
+        ? accounts.filter((a) => a.type === "Assets")
+        : accounts;
+  }
+  if (/FROM journal_entries\b/i.test(sql)) {
+    return /status='Posted'/i.test(sql) ? postedJournals.filter((j) => j.status === "Posted") : postedJournals;
+  }
+  if (/FROM invoices\b/i.test(sql)) {
+    const sourceInvoices = /date\s*>=\s*\$1/i.test(sql) ? postCutoffRevenueInvoices : invoices;
+    if (/NOT IN \('Cancelled','Draft'\)/i.test(sql)) {
+      return sourceInvoices.filter((i) => i.status !== "Cancelled" && i.status !== "Draft");
+    }
+    if (/NOT IN \('Cancelled','Paid'\)/i.test(sql)) {
+      return sourceInvoices.filter((i) => i.status !== "Cancelled" && i.status !== "Paid");
+    }
+    return sourceInvoices;
+  }
+  if (/FROM back_office_invoices\b.*WHERE id=\$1/i.test(sql)) {
+    return backOfficeInvoices.filter((invoice) => String(invoice.id) === String(params[0]));
+  }
+  if (/FROM back_office_invoices\b/i.test(sql)) {
+    const sourceInvoices = /date\s*>=\s*\$1/i.test(sql) ? postCutoffBackOfficeInvoices : backOfficeInvoices;
+    return /NOT IN \('Cancelled','Draft'\)/i.test(sql)
+      ? sourceInvoices.filter((invoice) => invoice.status !== "Cancelled" && invoice.status !== "Draft")
+      : sourceInvoices;
+  }
+  if (/SELECT section, data FROM tax_settings/i.test(sql)) return [
+    { section: "vat", data: { vatRegistered: true, vatRate: 10, vatInclusive: false, applyVatToServiceCharge: false } },
+    { section: "service", data: { serviceChargeEnabled: true, serviceChargeRate: 5, applyToTakeaway: false, applyToDelivery: false } },
+    { section: "categories", data: { food: 10, beverages: 10 } },
+  ];
+  if (/SELECT data FROM tax_settings/i.test(sql)) return [{ data: { vatRegistered: true, vatRate: 10 } }];
+  if (/SELECT source_payload FROM finance_posting_events/i.test(sql)) return [];
+  if (/SELECT \* FROM finance_posting_events\s+WHERE source_type=\$1 AND source_id=\$2 AND event_type=\$3/i.test(sql)) return [];
+  if (/INSERT INTO finance_posting_events/i.test(sql)) {
+    return [{
+      id: params[0], source_type: params[1], source_id: params[2], event_type: params[3],
+      status: "NeedsReview", reason: params[4], source_payload: JSON.parse(String(params[5])),
+    }];
+  }
+  if (/FROM finance_posting_events\b/i.test(sql)) return posFinanceEvents;
+  if (/FROM orders\b/i.test(sql)) {
+    return /date\s*>=\s*\$1/i.test(sql) ? postCutoffPosOrders : posOrders;
+  }
+  if (/FROM purchase_entries\b/i.test(sql)) return purchaseEntries;
+  if (/FROM (?:bank_accounts|bank_transactions|cashier_adjustments|cash_closings|petty_cash_vouchers|fixed_assets|purchase_orders|vendor_payments|purchase_entries|expenses)\b/i.test(sql)) {
+    return [];
+  }
+  return [];
+}
+
+const fakeQuery = async (sql: string, params: unknown[] = []) => {
+  queryLog.push({ sql, params });
+  const rows = rowsFor(sql, params);
+  return { rows, rowCount: rows.length, command: "SELECT", oid: 0, fields: [] };
+};
+
+setFinanceTestQueryHandler(fakeQuery);
+
+const app = express();
+app.use(express.json());
+app.use(financeRouter);
+app.use(expensesRouter);
+
+let server: ReturnType<typeof app.listen>;
+let origin = "";
+
+before(async () => {
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Finance test server did not bind");
+      origin = `http://127.0.0.1:${address.port}`;
+      resolve();
+    });
+  });
+});
+
+after(async () => {
+  if (server) await new Promise<void>((resolve, reject) =>
+    server.close((error) => error ? reject(error) : resolve()));
+});
+
+async function getJson(path: string) {
+  const response = await fetch(`${origin}${path}`);
+  return { response, body: await response.json() as any };
+}
+
+test("all finance list and report endpoints respond from read-only database queries", async () => {
+  const endpoints: Array<[string, "array" | "object"]> = [
+    ["/accounts", "array"],
+    ["/finance/account-mappings", "object"],
+    ["/journal-entries", "array"],
+    ["/journal-register", "array"],
+    ["/general-ledger", "object"],
+    ["/trial-balance", "array"],
+    ["/pnl", "array"],
+    ["/balance-sheet", "array"],
+    ["/accounts-payable", "object"],
+    ["/accounts-receivable", "object"],
+    ["/bank-accounts", "array"],
+    ["/bank-transactions", "array"],
+    ["/cashier-adjustments", "array"],
+    ["/revenue-management", "object"],
+    ["/bank-reconciliation", "object"],
+    ["/vat-reports", "object"],
+    ["/cash-closings", "array"],
+    ["/petty-cash", "array"],
+    ["/fixed-assets", "array"],
+    ["/expenses", "array"],
+  ];
+
+  fixtureMode = false;
+  queryLog.length = 0;
+  for (const [path, expectedKind] of endpoints) {
+    const { response, body } = await getJson(path);
+    assert.equal(response.status, 200, `${path} should return HTTP 200`);
+    assert.equal(Array.isArray(body), expectedKind === "array", `${path} response shape`);
+  }
+
+  assert.ok(queryLog.length > 0, "GET requests should query the database layer");
+  for (const query of queryLog) {
+    assert.match(query.sql, /^\s*SELECT\b/i, `read endpoint issued a non-SELECT query: ${query.sql}`);
+  }
+});
+
+test("accounting reports change when the database journal fixture changes", async () => {
+  fixtureMode = true;
+  queryLog.length = 0;
+
+  const accountsResponse = await getJson("/accounts");
+  assert.equal(accountsResponse.body[0].name, "Cash Sentinel");
+
+  const ledger = await getJson("/general-ledger");
+  assert.equal(ledger.body.lines.length, 2);
+  assert.equal(ledger.body.lines[0].balance, 421.75);
+  assert.equal(ledger.body.lines[1].balance, -421.75);
+  assert.equal(ledger.body.accounts[0].opening_balance, 100);
+  assert.equal(ledger.body.lines[0].reference_no, "REF-SENTINEL");
+  assert.equal(ledger.body.lines[0].journal_lines.length, 2);
+  assert.equal(ledger.body.lines[0].journal_lines[0].accountName, "Cash Sentinel");
+
+  const trialBalance = await getJson("/trial-balance");
+  assert.equal(trialBalance.body.length, 2);
+  assert.equal(trialBalance.body[0].opening_debit, 100);
+  assert.equal(trialBalance.body[0].period_debit, 321.75);
+  assert.equal(trialBalance.body[0].closing_debit, 421.75);
+  assert.equal(trialBalance.body[1].opening_credit, 100);
+  assert.equal(trialBalance.body[1].period_credit, 321.75);
+  assert.equal(trialBalance.body[1].closing_credit, 421.75);
+
+  const pnl = await getJson("/pnl");
+  assert.equal(pnl.body.length, 1);
+  assert.equal(pnl.body[0].period_amount, 321.75);
+  const reportJournalQueries = queryLog.filter(({ sql }) => /FROM journal_entries/i.test(sql));
+  assert.ok(reportJournalQueries.length > 0, "report queries should read journal entries");
+  assert.ok(
+    reportJournalQueries.every(({ sql }) => /WHERE status='Posted'/i.test(sql)),
+    "draft journals must not be included in posted-ledger reports",
+  );
+});
+
+test("revenue and VAT reports keep legacy, back-office, POS, and purchase sources distinct", async () => {
+  fixtureMode = true;
+  queryLog.length = 0;
+
+  const revenue = await getJson("/revenue-management");
+  assert.equal(revenue.body.total, 230);
+  assert.equal(revenue.body.legacy_invoice_revenue, 80);
+  assert.equal(revenue.body.pos_revenue, 100);
+  assert.equal(revenue.body.back_office_invoice_revenue, 50);
+  assert.equal(revenue.body.pos_orders.length, 1);
+  assert.deepEqual(revenue.body.by_branch, [
+    { name: "Current Outlet", value: 230 },
+  ]);
+  assert.equal(revenue.body.invoices[0].no, "INV-CURRENT");
+  assert.equal(revenue.body.back_office_invoices[0].no, "BO-CURRENT");
+  const revenueSourceQueries = queryLog.filter(({ sql }) => /FROM (?:invoices|back_office_invoices|orders)\b/i.test(sql));
+  assert.equal(revenueSourceQueries.length, 3);
+  for (const query of revenueSourceQueries) {
+    assert.match(query.sql, /date\s*>=\s*\$1/i);
+    assert.equal(query.params[0], "2026-10-02");
+  }
+  assert.match(revenue.body.source_integrity_note, /overlap is not inferred/i);
+
+  const vat = await getJson("/vat-reports");
+  assert.equal(vat.body.output_lines.length, 5);
+  assert.equal(vat.body.output_lines[0].reference, "INV-SENTINEL");
+  assert.equal(vat.body.output_lines[1].vat_amount, 0);
+  assert.equal(vat.body.output_lines[2].source, "Back-office invoice");
+  assert.equal(vat.body.output_lines[4].vat_amount, 9);
+  assert.equal(vat.body.total_output, 54);
+  assert.equal(vat.body.input_lines[0].net_amount, 10);
+  assert.equal(vat.body.input_lines[0].vat_amount, 1);
+  assert.equal(vat.body.total_input, 1);
+  assert.equal(vat.body.net_payable, 53);
+  assert.equal(vat.body.vat_rate, 0.1);
+  assert.equal(vat.body.unclassified_pos_count, 1);
+});
+
+test("accounts receivable reports live back-office and legacy invoices as separate sources", async () => {
+  fixtureMode = true;
+
+  const receivables = await getJson("/accounts-receivable");
+  assert.equal(receivables.body.sources.back_office.unpaid.length, 1);
+  assert.equal(receivables.body.sources.back_office.unpaid[0].no, "BO-OPEN");
+  assert.equal(receivables.body.sources.back_office.unpaid[0].amount_due, 35);
+  assert.equal(receivables.body.sources.back_office.unpaid[0].paid_amount, 20);
+  assert.equal(receivables.body.sources.back_office.all.length, 3);
+  assert.equal(receivables.body.sources.legacy.unpaid.length, 2);
+  assert.ok(receivables.body.sources.legacy.unpaid.every((invoice: any) => invoice.status !== "Draft"));
+});
+
+test("invoice receipt endpoint applies the saved source balance and creates an accounting review event", async () => {
+  fixtureMode = true;
+  queryLog.length = 0;
+  const response = await fetch(`${origin}/invoice-receipts`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceType: "back_office",
+      invoiceId: "bo-open",
+      date: "2026-09-18",
+      amount: 35,
+      paymentMethodId: "pm-cash",
+      reference: "RCPT-35",
+    }),
+  });
+  const body = await response.json() as any;
+  assert.equal(response.status, 201);
+  assert.equal(body.amount_due, 0);
+  assert.equal(body.status, "NeedsReview");
+  const update = queryLog.find(({ sql }) => /UPDATE back_office_invoices/i.test(sql));
+  assert.deepEqual(update?.params.slice(0, 3), ["0.000", "Paid", "bo-open"]);
+  const eventInsert = queryLog.find(({ sql }) => /INSERT INTO finance_posting_events/i.test(sql));
+  assert.ok(eventInsert);
+  const eventPayload = JSON.parse(String(eventInsert.params[5]));
+  assert.equal(eventPayload.sourceType, "back_office");
+  assert.equal(eventPayload.invoiceId, "bo-open");
+  assert.equal(eventPayload.amount, 35);
+  fixtureMode = false;
+});
+
+test("invoice receipt endpoint rejects an amount above the stored back-office balance", async () => {
+  fixtureMode = true;
+  queryLog.length = 0;
+  const response = await fetch(`${origin}/invoice-receipts`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      sourceType: "back_office",
+      invoiceId: "bo-open",
+      date: "2026-09-18",
+      amount: 36,
+      paymentMethodId: "pm-cash",
+    }),
+  });
+  const body = await response.json() as any;
+  assert.equal(response.status, 409);
+  assert.equal(body.amountDue, 35);
+  assert.ok(!queryLog.some(({ sql }) => /INSERT INTO finance_posting_events/i.test(sql)));
+  fixtureMode = false;
+});
+
+test("cash closing derives totals and status from the submitted finance values", async () => {
+  fixtureMode = false;
+  queryLog.length = 0;
+  const response = await fetch(`${origin}/cash-closings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      date: "2026-09-12",
+      cashier: "Finance Test",
+      branch: "Sentinel Outlet",
+      shift: "Evening",
+      openingCash: 100,
+      cashSales: 250,
+      cardSales: 50,
+      benefitPaySales: 25,
+      closingCash: 351,
+    }),
+  });
+  const body = await response.json() as any;
+  assert.equal(response.status, 201);
+  assert.equal(body.total_sales, 325);
+  assert.equal(body.expected_cash, 350);
+  assert.equal(body.difference, 1);
+  assert.equal(body.status, "Over");
+  assert.ok(queryLog.some(({ sql }) => /INSERT INTO cash_closings/i.test(sql)));
+});
+
+test("cash closing snapshots POS and declared totals per enabled payment method", async () => {
+  fixtureMode = false;
+  queryLog.length = 0;
+  const response = await fetch(`${origin}/cash-closings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      date: "2026-09-12",
+      cashier: "Finance Test",
+      branch: "Sentinel Outlet",
+      shift: "Evening",
+      openingCash: 100,
+      closingCash: 110.125,
+      paymentSales: [
+        { paymentMethodId: "pm-cash", amount: 10.125 },
+        { paymentMethodId: "pm-card", amount: 4.5 },
+      ],
+    }),
+  });
+  const body = await response.json() as any;
+  assert.equal(response.status, 201);
+  assert.equal(body.cash_sales, 10.125);
+  assert.equal(body.card_sales, 4.5);
+  assert.equal(body.benefit_pay_sales, 0);
+  assert.equal(body.total_sales, 14.625);
+  assert.equal(body.expected_cash, 110.125);
+  assert.equal(body.difference, 0);
+  assert.equal(body.status, "Balanced");
+
+  const insert = queryLog.find(({ sql }) => /INSERT INTO cash_closings/i.test(sql));
+  assert.ok(insert);
+  const declared = JSON.parse(String(insert.params[17]));
+  assert.deepEqual(declared, [
+    { payment_method_id: "pm-cash", method_type: "cash", method_name: "Cash", amount: 10.125 },
+    { payment_method_id: "pm-card", method_type: "card", method_name: "Card", amount: 4.5 },
+  ]);
+  const snapshot = JSON.parse(String(insert.params[16]));
+  assert.equal(snapshot.payment_totals.length, 2);
+  assert.equal(snapshot.total_amount, 0);
+});
+
+test("journal validation rejects malformed and floating-point-invalid lines", () => {
+  const validAccounts = [
+    { id: "cash", code: "1000", type: "Assets", status: "Active" },
+    { id: "sales", code: "4000", type: "Revenue", status: "Active" },
+    { id: "gift-liability", code: "2100", type: "Liabilities", status: "Active" },
+  ];
+  assert.equal(validateJournalLines([
+    { accountId: "cash", debit: 1.001, credit: 0 },
+    { accountId: "sales", debit: 0, credit: 1.001 },
+  ], validAccounts).ok, true);
+  assert.equal(validateJournalLines([
+    { accountId: "cash", debit: 1.0001, credit: 0 },
+    { accountId: "sales", debit: 0, credit: 1.0001 },
+  ], validAccounts).ok, false);
+  assert.equal(validateJournalLines([
+    { accountId: "cash", debit: 2, credit: 1 },
+    { accountId: "sales", debit: 0, credit: 2 },
+  ], validAccounts).ok, false);
+});
+
+test("account mapping validation requires active postable leaf accounts and exact types", () => {
+  const validAccounts = [
+    { id: "cash", code: "1000", type: "Assets", status: "Active" },
+    { id: "sales", code: "4000", type: "Revenue", status: "Active" },
+    { id: "gift-liability", code: "2100", type: "Liabilities", status: "Active" },
+    { id: "inactive", code: "1001", type: "Assets", status: "Inactive" },
+    { id: "parent", code: "1100", type: "Assets", status: "Active" },
+    { id: "child", code: "1101", type: "Assets", status: "Active", parent_id: "parent" },
+  ];
+  assert.equal(validateAccountMappings({ cashOnHand: "cash" }, validAccounts, [{ id: "bank-1" }]).ok, true);
+  assert.equal(validateAccountMappings({ unknown: "cash" }, validAccounts, []).ok, false);
+  assert.equal(validateAccountMappings({ cashOnHand: "sales" }, validAccounts, []).ok, false);
+  assert.equal(validateAccountMappings({ cashOnHand: "inactive" }, validAccounts, []).ok, false);
+  assert.equal(validateAccountMappings({ cashOnHand: "parent" }, validAccounts, []).ok, false);
+  assert.equal(validateAccountMappings({ bankAccounts: { "bank-2": "cash" } }, validAccounts, [{ id: "bank-1" }]).ok, false);
+  assert.equal(validateAccountMappings({
+    paymentMethodAccounts: { "pm-1": "cash", "pm-6": "gift-liability" },
+  }, validAccounts, []).ok, true);
+});
+
+test("posting rejects invalid journals and updates natural-side balances exactly once on retry", async () => {
+  const state: any = {
+    journal: {
+      id: "je-post-test", status: "Approved", reference_no: "USER-REF",
+      lines: [{ accountId: "cash", debit: 10.5, credit: 0 }, { accountId: "sales", debit: 0, credit: 10.5 }],
+      approval_history: [],
+    },
+    accounts: [
+      { id: "cash", code: "1000", type: "Assets", status: "Active", balance: 0 },
+      { id: "sales", code: "4000", type: "Revenue", status: "Active", balance: 0 },
+    ],
+    locks: 0,
+  };
+  const client = {
+    async query(sql: string, params: any[] = []) {
+      if (/pg_advisory_xact_lock/i.test(sql)) { state.locks++; return { rows: [] }; }
+      if (/SELECT \* FROM journal_entries/i.test(sql)) return { rows: [state.journal] };
+      if (/SELECT \* FROM accounts/i.test(sql)) return { rows: state.accounts };
+      if (/UPDATE accounts/i.test(sql)) {
+        const account = state.accounts.find((row: any) => row.id === params[1]);
+        account.balance += Number(params[0]); return { rows: [account] };
+      }
+      if (/UPDATE journal_entries SET status='Posted'/i.test(sql)) {
+        state.journal.status = "Posted"; state.journal.approval_history = JSON.parse(params[0]); return { rows: [state.journal] };
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  };
+  state.journal.lines = [{ accountId: "cash", debit: 10, credit: 0 }, { accountId: "sales", debit: 0, credit: 9 }];
+  await assert.rejects(() => postJournalEntry(client, state.journal.id, { id: "checker", name: "Checker" }), /must balance/);
+  state.journal.lines = [{ accountId: "cash", debit: 10.5, credit: 0 }, { accountId: "sales", debit: 0, credit: 10.5 }];
+  const posted = await postJournalEntry(client, state.journal.id, { id: "checker", name: "Checker" });
+  assert.equal(posted.reference_no, "USER-REF");
+  assert.equal(state.accounts[0].balance, 10.5);
+  assert.equal(state.accounts[1].balance, 10.5);
+  assert.equal(state.journal.approval_history.at(-1).action, "Posted");
+  const retry = await postJournalEntry(client, state.journal.id, { id: "checker", name: "Checker" });
+  assert.equal(retry.status, "Posted");
+  assert.equal(state.accounts[0].balance, 10.5);
+  assert.equal(state.locks, 3);
+});
+
+test("posting review retries rebuild lines from current mappings and post once", async () => {
+  const event: any = {
+    id: "event-expense",
+    source_type: "expense",
+    source_id: "expense-1",
+    event_type: "approved",
+    status: "NeedsReview",
+    reason: "No expense mapping",
+    source_payload: {
+      id: "expense-1",
+      no: "EXP-1",
+      category: "Utilities",
+      amount: "25.500",
+      date: "2026-09-30",
+      branch: "Main",
+      description: "Water bill",
+    },
+  };
+  const accounts = [
+    { id: "utilities", code: "6100", name: "Utilities", type: "Expenses", status: "Active", balance: 0 },
+    { id: "payables", code: "2100", name: "Accounts Payable", type: "Liabilities", status: "Active", balance: 0 },
+  ];
+  const state: any = { event, accounts, journal: null };
+  const client = {
+    async query(sql: string, params: any[] = []) {
+      if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [] };
+      if (/FROM finance_posting_events\s+WHERE id=/i.test(sql)) return { rows: [state.event] };
+      if (/FROM finance_posting_events\s+WHERE source_type=/i.test(sql)) return { rows: [state.event] };
+      if (/FROM company_settings/i.test(sql)) {
+        return { rows: [{ value: JSON.stringify({
+          expenseCategoryAccounts: { Utilities: "utilities" },
+          accountsPayable: "payables",
+        }) }] };
+      }
+      if (/SELECT \* FROM accounts FOR UPDATE/i.test(sql)) return { rows: state.accounts };
+      if (/INSERT INTO journal_entries/i.test(sql)) {
+        state.journal = {
+          id: params[0], no: params[1], date: params[2], branch: params[3],
+          voucher_type: "JV", reference_no: params[4], description: params[5],
+          status: "Approved", created_by: params[6], lines: JSON.parse(params[7]),
+          approval_history: [],
+        };
+        return { rows: [] };
+      }
+      if (/SELECT \* FROM journal_entries WHERE id=/i.test(sql)) return { rows: [state.journal] };
+      if (/UPDATE accounts SET balance/i.test(sql)) {
+        const account = state.accounts.find((row: any) => row.id === params[1]);
+        account.balance += Number(params[0]);
+        return { rows: [account] };
+      }
+      if (/UPDATE journal_entries SET status='Posted'/i.test(sql)) {
+        state.journal.status = "Posted";
+        state.journal.approval_history = JSON.parse(params[0]);
+        return { rows: [state.journal] };
+      }
+      if (/INSERT INTO finance_posting_events/i.test(sql)) {
+        state.event = {
+          ...state.event,
+          id: params[0],
+          journal_id: params[4],
+          status: "Posted",
+          reason: null,
+          source_payload: JSON.parse(params[5]),
+        };
+        return { rows: [state.event] };
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  };
+
+  assert.equal(isFinancePostingEventRetryable(event), true);
+  assert.equal(isFinancePostingEventRetryable({
+    source_type: "pos_order", event_type: "served",
+    source_payload: {
+      amount: 10, subtotal: 10, vat: 0, serviceCharge: 0,
+      items: [{ itemId: "m1", name: "Meal", quantity: 1, unitPrice: 10, lineTotal: 10 }],
+      payments: [{ paymentMethodId: "cash-id", amount: 10 }],
+    },
+  }), true);
+  assert.equal(isFinancePostingEventRetryable({
+    source_type: "pos_order", event_type: "served",
+    source_payload: { amount: 10 },
+  }), false);
+  const result = await retryFinancePostingEvent(client, event.id);
+  assert.equal(result.status, "Posted");
+  assert.equal(state.accounts[0].balance, 25.5);
+  assert.equal(state.accounts[1].balance, 25.5);
+  await assert.rejects(() => retryFinancePostingEvent(client, event.id), /Only NeedsReview/);
+  assert.equal(state.accounts[0].balance, 25.5);
+});
+
+test("posting review endpoint returns the wrapped event list expected by the UI", async () => {
+  const { response, body } = await getJson("/finance/posting-events");
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { events: [] });
+});
+
+test("reversal lines swap sides while preserving line metadata", () => {
+  const reversed = reverseJournalLines([
+    { accountId: "cash", debit: 12.5, credit: 0, description: "Cash" },
+    { accountId: "sales", debit: 0, credit: 12.5, description: "Sale" },
+  ]);
+  assert.deepEqual(reversed.map((line) => [line.accountId, line.debit, line.credit]), [
+    ["cash", 0, 12.5],
+    ["sales", 12.5, 0],
+  ]);
+  assert.equal(reversed[0].description, "Cash");
+});

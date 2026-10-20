@@ -1,0 +1,275 @@
+import { useMemo, useState } from "react";
+import { Plus, RefreshCw } from "lucide-react";
+import type { PurchaseCredit, PurchaseCreditInput } from "@workspace/api-client-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { Field, selectCls, thCls } from "@/components/procurement/report-shell";
+import { useToast } from "@/hooks/use-toast";
+import { useCreditMutations, useWorkspace } from "@/hooks/use-procurement";
+import { fmtBHD, fmtDate, fmtQty, norm, round3, statusClass, todayDate } from "@/lib/procurement-utils";
+
+const blank = { invoiceId: "", orderId: "", grnReturnId: "", date: todayDate(), quantity: "", reason: "", notes: "" };
+
+export default function PurchaseReturns() {
+  const ws = useWorkspace("purchase-returns");
+  const { toast } = useToast();
+  const { create, update, changeStatus } = useCreditMutations();
+  const [status, setStatus] = useState("");
+  const [q, setQ] = useState("");
+  const [form, setForm] = useState<{ edit: PurchaseCredit | null; v: typeof blank } | null>(null);
+  const [detail, setDetail] = useState<PurchaseCredit | null>(null);
+  const [decision, setDecision] = useState<{ c: PurchaseCredit; status: "Confirmed" | "Cancelled" } | null>(null);
+  const [err, setErr] = useState("");
+
+  const d = ws.data;
+  const credits = d?.credits ?? [];
+  const invoices = (d?.invoices ?? []).filter(i => ["Received", "Paid"].includes(i.status));
+  const allOrders = d?.orders ?? [];
+
+  const remainingFor = (invoiceId: number) => {
+    const inv = (d?.invoices ?? []).find(i => i.id === invoiceId);
+    const used = credits.filter(c => c.sourceInvoiceId === invoiceId && c.status === "Confirmed").reduce((t, c) => t + c.quantity, 0);
+    return inv ? round3(inv.quantity - used) : 0;
+  };
+
+  const v = form?.v ?? blank;
+  const inv = invoices.find(i => String(i.id) === v.invoiceId) ?? (d?.invoices ?? []).find(i => String(i.id) === v.invoiceId);
+  const orders = allOrders.filter(o => o.status === "Received" && (!inv || norm(o.vendorName) === norm(inv.vendor)));
+  const order = allOrders.find(o => o.id === v.orderId);
+  const grnReturns = (d?.goodsReturns ?? []).filter(g => inv && order && norm(g.vendor) === norm(inv.vendor) && g.branch === order.branch
+    && g.lines.some(l => norm(l.item) === norm(inv.item))
+    && !credits.some(c => c.status === "Confirmed" && c.receiptReturnId === g.id && c.id !== form?.edit?.id));
+  const remaining = inv ? remainingFor(inv.id) : 0;
+  const qty = Number(v.quantity) || 0;
+  const net = inv ? round3(qty * inv.unitPrice) : 0;
+  const vatRate = inv ? inv.vat : 0; // percent
+  const vat = round3(net * vatRate / 100);
+  const valid = !!inv && !!order && !!v.date && qty > 0 && qty <= remaining && !!v.reason.trim();
+
+  const shown = credits.filter(c => (!status || c.status === status) &&
+    (!q.trim() || [c.no, c.sourceInvoiceNo, c.purchaseOrderNo, c.vendorName, c.item, c.reason].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
+
+  const openForm = (edit: PurchaseCredit | null) => {
+    setErr("");
+    setForm({
+      edit,
+      v: edit ? {
+        invoiceId: String(edit.sourceInvoiceId), orderId: edit.purchaseOrderId, grnReturnId: edit.receiptReturnId ? String(edit.receiptReturnId) : "",
+        date: edit.date.slice(0, 10), quantity: String(edit.quantity), reason: edit.reason, notes: edit.notes,
+      } : { ...blank, date: todayDate() },
+    });
+  };
+  const setV = (p: Partial<typeof blank>) => form && setForm({ ...form, v: { ...form.v, ...p } });
+
+  const save = () => {
+    if (!form || !inv || !order) return;
+    const data: PurchaseCreditInput = {
+      sourceInvoiceId: inv.id, purchaseOrderId: order.id, date: v.date, quantity: qty, reason: v.reason.trim(),
+      ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
+      ...(v.grnReturnId ? { receiptReturnId: Number(v.grnReturnId) } : {}),
+    };
+    const opts = {
+      onSuccess: () => { setForm(null); toast({ title: form.edit ? "Draft updated" : "Draft saved", description: "No payable change until confirmed." }); },
+      onError: (e: Error) => setErr(e.message || "Could not save the credit."),
+    };
+    if (form.edit) update.mutate({ id: form.edit.id, data: { ...data, version: form.edit.version } }, opts);
+    else create.mutate({ data }, opts);
+  };
+
+  const decide = () => {
+    if (!decision) return;
+    changeStatus.mutate({ id: decision.c.id, data: { status: decision.status, version: decision.c.version } }, {
+      onSuccess: () => { toast({ title: `Credit ${decision.status.toLowerCase()}` }); setDecision(null); setDetail(null); },
+      onError: (e: Error) => setErr(e.message || "Could not change status."),
+    });
+  };
+
+  const busy = create.isPending || update.isPending;
+
+  return (
+    <div className="p-4 sm:p-6 space-y-5" data-testid="page-purchase-returns">
+      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Purchase Return</h1>
+          <p className="mt-1 text-sm text-muted-foreground max-w-3xl">
+            Supplier credit against a received vendor invoice and LPO. Confirming reduces the linked LPO payable. It does not adjust stock or refund cash.
+          </p>
+          {d && <p className="mt-1 text-xs text-muted-foreground">Server snapshot {new Date(d.generatedAt).toLocaleString()} - refreshes every 30 seconds</p>}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => void ws.refetch()} disabled={ws.isFetching}>
+            <RefreshCw className={`h-4 w-4 ${ws.isFetching ? "animate-spin" : ""}`} />Refresh
+          </Button>
+          <Button size="sm" className="gap-2" onClick={() => openForm(null)} disabled={!d} data-testid="button-new-credit"><Plus className="h-4 w-4" />New Purchase Return</Button>
+        </div>
+      </header>
+
+      <Card className="p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Status" id="pc-status">
+            <select id="pc-status" className={selectCls} value={status} onChange={e => setStatus(e.target.value)}>
+              <option value="">All</option><option>Draft</option><option>Confirmed</option><option>Cancelled</option>
+            </select>
+          </Field>
+          <Field label="Search" id="pc-q"><Input id="pc-q" value={q} onChange={e => setQ(e.target.value)} placeholder="Credit, invoice, LPO, supplier" /></Field>
+          <Button variant="ghost" size="sm" onClick={() => { setStatus(""); setQ(""); }}>Reset</Button>
+        </div>
+      </Card>
+
+      {ws.isLoading ? <Skeleton className="h-64" /> : ws.isError ? (
+        <Card className="p-8 text-center" role="alert"><p className="text-sm text-destructive">Could not load purchase returns.</p><Button className="mt-4" onClick={() => void ws.refetch()}>Retry</Button></Card>
+      ) : shown.length === 0 ? (
+        <Card className="p-10 text-center"><p className="font-medium">No purchase returns</p><p className="mt-1 text-sm text-muted-foreground">{credits.length ? "Nothing matches the filters." : "Create a draft credit from a received invoice."}</p></Card>
+      ) : (
+        <Card className="overflow-x-auto">
+          <table className="w-full min-w-[960px] text-sm">
+            <caption className="sr-only">Purchase credits</caption>
+            <thead className="bg-muted/40 text-left"><tr>
+              {["Credit", "Date", "Supplier / Branch", "Invoice / LPO", "Item", "Status"].map(h => <th key={h} scope="col" className={thCls}>{h}</th>)}
+              <th scope="col" className={`${thCls} text-right`}>Qty</th><th scope="col" className={`${thCls} text-right`}>Total</th>
+            </tr></thead>
+            <tbody>
+              {shown.map(c => (
+                <tr key={c.id} className="border-t align-top">
+                  <td className="px-3 py-2.5"><button type="button" className="font-semibold text-primary hover:underline" onClick={() => { setErr(""); setDetail(c); }}>{c.no}</button></td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(c.date)}</td>
+                  <td className="px-3 py-2.5">{c.vendorName}<div className="text-xs text-muted-foreground">{c.branch}</div></td>
+                  <td className="px-3 py-2.5">{c.sourceInvoiceNo}<div className="text-xs text-muted-foreground">{c.purchaseOrderNo}</div></td>
+                  <td className="px-3 py-2.5">{c.item}</td>
+                  <td className="px-3 py-2.5">
+                    <Badge variant="outline" className={statusClass(c.status)}>{c.status}</Badge>
+                    {c.financeStatus && <div className={`mt-1 text-[11px] ${statusClass(c.financeStatus).includes("red") ? "text-red-700" : "text-muted-foreground"}`}>Finance: {c.financeStatus}</div>}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{fmtQty(c.quantity)}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtBHD(c.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {/* Create / edit */}
+      <Dialog open={!!form} onOpenChange={o => { if (!o && !busy) setForm(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{form?.edit ? `Edit ${form.edit.no}` : "New Purchase Return"}</DialogTitle>
+            <DialogDescription>Draft only. The server snapshots the authoritative price and VAT on save.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Vendor invoice (Received or Paid)" id="pc-inv">
+              <select id="pc-inv" className={selectCls} value={v.invoiceId} onChange={e => setV({ invoiceId: e.target.value, orderId: "", grnReturnId: "" })}>
+                <option value="">{invoices.length ? "Select invoice" : "No invoice candidates"}</option>
+                {invoices.map(i => <option key={i.id} value={i.id}>{i.invoiceNo || i.no} / row {i.no} - {i.item} - {i.vendor}</option>)}
+                {inv && !invoices.includes(inv) && <option value={inv.id}>{inv.invoiceNo || inv.no} / row {inv.no} - {inv.item} - {inv.vendor}</option>}
+              </select>
+            </Field>
+            <Field label="Received LPO (same supplier)" id="pc-lpo">
+              <select id="pc-lpo" className={selectCls} value={v.orderId} disabled={!inv} onChange={e => setV({ orderId: e.target.value, grnReturnId: "" })}>
+                <option value="">Select LPO</option>
+                {orders.map(o => <option key={o.id} value={o.id}>{o.no} - {o.branch} - {fmtBHD(o.total)}</option>)}
+              </select>
+            </Field>
+            <Field label="Date" id="pc-date"><Input id="pc-date" type="date" value={v.date} onChange={e => setV({ date: e.target.value })} /></Field>
+            <Field label="Quantity" id="pc-qty">
+              <Input id="pc-qty" type="number" min="0" step="0.001" value={v.quantity} aria-invalid={qty > remaining} aria-describedby="pc-qty-err" onChange={e => setV({ quantity: e.target.value })} />
+              {inv && qty > remaining && <p id="pc-qty-err" role="alert" className="text-xs text-red-700">Maximum returnable is {fmtQty(remaining)}.</p>}
+            </Field>
+            <div className="sm:col-span-2"><Field label="Reason" id="pc-reason"><Input id="pc-reason" maxLength={200} value={v.reason} onChange={e => setV({ reason: e.target.value })} /></Field></div>
+            <div className="sm:col-span-2">
+              <Field label="Linked goods receipt return (optional)" id="pc-grn">
+                <select id="pc-grn" className={selectCls} value={v.grnReturnId} disabled={!order} onChange={e => setV({ grnReturnId: e.target.value })}>
+                  <option value="">None</option>
+                  {grnReturns.map(g => <option key={g.id} value={g.id}>{g.no} - {g.sourceGrnNo} - {fmtDate(g.date)}</option>)}
+                </select>
+              </Field>
+            </div>
+            <div className="sm:col-span-2"><Field label="Notes (optional)" id="pc-notes"><Textarea id="pc-notes" rows={2} maxLength={2000} value={v.notes} onChange={e => setV({ notes: e.target.value })} /></Field></div>
+          </div>
+          {invoices.length === 0 && (
+            <p role="note" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">No Received or Paid invoices are available to you. Branch-limited users only see legacy invoices without a branch after an all-outlet staff member has explicitly mapped them by saving a draft credit.</p>
+          )}
+          <p className="text-xs text-muted-foreground">The goods receipt return is supporting evidence only. Its units are not converted into invoice quantity; enter the invoice quantity yourself.</p>
+          {inv && (
+            <div className="rounded-xl bg-muted/40 p-3 text-sm space-y-1" aria-live="polite">
+              <div className="flex justify-between"><span>Invoiced quantity</span><span className="tabular-nums">{fmtQty(inv.quantity)} {inv.item}</span></div>
+              <div className="flex justify-between"><span>Remaining (confirmed credits only)</span><span className={`tabular-nums ${qty > remaining ? "text-red-700 font-semibold" : ""}`}>{fmtQty(remaining)}</span></div>
+              <div className="flex justify-between"><span>Net estimate</span><span className="tabular-nums">{fmtBHD(net)}</span></div>
+              <div className="flex justify-between"><span>VAT estimate ({vatRate.toFixed(1)}%)</span><span className="tabular-nums">{fmtBHD(vat)}</span></div>
+              <div className="flex justify-between font-semibold"><span>Total estimate</span><span className="tabular-nums">{fmtBHD(round3(net + vat))}</span></div>
+              {order && inv.total > order.total + 0.0005 && (
+                <p className="text-xs text-amber-800 pt-1">Invoice total ({fmtBHD(inv.total)}) exceeds LPO total incl. VAT ({fmtBHD(order.total)}). The draft can be saved for review, but the server will block confirmation.</p>
+              )}
+              {qty > remaining && <p className="text-xs text-red-700">Quantity exceeds what remains. The server will refuse to confirm an overreturn.</p>}
+            </div>
+          )}
+          {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setForm(null)} disabled={busy}>Cancel</Button>
+            <Button onClick={save} disabled={!valid || busy} data-testid="button-save-credit">{busy ? "Saving..." : "Save draft"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Details */}
+      <Dialog open={!!detail && !decision} onOpenChange={o => { if (!o) setDetail(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-xl">
+          {detail && <>
+            <DialogHeader><DialogTitle>{detail.no}</DialogTitle><DialogDescription>{detail.vendorName} - {detail.branch}</DialogDescription></DialogHeader>
+            <dl className="grid grid-cols-3 gap-y-2 text-sm">
+              {([
+                ["Status", `${detail.status} (v${detail.version})`], ["Date", fmtDate(detail.date)],
+                ["Invoice", detail.sourceInvoiceNo], ["LPO", detail.purchaseOrderNo],
+                ["GRN return", detail.receiptReturnId ? `#${detail.receiptReturnId}` : "None"],
+                ["Item", `${detail.item} x ${fmtQty(detail.quantity)}`], ["Unit price", fmtBHD(detail.unitPrice)],
+                ["Net", fmtBHD(detail.netAmount)], [`VAT (${detail.vatRate.toFixed(1)}%)`, fmtBHD(detail.vatAmount)],
+                ["Total", fmtBHD(detail.total)], ["Reason", detail.reason], ["Notes", detail.notes || "-"],
+                ["Created", `${detail.createdBy} ${detail.createdAt ? new Date(detail.createdAt).toLocaleString() : ""}`],
+                ["Confirmed", detail.confirmedBy ? `${detail.confirmedBy} ${new Date(detail.confirmedAt).toLocaleString()}` : "-"],
+                ["Finance status", detail.financeStatus || "-"], ["Finance reason", detail.financeReason || "-"],
+              ] as const).map(([k, val]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="col-span-2">{val}</dd></div>)}
+            </dl>
+            {detail.financeStatus === "NeedsReview" && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">Finance needs review: the original GL posting is missing.</p>}
+            {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+            {detail.status === "Draft" && (
+              <DialogFooter className="gap-2">
+                <Button variant="outline" onClick={() => { setErr(""); setDecision({ c: detail, status: "Cancelled" }); }}>Cancel draft</Button>
+                <Button variant="outline" onClick={() => { const c = detail; setDetail(null); openForm(c); }}>Edit</Button>
+                <Button disabled={!d?.canConfirm} title={d?.canConfirm ? undefined : "You do not have permission to confirm"} onClick={() => { setErr(""); setDecision({ c: detail, status: "Confirmed" }); }}>Confirm</Button>
+              </DialogFooter>
+            )}
+            {detail.status !== "Draft" && <p className="text-xs text-muted-foreground">{detail.status} credits are immutable.</p>}
+          </>}
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm / cancel */}
+      <Dialog open={!!decision} onOpenChange={o => { if (!o && !changeStatus.isPending) setDecision(null); }}>
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          {decision && <>
+            <DialogHeader>
+              <DialogTitle>{decision.status === "Confirmed" ? `Confirm ${decision.c.no}?` : `Cancel ${decision.c.no}?`}</DialogTitle>
+              <DialogDescription>
+                {decision.status === "Confirmed"
+                  ? `This permanently reduces the payable on ${decision.c.purchaseOrderNo} by ${fmtBHD(decision.c.total)}. A confirmed credit cannot be edited or cancelled. Stock is not adjusted and no cash is refunded.`
+                  : "The draft will be cancelled and will not affect any balance."}
+              </DialogDescription>
+            </DialogHeader>
+            {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDecision(null)} disabled={changeStatus.isPending}>Back</Button>
+              <Button onClick={decide} disabled={changeStatus.isPending} data-testid="button-confirm-decision">
+                {changeStatus.isPending ? "Working..." : decision.status === "Confirmed" ? "Confirm credit" : "Cancel draft"}
+              </Button>
+            </DialogFooter>
+          </>}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

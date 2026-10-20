@@ -1,0 +1,358 @@
+Enhance the existing Enterprise Restaurant ERP demo without changing the current UI, navigation, theme, or functionality. Keep the existing design consistent and professional.
+
+The objective is to make the application production-ready for a Bahrain-based multi-restaurant business.
+
+====================================================
+1. COMPANY & BRANCH CONFIGURATION
+====================================================
+
+Create a Company Settings module.
+
+Company Information:
+- Company Name
+- Commercial Registration (CR) Number
+- VAT Registration Number
+- Company Address
+- Contact Number
+- Email
+- Currency (BHD)
+- Fiscal Year
+
+Branch Management
+
+Support:
+- Head Office
+- Multiple Restaurants (8 Locations)
+
+Each Branch should contain:
+- Branch Name
+- Branch Code
+- Branch Manager
+- Address
+- Contact Details
+- VAT Number (optional)
+- Status
+
+Reports should be filterable by Branch.
+
+====================================================
+2. BAHRAIN COMPLIANCE
+====================================================
+
+Use BHD currency throughout the application.
+
+Display all monetary values using 3 decimal places.
+
+Example:
+BHD 12.500
+
+Use VAT terminology only.
+Do NOT use GST anywhere.
+
+====================================================
+3. VENDOR MANAGEMENT
+====================================================
+
+Extend Vendor Profile with:
+
+- Commercial Registration Number
+- VAT Registration Number
+- Bank Name
+- IBAN
+- Payment Terms
+- Credit Limit
+
+====================================================
+4. CUSTOMER MANAGEMENT
+====================================================
+
+Support Corporate Customers.
+
+Fields:
+
+- Company Name
+- Commercial Registration Number
+- VAT Number
+- Billing Address
+- Contact Person
+
+====================================================
+5. EMPLOYEE MANAGEMENT
+====================================================
+
+Extend Employee Profile.
+
+Personal Information
+
+- CPR Number
+- Passport Number
+- Visa Number
+- Nationality
+
+Employment Information
+
+- Labour Card Number
+- Department
+- Branch
+- Manager
+
+Documents
+
+- Passport Copy
+- CPR Copy
+- Visa Copy
+- Employment Contract
+
+====================================================
+6. SHIFT MANAGEMENT
+====================================================
+
+Create default shifts.
+
+Morning
+
+Afternoon
+
+Evening
+
+Night
+
+Each shift should have:
+- Start Time
+- End Time
+- Assigned Employees
+
+====================================================
+7. DAILY CASH CLOSING
+====================================================
+
+Create POS Cash Closing module.
+
+Fields:
+
+- Opening Cash
+- Cash Sales
+- Card Sales
+- BenefitPay Sales
+- Closing Cash
+- Cash Difference
+
+Buttons
+
+- Close Shift
+- Print Summary
+
+Reports
+
+- Daily Cash Closing
+- Cashier Closing
+- Shift Closing
+
+====================================================
+8. PETTY CASH
+====================================================
+
+Create Petty Cash module.
+
+Expense Categories
+
+- Fuel
+- Repairs
+- Cleaning
+- Office Supplies
+- Miscellaneous
+
+Fields
+
+- Voucher Number
+- Date
+- Category
+- Amount
+- Description
+
+Reports
+
+- Petty Cash Report
+- Monthly Expense Report
+
+====================================================
+9. FIXED ASSETS
+====================================================
+
+Create Fixed Asset Management.
+
+Assets
+
+- Laptop
+- Printer
+- Refrigerator
+- Freezer
+- POS Machine
+- Kitchen Equipment
+- Furniture
+
+Fields
+
+- Asset Code
+- Asset Name
+- Purchase Date
+- Purchase Value
+- Vendor
+- Warranty Expiry
+- Branch
+- Assigned To
+
+Status
+
+- Active
+- Under Maintenance
+- Disposed
+
+Reports
+
+- Asset Register
+- Asset History
+
+====================================================
+10. RECIPE MANAGEMENT
+====================================================
+
+Create Recipe Master.
+
+Features
+
+- Create Recipe
+- Edit Recipe
+- Delete Recipe
+
+Recipe Information
+
+- Recipe Name
+- Menu Item
+- Preparation Time
+- Yield Quantity
+
+Ingredients
+
+- Ingredient
+- Quantity
+- Unit
+
+Example
+
+Chicken Burger
+
+Ingredients
+
+- Bun
+- Chicken Patty
+- Cheese
+- Lettuce
+- Sauce
+
+====================================================
+11. RECIPE COSTING
+====================================================
+
+Automatically calculate:
+
+- Ingredient Cost
+- Total Recipe Cost
+- Selling Price
+- Gross Profit
+- Food Cost Percentage
+
+====================================================
+12. INVENTORY CONSUMPTION
+====================================================
+
+Whenever a menu item is sold:
+
+Automatically deduct inventory based on Recipe Master.
+
+Example
+
+1 Chicken Burger sold
+
+Automatically deduct
+
+- 1 Bun
+- 1 Patty
+- Cheese
+- Lettuce
+- Sauce
+
+Update inventory immediately.
+
+====================================================
+13. APPROVAL WORKFLOW
+====================================================
+
+Create Approval Matrix.
+
+Support approvals for
+
+- Purchase Requests
+- Purchase Orders
+- Expenses
+- Leave Requests
+- Stock Adjustments
+- Vendor Creation
+- Asset Purchases
+
+Status
+
+- Pending
+- Approved
+- Rejected
+- Returned
+
+====================================================
+14. ROLE-BASED DASHBOARDS
+====================================================
+
+Create dashboards for:
+
+- Owner
+- General Manager
+- Restaurant Manager
+- Finance Manager
+- Procurement Manager
+- Warehouse Manager
+- HR Manager
+- Kitchen Manager
+
+Each dashboard should show KPIs relevant to that role.
+
+====================================================
+15. DELIVERY INTEGRATION SETTINGS
+====================================================
+
+Keep integrations configurable.
+
+Default Platforms
+
+- Talabat
+- Jahez
+
+Provide an option to add future delivery platforms using API configuration.
+
+====================================================
+16. APPLICATION STANDARDS
+====================================================
+
+Maintain the existing design.
+
+Do not change existing pages.
+
+Only enhance the current ERP.
+
+Use enterprise UI components.
+
+Use realistic Bahrain restaurant data.
+
+Use mock data only.
+
+No backend required.
+
+Everything should appear production-ready for a Bahrain-based restaurant chain.

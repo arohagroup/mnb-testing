@@ -1,0 +1,447 @@
+Create a dedicated POS Terminal inside the existing Restaurant Management ERP.
+
+IMPORTANT
+
+Do NOT redesign the existing ERP.
+
+Do NOT change the existing sidebar or navigation.
+
+The POS should be a completely different experience from the ERP.
+
+It should feel like Toast POS, Oracle MICROS, NCR Aloha or Square POS.
+
+For now it should exist inside the same RMS application.
+
+Later it can be deployed separately without changing its UI.
+
+====================================================
+GENERAL REQUIREMENTS
+====================================================
+
+When clicking "POS Terminal" from the sidebar,
+
+Hide the ERP sidebar.
+
+Hide all ERP menus.
+
+Open POS in Full Screen Mode.
+
+Display only POS related actions.
+
+Show a small button
+
+← Back to ERP
+
+at the top left.
+
+====================================================
+HEADER
+====================================================
+
+Display
+
+Restaurant
+
+Current Shift
+
+Cashier Name
+
+Current Date & Time
+
+Restaurant Logo
+
+Notification Icon
+
+Settings
+
+====================================================
+LAYOUT
+====================================================
+
+Left Panel (20%)
+
+Product Categories
+
+Middle Panel (45%)
+
+Product Grid
+
+Right Panel (35%)
+
+Current Order
+
+Payment Summary
+
+====================================================
+PRODUCT CATEGORIES
+====================================================
+
+Display as vertical buttons.
+
+Starters
+
+Main Course
+
+Seafood
+
+Burgers
+
+Pizza
+
+Rice
+
+Breads
+
+Desserts
+
+Hot Drinks
+
+Cold Drinks
+
+Fresh Juice
+
+Soft Drinks
+
+Kids Menu
+
+Offers
+
+Favorites
+
+Each category should display
+
+Category Icon
+
+Category Name
+
+Item Count
+
+====================================================
+PRODUCT GRID
+====================================================
+
+Large touch-friendly product cards.
+
+Each card should display
+
+Image
+
+Product Name
+
+Price
+
+Availability
+
+Veg / Non-Veg Indicator
+
+Popular Badge
+
+Clicking a product should
+
+Increase quantity
+
+Add to current order
+
+====================================================
+SEARCH
+====================================================
+
+Add
+
+Search Product
+
+Search by
+
+Product Name
+
+Code
+
+Barcode
+
+====================================================
+CURRENT ORDER
+====================================================
+
+Display
+
+Table Number
+
+Waiter
+
+Customer
+
+Items
+
+Quantity
+
+Unit Price
+
+Subtotal
+
+Discount
+
+VAT
+
+Service Charge
+
+Grand Total
+
+Allow
+
+Increase Quantity
+
+Decrease Quantity
+
+Remove Item
+
+Special Instructions
+
+====================================================
+ORDER ACTIONS
+====================================================
+
+Buttons
+
+Hold Order
+
+Resume Order
+
+Split Bill
+
+Merge Bill
+
+Transfer Table
+
+Apply Discount
+
+Add Customer
+
+Print Bill
+
+Send to Kitchen
+
+Complete Order
+
+====================================================
+PAYMENTS
+====================================================
+
+Support
+
+Cash
+
+Card
+
+BenefitPay
+
+Mixed Payment
+
+Gift Voucher
+
+Display
+
+Amount Paid
+
+Balance
+
+Change
+
+Payment Status
+
+====================================================
+TABLE MANAGEMENT
+====================================================
+
+Quick access button
+
+View Tables
+
+Display restaurant floor.
+
+Table Status
+
+Available
+
+Occupied
+
+Reserved
+
+Cleaning
+
+Selecting a table loads its order.
+
+====================================================
+RUNNING ORDERS
+====================================================
+
+Quick button
+
+Running Orders
+
+Display
+
+Order Number
+
+Table
+
+Waiter
+
+Status
+
+Time
+
+Click opens order.
+
+====================================================
+KITCHEN STATUS
+====================================================
+
+Quick button
+
+Kitchen Status
+
+Display
+
+Pending
+
+Preparing
+
+Ready
+
+Served
+
+====================================================
+CUSTOMERS
+====================================================
+
+Quick search
+
+Existing Customer
+
+Walk-In Customer
+
+Member
+
+Corporate Customer
+
+Display
+
+Customer Name
+
+Phone
+
+Loyalty Points
+
+====================================================
+SHIFT MANAGEMENT
+====================================================
+
+Display
+
+Shift Started
+
+Opening Cash
+
+Current Sales
+
+Cash Sales
+
+Card Sales
+
+BenefitPay Sales
+
+End Shift
+
+Print Shift Summary
+
+====================================================
+SHORTCUT BUTTONS
+====================================================
+
+Bottom toolbar
+
+New Order
+
+Tables
+
+Orders
+
+Kitchen
+
+Customers
+
+Payments
+
+Daily Closing
+
+====================================================
+KEYBOARD SHORTCUTS
+====================================================
+
+Support
+
+F1 New Order
+
+F2 Search
+
+F3 Payment
+
+F4 Print
+
+F5 Hold
+
+F6 Kitchen
+
+Esc Cancel
+
+====================================================
+RESPONSIVE
+====================================================
+
+Must work on
+
+Desktop
+
+Touch Screen
+
+Tablet
+
+====================================================
+UI
+====================================================
+
+Large buttons.
+
+Touch friendly.
+
+Fast.
+
+Minimal clicks.
+
+No unnecessary information.
+
+Professional restaurant POS design.
+
+====================================================
+MOCK DATA
+====================================================
+
+Use Bahrain restaurant data.
+
+Display all prices in
+
+BHD
+
+with three decimal places.
+
+====================================================
+IMPORTANT
+====================================================
+
+This should NOT feel like another ERP page.
+
+This should feel like dedicated restaurant POS software.
+
+Hide everything unrelated to POS while in POS mode.
+
+The user should feel they are using a real restaurant POS terminal.

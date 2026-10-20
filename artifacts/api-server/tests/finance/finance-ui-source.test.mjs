@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+
+const root = process.env.FINANCE_REPO_ROOT;
+const pagesDir = path.join(root, "artifacts/restaurant-management/src/pages/finance");
+
+test("all finance menu pages read through the API, not static finance fixtures", async () => {
+  const pageFiles = (await readdir(pagesDir))
+    .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
+    .sort();
+
+  assert.equal(pageFiles.length, 18, "finance screen inventory changed; review this audit");
+
+  for (const file of pageFiles) {
+    const source = await readFile(path.join(pagesDir, file), "utf8");
+    assert.match(source, /\buseQuery\s*\(/, `${file} should load server data`);
+    assert.match(source, /\bapi\./, `${file} should use the shared API client`);
+    assert.doesNotMatch(
+      source,
+      /MOCK_(?:ACCOUNTS|JOURNAL_ENTRIES|LEDGER_ENTRIES)|@\/data\/(?:accounts|finance-data)/,
+      `${file} must not render the legacy static finance fixtures`,
+    );
+  }
+});
+
+test("finance API client endpoints are present in the server routes", async () => {
+  const client = await readFile(
+    path.join(root, "artifacts/restaurant-management/src/lib/api.ts"),
+    "utf8",
+  );
+  const financeRoutes = await readFile(
+    path.join(root, "artifacts/api-server/src/routes/finance.ts"),
+    "utf8",
+  );
+  const expenseRoutes = await readFile(
+    path.join(root, "artifacts/api-server/src/routes/expenses.ts"),
+    "utf8",
+  );
+
+  const endpoints = [
+    "/accounts",
+    "/journal-entries",
+    "/general-ledger",
+    "/journal-register",
+    "/trial-balance",
+    "/pnl",
+    "/balance-sheet",
+    "/accounts-payable",
+    "/accounts-receivable",
+    "/bank-accounts",
+    "/bank-transactions",
+    "/cashier-adjustments",
+    "/revenue-management",
+    "/bank-reconciliation",
+    "/vat-reports",
+    "/cash-closings",
+    "/petty-cash",
+    "/fixed-assets",
+    "/expenses",
+  ];
+
+  for (const endpoint of endpoints) {
+    assert.ok(client.includes(`"${endpoint}"`) || client.includes(`\`${endpoint}`),
+      `shared API client is missing ${endpoint}`);
+    assert.ok(
+      financeRoutes.includes(`"${endpoint}"`) || expenseRoutes.includes(`"${endpoint}"`),
+      `server route is missing ${endpoint}`,
+    );
+  }
+});

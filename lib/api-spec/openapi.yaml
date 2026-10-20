@@ -1,0 +1,610 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: procurement
+    description: Purchase and goods receipt workflows
+  - name: orders
+    description: Point-of-sale orders and tenders
+  - name: payments
+    description: Configured tender types and payment summaries
+  - name: inventory
+    description: Inventory unit options
+paths:
+  /procurement/workspace:
+    $ref: "./procurement-workspace.yaml#/paths/~1procurement~1workspace"
+  /procurement/purchase-returns:
+    $ref: "./procurement-workspace.yaml#/paths/~1procurement~1purchase-returns"
+  /procurement/purchase-returns/{id}:
+    $ref: "./procurement-workspace.yaml#/paths/~1procurement~1purchase-returns~1{id}"
+  /procurement/purchase-returns/{id}/status:
+    $ref: "./procurement-workspace.yaml#/paths/~1procurement~1purchase-returns~1{id}~1status"
+  /finance/account-classifications:
+    get:
+      operationId: getAccountClassifications
+      responses:
+        "200":
+          description: Allowed structured classifications by account type
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: { type: string }
+  /goods-receiving/returns:
+    get:
+      operationId: listGoodsReceiptReturns
+      tags: [procurement]
+      summary: List recorded supplier returns
+      responses:
+        "200":
+          description: Recorded return notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GoodsReceiptReturn"
+    post:
+      operationId: createGoodsReceiptReturn
+      tags: [procurement]
+      summary: Record returned items from a posted goods receipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptReturnInput"
+      responses:
+        "201":
+          description: Return note recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptReturn"
+        "400":
+          description: Invalid return quantities or note details
+        "404":
+          description: Source receipt not found or outside the staff member's branch access
+        "409":
+          description: Source receipt is not posted or the requested quantity exceeds the remaining returnable quantity
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /inventory/units:
+    get:
+      operationId: listInventoryUnits
+      tags: [inventory]
+      summary: List units available for new inventory items
+      responses:
+        "200":
+          description: Standard and active custom inventory units
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InventoryUnitName"
+    post:
+      operationId: createInventoryUnit
+      tags: [inventory]
+      summary: Add or restore a custom inventory unit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryUnitInput"
+      responses:
+        "201":
+          description: Unit is available for future inventory items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryUnitVisibility"
+        "400":
+          description: Invalid unit name
+        "409":
+          description: Standard units cannot be added as custom units
+    patch:
+      operationId: hideInventoryUnit
+      tags: [inventory]
+      summary: Hide a custom unit from future inventory item forms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryUnitInput"
+      responses:
+        "200":
+          description: Unit is hidden; saved inventory records remain unchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryUnitVisibility"
+        "400":
+          description: Invalid unit name
+        "409":
+          description: Standard units cannot be hidden
+  /inventory/categories:
+    get:
+      operationId: listInventoryCategories
+      tags: [inventory]
+      summary: List categories available for inventory items
+      responses:
+        "200":
+          description: Standard and active custom inventory categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InventoryCategoryName"
+    post:
+      operationId: createInventoryCategory
+      tags: [inventory]
+      summary: Add or restore a custom inventory category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryCategoryInput"
+      responses:
+        "201":
+          description: Category is available for future inventory items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryCategoryVisibility"
+        "400":
+          description: Invalid category name
+        "409":
+          description: Standard categories cannot be added as custom categories
+    patch:
+      operationId: hideInventoryCategory
+      tags: [inventory]
+      summary: Hide a custom category from future inventory item forms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryCategoryInput"
+      responses:
+        "200":
+          description: Category is hidden; saved inventory records remain unchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryCategoryVisibility"
+        "400":
+          description: Invalid category name
+        "409":
+          description: Standard categories cannot be hidden
+  /orders:
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Complete a POS order with one or more tenders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Order and tender records created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Invalid order or payment details
+  /settings/payment-methods:
+    get:
+      operationId: listPaymentMethods
+      tags: [payments]
+      summary: List configured payment methods
+      responses:
+        "200":
+          description: Configured payment methods
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentMethod"
+  /reports/payment-totals:
+    get:
+      operationId: getPaymentTotals
+      tags: [payments]
+      summary: Summarize POS tenders for a date range and location
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: location
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: POS tender totals and orders without payment records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentTotalsReport"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    InventoryUnitName:
+      type: string
+      minLength: 1
+    InventoryUnitInput:
+      type: object
+      required: [unit]
+      properties:
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 64
+    InventoryUnitVisibility:
+      type: object
+      required: [unit, isVisible]
+      properties:
+        unit:
+          type: string
+        isVisible:
+          type: boolean
+    InventoryCategoryName:
+      type: string
+      minLength: 1
+    InventoryCategoryInput:
+      type: object
+      required: [category]
+      properties:
+        category:
+          type: string
+          minLength: 1
+          maxLength: 64
+    InventoryCategoryVisibility:
+      type: object
+      required: [category, isVisible]
+      properties:
+        category:
+          type: string
+        isVisible:
+          type: boolean
+    OrderPaymentInput:
+      type: object
+      required: [paymentMethodId, amount]
+      properties:
+        paymentMethodId:
+          type: string
+          minLength: 1
+        amount:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.001
+        tenderedAmount:
+          type: number
+          minimum: 0
+          multipleOf: 0.001
+        reference:
+          type: string
+          maxLength: 120
+    OrderItemInput:
+      type: object
+      required: [itemId, name, quantity, unitPrice, lineTotal]
+      properties:
+        itemId:
+          type: string
+          minLength: 1
+        category:
+          type: string
+        name:
+          type: string
+          minLength: 1
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.001
+        unitPrice:
+          type: number
+          minimum: 0
+          multipleOf: 0.001
+        lineTotal:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.001
+    OrderInput:
+      type: object
+      required: [location, tableNo, amount, paymentMode, payments]
+      properties:
+        location:
+          type: string
+          minLength: 1
+        tableNo:
+          type: string
+        tableId:
+          type: string
+        amount:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.001
+        status:
+          type: string
+          enum: [Preparing, Ready, Served]
+        orderType:
+          type: string
+          enum: [dine-in, takeaway, delivery]
+        paymentMode:
+          type: string
+          enum: [single, mixed]
+        payments:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderPaymentInput"
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderItemInput"
+        subtotal:
+          type: number
+          minimum: 0
+          multipleOf: 0.001
+        discount:
+          type: number
+          minimum: 0
+          multipleOf: 0.001
+        discountPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+        vat:
+          type: number
+          minimum: 0
+          multipleOf: 0.001
+        serviceCharge:
+          type: number
+          minimum: 0
+          multipleOf: 0.001
+    OrderPayment:
+      type: object
+      required: [id, payment_method_id, method_type, method_name, amount, tendered_amount, change_amount]
+      properties:
+        id:
+          type: string
+        payment_method_id:
+          type: string
+        method_type:
+          type: string
+        method_name:
+          type: string
+        amount:
+          type: number
+        tendered_amount:
+          type: number
+        change_amount:
+          type: number
+        reference:
+          type: ["string", "null"]
+    Order:
+      type: object
+      required: [id, order_no, date, day_of_week, location, table_no, amount, status, payments]
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        date:
+          type: string
+          format: date
+        day_of_week:
+          type: string
+        location:
+          type: string
+        table_no:
+          type: string
+        amount:
+          type: number
+        status:
+          type: string
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderPayment"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemInput"
+    PaymentMethod:
+      type: object
+      required: [id, name, type, enabled, fee_type, fee_value, icon, description, sort_order]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        enabled:
+          type: boolean
+        fee_type:
+          type: string
+          enum: [none, percentage, flat]
+        fee_value:
+          type: number
+        icon:
+          type: string
+        description:
+          type: string
+        sort_order:
+          type: number
+    PaymentMethodTotal:
+      type: object
+      required: [payment_method_id, method_type, method_name, amount, tendered_amount, change_amount, order_count]
+      properties:
+        payment_method_id:
+          type: string
+        method_type:
+          type: string
+        method_name:
+          type: string
+        amount:
+          type: number
+        tendered_amount:
+          type: number
+        change_amount:
+          type: number
+        order_count:
+          type: number
+    PaymentTotalsReport:
+      type: object
+      required: [payment_totals, total_amount, unrecorded_order_count, unrecorded_amount]
+      properties:
+        payment_totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentMethodTotal"
+        total_amount:
+          type: number
+        unrecorded_order_count:
+          type: number
+        unrecorded_amount:
+          type: number
+    GoodsReceiptReturnLineInput:
+      type: object
+      required: [sourceLineIndex, returnQty]
+      properties:
+        sourceLineIndex:
+          type: number
+          minimum: 0
+          multipleOf: 1
+        returnQty:
+          type: number
+          exclusiveMinimum: 0
+          multipleOf: 0.001
+    GoodsReceiptReturnInput:
+      type: object
+      required: [sourceGrnId, date, reason, lines]
+      properties:
+        sourceGrnId:
+          type: number
+          minimum: 1
+          multipleOf: 1
+        date:
+          type: string
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        remarks:
+          type: string
+          maxLength: 2000
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/GoodsReceiptReturnLineInput"
+    GoodsReceiptReturnLine:
+      type: object
+      required: [sourceLineIndex, item, orderedQty, receivedQty, returnedQty, unit, unitCost, returnValue]
+      properties:
+        sourceLineIndex:
+          type: number
+          multipleOf: 1
+        item:
+          type: string
+        orderedQty:
+          type: number
+        receivedQty:
+          type: number
+        returnedQty:
+          type: number
+        unit:
+          type: string
+        unitCost:
+          type: number
+        returnValue:
+          type: number
+    GoodsReceiptReturn:
+      type: object
+      required: [id, no, sourceGrnId, sourceGrnNo, date, vendor, branch, reason, remarks, status, lines, totalValue, createdBy, createdAt]
+      properties:
+        id:
+          type: number
+          multipleOf: 1
+        no:
+          type: string
+        sourceGrnId:
+          type: number
+          multipleOf: 1
+        sourceGrnNo:
+          type: string
+        date:
+          type: string
+        vendor:
+          type: string
+        branch:
+          type: string
+        reason:
+          type: string
+        remarks:
+          type: string
+        status:
+          type: string
+          enum: [Recorded]
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptReturnLine"
+        totalValue:
+          type: number
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+

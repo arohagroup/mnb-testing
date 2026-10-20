@@ -1,0 +1,273 @@
+paths:
+  /procurement/workspace:
+    get:
+      operationId: getProcurementWorkspace
+      tags: [procurement]
+      parameters:
+        - in: query
+          name: view
+          required: true
+          schema:
+            type: string
+            enum: [purchase-returns, supplier-activity, payable, receipts, orders, suppliers]
+      responses:
+        "200":
+          description: Live, permission- and branch-scoped purchase records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcurementWorkspace" }
+  /procurement/purchase-returns:
+    post:
+      operationId: createPurchaseCredit
+      tags: [procurement]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseCreditInput" }
+      responses:
+        "201":
+          description: Draft supplier credit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseCredit" }
+  /procurement/purchase-returns/{id}:
+    put:
+      operationId: updatePurchaseCredit
+      tags: [procurement]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseCreditInput" }
+      responses:
+        "200":
+          description: Updated draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseCredit" }
+  /procurement/purchase-returns/{id}/status:
+    post:
+      operationId: changePurchaseCreditStatus
+      tags: [procurement]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseCreditDecision" }
+      responses:
+        "200":
+          description: Confirmed or cancelled credit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseCredit" }
+components:
+  schemas:
+    PurchaseCreditInput:
+      type: object
+      required: [sourceInvoiceId, purchaseOrderId, date, quantity, reason]
+      properties:
+        sourceInvoiceId: { type: number, minimum: 1, multipleOf: 1 }
+        purchaseOrderId: { type: string, minLength: 1 }
+        receiptReturnId: { type: number, minimum: 1, multipleOf: 1 }
+        date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        quantity: { type: number, exclusiveMinimum: 0, multipleOf: 0.001 }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+        notes: { type: string, maxLength: 2000 }
+        version: { type: number, minimum: 1, multipleOf: 1 }
+    PurchaseCreditDecision:
+      type: object
+      required: [status, version]
+      properties:
+        status: { type: string, enum: [Confirmed, Cancelled] }
+        version: { type: number, minimum: 1, multipleOf: 1 }
+    PurchaseCredit:
+      type: object
+      required: [id, no, date, sourceInvoiceId, sourceInvoiceNo, purchaseOrderId, purchaseOrderNo, vendorId, vendorName, branch, item, quantity, unitPrice, vatRate, netAmount, vatAmount, total, reason, notes, status, version, createdBy, createdAt, confirmedBy, confirmedAt, receiptReturnId, financeStatus, financeReason]
+      properties:
+        id: { type: string }
+        no: { type: string }
+        date: { type: string }
+        sourceInvoiceId: { type: number }
+        sourceInvoiceNo: { type: string }
+        purchaseOrderId: { type: string }
+        purchaseOrderNo: { type: string }
+        receiptReturnId: { type: [number, "null"] }
+        vendorId: { type: [string, "null"] }
+        vendorName: { type: string }
+        branch: { type: string }
+        item: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        vatRate: { type: number }
+        netAmount: { type: number }
+        vatAmount: { type: number }
+        total: { type: number }
+        reason: { type: string }
+        notes: { type: string }
+        status: { type: string, enum: [Draft, Confirmed, Cancelled] }
+        version: { type: number }
+        createdBy: { type: string }
+        createdAt: { type: string }
+        confirmedBy: { type: string }
+        confirmedAt: { type: string }
+        financeStatus: { type: string }
+        financeReason: { type: string }
+    ProcurementSupplier:
+      type: object
+      required: [id, name, category, status, contactPerson, phone, email, address, vatNumber, crNumber, paymentTerms, creditLimit, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string }
+        status: { type: string }
+        contactPerson: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        address: { type: string }
+        vatNumber: { type: string }
+        crNumber: { type: string }
+        paymentTerms: { type: string }
+        creditLimit: { type: number }
+        createdAt: { type: string }
+    ProcurementOrderLine:
+      type: object
+      required: [item, qty, unit, unitPrice, total]
+      properties:
+        item: { type: string }
+        qty: { type: number }
+        unit: { type: string }
+        unitPrice: { type: number }
+        total: { type: number }
+    ProcurementOrder:
+      type: object
+      required: [id, no, date, vendorId, vendorName, branch, status, total, deliveryDate, notes, lines]
+      properties:
+        id: { type: string }
+        no: { type: string }
+        date: { type: string }
+        vendorId: { type: [string, "null"] }
+        vendorName: { type: string }
+        branch: { type: string }
+        status: { type: string }
+        total: { type: number }
+        deliveryDate: { type: string }
+        notes: { type: string }
+        lines: { type: array, items: { $ref: "#/components/schemas/ProcurementOrderLine" } }
+    ProcurementInvoice:
+      type: object
+      required: [id, no, invoiceNo, vendor, date, item, category, quantity, unitPrice, vat, total, status]
+      properties:
+        id: { type: number }
+        no: { type: string }
+        invoiceNo: { type: string }
+        vendor: { type: string }
+        date: { type: string }
+        item: { type: string }
+        category: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        vat: { type: number }
+        total: { type: number }
+        status: { type: string }
+    ProcurementReceiptLine:
+      type: object
+      required: [item, orderedQty, receivedQty, unit, unitCost]
+      properties:
+        item: { type: string }
+        orderedQty: { type: number }
+        receivedQty: { type: number }
+        unit: { type: string }
+        unitCost: { type: number }
+    ProcurementReceipt:
+      type: object
+      required: [id, no, date, vendor, branch, poRef, status, remarks, lines]
+      properties:
+        id: { type: number }
+        no: { type: string }
+        date: { type: string }
+        vendor: { type: string }
+        branch: { type: string }
+        poRef: { type: string }
+        status: { type: string }
+        remarks: { type: string }
+        lines: { type: array, items: { $ref: "#/components/schemas/ProcurementReceiptLine" } }
+    ProcurementGoodsReturnLine:
+      type: object
+      required: [sourceLineIndex, item, returnedQty, unit]
+      properties:
+        sourceLineIndex: { type: number }
+        item: { type: string }
+        returnedQty: { type: number }
+        unit: { type: string }
+    ProcurementGoodsReturn:
+      type: object
+      required: [id, no, sourceGrnId, sourceGrnNo, date, vendor, branch, reason, totalValue, lines]
+      properties:
+        id: { type: number }
+        no: { type: string }
+        sourceGrnId: { type: number }
+        sourceGrnNo: { type: string }
+        date: { type: string }
+        vendor: { type: string }
+        branch: { type: string }
+        reason: { type: string }
+        totalValue: { type: number }
+        lines: { type: array, items: { $ref: "#/components/schemas/ProcurementGoodsReturnLine" } }
+    ProcurementPayment:
+      type: object
+      required: [id, no, date, vendorId, vendorName, poRef, amount, method, status, currency, reference, branch]
+      properties:
+        id: { type: string }
+        no: { type: string }
+        date: { type: string }
+        vendorId: { type: [string, "null"] }
+        vendorName: { type: string }
+        poRef: { type: string }
+        amount: { type: number }
+        method: { type: string }
+        status: { type: string }
+        currency: { type: string }
+        reference: { type: string }
+        branch: { type: string }
+    ProcurementWorkspace:
+      type: object
+      required: [suppliers, orders, invoices, receipts, goodsReturns, payments, credits, activity, canConfirm, generatedAt]
+      properties:
+        suppliers: { type: array, items: { $ref: "#/components/schemas/ProcurementSupplier" } }
+        orders: { type: array, items: { $ref: "#/components/schemas/ProcurementOrder" } }
+        invoices: { type: array, items: { $ref: "#/components/schemas/ProcurementInvoice" } }
+        receipts: { type: array, items: { $ref: "#/components/schemas/ProcurementReceipt" } }
+        goodsReturns: { type: array, items: { $ref: "#/components/schemas/ProcurementGoodsReturn" } }
+        payments: { type: array, items: { $ref: "#/components/schemas/ProcurementPayment" } }
+        credits: { type: array, items: { $ref: "#/components/schemas/PurchaseCredit" } }
+        activity: { type: array, items: { $ref: "#/components/schemas/ProcurementActivity" } }
+        canConfirm: { type: boolean }
+        generatedAt: { type: string }
+    ProcurementActivity:
+      type: object
+      required: [id, date, vendorId, vendorName, branch, kind, reference, status, amount, balanceImpact, sourcePath, description, currency]
+      properties:
+        id: { type: string }
+        date: { type: string }
+        vendorId: { type: [string, "null"] }
+        vendorName: { type: string }
+        branch: { type: string }
+        kind: { type: string, enum: [PurchaseOrder, Receipt, GoodsReturn, Invoice, Payment, PurchaseReturn] }
+        reference: { type: string }
+        status: { type: string }
+        amount: { type: number }
+        balanceImpact: { type: number }
+        sourcePath: { type: string }
+        description: { type: string }
+        currency: { type: string }
