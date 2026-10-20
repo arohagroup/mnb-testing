@@ -20,7 +20,15 @@ interface PurchaseEntry {
   id: string; no: string; vendor: string; date: string;
   invoiceNo: string; item: string; category: string;
   quantity: number; unitPrice: number; vat: number; total: number;
-  status: PurchaseStatus;
+  status: PurchaseStatus; accountId?: string | null;
+}
+interface AccountOption {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  status: string;
+  isGroupAccount: boolean;
 }
 
 const STATUS_COLORS: Record<PurchaseStatus, string> = {
@@ -39,7 +47,7 @@ const fmtDate = (d: string) => {
   return `${day} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m)-1]} ${y}`;
 };
 
-const emptyForm = () => ({ vendor: "", date: "", invoiceNo: "", item: "", category: "Produce", quantity: "", unitPrice: "", vat: "" });
+const emptyForm = () => ({ vendor: "", date: "", invoiceNo: "", item: "", category: "Produce", accountId: "", quantity: "", unitPrice: "", vat: "" });
 
 export default function PurchaseEntry() {
   const { toast } = useToast();
@@ -59,6 +67,15 @@ export default function PurchaseEntry() {
     queryKey: ["vendors"],
     queryFn: api.vendors.list,
   });
+  const {
+    data: accountOptions = [],
+    isLoading: accountOptionsLoading,
+    isError: accountOptionsError,
+  } = useQuery<AccountOption[]>({
+    queryKey: ["purchase-entry-account-options"],
+    queryFn: api.purchaseEntries.accountOptions,
+  });
+  const accountById = new Map(accountOptions.map(account => [account.id, account]));
   const { data: taxSettings, isLoading: taxLoading, isError: taxError } = useQuery({
     queryKey: ["tax-settings"],
     queryFn: api.settings.tax,
@@ -125,7 +142,17 @@ export default function PurchaseEntry() {
       toast({ title: "Validation Error", description: "Vendor, item, quantity, and unit price are required.", variant: "destructive" });
       return;
     }
-    createMutation.mutate({ vendor: form.vendor, date: form.date || undefined, invoiceNo: form.invoiceNo, item: form.item, category: form.category, quantity: qty, unitPrice: price, vat: effectiveVat });
+    createMutation.mutate({
+      vendor: form.vendor,
+      date: form.date || undefined,
+      invoiceNo: form.invoiceNo,
+      item: form.item,
+      category: form.category,
+      accountId: form.accountId || null,
+      quantity: qty,
+      unitPrice: price,
+      vat: effectiveVat,
+    });
   };
 
   const previewTotal = ((parseFloat(form.quantity) || 0) * (parseFloat(form.unitPrice) || 0) * (1 + effectiveVat / 100));
@@ -239,6 +266,9 @@ export default function PurchaseEntry() {
                 <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Vendor</p><p className="font-medium text-base">{selected.vendor}</p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Item</p><p className="font-medium">{selected.item}</p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Category</p><p className="font-medium">{selected.category}</p></div>
+                <div><p className="text-xs text-muted-foreground mb-0.5">Account</p><p className="font-medium">
+                  {selected.accountId ? accountById.get(selected.accountId)?.name ?? "Account not found in chart" : "Not selected"}
+                </p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Purchase Date</p><p className="font-medium">{fmtDate(selected.date)}</p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Invoice No</p><p className="font-medium">{selected.invoiceNo || "—"}</p></div>
                 <div className="col-span-2 border-t border-border pt-3 mt-1">
@@ -333,6 +363,33 @@ export default function PurchaseEntry() {
                    <option value="0">0%</option><option value="5">5%</option><option value="10">10%</option>
                 </select>
                  <p className="text-xs text-muted-foreground">Default from saved category/VAT settings; choose a rate to override the supplier invoice.</p>
+              </div>
+              <div className="space-y-2 col-span-2">
+                <Label htmlFor="vendor-invoice-account">Account</Label>
+                <select
+                  id="vendor-invoice-account"
+                  value={form.accountId}
+                  disabled={accountOptionsLoading || accountOptionsError || accountOptions.length === 0}
+                  onChange={e => setForm(p => ({ ...p, accountId: e.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">
+                    {accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : accountOptions.length ? "No account selected" : "No accounts found"}
+                  </option>
+                  {accountOptions.map(account => {
+                    const flags = [
+                      account.status === "Inactive" ? "Inactive" : "",
+                      account.isGroupAccount ? "Group" : "",
+                    ].filter(Boolean);
+                    return (
+                      <option key={account.id} value={account.id}>
+                        {account.code} — {account.name}{flags.length ? ` (${flags.join(", ")})` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+                {accountOptionsError && (
+                  <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
+                )}
               </div>
             </div>
             <div className="bg-muted/50 p-4 rounded-xl flex items-center justify-between">

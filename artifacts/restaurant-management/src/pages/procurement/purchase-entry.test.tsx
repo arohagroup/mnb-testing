@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import PurchaseEntry from "./purchase-entry";
+
+const mocks = vi.hoisted(() => ({
+  accountOptions: vi.fn(),
+  purchaseEntriesList: vi.fn(),
+  purchaseEntriesCreate: vi.fn(),
+  purchaseEntriesUpdateStatus: vi.fn(),
+  vendorsList: vi.fn(),
+  taxSettings: vi.fn(),
+}));
+
+vi.mock("@/lib/api", () => ({
+  api: {
+    purchaseEntries: {
+      accountOptions: mocks.accountOptions,
+      list: mocks.purchaseEntriesList,
+      create: mocks.purchaseEntriesCreate,
+      updateStatus: mocks.purchaseEntriesUpdateStatus,
+    },
+    vendors: { list: mocks.vendorsList },
+    settings: { tax: mocks.taxSettings },
+  },
+}));
+
+vi.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: vi.fn() }),
+}));
+
+vi.mock("@/components/excel-bulk-import", () => ({
+  ExcelBulkImport: () => null,
+}));
+
+function renderPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PurchaseEntry />
+    </QueryClientProvider>,
+  );
+}
+
+describe("Vendor Invoice account selector", () => {
+  beforeEach(() => {
+    mocks.accountOptions.mockResolvedValue([
+      { id: "acct-cash", code: "12000", name: "Cash in Hand", type: "Assets", status: "Active", isGroupAccount: false },
+      { id: "acct-inactive", code: "13000", name: "Old Bank Account", type: "Assets", status: "Inactive", isGroupAccount: true },
+    ]);
+    mocks.purchaseEntriesList.mockResolvedValue([]);
+    mocks.purchaseEntriesCreate.mockResolvedValue({ no: "PUR-TEST" });
+    mocks.purchaseEntriesUpdateStatus.mockResolvedValue({});
+    mocks.vendorsList.mockResolvedValue([]);
+    mocks.taxSettings.mockResolvedValue({ categories: {}, vat: { vatRate: 10 } });
+  });
+
+  it("lists Chart of Accounts names and saves the chosen account with the invoice", async () => {
+    renderPage();
+    const newPurchaseButton = screen.getByRole("button", { name: /New Purchase/ }) as HTMLButtonElement;
+    await waitFor(() => expect(newPurchaseButton.disabled).toBe(false));
+    fireEvent.click(newPurchaseButton);
+
+    const accountSelect = await screen.findByRole("combobox", { name: "Account" }) as HTMLSelectElement;
+    expect(Array.from(accountSelect.options).map(option => option.textContent)).toEqual([
+      "No account selected",
+      "12000 — Cash in Hand",
+      "13000 — Old Bank Account (Inactive, Group)",
+    ]);
+    fireEvent.change(accountSelect, { target: { value: "acct-cash" } });
+
+    fireEvent.change(screen.getByPlaceholderText("e.g. Gulf Fresh Produce"), { target: { value: "Test Vendor" } });
+    fireEvent.change(screen.getByPlaceholderText("e.g. Tomatoes & Cucumbers"), { target: { value: "Tomatoes" } });
+    fireEvent.change(screen.getByPlaceholderText("0"), { target: { value: "2" } });
+    fireEvent.change(screen.getByPlaceholderText("0.000"), { target: { value: "1.25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Entry" }));
+
+    await waitFor(() => expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: "acct-cash" }),
+    ));
+  });
+});
