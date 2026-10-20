@@ -11,11 +11,11 @@ test("all finance menu pages read through the API, not static finance fixtures",
     .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
     .sort();
 
-  assert.equal(pageFiles.length, 18, "finance screen inventory changed; review this audit");
+  assert.equal(pageFiles.length, 19, "finance screen/component inventory changed; review this audit");
 
   for (const file of pageFiles) {
     const source = await readFile(path.join(pagesDir, file), "utf8");
-    assert.match(source, /\buseQuery\s*\(/, `${file} should load server data`);
+    assert.match(source, /\buseQuery(?:<[^>]+>)?\s*\(/, `${file} should load server data`);
     assert.match(source, /\bapi\./, `${file} should use the shared API client`);
     assert.doesNotMatch(
       source,

@@ -19,6 +19,56 @@ tags:
   - name: inventory
     description: Inventory unit options
 paths:
+  /purchase-entries:
+    post:
+      operationId: createVendorInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorInvoiceInput" }
+      responses:
+        "201":
+          description: Draft invoice saved, optionally reserving one fully matched GRN
+        "400":
+          description: Invalid invoice
+        "409":
+          description: Receipt cannot be matched or values differ
+  /purchase-entries/{id}:
+    put:
+      operationId: updateVendorInvoice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: number, minimum: 1, multipleOf: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorInvoiceInput" }
+      responses:
+        "200":
+          description: New-flow Draft invoice updated
+        "400":
+          description: Invalid invoice
+        "409":
+          description: Invoice is not editable or receipt cannot be matched
+  /purchase-entries/grn-options:
+    get:
+      operationId: listInvoiceGrnOptions
+      parameters:
+        - name: invoiceId
+          in: query
+          schema: { type: number, minimum: 1, multipleOf: 1 }
+      responses:
+        "200":
+          description: New-flow posted, finance-posted GRNs with an unmatched full value
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InvoiceGrnOption" }
   /accounts/{id}/goods-receipts:
     get:
       operationId: listAccountGoodsReceipts
@@ -288,6 +338,32 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    VendorInvoiceInput:
+      type: object
+      required: [vendor, item, quantity, unitPrice]
+      properties:
+        vendor: { type: string, minLength: 1 }
+        item: { type: string, minLength: 1 }
+        date: { type: string }
+        invoiceNo: { type: string }
+        category: { type: string }
+        accountId: { type: [string, "null"] }
+        goodsReceiptId: { type: [number, "null"], minimum: 1, multipleOf: 1 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unitPrice: { type: number, minimum: 0 }
+        vat: { type: number, minimum: 0, maximum: 1000 }
+    InvoiceGrnOption:
+      type: object
+      required: [id, no, vendor, branch, accountId, remainingValue, originalValue, item]
+      properties:
+        id: { type: number, multipleOf: 1 }
+        no: { type: string }
+        vendor: { type: string }
+        branch: { type: string }
+        accountId: { type: string }
+        remainingValue: { type: number }
+        originalValue: { type: number }
+        item: { type: string }
     AccountGoodsReceiptNote:
       type: object
       required: [id, no, date, poRef, vendor, branch, accountId, status, lines, remarks]

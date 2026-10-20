@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
   purchaseEntriesUpdateStatus: vi.fn(),
   vendorsList: vi.fn(),
   taxSettings: vi.fn(),
+  grnOptions: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
   api: {
     purchaseEntries: {
       accountOptions: mocks.accountOptions,
+      grnOptions: mocks.grnOptions,
       list: mocks.purchaseEntriesList,
       create: mocks.purchaseEntriesCreate,
       updateStatus: mocks.purchaseEntriesUpdateStatus,
@@ -50,6 +52,7 @@ describe("Vendor Invoice account selector", () => {
       { id: "acct-cash", code: "12000", name: "Cash in Hand", type: "Assets", status: "Active", isGroupAccount: false },
       { id: "acct-inactive", code: "13000", name: "Old Bank Account", type: "Assets", status: "Inactive", isGroupAccount: true },
     ]);
+    mocks.grnOptions.mockResolvedValue([]);
     mocks.purchaseEntriesList.mockResolvedValue([]);
     mocks.purchaseEntriesCreate.mockResolvedValue({ no: "PUR-TEST" });
     mocks.purchaseEntriesUpdateStatus.mockResolvedValue({});
@@ -79,6 +82,24 @@ describe("Vendor Invoice account selector", () => {
 
     await waitFor(() => expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: "acct-cash" }),
+    ));
+  });
+
+  it("fills a full GRN match and keeps the vendor, value and original account fixed", async () => {
+    mocks.grnOptions.mockResolvedValue([{ id: 72, no: "GRN-TEST", vendor: "Test Vendor",
+      branch: "Muharraq", accountId: "acct-cash", remainingValue: 50, originalValue: 50, item: "Goods from GRN-TEST" }]);
+    renderPage();
+    const button = screen.getByRole("button", { name: /New Purchase/ }) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+    await screen.findByRole("option", { name: /GRN-TEST/ });
+    fireEvent.change(screen.getByRole("combobox", { name: "Match Posted GRN (optional)" }), { target: { value: "72" } });
+    expect((screen.getByPlaceholderText("e.g. Gulf Fresh Produce") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByPlaceholderText("0.000") as HTMLInputElement).value).toBe("50.000");
+    expect((screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Save Entry" }));
+    await waitFor(() => expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ goodsReceiptId: 72, vendor: "Test Vendor", quantity: 1, unitPrice: 50, accountId: "acct-cash" }),
     ));
   });
 });

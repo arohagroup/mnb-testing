@@ -27,6 +27,7 @@ interface GRNLine { item: string; orderedQty: number; receivedQty: number; unit:
 interface GRN {
   id: string; no: string; date: string; poRef: string; vendor: string;
   branch: string; accountId?: string | null; status: GRNStatus; lines: GRNLine[]; remarks: string;
+  grniFlow?: boolean; financeStatus?: string | null; financeReason?: string | null;
 }
 interface InventoryItemOption { item: string; unit: string; }
 interface AccountOption {
@@ -36,6 +37,7 @@ interface AccountOption {
   type: string;
   status: string;
   isGroupAccount: boolean;
+  branch?: string;
 }
 
 
@@ -140,16 +142,21 @@ export default function GoodsReceiving() {
       setForm(emptyForm());
       toast({ title: "GRN Created", description: `${saved.no} saved as Draft.` });
     },
+    onError: (error: Error) => toast({ title: "GRN not saved", description: error.message, variant: "destructive" }),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.goodsReceiving.updateStatus(id, status),
     onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
-      qc.invalidateQueries({ queryKey: ["account-goods-receipts"] });
-      setViewGRN(prev => prev ? { ...prev, status: updated.status } : prev);
-      toast({ title: "Status Updated", description: `GRN is now ${updated.status}.` });
+      qc.invalidateQueries();
+      setViewGRN(prev => prev ? { ...prev, ...updated,
+        financeStatus: updated.financePosting?.status ?? prev.financeStatus,
+        financeReason: updated.financePosting?.reason ?? prev.financeReason,
+      } : prev);
+      toast({ title: updated.financePosting?.status === "NeedsReview" ? "GRN posted — finance review needed" : "Status Updated",
+        description: updated.financePosting?.reason ?? `GRN is now ${updated.status}.` });
     },
+    onError: (error: Error) => toast({ title: "Status not changed", description: error.message, variant: "destructive" }),
   });
 
   const filtered = grns.filter(g => {
@@ -158,7 +165,7 @@ export default function GoodsReceiving() {
       && (!statusFilter || g.status === statusFilter);
   });
 
-  const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Number(l.receivedQty) * Number(l.unitCost), 0);
+  const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Math.round(Number(l.receivedQty) * Number(l.unitCost) * 1000), 0) / 1000;
 
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
@@ -306,10 +313,13 @@ export default function GoodsReceiving() {
 
               {/* Accounting entry */}
               <div className="bg-muted/30 rounded-xl p-3 text-xs text-muted-foreground space-y-1">
-                <p className="font-semibold text-foreground text-sm mb-2">Accounting Entry (on Post)</p>
+                <p className="font-semibold text-foreground text-sm mb-2">Planned accounting entry — new GRNI flow</p>
+                <p>{viewGRN.grniFlow ? `Finance: ${viewGRN.financeStatus ?? "Not posted"}` : "Legacy GRN: no automatic finance backfill."}</p>
+                {viewGRN.financeReason && <p className="text-amber-700">{viewGRN.financeReason}</p>}
                 <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 font-bold uppercase tracking-wider text-[10px]"><span>Account</span><span className="text-right">Dr</span><span className="text-right">Cr</span></div>
-                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>Inventory / Stock</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span><span className="text-right">—</span></div>
-                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>Accounts Payable</span><span className="text-right">—</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span></div>
+                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>{accountById.get(viewGRN.accountId ?? "")?.name ?? "Selected receipt account (required)"}</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span><span className="text-right">—</span></div>
+                <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>GRNI clearing liability</span><span className="text-right">—</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span></div>
+                <p>Draft/Verified does not change balances. Posting requires active posting accounts available to this branch and a GRNI mapping in Chart of Accounts. Missing details appear in Finance Review, not as a ledger posting.</p>
               </div>
 
               {/* Status actions */}
@@ -421,6 +431,10 @@ export default function GoodsReceiving() {
                 {accountOptionsError && (
                   <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
                 )}
+                <p className="text-xs text-muted-foreground">For new GRNs, posting debits this asset/cost/expense account and credits the configured GRNI liability. The invoice later clears GRNI.</p>
+                {form.accountId && accountById.get(form.accountId)?.branch && form.branch &&
+                  ![form.branch, "All Branches"].includes(accountById.get(form.accountId)!.branch!) &&
+                  <p role="alert" className="text-xs text-amber-700">This account is not available to {form.branch}. Use a branch-matching or explicitly shared account; otherwise the finance entry will need review.</p>}
               </div>
               <div className="space-y-2">
                 <Label>Receiving Date</Label>

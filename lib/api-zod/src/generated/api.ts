@@ -8,6 +8,97 @@
 import * as zod from 'zod';
 
 
+
+
+export const createVendorInvoiceBodyGoodsReceiptIdMultipleOf = 1;
+
+export const createVendorInvoiceBodyQuantityExclusiveMin = 0;
+
+export const createVendorInvoiceBodyUnitPriceMin = 0;
+
+export const createVendorInvoiceBodyVatMin = 0;
+export const createVendorInvoiceBodyVatMax = 1000;
+
+
+
+export const CreateVendorInvoiceBody = zod.object({
+  "vendor": zod.string().min(1),
+  "item": zod.string().min(1),
+  "date": zod.string().optional(),
+  "invoiceNo": zod.string().optional(),
+  "category": zod.string().optional(),
+  "accountId": zod.string().nullish(),
+  "goodsReceiptId": zod.number().min(1).multipleOf(createVendorInvoiceBodyGoodsReceiptIdMultipleOf).nullish(),
+  "quantity": zod.number().gt(createVendorInvoiceBodyQuantityExclusiveMin),
+  "unitPrice": zod.number().min(createVendorInvoiceBodyUnitPriceMin),
+  "vat": zod.number().min(createVendorInvoiceBodyVatMin).max(createVendorInvoiceBodyVatMax).optional()
+})
+
+export const CreateVendorInvoiceResponse = zod.void()
+
+
+export const updateVendorInvoicePathIdMultipleOf = 1;
+
+
+
+export const UpdateVendorInvoiceParams = zod.object({
+  "id": zod.coerce.number().min(1).multipleOf(updateVendorInvoicePathIdMultipleOf)
+})
+
+
+
+export const updateVendorInvoiceBodyGoodsReceiptIdMultipleOf = 1;
+
+export const updateVendorInvoiceBodyQuantityExclusiveMin = 0;
+
+export const updateVendorInvoiceBodyUnitPriceMin = 0;
+
+export const updateVendorInvoiceBodyVatMin = 0;
+export const updateVendorInvoiceBodyVatMax = 1000;
+
+
+
+export const UpdateVendorInvoiceBody = zod.object({
+  "vendor": zod.string().min(1),
+  "item": zod.string().min(1),
+  "date": zod.string().optional(),
+  "invoiceNo": zod.string().optional(),
+  "category": zod.string().optional(),
+  "accountId": zod.string().nullish(),
+  "goodsReceiptId": zod.number().min(1).multipleOf(updateVendorInvoiceBodyGoodsReceiptIdMultipleOf).nullish(),
+  "quantity": zod.number().gt(updateVendorInvoiceBodyQuantityExclusiveMin),
+  "unitPrice": zod.number().min(updateVendorInvoiceBodyUnitPriceMin),
+  "vat": zod.number().min(updateVendorInvoiceBodyVatMin).max(updateVendorInvoiceBodyVatMax).optional()
+})
+
+export const UpdateVendorInvoiceResponse = zod.unknown()
+
+
+export const listInvoiceGrnOptionsQueryInvoiceIdMultipleOf = 1;
+
+
+
+export const ListInvoiceGrnOptionsQueryParams = zod.object({
+  "invoiceId": zod.coerce.number().min(1).multipleOf(listInvoiceGrnOptionsQueryInvoiceIdMultipleOf).optional()
+})
+
+export const listInvoiceGrnOptionsResponseIdMultipleOf = 1;
+
+
+
+export const ListInvoiceGrnOptionsResponseItem = zod.object({
+  "id": zod.number().multipleOf(listInvoiceGrnOptionsResponseIdMultipleOf),
+  "no": zod.string(),
+  "vendor": zod.string(),
+  "branch": zod.string(),
+  "accountId": zod.string(),
+  "remainingValue": zod.number(),
+  "originalValue": zod.number(),
+  "item": zod.string()
+})
+export const ListInvoiceGrnOptionsResponse = zod.array(ListInvoiceGrnOptionsResponseItem)
+
+
 /**
  * @summary List GRNs explicitly assigned to a chart account
  */

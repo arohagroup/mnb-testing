@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { postJournalEntry, validateJournalLines } from "./approval-links";
+import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, buildMatchedInvoiceLines } from "./grni-accounting";
 
 export type FinancePostingClient = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -151,6 +152,15 @@ async function buildRetryLines(
 ): Promise<{ supported: boolean; lines?: unknown }> {
   const sourceType = String(event.source_type);
   const eventType = String(event.event_type);
+  if (sourceType === "goods_receiving" && eventType === "posted" && payload.accountingFlow === GRNI_FLOW) {
+    return { supported: true, ...(await buildGrniReceiptLines(client, payload)) };
+  }
+  if (sourceType === "goods_receiving_return" && eventType === "recorded" && payload.accountingFlow === GRNI_FLOW) {
+    return { supported: true, ...(await buildGrniReturnLines(client, payload)) };
+  }
+  if (sourceType === "purchase_entry" && eventType === "received" && payload.accountingFlow === GRNI_FLOW) {
+    return { supported: true, ...(await buildMatchedInvoiceLines(client, payload)) };
+  }
   if (sourceType === "purchase_return" && eventType === "confirmed") {
     return { supported: true, lines: payload.originalJournalVerified && payload.originalJournalId && Array.isArray(payload.lines) ? payload.lines : undefined };
   }
@@ -231,8 +241,8 @@ async function buildRetryLines(
     const rate = amountOf("vat");
     const quantity = amountOf("quantity");
     const unitPrice = amountOf("unit_price", "unitPrice");
-    const vat = rate * quantity * unitPrice / 100;
-    const net = total - vat;
+    const net = Math.round(quantity * unitPrice * 1000) / 1000;
+    const vat = (Math.round(total * 1000) - Math.round(net * 1000)) / 1000;
     const lines = accountId && mappings.accountsPayable && (vat === 0 || mappings.vatInputControl) &&
       [total, rate, quantity, unitPrice, vat, net].every(Number.isFinite)
       ? [
@@ -312,10 +322,20 @@ const RETRYABLE_EVENT_KEYS = new Set([
   "petty_cash:paid",
   "payroll:approved",
   "pos_order:served",
+  "goods_receiving:posted",
+  "goods_receiving_return:recorded",
 ]);
 
 export function isFinancePostingEventRetryable(event: { source_type?: string; event_type?: string; source_payload?: unknown }) {
   if (!RETRYABLE_EVENT_KEYS.has(`${event.source_type}:${event.event_type}`)) return false;
+  const snapshot = typeof event.source_payload === "string"
+    ? (() => { try { return JSON.parse(event.source_payload); } catch { return null; } })() : event.source_payload;
+  if (snapshot?.manualReviewOnly) return false;
+  if (event.source_type === "goods_receiving" || event.source_type === "goods_receiving_return") {
+    const payload = typeof event.source_payload === "string"
+      ? (() => { try { return JSON.parse(event.source_payload); } catch { return null; } })() : event.source_payload;
+    return payload?.accountingFlow === GRNI_FLOW;
+  }
   if (event.source_type === "purchase_return") {
     const payload = typeof event.source_payload === "string"
       ? (() => { try { return JSON.parse(event.source_payload); } catch { return null; } })() : event.source_payload;

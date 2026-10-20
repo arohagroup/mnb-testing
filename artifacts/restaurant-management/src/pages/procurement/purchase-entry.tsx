@@ -21,6 +21,8 @@ interface PurchaseEntry {
   invoiceNo: string; item: string; category: string;
   quantity: number; unitPrice: number; vat: number; total: number;
   status: PurchaseStatus; accountId?: string | null;
+  grniFlow?: boolean; goodsReceiptId?: number | null; goodsReceiptNo?: string | null;
+  financeStatus?: string | null; financeReason?: string | null;
 }
 interface AccountOption {
   id: string;
@@ -47,7 +49,7 @@ const fmtDate = (d: string) => {
   return `${day} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m)-1]} ${y}`;
 };
 
-const emptyForm = () => ({ vendor: "", date: "", invoiceNo: "", item: "", category: "Produce", accountId: "", quantity: "", unitPrice: "", vat: "" });
+const emptyForm = () => ({ vendor: "", date: "", invoiceNo: "", item: "", category: "Produce", accountId: "", goodsReceiptId: "", quantity: "", unitPrice: "", vat: "" });
 
 export default function PurchaseEntry() {
   const { toast } = useToast();
@@ -57,6 +59,12 @@ export default function PurchaseEntry() {
   const [statusFilter, setStatusFilter] = useState<PurchaseStatus | null>(null);
   const [selected, setSelected] = useState<PurchaseEntry | null>(null);
   const [form, setForm] = useState(emptyForm());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const { data: grnOptions = [], isLoading: grnLoading, isError: grnError } = useQuery<any[]>({
+    queryKey: ["invoice-grn-options", editingId],
+    queryFn: () => api.purchaseEntries.grnOptions(editingId),
+    enabled: createOpen,
+  });
 
   const { data: purchases = [], isLoading } = useQuery<PurchaseEntry[]>({
     queryKey: ["purchaseEntries"],
@@ -97,26 +105,32 @@ export default function PurchaseEntry() {
   const effectiveVat = form.vat === "" ? defaultVat : (parseFloat(form.vat) || 0);
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => api.purchaseEntries.create(data),
+    mutationFn: (data: any) => editingId ? api.purchaseEntries.update(editingId, data) : api.purchaseEntries.create(data),
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ["purchaseEntries"] });
       qc.invalidateQueries({ queryKey: ["vat-reports"] });
       qc.invalidateQueries({ queryKey: ["accounts-payable"] });
+      qc.invalidateQueries({ queryKey: ["invoice-grn-options"] });
       setCreateOpen(false);
       setForm(emptyForm());
-      toast({ title: "Purchase Created", description: `${saved.no} drafted successfully.` });
+      setEditingId(null);
+      toast({ title: "Draft Saved", description: `${saved.no} saved. No ledger balance changed yet.` });
     },
+    onError: (error: Error) => toast({ title: "Invoice not saved", description: error.message, variant: "destructive" }),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.purchaseEntries.updateStatus(id, status),
     onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: ["purchaseEntries"] });
-      qc.invalidateQueries({ queryKey: ["vat-reports"] });
-      qc.invalidateQueries({ queryKey: ["accounts-payable"] });
-      setSelected(prev => prev ? { ...prev, status: updated.status } : prev);
-      toast({ title: "Status Updated", description: `Marked as ${updated.status}.` });
+      qc.invalidateQueries();
+      setSelected(prev => prev ? { ...prev, ...updated,
+        financeStatus: updated.financePosting?.status ?? prev.financeStatus,
+        financeReason: updated.financePosting?.reason ?? prev.financeReason,
+      } : prev);
+      toast({ title: updated.financePosting?.status === "NeedsReview" ? "Saved — finance review needed" : "Status Updated",
+        description: updated.financePosting?.reason ?? `Marked as ${updated.status}.` });
     },
+    onError: (error: Error) => toast({ title: "Status not changed", description: error.message, variant: "destructive" }),
   });
 
   const filtered = purchases.filter(p => {
@@ -149,6 +163,7 @@ export default function PurchaseEntry() {
       item: form.item,
       category: form.category,
       accountId: form.accountId || null,
+      goodsReceiptId: form.goodsReceiptId ? Number(form.goodsReceiptId) : null,
       quantity: qty,
       unitPrice: price,
       vat: effectiveVat,
@@ -253,7 +268,7 @@ export default function PurchaseEntry() {
 
       {/* Detail dialog */}
       <Dialog open={!!selected} onOpenChange={v => !v && setSelected(null)}>
-        <DialogContent className="sm:max-w-[460px] rounded-2xl">
+          <DialogContent className="sm:max-w-[460px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between gap-2">
               <span>{selected?.no}</span>
@@ -271,6 +286,11 @@ export default function PurchaseEntry() {
                 </p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Purchase Date</p><p className="font-medium">{fmtDate(selected.date)}</p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Invoice No</p><p className="font-medium">{selected.invoiceNo || "—"}</p></div>
+                <div className="col-span-2 text-xs text-muted-foreground">
+                  <p>GRN match: {selected.goodsReceiptNo || (selected.goodsReceiptId ? `GRN #${selected.goodsReceiptId}` : "Direct invoice — no GRN match")}</p>
+                  <p>Finance: {selected.financeStatus ?? "Not posted"}{selected.financeReason ? ` — ${selected.financeReason}` : ""}</p>
+                  {selected.goodsReceiptId && <p>Receiving this invoice clears GRNI; it does not add stock again.</p>}
+                </div>
                 <div className="col-span-2 border-t border-border pt-3 mt-1">
                   <div className="flex justify-between mb-1 text-xs text-muted-foreground">
                     <span>{Number(selected.quantity)} × BHD {Number(selected.unitPrice).toFixed(3)}</span>
@@ -292,10 +312,10 @@ export default function PurchaseEntry() {
                   {ALL_STATUSES.map(s => (
                     <button key={s}
                       onClick={() => statusMutation.mutate({ id: selected.id, status: s })}
-                      disabled={statusMutation.isPending}
+                       disabled={statusMutation.isPending || ALL_STATUSES.indexOf(s) !== ALL_STATUSES.indexOf(selected.status) + 1}
                       className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${selected.status === s ? `${STATUS_COLORS[s]} border-current scale-[1.02]` : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
                       {selected.status === s && <div className="w-1.5 h-1.5 rounded-full bg-current" />}
-                      {s}
+                      {s === "Received" ? "Received (Post Invoice)" : s}
                     </button>
                   ))}
                 </div>
@@ -303,6 +323,14 @@ export default function PurchaseEntry() {
             </div>
           )}
           <DialogFooter>
+            {selected?.grniFlow && selected.status === "Draft" && <Button variant="outline" onClick={() => {
+              setEditingId(String(selected.id));
+              setForm({ vendor: selected.vendor, date: selected.date, invoiceNo: selected.invoiceNo,
+                item: selected.item, category: selected.category, accountId: selected.accountId ?? "",
+                goodsReceiptId: selected.goodsReceiptId ? String(selected.goodsReceiptId) : "",
+                quantity: String(selected.quantity), unitPrice: String(selected.unitPrice), vat: String(selected.vat) });
+              setSelected(null); setCreateOpen(true);
+            }}>Edit Draft</Button>}
             <Button variant="outline" onClick={() => setSelected(null)} className="rounded-xl">Close</Button>
             <Button className="rounded-xl" onClick={() => { window.print(); toast({ title: "Printing…" }); }}>
               <Printer className="w-4 h-4 mr-2" /> Print
@@ -312,21 +340,42 @@ export default function PurchaseEntry() {
       </Dialog>
 
       {/* Create dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={createOpen} onOpenChange={open => { setCreateOpen(open); if (!open) { setEditingId(null); setForm(emptyForm()); } }}>
         <DialogContent className="sm:max-w-[500px] rounded-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>New Vendor Invoice</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingId ? "Edit Draft Vendor Invoice" : "New Vendor Invoice"}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2">
+                <Label htmlFor="invoice-grn">Match Posted GRN (optional)</Label>
+                <select id="invoice-grn" value={form.goodsReceiptId} disabled={grnLoading || grnError}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                  onChange={e => {
+                    const id = e.target.value;
+                    const match = grnOptions.find(g => String(g.id) === id);
+                    setForm(p => ({ ...p, goodsReceiptId: id, ...(match ? {
+                      vendor: match.vendor, accountId: match.accountId, item: match.item,
+                      quantity: "1", unitPrice: Number(match.remainingValue).toFixed(3),
+                    } : {}) }));
+                  }}>
+                  <option value="">{grnLoading ? "Loading GRNs…" : "Direct invoice — no GRN match"}</option>
+                  {form.goodsReceiptId && !grnOptions.some(g => String(g.id) === form.goodsReceiptId) &&
+                    <option value={form.goodsReceiptId}>Current GRN #{form.goodsReceiptId} — recheck matching eligibility</option>}
+                  {grnOptions.map(g => <option key={g.id} value={g.id}>{g.no} — {g.vendor} — {g.branch} — BHD {Number(g.remainingValue).toFixed(3)}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground">One full-value invoice per GRN. Only new, unmatched GRNs with posted finance entries appear. Match the goods value before VAT; partial invoices and price differences need separate review.</p>
+                {grnError && <p role="alert" className="text-xs text-destructive">Could not load GRNs. Refresh before choosing a match.</p>}
+              </div>
+              <div className="space-y-2 col-span-2">
                 <Label>Vendor *</Label>
                 {vendors.length > 0 ? (
-                  <select value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
+                  <select value={form.vendor} disabled={!!form.goodsReceiptId} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                     <option value="">— Select vendor —</option>
+                    {form.vendor && !vendors.some((v: any) => v.name === form.vendor) && <option value={form.vendor}>{form.vendor}</option>}
                     {vendors.map((v: any) => <option key={v.id} value={v.name}>{v.name}</option>)}
                   </select>
                 ) : (
-                  <Input placeholder="e.g. Gulf Fresh Produce" value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))} className="rounded-xl" />
+                  <Input placeholder="e.g. Gulf Fresh Produce" value={form.vendor} disabled={!!form.goodsReceiptId} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))} className="rounded-xl" />
                 )}
               </div>
               <div className="space-y-2">
@@ -350,11 +399,11 @@ export default function PurchaseEntry() {
               </div>
               <div className="space-y-2">
                 <Label>Quantity *</Label>
-                <Input type="number" min="0" step="1" placeholder="0" value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: e.target.value }))} className="rounded-xl" />
+                <Input type="number" min="0" step="1" placeholder="0" disabled={!!form.goodsReceiptId} value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: e.target.value }))} className="rounded-xl" />
               </div>
               <div className="space-y-2">
                 <Label>Unit Price (BHD) *</Label>
-                <Input type="number" min="0" step="0.001" placeholder="0.000" value={form.unitPrice} onChange={e => setForm(p => ({ ...p, unitPrice: e.target.value }))} className="rounded-xl" />
+                <Input type="number" min="0" step="0.001" placeholder="0.000" disabled={!!form.goodsReceiptId} value={form.unitPrice} onChange={e => setForm(p => ({ ...p, unitPrice: e.target.value }))} className="rounded-xl" />
               </div>
               <div className="space-y-2">
                 <Label>VAT (%)</Label>
@@ -369,7 +418,7 @@ export default function PurchaseEntry() {
                 <select
                   id="vendor-invoice-account"
                   value={form.accountId}
-                  disabled={accountOptionsLoading || accountOptionsError || accountOptions.length === 0}
+                   disabled={!!form.goodsReceiptId || accountOptionsLoading || accountOptionsError || accountOptions.length === 0}
                   onChange={e => setForm(p => ({ ...p, accountId: e.target.value }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                   <option value="">
@@ -390,6 +439,9 @@ export default function PurchaseEntry() {
                 {accountOptionsError && (
                   <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
                 )}
+                <p className="text-xs text-muted-foreground">{form.goodsReceiptId
+                  ? "Inherited from the GRN. Invoice accounting clears its original GRNI account and records Input VAT and Accounts Payable."
+                  : "For direct invoices this is a document reference. Finance posting uses the configured purchase-category mapping."}</p>
               </div>
             </div>
             <div className="bg-muted/50 p-4 rounded-xl flex items-center justify-between">
@@ -398,7 +450,7 @@ export default function PurchaseEntry() {
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
+            <Button variant="outline" onClick={() => { setCreateOpen(false); setEditingId(null); setForm(emptyForm()); }} className="rounded-xl">Cancel</Button>
             <Button onClick={handleCreate} disabled={taxLoading || taxError || !taxSettings || createMutation.isPending} className="rounded-xl">
               {createMutation.isPending ? "Saving…" : "Save Entry"}
             </Button>

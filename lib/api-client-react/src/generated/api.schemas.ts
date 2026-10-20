@@ -5,6 +5,43 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface VendorInvoiceInput {
+  /** @minLength 1 */
+  vendor: string;
+  /** @minLength 1 */
+  item: string;
+  date?: string;
+  invoiceNo?: string;
+  category?: string;
+  /** @nullable */
+  accountId?: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  goodsReceiptId?: number | null;
+  /** @exclusiveMinimum 0 */
+  quantity: number;
+  /** @minimum 0 */
+  unitPrice: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  vat?: number;
+}
+
+export interface InvoiceGrnOption {
+  id: number;
+  no: string;
+  vendor: string;
+  branch: string;
+  accountId: string;
+  remainingValue: number;
+  originalValue: number;
+  item: string;
+}
+
 export type AccountGoodsReceiptNoteLinesItem = { [key: string]: unknown };
 
 export interface AccountGoodsReceiptNote {
@@ -492,6 +529,13 @@ export interface ProcurementWorkspace {
   canConfirm: boolean;
   generatedAt: string;
 }
+
+export type ListInvoiceGrnOptionsParams = {
+/**
+ * @minimum 1
+ */
+invoiceId?: number;
+};
 
 export type GetProcurementWorkspaceParams = {
 view: GetProcurementWorkspaceView;

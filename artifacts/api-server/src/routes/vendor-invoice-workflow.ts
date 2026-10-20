@@ -1,0 +1,195 @@
+import { Router } from "express";
+import { pool } from "@workspace/db";
+import { CreateVendorInvoiceBody } from "@workspace/api-zod";
+import { createFinancePostingEvent } from "../lib/finance-posting";
+import { postInventoryMovement } from "../lib/inventory-posting";
+import { loadTaxSettings, taxRateForCategory } from "../lib/tax-calculations";
+import { assertProcurementBranch } from "../lib/procurement-access";
+import { GRNI_FLOW, milli, buildMatchedInvoiceLines, receiptMatchDetails, validateInvoiceMatch } from "../lib/grni-accounting";
+
+const router = Router();
+const camelize = (row: any) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
+const error = (message: string, statusCode = 409) => Object.assign(new Error(message), { statusCode });
+
+router.get("/purchase-entries/grn-options", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const invoiceId = Number(req.query.invoiceId) || 0;
+    if (invoiceId) {
+      const invoice = (await client.query("SELECT * FROM purchase_entries WHERE id=$1", [invoiceId])).rows[0];
+      if (!invoice) throw error("Invoice not found", 404);
+      assertProcurementBranch(req.staff, invoice.branch);
+    }
+    const sources = await client.query(
+      `SELECT g.id FROM goods_receiving g WHERE g.grni_flow=true AND g.status='Posted'
+       AND NOT EXISTS (SELECT 1 FROM purchase_entries p WHERE p.goods_receipt_id=g.id AND p.id<>$1)
+       ORDER BY g.date DESC,g.id DESC`, [invoiceId],
+    );
+    const options = [];
+    for (const source of sources.rows) {
+      try {
+        const match = await receiptMatchDetails(client, Number(source.id), invoiceId);
+        assertProcurementBranch(req.staff, match.receipt.branch);
+        options.push({
+          id: Number(source.id), no: match.receipt.no, vendor: match.receipt.vendor,
+          branch: match.receipt.branch, accountId: match.debitAccountId,
+          remainingValue: match.remainingValue, originalValue: match.originalValue,
+          item: `Goods received — ${match.receipt.no}`,
+        });
+      } catch (e: any) {
+        if (![404, 409].includes(e.statusCode)) throw e;
+      }
+    }
+    await client.query("COMMIT");
+    res.json(options);
+  } catch (e: any) {
+    await client.query("ROLLBACK");
+    req.log.error({ err: e }, "Could not load matchable GRNs");
+    res.status(e.statusCode ?? 500).json({ error: e.statusCode ? e.message : "Could not load matchable GRNs" });
+  } finally { client.release(); }
+});
+
+async function saveInvoice(req: any, res: any, editing: boolean) {
+  const parsed = CreateVendorInvoiceBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Enter a vendor, item, positive quantity and valid unit price/VAT", details: parsed.error.flatten() }); return; }
+  const input = parsed.data;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    let current: any;
+    if (editing) {
+      current = (await client.query("SELECT * FROM purchase_entries WHERE id=$1 FOR UPDATE", [req.params.id])).rows[0];
+      if (!current) throw error("Invoice not found", 404);
+      assertProcurementBranch(req.staff, current.branch);
+      if (!current.grni_flow || current.status !== "Draft") throw error("Only new-flow Draft invoices can be edited");
+    }
+    const qty = input.quantity;
+    const price = input.unitPrice;
+    const category = input.category || "Other";
+    const vat = input.vat ?? taxRateForCategory(await loadTaxSettings(client), category);
+    if (!Number.isFinite(vat) || vat < 0 || vat > 1000) throw error("VAT settings are invalid", 400);
+    const net = milli(qty * price) / 1000;
+    const total = milli(net + net * vat / 100) / 1000;
+    if (!Number.isFinite(net) || !Number.isFinite(total)) throw error("Invoice value is invalid", 400);
+    const vendor = input.vendor.trim();
+    const item = input.item.trim();
+    if (!vendor || !item) throw error("Vendor and item cannot be blank", 400);
+    let accountId = input.accountId?.trim() || null;
+    let branch = current?.branch ?? req.staff?.branch ?? "Head Office";
+    if (branch === "All Branches") branch = "Head Office";
+    let matchedValue: number | null = null;
+    if (input.goodsReceiptId) {
+      const match = await validateInvoiceMatch(client, input.goodsReceiptId, vendor, net, current?.id ?? 0);
+      assertProcurementBranch(req.staff, match.receipt.branch);
+      if (accountId && accountId !== match.debitAccountId) throw error("The matched invoice account must be the original GRN debit account", 400);
+      accountId = match.debitAccountId;
+      branch = match.receipt.branch;
+      matchedValue = match.remainingValue;
+    } else {
+      assertProcurementBranch(req.staff, branch);
+      if (accountId && !(await client.query("SELECT id FROM accounts WHERE id=$1", [accountId])).rows.length) throw error("Choose an account from Chart of Accounts", 400);
+    }
+    const values = [vendor, input.date || new Date().toISOString().slice(0, 10), input.invoiceNo || "",
+      item, category, qty, price, vat, total, accountId, input.goodsReceiptId ?? null, matchedValue, branch];
+    let saved: any;
+    if (editing) {
+      saved = (await client.query(
+        `UPDATE purchase_entries SET vendor=$1,date=$2,invoice_no=$3,item=$4,category=$5,quantity=$6,
+         unit_price=$7,vat=$8,total=$9,account_id=$10,goods_receipt_id=$11,matched_receipt_value=$12,branch=$13
+         WHERE id=$14 RETURNING *`, [...values, current.id],
+      )).rows[0];
+    } else {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('purchase_entry_number'))");
+      const last = (await client.query("SELECT no FROM purchase_entries ORDER BY id DESC LIMIT 1")).rows[0];
+      const number = Number(last?.no?.match(/PUR-(\d+)/)?.[1] ?? 0) + 1;
+      saved = (await client.query(
+        `INSERT INTO purchase_entries
+         (vendor,date,invoice_no,item,category,quantity,unit_price,vat,total,account_id,goods_receipt_id,matched_receipt_value,branch,no,status,grni_flow)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'Draft',true) RETURNING *`,
+        [...values, `PUR-${String(number).padStart(4, "0")}`],
+      )).rows[0];
+    }
+    await client.query("COMMIT");
+    res.status(editing ? 200 : 201).json(camelize(saved));
+  } catch (e: any) {
+    await client.query("ROLLBACK");
+    req.log.error({ err: e }, "Could not save vendor invoice");
+    res.status(e.code === "23505" ? 409 : e.statusCode ?? 500).json({
+      error: e.code === "23505" ? "This GRN is already matched to an invoice" : e.statusCode ? e.message : "Could not save vendor invoice",
+    });
+  } finally { client.release(); }
+}
+
+router.post("/purchase-entries", (req, res) => saveInvoice(req, res, false));
+router.put("/purchase-entries/:id", (req, res) => saveInvoice(req, res, true));
+
+router.patch("/purchase-entries/:id/status", async (req, res) => {
+  const order = ["Draft", "Approved", "Received", "Paid"];
+  if (!order.includes(req.body.status)) { res.status(400).json({ error: "Invalid status" }); return; }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const row = (await client.query("SELECT * FROM purchase_entries WHERE id=$1 FOR UPDATE", [req.params.id])).rows[0];
+    if (!row) throw error("Invoice not found", 404);
+    assertProcurementBranch(req.staff, row.branch);
+    if (row.status === req.body.status) {
+      await client.query("COMMIT");
+      res.json(camelize(row));
+      return;
+    }
+    if (order.indexOf(req.body.status) !== order.indexOf(row.status) + 1) throw error("Move the invoice forward one status at a time; posted invoices cannot be reset");
+    let financePosting: any;
+    if (req.body.status === "Received") {
+      const payload = {
+        accountingFlow: row.goods_receipt_id ? GRNI_FLOW : "direct_v1",
+        manualReviewOnly: !row.grni_flow, goodsReceiptId: row.goods_receipt_id,
+        matchedReceiptValue: row.matched_receipt_value, category: row.category,
+        total: row.total, vat: row.vat, quantity: row.quantity, unitPrice: row.unit_price,
+      };
+      let proposal: { lines?: any; reason?: string };
+      if (!row.grni_flow) proposal = { reason: "Legacy invoice: no automatic finance backfill. Review separately." };
+      else if (row.goods_receipt_id) proposal = await buildMatchedInvoiceLines(client, payload);
+      else {
+        const settings = (await client.query("SELECT value FROM company_settings WHERE key=$1", ["finance_account_mappings"])).rows[0]?.value;
+        const map = typeof settings === "string" ? JSON.parse(settings) : settings ?? {};
+        const net = milli(Number(row.quantity) * Number(row.unit_price)) / 1000;
+        const vat = (milli(Number(row.total)) - milli(net)) / 1000;
+        proposal = map.purchaseCategoryAccounts?.[row.category] && map.accountsPayable && (vat === 0 || map.vatInputControl)
+          ? { lines: [
+            { accountId: map.purchaseCategoryAccounts[row.category], debit: net, credit: 0 },
+            ...(vat ? [{ accountId: map.vatInputControl, debit: vat, credit: 0 }] : []),
+            { accountId: map.accountsPayable, debit: 0, credit: Number(row.total) },
+          ] }
+          : { reason: "Explicit purchase category, Input VAT and Accounts Payable mappings are required for direct invoices" };
+      }
+      financePosting = await createFinancePostingEvent(client, {
+        sourceType: "purchase_entry", sourceId: String(row.id), eventType: "received", sourcePayload: payload,
+        ...proposal, description: `Vendor invoice ${row.no}${row.goods_receipt_id ? ` matched to GRN ${row.goods_receipt_id}` : ""}`,
+        date: row.date, branch: row.branch ?? "Head Office", createdBy: req.staff?.name,
+      }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
+      // A matched receipt already supplied the stock. Never receive it twice.
+      if (!row.goods_receipt_id) await postInventoryMovement(client, {
+        sourceType: "purchase_entry", sourceId: String(row.id), eventType: "received_stock",
+        branch: row.branch ?? undefined, createdBy: req.staff?.name,
+        lines: [{ itemName: row.item, quantity: Number(row.quantity) }],
+      });
+    } else if (req.body.status === "Paid") {
+      financePosting = await createFinancePostingEvent(client, {
+        sourceType: "purchase_entry", sourceId: String(row.id), eventType: "paid",
+        sourcePayload: { amount: row.total }, branch: row.branch ?? "Head Office",
+        reason: "Paid status alone does not specify a payment account or settlement reference. Record/review the payment separately.",
+        description: `Vendor invoice settlement ${row.no}`, date: row.date,
+      }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
+    }
+    const saved = (await client.query("UPDATE purchase_entries SET status=$1 WHERE id=$2 RETURNING *", [req.body.status, row.id])).rows[0];
+    await client.query("COMMIT");
+    res.json({ ...camelize(saved), financePosting });
+  } catch (e: any) {
+    await client.query("ROLLBACK");
+    req.log.error({ err: e }, "Could not change invoice status");
+    res.status(e.statusCode ?? 500).json({ error: e.statusCode ? e.message : "Could not change invoice status" });
+  } finally { client.release(); }
+});
+
+export default router;

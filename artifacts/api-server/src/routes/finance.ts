@@ -44,6 +44,7 @@ export const ACCOUNT_MAPPING_TYPES = {
   fixedAssets: "Assets",
   cashOverage: "Other Income",
   cashShortage: "Other Expenses",
+  grniClearing: "Liabilities",
 } as const;
 
 export type FinanceAccountMappings = {

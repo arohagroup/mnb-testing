@@ -2,9 +2,11 @@ import { Router } from "express";
 import { pool } from "@workspace/db";
 import { CreateGoodsReceiptReturnBody } from "@workspace/api-zod";
 import { submitForApproval } from "../lib/approval-links";
-import { createFinancePostingEventTransactionally } from "../lib/finance-posting";
-import { postInventoryMovement, postInventoryMovementTransactionally } from "../lib/inventory-posting";
-import { loadTaxSettings, taxRateForCategory } from "../lib/tax-calculations";
+import { createFinancePostingEvent } from "../lib/finance-posting";
+import { postInventoryMovement } from "../lib/inventory-posting";
+import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, receiptAccountingSnapshot } from "../lib/grni-accounting";
+import { assertProcurementBranch } from "../lib/procurement-access";
+import vendorInvoiceWorkflowRouter from "./vendor-invoice-workflow";
 import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 
 const router = Router();
@@ -24,7 +26,7 @@ function camelize(obj: any): any {
 
 async function loadChartAccountOptions() {
   const { rows } = await pool.query(
-    `SELECT a.id, a.code, a.name, a.type, a.status,
+    `SELECT a.id, a.code, a.name, a.type, a.status, a.branch,
             (COALESCE(a.is_group_account, false) OR EXISTS (
               SELECT 1 FROM accounts child WHERE child.parent_id = a.id
             )) AS is_group_account
@@ -46,129 +48,15 @@ router.get("/purchase-entries/account-options", async (_req, res) => {
 
 router.get("/purchase-entries", async (_req, res) => {
   const { rows } = await pool.query(
-    "SELECT * FROM purchase_entries ORDER BY date DESC, id DESC"
+    `SELECT p.*, g.no AS goods_receipt_no, f.status AS finance_status, f.reason AS finance_reason
+     FROM purchase_entries p LEFT JOIN goods_receiving g ON g.id=p.goods_receipt_id
+     LEFT JOIN finance_posting_events f ON f.source_type='purchase_entry' AND f.source_id=p.id::text AND f.event_type='received'
+     ORDER BY p.date DESC,p.id DESC`
   );
   res.json(camelize(rows));
 });
 
-router.post("/purchase-entries", async (req, res) => {
-  const { vendor, date, invoiceNo, item, category, quantity, unitPrice, vat } = req.body;
-  const requestedAccountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
-  const accountId = requestedAccountId || null;
-  const qty = Number(quantity);
-  const price = Number(unitPrice);
-  const purchaseCategory = category || "Other";
-  if (!vendor || !item || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
-    res.status(400).json({ error: "Vendor, item, quantity, and unit price are required and must be valid." });
-    return;
-  }
-  if (accountId) {
-    const { rows: matchingAccounts } = await pool.query(
-      "SELECT id FROM accounts WHERE id=$1",
-      [accountId],
-    );
-    if (!matchingAccounts.length) {
-      res.status(400).json({ error: "Choose an account from the chart of accounts." });
-      return;
-    }
-  }
-  let vatRate: number;
-  try {
-    if (vat !== undefined && vat !== null && vat !== "") {
-      vatRate = Number(vat);
-    } else {
-      vatRate = taxRateForCategory(await loadTaxSettings(pool), purchaseCategory);
-    }
-  } catch (error: any) {
-    res.status(400).json({ error: error?.message ?? "VAT settings could not be applied." });
-    return;
-  }
-  if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 1000) {
-    res.status(400).json({ error: "VAT rate must be a valid non-negative percentage." });
-    return;
-  }
-  const subtotal = Math.round(qty * price * 1000) / 1000;
-  const total = Math.round((subtotal + subtotal * (vatRate / 100)) * 1000) / 1000;
-
-  // Auto-number
-  const { rows: last } = await pool.query(
-    "SELECT no FROM purchase_entries ORDER BY id DESC LIMIT 1"
-  );
-  let nextNo = "PUR-0001";
-  if (last.length > 0) {
-    const match = last[0].no.match(/PUR-(\d+)/);
-    if (match) nextNo = `PUR-${String(parseInt(match[1]) + 1).padStart(4, "0")}`;
-  }
-
-  const { rows } = await pool.query(
-    `INSERT INTO purchase_entries (no, vendor, date, invoice_no, item, category, quantity, unit_price, vat, total, account_id, status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Draft') RETURNING *`,
-    [nextNo, vendor, date || new Date().toISOString().slice(0, 10), invoiceNo || "", item, purchaseCategory, qty, price, vatRate, total, accountId]
-  );
-  res.status(201).json(camelize(rows[0]));
-});
-
-router.patch("/purchase-entries/:id/status", async (req, res) => {
-  const valid = ["Draft", "Approved", "Received", "Paid"];
-  if (!valid.includes(req.body.status)) return res.status(400).json({ error: "Invalid status" });
-  const { rows: currentRows } = await pool.query(
-    "SELECT * FROM purchase_entries WHERE id=$1",
-    [req.params.id],
-  );
-  if (!currentRows.length) {
-    res.status(404).json({ error: "Not found" });
-    return;
-  }
-  if (currentRows[0].status === req.body.status) {
-    res.json(camelize(currentRows[0]));
-    return;
-  }
-  const { rows } = await pool.query(
-    "UPDATE purchase_entries SET status=$1 WHERE id=$2 RETURNING *",
-    [req.body.status, req.params.id]
-  );
-  if (!rows.length) {
-    res.status(404).json({ error: "Not found" });
-    return;
-  }
-  if (req.body.status === "Received") {
-    const row = rows[0];
-    const { rows: settingRows } = await pool.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);
-    let mappings: any = {};
-    try { mappings = settingRows[0]?.value ? JSON.parse(settingRows[0].value) : {}; } catch { mappings = {}; }
-    const expenseAccount = mappings.purchaseCategoryAccounts?.[row.category];
-    const amount = Number(row.total);
-    const vat = Number(row.vat) * Number(row.quantity) * Number(row.unit_price) / 100;
-    const net = amount - vat;
-    const lines = expenseAccount && mappings.accountsPayable && (vat === 0 || mappings.vatInputControl) && Number.isFinite(amount) && vat >= 0
-      ? [{ accountId: expenseAccount, debit: net, credit: 0 }, ...(vat ? [{ accountId: mappings.vatInputControl, debit: vat, credit: 0 }] : []), { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
-      : undefined;
-    await createFinancePostingEventTransactionally(pool, {
-      sourceType: "purchase_entry", sourceId: String(row.id), eventType: req.body.status.toLowerCase(),
-      sourcePayload: {
-        category: row.category, total: row.total, vat: row.vat,
-        quantity: row.quantity, unit_price: row.unit_price,
-      },
-      lines,
-      reason: lines ? undefined : "Explicit purchase category, VAT-input, and accounts-payable mappings are required",
-      description: `Purchase entry ${row.no || row.id}`, date: row.date,
-    });
-    // purchase_entries has no branch column, so the item is matched by name only.
-    await postInventoryMovementTransactionally(pool, {
-      sourceType: "purchase_entry", sourceId: String(row.id), eventType: "received_stock",
-      createdBy: "system",
-      lines: [{ itemName: row.item, quantity: Number(row.quantity) }],
-    });
-  } else if (req.body.status === "Paid") {
-    await createFinancePostingEventTransactionally(pool, {
-      sourceType: "purchase_entry", sourceId: String(rows[0].id), eventType: "paid",
-      sourcePayload: { amount: rows[0].total },
-      reason: "Purchase entry was marked Paid without a payment account or settlement reference",
-      description: `Purchase entry settlement ${rows[0].no || rows[0].id}`, date: rows[0].date,
-    });
-  }
-  res.json(camelize(rows[0]));
-});
+router.use(vendorInvoiceWorkflowRouter);
 
 // ─── Goods Receiving Notes ──────────────────────────────────────────────────
 
@@ -182,13 +70,22 @@ router.get("/goods-receiving/account-options", async (_req, res) => {
 
 router.get("/goods-receiving", async (_req, res) => {
   const { rows } = await pool.query(
-    "SELECT * FROM goods_receiving ORDER BY date DESC, id DESC"
+    `SELECT g.*, f.status AS finance_status, f.reason AS finance_reason
+     FROM goods_receiving g LEFT JOIN finance_posting_events f
+       ON f.source_type='goods_receiving' AND f.source_id=g.id::text AND f.event_type='posted'
+     ORDER BY g.date DESC,g.id DESC`
   );
   res.json(camelize(rows));
 });
 
 router.post("/goods-receiving", async (req, res) => {
   const { vendor, branch, poRef, date, remarks, lines } = req.body;
+  if (typeof vendor !== "string" || !vendor.trim() || typeof branch !== "string" || !branch.trim() || !Array.isArray(lines) || !lines.length) {
+    res.status(400).json({ error: "Vendor, branch and receipt lines are required" });
+    return;
+  }
+  try { assertProcurementBranch(req.staff, branch); }
+  catch (e: any) { res.status(e.statusCode).json({ error: e.message }); return; }
   const requestedAccountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
   const accountId = requestedAccountId || null;
 
@@ -213,8 +110,8 @@ router.post("/goods-receiving", async (req, res) => {
   }
 
   const { rows } = await pool.query(
-    `INSERT INTO goods_receiving (no, date, po_ref, vendor, branch, account_id, status, lines, remarks)
-     VALUES ($1,$2,$3,$4,$5,$6,'Draft',$7,$8) RETURNING *`,
+    `INSERT INTO goods_receiving (no, date, po_ref, vendor, branch, account_id, status, lines, remarks, grni_flow)
+     VALUES ($1,$2,$3,$4,$5,$6,'Draft',$7,$8,true) RETURNING *`,
     [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, accountId, JSON.stringify(lines || []), remarks || ""]
   );
   res.status(201).json(camelize(rows[0]));
@@ -263,7 +160,7 @@ router.post("/goods-receiving/returns", async (req, res) => {
   try {
     await client.query("BEGIN");
     const sourceResult = await client.query(
-      `SELECT id, no, date, vendor, branch, status, lines
+      `SELECT id, no, date, vendor, branch, status, lines, grni_flow
        FROM goods_receiving
        WHERE id=$1
        FOR UPDATE`,
@@ -396,8 +293,18 @@ router.post("/goods-receiving/returns", async (req, res) => {
         itemName: String(line.item), quantity: -Number(line.returnedQty), unit: String(line.unit), unitCost: Number(line.unitCost),
       })),
     });
+    let financePosting;
+    if (source.grni_flow && totalValue > 0) {
+      const payload = { accountingFlow: GRNI_FLOW, sourceGrnId, returnValue: totalValue };
+      const proposal = await buildGrniReturnLines(client, payload);
+      financePosting = await createFinancePostingEvent(client, {
+        sourceType: "goods_receiving_return", sourceId: String(id), eventType: "recorded",
+        sourcePayload: payload, ...proposal, branch: source.branch, date,
+        description: `Goods receipt return ${no} against ${source.no}`, createdBy: req.staff.name,
+      }, { id: req.staff.id, name: req.staff.name });
+    }
     await client.query("COMMIT");
-    res.status(201).json(camelize(rows[0]));
+    res.status(201).json({ ...camelize(rows[0]), financePosting });
   } catch (error: any) {
     await client.query("ROLLBACK").catch(() => undefined);
     const statusCode = error?.statusCode ?? 500;
@@ -412,46 +319,48 @@ router.post("/goods-receiving/returns", async (req, res) => {
 
 router.patch("/goods-receiving/:id/status", async (req, res) => {
   const valid = ["Draft", "Verified", "Posted"];
-  if (!valid.includes(req.body.status)) return res.status(400).json({ error: "Invalid status" });
-  const { rows: currentRows } = await pool.query(
-    "SELECT * FROM goods_receiving WHERE id=$1",
-    [req.params.id],
-  );
-  if (!currentRows.length) {
-    res.status(404).json({ error: "Not found" });
-    return;
-  }
-  if (currentRows[0].status === req.body.status) {
-    res.json(camelize(currentRows[0]));
-    return;
-  }
-  const { rows } = await pool.query(
-    "UPDATE goods_receiving SET status=$1 WHERE id=$2 RETURNING *",
-    [req.body.status, req.params.id]
-  );
-  if (!rows.length) {
-    res.status(404).json({ error: "Not found" });
-    return;
-  }
-  if (req.body.status === "Posted") {
-    await createFinancePostingEventTransactionally(pool, {
-      sourceType: "goods_receiving", sourceId: String(rows[0].id), eventType: "posted",
-      reason: "Goods receiving lines do not provide a reliable valued purchase linkage",
-      description: `Goods receiving ${rows[0].no || rows[0].id}`, date: rows[0].date,
-    });
-    const grnLines = Array.isArray(rows[0].lines) ? rows[0].lines : [];
-    await postInventoryMovementTransactionally(pool, {
-      sourceType: "goods_receiving", sourceId: String(rows[0].id), eventType: "posted",
-      branch: rows[0].branch, createdBy: "system",
-      lines: grnLines.map((line: any) => ({
-        itemName: String(line.item ?? ""),
-        quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
-        unit: line.unit,
-        unitCost: Number(line.unitCost ?? line.unit_cost ?? 0) || undefined,
-      })).filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0),
-    });
-  }
-  res.json(camelize(rows[0]));
+  if (!valid.includes(req.body.status)) { res.status(400).json({ error: "Invalid status" }); return; }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const row = (await client.query("SELECT * FROM goods_receiving WHERE id=$1 FOR UPDATE", [req.params.id])).rows[0];
+    if (!row) throw Object.assign(new Error("GRN not found"), { statusCode: 404 });
+    assertProcurementBranch(req.staff, row.branch);
+    if (row.status === req.body.status) {
+      await client.query("COMMIT");
+      res.json(camelize(row));
+      return;
+    }
+    if (valid.indexOf(req.body.status) !== valid.indexOf(row.status) + 1) {
+      throw Object.assign(new Error("Verify the GRN before posting; posted receipts cannot be reset"), { statusCode: 409 });
+    }
+    let financePosting;
+    if (req.body.status === "Posted") {
+      const sourcePayload = row.grni_flow ? receiptAccountingSnapshot(row) : { manualReviewOnly: true };
+      const proposal = row.grni_flow ? await buildGrniReceiptLines(client, sourcePayload)
+        : { reason: "Legacy receipt: no automatic finance backfill. Review separately." };
+      financePosting = await createFinancePostingEvent(client, {
+        sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
+        sourcePayload, ...proposal, branch: row.branch, createdBy: req.staff?.name,
+        description: `Goods receiving ${row.no}`, date: row.date,
+      }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
+      await postInventoryMovement(client, {
+        sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
+        branch: row.branch, createdBy: req.staff?.name,
+        lines: (Array.isArray(row.lines) ? row.lines : []).map((line: any) => ({
+          itemName: String(line.item ?? ""), quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
+          unit: line.unit, unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
+        })).filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0),
+      });
+    }
+    const saved = (await client.query("UPDATE goods_receiving SET status=$1 WHERE id=$2 RETURNING *", [req.body.status, row.id])).rows[0];
+    await client.query("COMMIT");
+    res.json({ ...camelize(saved), financePosting });
+  } catch (e: any) {
+    await client.query("ROLLBACK");
+    req.log.error({ err: e }, "Could not change GRN status");
+    res.status(e.statusCode ?? 500).json({ error: e.statusCode ? e.message : "Could not change GRN status" });
+  } finally { client.release(); }
 });
 
 // ─── Purchase Requests ──────────────────────────────────────────────────────

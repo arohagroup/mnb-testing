@@ -337,7 +337,9 @@ export const api = {
   purchaseEntries: {
     list:         ()                           => request<any[]>("/purchase-entries"),
     accountOptions: ()                         => request<any[]>("/purchase-entries/account-options"),
+    grnOptions: (invoiceId?: string | null) => request<any[]>(`/purchase-entries/grn-options${invoiceId ? `?invoiceId=${encodeURIComponent(invoiceId)}` : ""}`),
     create:       (data: any)                  => request<any>("/purchase-entries", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: any) => request<any>(`/purchase-entries/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/purchase-entries/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
   },
   // Goods Receiving Notes

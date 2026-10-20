@@ -31,6 +31,7 @@ const MAPPING_TYPES: Record<string, string> = {
   accountsReceivable:"Assets", accountsPayable:"Liabilities", cashOnHand:"Assets", pettyCash:"Assets",
   vatControl:"Liabilities", salesRevenue:"Revenue", serviceChargeRevenue:"Revenue", operatingExpense:"Expenses", payrollExpense:"Expenses", fixedAssets:"Assets",
   cashOverage:"Other Income", cashShortage:"Other Expenses",
+  grniClearing:"Liabilities",
 };
 const MAPPING_LABELS: Record<string, string> = {
   accountsReceivable:"Accounts receivable", accountsPayable:"Accounts payable", cashOnHand:"Cash on hand",
@@ -38,6 +39,7 @@ const MAPPING_LABELS: Record<string, string> = {
   operatingExpense:"Operating expense", payrollExpense:"Payroll expense",
   fixedAssets:"Fixed assets", cashOverage:"Cash overage",
   cashShortage:"Cash shortage",
+  grniClearing:"GRNI clearing (goods received, invoice not matched)",
 };
 const PAYMENT_METHOD_FALLBACKS = [
   ["pm-1", "Cash"], ["pm-2", "Credit / Debit Card"], ["pm-3", "Benefit Pay"],
@@ -83,7 +85,7 @@ export default function ChartOfAccounts() {
   const [mappingError, setMappingError] = useState("");
   const postingRetry = useMutation({
     mutationFn: api.finance.retryPostingEvent,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["finance-posting-events"] }); toast({ title: "Posting retry submitted" }); },
+    onSuccess: () => { qc.invalidateQueries(); toast({ title: "Posting retry submitted" }); },
     onError: (e: any) => toast({ title: "Retry failed", description: e.message, variant: "destructive" }),
   });
   useEffect(() => { if (!mappingsLoading) setMappingForm(mappingData || {}); }, [mappingsLoading, mappingData]);
@@ -490,6 +492,7 @@ export default function ChartOfAccounts() {
               <Label>Branch</Label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.branch} onChange={e=>setForm(f=>({...f,branch:e.target.value}))}>
                 <option>Head Office</option>
+                {!branches.includes("All Branches") && <option>All Branches</option>}
                 {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
               </select>
             </div>
