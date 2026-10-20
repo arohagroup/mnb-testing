@@ -33,3 +33,4 @@ channel = "stable-25_05"
 
 [userenv.development]
 USE_PRODUCTION_DATABASE = "false"
+SKIP_DATABASE_BOOTSTRAP = "true"

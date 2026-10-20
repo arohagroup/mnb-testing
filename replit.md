@@ -44,8 +44,10 @@ This imported workspace uses `USE_PRODUCTION_DATABASE=false` in development.
 The original external database secrets (`NEON_DATABASE_URL` and
 `PRODUCTION_NEON_DATABASE_URL`) were not included in the import. The preview
 therefore uses the workspace's `DATABASE_URL`; it was empty on import and has
-been initialized through the app's existing development setup. Original live
-restaurant records are not included.
+been initialized with a read-only production snapshot. Development uses
+`SKIP_DATABASE_BOOTSTRAP=true` so startup does not add demo records or alter
+the copied schema. Original live restaurant records are not changed by the
+development app.
 
 Keep `USE_PRODUCTION_DATABASE=false` for this isolated preview. Setting it to
 `true` runs the API in production mode and selects

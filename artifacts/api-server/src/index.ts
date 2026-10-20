@@ -22,12 +22,13 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
+  if (
+    process.env.NODE_ENV !== "production" &&
+    process.env.SKIP_DATABASE_BOOTSTRAP !== "true"
+  ) {
     // Payment schema initialization depends on the base orders table.
     await runSeed();
-  }
-  await ensureAdminTables();
-  if (process.env.NODE_ENV !== "production") {
+    await ensureAdminTables();
     await ensureInventoryUnitSettingsTable();
     await ensureInventoryCategorySettingsTable();
     await ensurePaymentMethodsTable();
