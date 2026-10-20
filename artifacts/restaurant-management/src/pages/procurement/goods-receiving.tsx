@@ -100,7 +100,11 @@ export default function GoodsReceiving() {
     queryKey: ["vendors"],
     queryFn: api.vendors.list,
   });
-  const { data: branches = [] } = useQuery<string[]>({
+  const {
+    data: branches = [],
+    isLoading: branchesLoading,
+    isError: branchesError,
+  } = useQuery<string[]>({
     queryKey: ["branches"],
     queryFn: () => api.config.branches(),
   });
@@ -342,11 +346,22 @@ export default function GoodsReceiving() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label>Branch</Label>
-                <select value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
+                <Label htmlFor="grn-branch">Branch *</Label>
+                <select
+                  id="grn-branch"
+                  required
+                  value={form.branch}
+                  disabled={branchesLoading || branchesError || branches.length === 0}
+                  onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {branches.map(b => <option key={b}>{b}</option>)}
+                  <option value="">
+                    {branchesLoading ? "Loading branches…" : branchesError ? "Branches unavailable" : branches.length ? "Select branch…" : "No branches available"}
+                  </option>
+                  {branches.map(b => <option key={b} value={b}>{b}</option>)}
                 </select>
+                {branchesError && (
+                  <p role="alert" className="text-xs text-destructive">Could not load branches. Refresh the page and try again.</p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label>Receiving Date</Label>
@@ -413,7 +428,10 @@ export default function GoodsReceiving() {
           </div>
           <div className="p-6 pt-4 border-t border-border/50 sticky bottom-0 bg-background/95 backdrop-blur z-10 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreate} disabled={createMutation.isPending} className="rounded-xl gap-2">
+            <Button
+              onClick={handleCreate}
+              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch}
+              className="rounded-xl gap-2">
               <Package className="w-4 h-4" />
               {createMutation.isPending ? "Saving…" : "Create GRN"}
             </Button>

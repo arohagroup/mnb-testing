@@ -14,7 +14,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["src/pages/finance/**/*.test.tsx"],
+    include: ["src/pages/**/*.test.tsx"],
     setupFiles: ["src/test/setup.ts"],
   },
 });
