@@ -1,4 +1,4 @@
-modules = ["nodejs-20", "web", "python-base-3.13"]
+modules = ["nodejs-20", "web", "python-base-3.13", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -32,4 +32,4 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.development]
-USE_PRODUCTION_DATABASE = "true"
+USE_PRODUCTION_DATABASE = "false"

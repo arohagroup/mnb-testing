@@ -34,15 +34,25 @@ Import setup verification: both application workflows start successfully,
 database initialization completes, `/api/healthz` and `/` return HTTP 200, and
 the staff sign-in page renders in the preview. Signed-in screens have not been
 verified. The optional component-preview workflow is not needed to run the app.
+Development startup now awaits base database initialization before checking
+dependent payment tables, so a fresh database starts without a missing-orders
+table error.
 
 ## Database
 
-The development preview is currently configured with
-`USE_PRODUCTION_DATABASE=true`, so its API runs in production mode and uses the
-securely stored `PRODUCTION_NEON_DATABASE_URL` (falling back to Replit's
-`DATABASE_URL` only if the production URL is absent). Preview changes can affect
-live restaurant data. Restart the API workflow after changing database secrets.
-The published API also uses `PRODUCTION_NEON_DATABASE_URL` in production mode.
+This imported workspace uses `USE_PRODUCTION_DATABASE=false` in development.
+The original external database secrets (`NEON_DATABASE_URL` and
+`PRODUCTION_NEON_DATABASE_URL`) were not included in the import. The preview
+therefore uses the workspace's `DATABASE_URL`; it was empty on import and has
+been initialized through the app's existing development setup. Original live
+restaurant records are not included.
+
+Keep `USE_PRODUCTION_DATABASE=false` for this isolated preview. Setting it to
+`true` runs the API in production mode and selects
+`PRODUCTION_NEON_DATABASE_URL` (falling back to `DATABASE_URL` if absent).
+Reconnect an external database only deliberately: a preview connected to live
+data can modify it. Restart the API workflow after changing database secrets.
+The published API uses the same production-mode connection selection.
 Production-mode API startup skips automatic schema creation and demo-data
 seeding; confirm the production schema before publishing, as the app expects its
 API tables to already exist. When the development database mode is explicitly

@@ -1,14 +1,9 @@
 import { Router, type IRouter } from "express";
-import { runSeed } from "../seed";
-import { logger } from "../lib/logger";
 import {
   enforceBranchScope,
   requireModulePermission,
   requireStaffAuth,
 } from "../middlewares/authorization";
-if (process.env.NODE_ENV !== "production") {
-  runSeed().catch((err) => logger.error({ err }, "Database seed failed"));
-}
 import healthRouter from "./health";
 import authRouter, { publicAuthRouter } from "./auth";
 import vendorsRouter from "./vendors";

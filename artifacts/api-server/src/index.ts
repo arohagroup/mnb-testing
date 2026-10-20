@@ -5,6 +5,7 @@ import { ensureInventoryUnitSettingsTable } from "./routes/inventory-units";
 import { ensureInventoryCategorySettingsTable } from "./routes/inventory-categories";
 import { ensurePosPaymentSchema } from "./lib/pos-payments";
 import { ensurePaymentMethodsTable } from "./routes/settings-extended";
+import { runSeed } from "./seed";
 
 const rawPort = process.env["PORT"];
 
@@ -21,6 +22,10 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 async function startServer() {
+  if (process.env.NODE_ENV !== "production") {
+    // Payment schema initialization depends on the base orders table.
+    await runSeed();
+  }
   await ensureAdminTables();
   if (process.env.NODE_ENV !== "production") {
     await ensureInventoryUnitSettingsTable();
