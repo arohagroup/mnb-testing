@@ -140,6 +140,22 @@ router.patch("/purchase-entries/:id/status", async (req, res) => {
 
 // ─── Goods Receiving Notes ──────────────────────────────────────────────────
 
+router.get("/goods-receiving/account-options", async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT a.id, a.code, a.name, a.type, a.status,
+              (COALESCE(a.is_group_account, false) OR EXISTS (
+                SELECT 1 FROM accounts child WHERE child.parent_id = a.id
+              )) AS is_group_account
+       FROM accounts a
+       ORDER BY a.code, a.name`,
+    );
+    res.json(camelize(rows));
+  } catch (error) {
+    res.status(500).json({ error: "Failed to load chart of accounts." });
+  }
+});
+
 router.get("/goods-receiving", async (_req, res) => {
   const { rows } = await pool.query(
     "SELECT * FROM goods_receiving ORDER BY date DESC, id DESC"
@@ -149,6 +165,19 @@ router.get("/goods-receiving", async (_req, res) => {
 
 router.post("/goods-receiving", async (req, res) => {
   const { vendor, branch, poRef, date, remarks, lines } = req.body;
+  const requestedAccountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
+  const accountId = requestedAccountId || null;
+
+  if (accountId) {
+    const { rows: matchingAccounts } = await pool.query(
+      "SELECT id FROM accounts WHERE id=$1",
+      [accountId],
+    );
+    if (!matchingAccounts.length) {
+      res.status(400).json({ error: "Choose an account from the chart of accounts." });
+      return;
+    }
+  }
 
   const { rows: last } = await pool.query(
     "SELECT no FROM goods_receiving ORDER BY id DESC LIMIT 1"
@@ -160,9 +189,9 @@ router.post("/goods-receiving", async (req, res) => {
   }
 
   const { rows } = await pool.query(
-    `INSERT INTO goods_receiving (no, date, po_ref, vendor, branch, status, lines, remarks)
-     VALUES ($1,$2,$3,$4,$5,'Draft',$6,$7) RETURNING *`,
-    [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, JSON.stringify(lines || []), remarks || ""]
+    `INSERT INTO goods_receiving (no, date, po_ref, vendor, branch, account_id, status, lines, remarks)
+     VALUES ($1,$2,$3,$4,$5,$6,'Draft',$7,$8) RETURNING *`,
+    [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, accountId, JSON.stringify(lines || []), remarks || ""]
   );
   res.status(201).json(camelize(rows[0]));
 });

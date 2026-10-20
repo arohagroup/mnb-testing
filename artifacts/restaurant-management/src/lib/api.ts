@@ -342,6 +342,7 @@ export const api = {
   // Goods Receiving Notes
   goodsReceiving: {
     list:         ()                           => request<any[]>("/goods-receiving"),
+    accountOptions: ()                         => request<any[]>("/goods-receiving/account-options"),
     create:       (data: any)                  => request<any>("/goods-receiving", { method: "POST", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/goods-receiving/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
     returns: {
