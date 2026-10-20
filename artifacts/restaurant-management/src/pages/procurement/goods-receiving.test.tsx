@@ -5,6 +5,7 @@ import GoodsReceiving from "./goods-receiving";
 
 const mocks = vi.hoisted(() => ({
   branches: vi.fn(),
+  accountOptions: vi.fn(),
   goodsReceivingList: vi.fn(),
   goodsReceivingCreate: vi.fn(),
   vendorsList: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("@/lib/api", () => ({
     config: { branches: mocks.branches },
     goodsReceiving: {
       list: mocks.goodsReceivingList,
+      accountOptions: mocks.accountOptions,
       create: mocks.goodsReceivingCreate,
       updateStatus: vi.fn(),
     },
@@ -45,6 +47,10 @@ function renderPage() {
 describe("Goods Receiving branch selector", () => {
   beforeEach(() => {
     mocks.branches.mockResolvedValue(["Adliya Block 338", "Isa Town"]);
+    mocks.accountOptions.mockResolvedValue([
+      { id: "acct-cash", code: "12000", name: "Cash in Hand", type: "Assets", status: "Active", isGroupAccount: false },
+      { id: "acct-inactive", code: "13000", name: "Old Bank Account", type: "Assets", status: "Inactive", isGroupAccount: true },
+    ]);
     mocks.goodsReceivingList.mockResolvedValue([]);
     mocks.goodsReceivingCreate.mockResolvedValue({ no: "GRN-TEST" });
     mocks.vendorsList.mockResolvedValue([]);
@@ -69,5 +75,14 @@ describe("Goods Receiving branch selector", () => {
     fireEvent.change(branchSelect, { target: { value: "Adliya Block 338" } });
     expect(branchSelect.value).toBe("Adliya Block 338");
     expect((createButton as HTMLButtonElement).disabled).toBe(false);
+
+    const accountSelect = await screen.findByRole("combobox", { name: "Account" }) as HTMLSelectElement;
+    expect(Array.from(accountSelect.options).map(option => option.textContent)).toEqual([
+      "No account selected",
+      "12000 — Cash in Hand",
+      "13000 — Old Bank Account (Inactive, Group)",
+    ]);
+    fireEvent.change(accountSelect, { target: { value: "acct-cash" } });
+    expect(accountSelect.value).toBe("acct-cash");
   });
 });

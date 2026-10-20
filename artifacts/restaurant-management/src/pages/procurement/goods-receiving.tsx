@@ -26,9 +26,17 @@ type GRNStatus = "Draft" | "Verified" | "Posted";
 interface GRNLine { item: string; orderedQty: number; receivedQty: number; unit: string; unitCost: number; }
 interface GRN {
   id: string; no: string; date: string; poRef: string; vendor: string;
-  branch: string; status: GRNStatus; lines: GRNLine[]; remarks: string;
+  branch: string; accountId?: string | null; status: GRNStatus; lines: GRNLine[]; remarks: string;
 }
 interface InventoryItemOption { item: string; unit: string; }
+interface AccountOption {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  status: string;
+  isGroupAccount: boolean;
+}
 
 
 const STATUS_COLORS: Record<GRNStatus, string> = {
@@ -38,7 +46,7 @@ const STATUS_COLORS: Record<GRNStatus, string> = {
 };
 
 const emptyLine = (): GRNLine => ({ item: "", orderedQty: 0, receivedQty: 0, unit: "kg", unitCost: 0 });
-const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", date: "", remarks: "", lines: [emptyLine()] });
+const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", accountId: "", date: "", remarks: "", lines: [emptyLine()] });
 
 function uniqueOptions(values: Array<string | null | undefined>) {
   const options = new Map<string, string>();
@@ -108,6 +116,15 @@ export default function GoodsReceiving() {
     queryKey: ["branches"],
     queryFn: () => api.config.branches(),
   });
+  const {
+    data: accountOptions = [],
+    isLoading: accountOptionsLoading,
+    isError: accountOptionsError,
+  } = useQuery<AccountOption[]>({
+    queryKey: ["grn-account-options"],
+    queryFn: () => api.goodsReceiving.accountOptions(),
+  });
+  const accountById = new Map(accountOptions.map(account => [account.id, account]));
 
   const { data: purchaseOrders = [] } = useQuery<any[]>({
     queryKey: ["purchase-orders"],
@@ -156,7 +173,15 @@ export default function GoodsReceiving() {
     if (!form.vendor || form.lines.some(l => !l.item)) {
       toast({ title: "Validation Error", description: "Vendor and all line items are required.", variant: "destructive" }); return;
     }
-    createMutation.mutate({ vendor: form.vendor, branch: form.branch, poRef: form.poRef, date: form.date || undefined, remarks: form.remarks, lines: form.lines });
+    createMutation.mutate({
+      vendor: form.vendor,
+      branch: form.branch,
+      accountId: form.accountId || null,
+      poRef: form.poRef,
+      date: form.date || undefined,
+      remarks: form.remarks,
+      lines: form.lines,
+    });
   };
 
   // KPIs
@@ -249,6 +274,11 @@ export default function GoodsReceiving() {
               <div className="flex items-center gap-3">
                 <Badge variant="outline" className={`border ${STATUS_COLORS[viewGRN.status]}`}>{viewGRN.status}</Badge>
                 <span className="text-sm text-muted-foreground">{viewGRN.branch}</span>
+                <span className="text-sm text-muted-foreground">
+                  Account: {viewGRN.accountId
+                    ? accountById.get(viewGRN.accountId)?.name ?? "Account not found in chart"
+                    : "Not selected"}
+                </span>
                 {viewGRN.remarks && <span className="text-sm text-muted-foreground italic border-l-2 border-primary/30 pl-3">"{viewGRN.remarks}"</span>}
               </div>
 
@@ -361,6 +391,33 @@ export default function GoodsReceiving() {
                 </select>
                 {branchesError && (
                   <p role="alert" className="text-xs text-destructive">Could not load branches. Refresh the page and try again.</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="grn-account">Account</Label>
+                <select
+                  id="grn-account"
+                  value={form.accountId}
+                  disabled={accountOptionsLoading || accountOptionsError || accountOptions.length === 0}
+                  onChange={e => setForm(p => ({ ...p, accountId: e.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">
+                    {accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : accountOptions.length ? "No account selected" : "No accounts found"}
+                  </option>
+                  {accountOptions.map(account => {
+                    const flags = [
+                      account.status === "Inactive" ? "Inactive" : "",
+                      account.isGroupAccount ? "Group" : "",
+                    ].filter(Boolean);
+                    return (
+                      <option key={account.id} value={account.id}>
+                        {account.code} — {account.name}{flags.length ? ` (${flags.join(", ")})` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+                {accountOptionsError && (
+                  <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
                 )}
               </div>
               <div className="space-y-2">
