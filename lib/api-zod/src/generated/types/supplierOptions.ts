@@ -7,6 +7,7 @@
  */
 
 export interface SupplierOptions {
+  deletableCategories: string[];
   categories: string[];
   paymentTerms: string[];
 }

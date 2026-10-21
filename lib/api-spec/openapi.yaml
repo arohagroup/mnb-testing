@@ -47,6 +47,27 @@ paths:
           description: Invalid option name or kind
         "409":
           description: Option already exists
+  /vendors/options/category:
+    delete:
+      operationId: deleteSupplierCategory
+      tags: [procurement]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierCategoryDeleteInput" }
+      responses:
+        "200":
+          description: Unused custom category removed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierOptions" }
+        "400":
+          description: Invalid category name
+        "404":
+          description: Category not found
+        "409":
+          description: Built-in category or category in use
   /purchase-entries:
     post:
       operationId: createVendorInvoice
@@ -374,14 +395,22 @@ components:
         name: { type: string, minLength: 1, maxLength: 64 }
     SupplierOptions:
       type: object
-      required: [categories, paymentTerms]
+      required: [categories, paymentTerms, deletableCategories]
       properties:
+        deletableCategories:
+          type: array
+          items: { type: string }
         categories:
           type: array
           items: { type: string }
         paymentTerms:
           type: array
           items: { type: string }
+    SupplierCategoryDeleteInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64 }
     VendorInvoiceInput:
       type: object
       required: [vendor, item, quantity, unitPrice]

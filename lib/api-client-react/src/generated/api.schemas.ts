@@ -23,8 +23,17 @@ export interface SupplierOptionInput {
 }
 
 export interface SupplierOptions {
+  deletableCategories: string[];
   categories: string[];
   paymentTerms: string[];
+}
+
+export interface SupplierCategoryDeleteInput {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  name: string;
 }
 
 export interface VendorInvoiceInput {

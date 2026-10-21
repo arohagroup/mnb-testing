@@ -48,6 +48,7 @@ import type {
   PurchaseCredit,
   PurchaseCreditDecision,
   PurchaseCreditInput,
+  SupplierCategoryDeleteInput,
   SupplierOptionInput,
   SupplierOptions,
   VendorInvoiceInput
@@ -255,6 +256,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateSupplierOptionMutationOptions(options), queryClient);
+    }
+
+export const getDeleteSupplierCategoryUrl = () => {
+
+
+
+
+  return `/api/vendors/options/category`
+}
+
+export const deleteSupplierCategory = async (supplierCategoryDeleteInput: SupplierCategoryDeleteInput, options?: Parameters<typeof customFetch>[1]): Promise<SupplierOptions> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SupplierOptions>(getDeleteSupplierCategoryUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(supplierCategoryDeleteInput)
+  }
+);}
+
+
+
+
+
+export const getDeleteSupplierCategoryMutationKey = () => ['deleteSupplierCategory'] as const;
+
+export const getDeleteSupplierCategoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSupplierCategory>>, TError,DeleteSupplierCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSupplierCategory>>, TError,DeleteSupplierCategoryMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSupplierCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSupplierCategory>>, DeleteSupplierCategoryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteSupplierCategory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSupplierCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSupplierCategory>>>
+    export type DeleteSupplierCategoryMutationBody = BodyType<SupplierCategoryDeleteInput>
+    export type DeleteSupplierCategoryMutationError = ErrorType<void>
+    export type DeleteSupplierCategoryMutationVariables = {data: BodyType<SupplierCategoryDeleteInput>}
+
+    export const useDeleteSupplierCategory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSupplierCategory>>, TError,DeleteSupplierCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSupplierCategory>>,
+        TError,
+        DeleteSupplierCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSupplierCategoryMutationOptions(options), queryClient);
     }
 
 export const getCreateVendorInvoiceUrl = () => {

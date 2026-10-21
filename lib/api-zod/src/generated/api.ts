@@ -9,6 +9,7 @@ import * as zod from 'zod';
 
 
 export const ListSupplierOptionsResponse = zod.object({
+  "deletableCategories": zod.array(zod.string()),
   "categories": zod.array(zod.string()),
   "paymentTerms": zod.array(zod.string())
 })
@@ -24,6 +25,22 @@ export const CreateSupplierOptionBody = zod.object({
 })
 
 export const CreateSupplierOptionResponse = zod.object({
+  "deletableCategories": zod.array(zod.string()),
+  "categories": zod.array(zod.string()),
+  "paymentTerms": zod.array(zod.string())
+})
+
+
+export const deleteSupplierCategoryBodyNameMax = 64;
+
+
+
+export const DeleteSupplierCategoryBody = zod.object({
+  "name": zod.string().min(1).max(deleteSupplierCategoryBodyNameMax)
+})
+
+export const DeleteSupplierCategoryResponse = zod.object({
+  "deletableCategories": zod.array(zod.string()),
   "categories": zod.array(zod.string()),
   "paymentTerms": zod.array(zod.string())
 })

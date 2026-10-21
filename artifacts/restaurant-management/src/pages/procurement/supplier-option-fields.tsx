@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { SupplierCategoryPicker } from "./supplier-category-picker";
 
 export const supplierOptionsKey = ["supplier-options"];
 export function useSupplierOptions() {
@@ -33,6 +34,7 @@ export function SupplierOptionFields({ category, paymentTerms, onCategoryChange,
   const [adding, setAdding] = useState<SupplierOptionInput["kind"] | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [deletingCategory, setDeletingCategory] = useState(false);
   const mutation = useMutation({
     mutationFn: (input: SupplierOptionInput) => api.vendors.addOption(input),
     onSuccess: (updated, input) => {
@@ -47,9 +49,9 @@ export function SupplierOptionFields({ category, paymentTerms, onCategoryChange,
     onError: (failure: Error) => setError(failure.message),
   });
   useEffect(() => {
-    onEditingChange?.(adding !== null || mutation.isPending);
+    onEditingChange?.(adding !== null || mutation.isPending || deletingCategory);
     return () => onEditingChange?.(false);
-  }, [adding, mutation.isPending, onEditingChange]);
+  }, [adding, mutation.isPending, deletingCategory, onEditingChange]);
 
   const save = (kind: SupplierOptionInput["kind"]) => {
     const normalized = name.trim().replace(/\s+/g, " ");
@@ -70,17 +72,24 @@ export function SupplierOptionFields({ category, paymentTerms, onCategoryChange,
         <div className="flex flex-wrap items-center justify-between gap-1">
           <Label htmlFor={`supplier-${field.kind}`}>{field.label}{field.kind === "category" ? " *" : ""}</Label>
           <Button type="button" variant="ghost" className="h-7 px-1 text-xs text-primary"
-            disabled={options.isLoading || options.isError || mutation.isPending}
+            disabled={options.isLoading || options.isError || mutation.isPending || deletingCategory}
             aria-label={`Add new ${field.label.toLowerCase()}`}
             onClick={() => { setAdding(field.kind); setName(""); setError(""); }}>
             + Add new
           </Button>
         </div>
-        <select id={`supplier-${field.kind}`} value={field.value} onChange={event => field.change(event.target.value)}
+        {field.kind === "category" ? <SupplierCategoryPicker value={category}
+          categories={options.data?.categories ?? []} deletableCategories={options.data?.deletableCategories ?? []}
+          disabled={options.isLoading || options.isError || mutation.isPending}
+          onChange={onCategoryChange} onBusyChange={setDeletingCategory}
+          onDeleted={(updated, removed) => {
+            queryClient.setQueryData(supplierOptionsKey, updated);
+            if (category === removed) onCategoryChange("");
+          }} /> : <select id={`supplier-${field.kind}`} value={field.value} onChange={event => field.change(event.target.value)}
           disabled={options.isLoading || options.isError}
           className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
           {[...new Set([...field.values, ...(field.value ? [field.value] : [])])].map(value => <option key={value} value={value}>{value}</option>)}
-        </select>
+        </select>}
         {adding === field.kind && <div className="space-y-2 rounded-xl border p-2">
           <Label htmlFor={`new-${field.kind}`}>New {field.label.toLowerCase()}</Label>
           <Input id={`new-${field.kind}`} autoFocus maxLength={64} value={name} disabled={mutation.isPending}

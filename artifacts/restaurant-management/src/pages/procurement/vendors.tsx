@@ -371,7 +371,7 @@ export default function Vendors() {
           </div>
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => { setCreateOpen(false); setEditVendor(null); }} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} disabled={editingOption || saveMutation.isPending || supplierOptions.isLoading || supplierOptions.isError}
+            <Button onClick={handleSave} disabled={editingOption || saveMutation.isPending || supplierOptions.isLoading || supplierOptions.isError || !supplierOptions.data?.categories.includes(form.category ?? "")}
               className="rounded-xl bg-primary hover:bg-primary/90">{editVendor ? "Save Changes" : "Add Supplier"}</Button>
           </DialogFooter>
         </DialogContent>

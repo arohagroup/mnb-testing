@@ -185,6 +185,7 @@ export const api = {
   vendors: {
     options: () => request<SupplierOptions>("/vendors/options"),
     addOption: (data: SupplierOptionInput) => request<SupplierOptions>("/vendors/options", { method: "POST", body: JSON.stringify(data) }),
+    deleteCategory: (name: string) => request<SupplierOptions>("/vendors/options/category", { method: "DELETE", body: JSON.stringify({ name }) }),
     list:   ()           => request<any[]>("/vendors"),
     get:    (id: string) => request<any>(`/vendors/${id}`),
     create: (data: any)  => request<any>("/vendors", { method: "POST", body: JSON.stringify(data) }),

@@ -3,7 +3,7 @@ import express from "express";
 import procurementRouter from "../../src/routes/procurement-entries";
 import { retryFinancePostingEvent, isFinancePostingEventRetryable } from "../../src/lib/finance-posting";
 import { setFinanceTestQueryHandler } from "./finance-test-db";
-import { addSupplierOption, loadSupplierOptions } from "../../src/lib/supplier-options";
+import { addSupplierOption, loadSupplierOptions, removeSupplierCategory } from "../../src/lib/supplier-options";
 
 export async function run(client: any) {
   let injectInventoryFailure = false;
@@ -79,10 +79,30 @@ export async function run(client: any) {
     const reloadedOptions = await loadSupplierOptions(client);
     assert(reloadedOptions.categories.includes("Special Spices"), "Custom categories must survive a fresh lookup");
     assert(reloadedOptions.paymentTerms.includes("Net 90"), "Custom terms must survive a fresh lookup");
+    assert(reloadedOptions.deletableCategories.includes("Special Spices"));
+    assert(!reloadedOptions.deletableCategories.includes("Produce"));
+    assert(!reloadedOptions.deletableCategories.includes("Other"));
     await assert.rejects(addSupplierOption(client, { kind: "category", name: "special spices" }), /already exists/);
     await assert.rejects(addSupplierOption(client, { kind: "paymentTerm", name: "net 90" }), /already exists/);
     await assert.rejects(addSupplierOption(client, { kind: "category", name: "   " }), /between 1 and 64/);
     await assert.rejects(addSupplierOption(client, { kind: "paymentTerm", name: "x".repeat(65) }), /between 1 and 64/);
+    const deletedOptions = await removeSupplierCategory(client, "special spices");
+    assert(!deletedOptions.categories.includes("Special Spices"));
+    assert(!deletedOptions.deletableCategories.includes("Special Spices"));
+    assert(deletedOptions.paymentTerms.includes("Net 90"));
+    assert(!(await loadSupplierOptions(client)).categories.includes("Special Spices"));
+    await assert.rejects(removeSupplierCategory(client, "Produce"), /Built-in categories/);
+    await assert.rejects(removeSupplierCategory(client, "Other"), /used by a supplier/);
+    await assert.rejects(removeSupplierCategory(client, "Special Spices"), /no longer exists/);
+    await assert.rejects(removeSupplierCategory(client, "   "), /valid category/);
+    await addSupplierOption(client, { kind: "category", name: "Assigned" });
+    await client.query("UPDATE vendors SET category='  assigned  ' WHERE id='vendor-active'");
+    assert(!(await loadSupplierOptions(client)).deletableCategories.includes("Assigned"));
+    await assert.rejects(removeSupplierCategory(client, "ASSIGNED"), /used by a supplier/);
+    assert.equal((await client.query("SELECT category FROM vendors WHERE id='vendor-active'")).rows[0].category, "  assigned  ");
+    await client.query("UPDATE vendors SET category='Other' WHERE id='vendor-active'");
+    await removeSupplierCategory(client, "Assigned");
+    assert((await addSupplierOption(client, { kind: "category", name: "Special Spices" })).categories.includes("Special Spices"), "Deleted categories may be deliberately added again");
     assert.deepEqual(JSON.parse((await client.query("SELECT value FROM company_settings WHERE key='finance_account_mappings'")).rows[0].value), map);
     for (const vendor of ["Pending Vendor", "Inactive Vendor", "Unknown Vendor"]) {
       const rejected = await call("/goods-receiving", "POST", {

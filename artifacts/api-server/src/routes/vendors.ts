@@ -3,8 +3,8 @@ import { db, pool } from "@workspace/db";
 import { vendors } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { submitForApproval } from "../lib/approval-links";
-import { CreateSupplierOptionBody, CreateSupplierOptionResponse, ListSupplierOptionsResponse } from "@workspace/api-zod";
-import { addSupplierOption, loadSupplierOptions } from "../lib/supplier-options";
+import { CreateSupplierOptionBody, CreateSupplierOptionResponse, ListSupplierOptionsResponse, DeleteSupplierCategoryBody, DeleteSupplierCategoryResponse } from "@workspace/api-zod";
+import { addSupplierOption, loadSupplierOptions, removeSupplierCategory } from "../lib/supplier-options";
 
 const router = Router();
 
@@ -41,6 +41,26 @@ router.post("/vendors/options", async (req, res) => {
     await client.query("ROLLBACK");
     res.status(error.statusCode ?? 500).json({
       error: error.statusCode ? error.message : "Could not save the supplier option. Please try again.",
+    });
+  } finally { client.release(); }
+});
+
+router.delete("/vendors/options/category", async (req, res) => {
+  const body = DeleteSupplierCategoryBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "Choose a valid category name." });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const options = DeleteSupplierCategoryResponse.parse(await removeSupplierCategory(client, body.data.name));
+    await client.query("COMMIT");
+    res.json(options);
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+    res.status(error.statusCode ?? 500).json({
+      error: error.statusCode ? error.message : "Could not delete the category. Please try again.",
     });
   } finally { client.release(); }
 });
