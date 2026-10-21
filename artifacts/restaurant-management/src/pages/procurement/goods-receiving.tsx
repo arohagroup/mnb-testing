@@ -124,6 +124,7 @@ export default function GoodsReceiving() {
     queryKey: ["branches"],
     queryFn: () => api.config.branches(),
   });
+  const grnBranchOptions = [...new Set(["Head Office", ...branches])].filter(branch => branch !== "All Branches");
   const {
     data: accountOptions = [],
     isLoading: accountOptionsLoading,
@@ -407,7 +408,7 @@ export default function GoodsReceiving() {
                   <option value="">
                     {branchesLoading ? "Loading branches…" : branchesError ? "Branches unavailable" : branches.length ? "Select branch…" : "No branches available"}
                   </option>
-                  {branches.map(b => <option key={b} value={b}>{b}</option>)}
+                  {grnBranchOptions.map(branch => <option key={branch} value={branch}>{branch}</option>)}
                 </select>
                 {branchesError && (
                   <p role="alert" className="text-xs text-destructive">Could not load branches. Refresh the page and try again.</p>

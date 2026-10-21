@@ -46,7 +46,7 @@ function renderPage() {
 
 describe("Goods Receiving branch selector", () => {
   beforeEach(() => {
-    mocks.branches.mockResolvedValue(["Adliya Block 338", "Isa Town"]);
+    mocks.branches.mockResolvedValue(["Adliya Block 338", "Isa Town", "Central Kitchen", "All Branches"]);
     mocks.accountOptions.mockResolvedValue([
       { id: "acct-cash", code: "12000", name: "Cash in Hand", type: "Assets", status: "Active", isGroupAccount: false },
       { id: "acct-inactive", code: "13000", name: "Old Bank Account", type: "Assets", status: "Inactive", isGroupAccount: true },
@@ -63,7 +63,7 @@ describe("Goods Receiving branch selector", () => {
     mocks.listInventoryUnits.mockResolvedValue(["kg"]);
   });
 
-  it("shows available branches and requires a deliberate selection", async () => {
+  it("shows Head Office and actual locations, excludes All Branches, and requires a deliberate selection", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
 
@@ -71,7 +71,10 @@ describe("Goods Receiving branch selector", () => {
     const branchSelect = await screen.findByRole("combobox", { name: "Branch *" }) as HTMLSelectElement;
     expect(branchSelect.value).toBe("");
     expect(branchSelect.options[0].textContent).toBe("Select branch…");
-    expect(Array.from(branchSelect.options).map(option => option.value)).toContain("Adliya Block 338");
+    expect(Array.from(branchSelect.options).map(option => option.value)).toEqual([
+      "", "Head Office", "Adliya Block 338", "Isa Town", "Central Kitchen",
+    ]);
+    expect(screen.queryByRole("option", { name: "All Branches" })).toBeNull();
 
     const createButton = screen.getByRole("button", { name: "Create GRN" });
     expect((createButton as HTMLButtonElement).disabled).toBe(true);
