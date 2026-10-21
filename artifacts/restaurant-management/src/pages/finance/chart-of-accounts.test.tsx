@@ -70,6 +70,18 @@ describe("Chart of Accounts GRN links", () => {
         is_group_account: false,
         created_date: "2026-10-03",
       },
+      {
+        id: "account-grni",
+        code: "13050",
+        name: "Goods Received Not Invoiced (GRNI)",
+        type: "Liabilities",
+        classification: "Current Liabilities",
+        status: "Active",
+        branch: "All Branches",
+        balance: 50,
+        is_group_account: false,
+        created_date: "2026-10-20",
+      },
     ] as any);
     vi.mocked(api.accounts.classifications).mockResolvedValue({} as any);
     vi.mocked(api.config.branches).mockResolvedValue([] as any);
@@ -79,8 +91,8 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.paymentMethods.list).mockResolvedValue([] as any);
     vi.mocked(api.expenses.list).mockResolvedValue([] as any);
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
-    vi.mocked(api.accounts.goodsReceipts).mockResolvedValue([
-      {
+    vi.mocked(api.accounts.goodsReceipts).mockImplementation(async (id: string) => {
+      if (id === "account-furniture") return [{
         id: "grn-furniture",
         no: "GRN-2026-007",
         date: "2026-10-20",
@@ -91,15 +103,20 @@ describe("Chart of Accounts GRN links", () => {
         status: "Draft",
         remarks: "Equipment received",
         lines: [{ item: "Desk", orderedQty: 1, receivedQty: 1, unit: "pcs", unitCost: 100 }],
-      },
-      {
-        id: "grn-unassigned",
-        no: "GRN-2026-008",
-        accountId: null,
-        status: "Draft",
-        lines: [],
-      },
-    ] as any);
+      }] as any;
+      if (id === "account-grni") return [{
+        id: "grn-spices",
+        no: "GRN-2026-004",
+        date: "2026-10-21",
+        poRef: "100",
+        vendor: "ABC Spice Supplier",
+        branch: "Central Kitchen",
+        accountId: "account-inventory",
+        status: "Posted",
+        lines: [{ item: "Spices", receivedQty: 5, unit: "kg", unitCost: 10 }],
+      }] as any;
+      return [];
+    });
 
     renderWithQuery(<ChartOfAccounts />);
 
@@ -113,6 +130,12 @@ describe("Chart of Accounts GRN links", () => {
 
     await user.click(screen.getByRole("button", { name: "Close GRN notes" }));
     await user.click(screen.getByRole("button", { name: "View goods receipt notes for Cash in Hand" }));
-    expect(await screen.findByText("No goods receipt notes are assigned to this account yet. Select it in the Account field when creating a GRN.")).toBeTruthy();
+    expect(await screen.findByText("No goods receipt notes are linked to or posted against this account yet.")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Close GRN notes" }));
+    await user.click(screen.getByRole("button", { name: "View goods receipt notes for Goods Received Not Invoiced (GRNI)" }));
+    expect(await screen.findByText("GRN-2026-004")).toBeTruthy();
+    expect(screen.getByText("ABC Spice Supplier")).toBeTruthy();
+    expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-grni");
   });
 });

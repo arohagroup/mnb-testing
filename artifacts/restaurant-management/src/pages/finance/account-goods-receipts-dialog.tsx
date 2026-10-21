@@ -70,8 +70,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
     enabled: !!accountId,
     staleTime: 0,
   });
-  const notes = (Array.isArray(notesQuery.data) ? notesQuery.data : [])
-    .filter(note => String(note.accountId ?? "") === accountId);
+  const notes = Array.isArray(notesQuery.data) ? notesQuery.data : [];
 
   return (
     <Dialog open={!!account} onOpenChange={open => !open && onClose()}>
@@ -79,7 +78,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
         <DialogHeader>
           <DialogTitle>Goods Receipt Notes — {account?.code} {account?.name}</DialogTitle>
           <DialogDescription>
-            Notes are listed here when this account was selected on the GRN. This reference does not change the account balance or post a journal entry.
+            GRNs appear here when this account was selected on the receipt or affected by its posted journal. This list is for reference and does not post entries.
           </DialogDescription>
         </DialogHeader>
 
@@ -92,7 +91,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
           </div>
         ) : notes.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            No goods receipt notes are assigned to this account yet. Select it in the Account field when creating a GRN.
+            No goods receipt notes are linked to or posted against this account yet.
           </p>
         ) : (
           <div className="space-y-3">

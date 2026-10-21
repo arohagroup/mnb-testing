@@ -373,7 +373,7 @@ export default function ChartOfAccounts() {
         )}
         <span className="text-sm text-muted-foreground ml-auto">{filtered.length} account{filtered.length!==1?"s":""}</span>
       </div>
-      <p className="text-xs text-muted-foreground -mt-4">Select an account name to see the Goods Receipt Notes assigned to it.</p>
+      <p className="text-xs text-muted-foreground -mt-4">Select an account name to see GRNs linked to it or included in its posted journal activity.</p>
 
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading accounts…</div>

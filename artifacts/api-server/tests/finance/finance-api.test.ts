@@ -157,6 +157,7 @@ const posFinanceEvents = [
   },
 ];
 let postingEventRows: any[] = posFinanceEvents;
+let accountGoodsReceiptRows: any[] = [];
 
 const purchaseEntries = [
   { id: 1, no: "PUR-VAT-SENTINEL", date: "2026-09-14", vendor_name: "Supplier", item: "Produce",
@@ -229,6 +230,7 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
       status: "NeedsReview", reason: params[4], source_payload: JSON.parse(String(params[5])),
     }];
   }
+  if (/FROM goods_receiving gr\b/i.test(sql)) return accountGoodsReceiptRows;
   if (/FROM finance_posting_events\b/i.test(sql)) return postingEventRows;
   if (/FROM orders\b/i.test(sql)) {
     return /date\s*>=\s*\$1/i.test(sql) ? postCutoffPosOrders : posOrders;
@@ -729,6 +731,39 @@ test("posting review endpoint marks eligible GRNs retryable without exposing the
   } finally {
     fixtureMode = previousFixtureMode;
     postingEventRows = previousEvents;
+  }
+});
+
+test("account GRN lookup includes receipts whose posted journal affected the account", async () => {
+  const previousFixtureMode = fixtureMode;
+  const previousRows = accountGoodsReceiptRows;
+  fixtureMode = true;
+  accountGoodsReceiptRows = [{
+    id: "14",
+    no: "GRN-2026-004",
+    date: "2026-10-21",
+    poRef: "100",
+    vendor: "ABC Spice Supplier",
+    branch: "Central Kitchen",
+    accountId: "inventory-account",
+    status: "Posted",
+    lines: [{ item: "Spices", receivedQty: 5, unit: "kg", unitCost: 10 }],
+    remarks: "",
+  }];
+  try {
+    const { response, body } = await getJson("/accounts/grni-account/goods-receipts");
+    assert.equal(response.status, 200);
+    assert.equal(body.length, 1);
+    assert.equal(body[0].no, "GRN-2026-004");
+    assert.equal(body[0].accountId, "inventory-account");
+    const query = queryLog.at(-1)?.sql ?? "";
+    assert.match(query, /finance_posting_events/i);
+    assert.match(query, /journal_entries/i);
+    assert.match(query, /posting_line\.line->>'accountId'\s*=\s*\$1/i);
+    assert.match(query, /f\.status\s*=\s*'Posted'/i);
+  } finally {
+    fixtureMode = previousFixtureMode;
+    accountGoodsReceiptRows = previousRows;
   }
 });
 

@@ -258,12 +258,32 @@ router.get("/accounts/:id/goods-receipts", async (req, res): Promise<void> => {
   }
   try {
     const { rows } = await q(
-      `SELECT id::text AS id, COALESCE(no, '') AS no, COALESCE(date::text, '') AS date,
-              COALESCE(po_ref, '') AS "poRef", COALESCE(vendor, '') AS vendor,
-              COALESCE(branch, '') AS branch, account_id AS "accountId",
-              COALESCE(status, '') AS status, lines, COALESCE(remarks, '') AS remarks
-       FROM goods_receiving WHERE account_id = $1
-       ORDER BY goods_receiving.date DESC, goods_receiving.id DESC`,
+      `WITH linked_receipts AS (
+         SELECT gr.id, COALESCE(gr.no, '') AS no, COALESCE(gr.date::text, '') AS date,
+                COALESCE(gr.po_ref, '') AS "poRef", COALESCE(gr.vendor, '') AS vendor,
+                COALESCE(gr.branch, '') AS branch, COALESCE(gr.account_id, '') AS "accountId",
+                COALESCE(gr.status, '') AS status, gr.lines, COALESCE(gr.remarks, '') AS remarks
+         FROM goods_receiving gr
+         WHERE gr.account_id = $1
+         UNION
+         SELECT gr.id, COALESCE(gr.no, '') AS no, COALESCE(gr.date::text, '') AS date,
+                COALESCE(gr.po_ref, '') AS "poRef", COALESCE(gr.vendor, '') AS vendor,
+                COALESCE(gr.branch, '') AS branch, COALESCE(gr.account_id, '') AS "accountId",
+                COALESCE(gr.status, '') AS status, gr.lines, COALESCE(gr.remarks, '') AS remarks
+         FROM goods_receiving gr
+         JOIN finance_posting_events f
+           ON f.source_type = 'goods_receiving'
+          AND f.source_id = gr.id::text
+          AND f.event_type = 'posted'
+          AND f.status = 'Posted'
+          AND f.journal_id IS NOT NULL
+         JOIN journal_entries j ON j.id = f.journal_id AND j.status = 'Posted'
+         CROSS JOIN LATERAL jsonb_array_elements(COALESCE(j.lines, '[]'::jsonb)) AS posting_line(line)
+         WHERE posting_line.line->>'accountId' = $1
+       )
+       SELECT id::text AS id, no, date, "poRef", vendor, branch, "accountId", status, lines, remarks
+       FROM linked_receipts
+       ORDER BY date DESC, id DESC`,
       [params.data.id],
     );
     res.json(ListAccountGoodsReceiptsResponse.parse(rows.map(row => ({

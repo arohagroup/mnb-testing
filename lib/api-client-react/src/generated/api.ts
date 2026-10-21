@@ -616,7 +616,7 @@ export const getListAccountGoodsReceiptsUrl = (id: string,) => {
 }
 
 /**
- * @summary List GRNs explicitly assigned to a chart account
+ * @summary List GRNs linked to or posted against a chart account
  */
 export const listAccountGoodsReceipts = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AccountGoodsReceiptNote[]> => {
 
@@ -687,7 +687,7 @@ export function useListAccountGoodsReceipts<TData = Awaited<ReturnType<typeof li
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary List GRNs explicitly assigned to a chart account
+ * @summary List GRNs linked to or posted against a chart account
  */
 
 export function useListAccountGoodsReceipts<TData = Awaited<ReturnType<typeof listAccountGoodsReceipts>>, TError = ErrorType<void>>(

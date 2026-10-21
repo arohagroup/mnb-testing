@@ -121,7 +121,7 @@ paths:
   /accounts/{id}/goods-receipts:
     get:
       operationId: listAccountGoodsReceipts
-      summary: List GRNs explicitly assigned to a chart account
+      summary: List GRNs linked to or posted against a chart account
       parameters:
         - name: id
           in: path
@@ -129,7 +129,7 @@ paths:
           schema: { type: string, minLength: 1 }
       responses:
         "200":
-          description: Linked GRNs, including drafts; no ledger posting is implied
+          description: GRNs selected on the receipt or included in a posted GRN journal; direct links may include drafts
           content:
             application/json:
               schema:

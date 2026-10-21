@@ -138,7 +138,7 @@ export const ListInvoiceGrnOptionsResponse = zod.array(ListInvoiceGrnOptionsResp
 
 
 /**
- * @summary List GRNs explicitly assigned to a chart account
+ * @summary List GRNs linked to or posted against a chart account
  */
 
 
