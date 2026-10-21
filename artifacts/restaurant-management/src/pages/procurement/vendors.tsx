@@ -15,11 +15,7 @@ import { fmtBHD, type Vendor, type VendorCategory } from "@/data/shared-data";
 import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { vendorImportDefinition } from "@/lib/excel-import-master-data";
-
-const CATEGORIES: VendorCategory[] = [
-  "Produce", "Meat & Poultry", "Seafood", "Dairy & Eggs", "Beverages",
-  "Dry Goods", "Packaging", "Cleaning Supplies", "Equipment",
-];
+import { SupplierOptionFields, useSupplierOptions } from "./supplier-option-fields";
 const STATUS_COLORS: Record<string, string> = {
   Active:   "bg-emerald-100 text-emerald-700 border-emerald-200",
   Inactive: "bg-slate-100 text-slate-600 border-slate-200",
@@ -109,6 +105,7 @@ export default function Vendors() {
   const [catFilter, setCatFilter] = useState<VendorCategory | null>(null);
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingOption, setEditingOption] = useState(false);
   const [editVendor, setEditVendor] = useState<Vendor | null>(null);
   const [viewVendor, setViewVendor] = useState<Vendor | null>(null);
   const [form, setForm] = useState<Partial<Vendor>>({
@@ -116,6 +113,8 @@ export default function Vendors() {
   });
 
   const { data: vendors = [] } = useQuery({ queryKey: ["vendors"], queryFn: api.vendors.list });
+  const supplierOptions = useSupplierOptions();
+  const CATEGORIES = supplierOptions.data?.categories ?? [];
   const {
     data: purchaseOrders = [],
     isLoading: purchaseOrdersLoading,
@@ -209,7 +208,7 @@ export default function Vendors() {
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search suppliers…" className="pl-9 w-full rounded-xl" />
           </div>
           <ExcelBulkImport
-            {...vendorImportDefinition(vendors as any[])}
+            {...vendorImportDefinition(vendors as any[], supplierOptions.data)}
             title="Import Suppliers"
             description="Upload supplier records. Required fields, categories, payment terms, and duplicate suppliers are checked before saving."
             filename="suppliers-sample"
@@ -353,16 +352,10 @@ export default function Vendors() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2"><Label>Company Name *</Label><Input value={form.name ?? ""} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Bahrain Fresh Produce Co." className="rounded-xl" /></div>
-              <div className="space-y-2"><Label>Category *</Label>
-                <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value as VendorCategory }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div className="space-y-2"><Label>Payment Terms</Label>
-                <select value={form.paymentTerms} onChange={e => setForm(p => ({ ...p, paymentTerms: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {["Net 7", "Net 15", "Net 30", "Net 45", "Net 60", "Cash on Delivery"].map(t => <option key={t}>{t}</option>)}
-                </select>
-              </div>
+              <SupplierOptionFields category={form.category ?? ""} paymentTerms={form.paymentTerms ?? ""}
+                onEditingChange={setEditingOption}
+                onCategoryChange={category => setForm(previous => ({ ...previous, category }))}
+                onPaymentTermsChange={paymentTerms => setForm(previous => ({ ...previous, paymentTerms }))} />
               <div className="space-y-2"><Label>Contact Person *</Label><Input value={form.contactPerson ?? ""} onChange={e => setForm(p => ({ ...p, contactPerson: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Phone</Label><Input value={form.phone ?? ""} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2 col-span-2"><Label>Email</Label><Input type="email" value={form.email ?? ""} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="rounded-xl" /></div>
@@ -378,7 +371,8 @@ export default function Vendors() {
           </div>
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => { setCreateOpen(false); setEditVendor(null); }} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} className="rounded-xl bg-primary hover:bg-primary/90">{editVendor ? "Save Changes" : "Add Supplier"}</Button>
+            <Button onClick={handleSave} disabled={editingOption || saveMutation.isPending || supplierOptions.isLoading || supplierOptions.isError}
+              className="rounded-xl bg-primary hover:bg-primary/90">{editVendor ? "Save Changes" : "Add Supplier"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

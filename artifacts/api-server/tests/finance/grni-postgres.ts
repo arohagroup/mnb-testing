@@ -3,6 +3,7 @@ import express from "express";
 import procurementRouter from "../../src/routes/procurement-entries";
 import { retryFinancePostingEvent, isFinancePostingEventRetryable } from "../../src/lib/finance-posting";
 import { setFinanceTestQueryHandler } from "./finance-test-db";
+import { addSupplierOption, loadSupplierOptions } from "../../src/lib/supplier-options";
 
 export async function run(client: any) {
   let injectInventoryFailure = false;
@@ -68,6 +69,21 @@ export async function run(client: any) {
   });
   try {
     const receiptsBeforeSupplierChecks = await count("goods_receiving");
+    const originalOptions = await loadSupplierOptions(client);
+    assert(originalOptions.categories.includes("Produce"));
+    assert(originalOptions.categories.includes("Other"), "Existing supplier categories must remain selectable");
+    const customCategory = await addSupplierOption(client, { kind: "category", name: "  Special   Spices  " });
+    assert(customCategory.categories.includes("Special Spices"));
+    const customTerm = await addSupplierOption(client, { kind: "paymentTerm", name: "Net 90" });
+    assert(customTerm.paymentTerms.includes("Net 90"));
+    const reloadedOptions = await loadSupplierOptions(client);
+    assert(reloadedOptions.categories.includes("Special Spices"), "Custom categories must survive a fresh lookup");
+    assert(reloadedOptions.paymentTerms.includes("Net 90"), "Custom terms must survive a fresh lookup");
+    await assert.rejects(addSupplierOption(client, { kind: "category", name: "special spices" }), /already exists/);
+    await assert.rejects(addSupplierOption(client, { kind: "paymentTerm", name: "net 90" }), /already exists/);
+    await assert.rejects(addSupplierOption(client, { kind: "category", name: "   " }), /between 1 and 64/);
+    await assert.rejects(addSupplierOption(client, { kind: "paymentTerm", name: "x".repeat(65) }), /between 1 and 64/);
+    assert.deepEqual(JSON.parse((await client.query("SELECT value FROM company_settings WHERE key='finance_account_mappings'")).rows[0].value), map);
     for (const vendor of ["Pending Vendor", "Inactive Vendor", "Unknown Vendor"]) {
       const rejected = await call("/goods-receiving", "POST", {
         vendor, branch: "Muharraq", lines: [{ item: "Test Furniture Item", receivedQty: 1, unit: "kg", unitCost: 1 }],

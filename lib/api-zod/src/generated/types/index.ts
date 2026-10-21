@@ -55,4 +55,7 @@ export * from './purchaseCreditDecision';
 export * from './purchaseCreditDecisionStatus';
 export * from './purchaseCreditInput';
 export * from './purchaseCreditStatus';
+export * from './supplierOptionInput';
+export * from './supplierOptionInputKind';
+export * from './supplierOptions';
 export * from './vendorInvoiceInput';

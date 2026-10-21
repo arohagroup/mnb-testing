@@ -33,7 +33,7 @@ export const BRANCHES = [
 export type BranchName = typeof BRANCHES[number];
 
 // ─── VENDORS ─────────────────────────────────────────────────────────────────
-export type VendorCategory = "Produce" | "Meat & Poultry" | "Seafood" | "Dairy & Eggs" | "Beverages" | "Dry Goods" | "Packaging" | "Cleaning Supplies" | "Equipment";
+export type VendorCategory = "Produce" | "Meat & Poultry" | "Seafood" | "Dairy & Eggs" | "Beverages" | "Dry Goods" | "Packaging" | "Cleaning Supplies" | "Equipment" | (string & {});
 export type PaymentTerms = "Net 7" | "Net 15" | "Net 30" | "Net 45" | "Net 60" | "Cash on Delivery";
 
 export interface Vendor {

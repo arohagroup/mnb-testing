@@ -116,13 +116,15 @@ export function customerImportDefinition(existingCustomers: any[]): ExcelImportD
   };
 }
 
-const VENDOR_CATEGORIES = [
+const DEFAULT_VENDOR_CATEGORIES = [
   "Produce", "Meat & Poultry", "Seafood", "Dairy & Eggs", "Beverages",
   "Dry Goods", "Packaging", "Cleaning Supplies", "Equipment",
 ];
-const PAYMENT_TERMS = ["Net 7", "Net 15", "Net 30", "Net 45", "Net 60", "Cash on Delivery"];
+const DEFAULT_PAYMENT_TERMS = ["Net 7", "Net 15", "Net 30", "Net 45", "Net 60", "Cash on Delivery"];
 
-export function vendorImportDefinition(existingVendors: any[]): ExcelImportDefinition {
+export function vendorImportDefinition(existingVendors: any[], options?: { categories: readonly string[]; paymentTerms: readonly string[] }): ExcelImportDefinition {
+  const VENDOR_CATEGORIES = options?.categories ?? DEFAULT_VENDOR_CATEGORIES;
+  const PAYMENT_TERMS = options?.paymentTerms ?? DEFAULT_PAYMENT_TERMS;
   const columns: ExcelImportColumn[] = [
     { key: "name", header: "Vendor Name", required: true },
     { key: "category", header: "Category", required: true, hint: `Choose: ${VENDOR_CATEGORIES.join(", ")}.` },

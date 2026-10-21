@@ -2,7 +2,7 @@
  * Lightweight API client — all calls go to /api (proxied to the API server
  * in dev via Vite proxy; routed by Replit's path-based router in production).
  */
-import type { GoodsReceiptReturn, GoodsReceiptReturnInput } from "@workspace/api-client-react";
+import type { GoodsReceiptReturn, GoodsReceiptReturnInput, SupplierOptions, SupplierOptionInput } from "@workspace/api-client-react";
 
 const BASE = "/api";
 
@@ -183,6 +183,8 @@ function mapPayroll(e: any) {
 export const api = {
   // Vendors
   vendors: {
+    options: () => request<SupplierOptions>("/vendors/options"),
+    addOption: (data: SupplierOptionInput) => request<SupplierOptions>("/vendors/options", { method: "POST", body: JSON.stringify(data) }),
     list:   ()           => request<any[]>("/vendors"),
     get:    (id: string) => request<any>(`/vendors/${id}`),
     create: (data: any)  => request<any>("/vendors", { method: "POST", body: JSON.stringify(data) }),

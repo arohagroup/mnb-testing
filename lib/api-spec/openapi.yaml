@@ -19,6 +19,34 @@ tags:
   - name: inventory
     description: Inventory unit options
 paths:
+  /vendors/options:
+    get:
+      operationId: listSupplierOptions
+      tags: [procurement]
+      responses:
+        "200":
+          description: Standard, saved custom, and existing supplier options
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierOptions" }
+    post:
+      operationId: createSupplierOption
+      tags: [procurement]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierOptionInput" }
+      responses:
+        "201":
+          description: Option saved and refreshed lists returned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierOptions" }
+        "400":
+          description: Invalid option name or kind
+        "409":
+          description: Option already exists
   /purchase-entries:
     post:
       operationId: createVendorInvoice
@@ -338,6 +366,22 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    SupplierOptionInput:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: { type: string, enum: [category, paymentTerm] }
+        name: { type: string, minLength: 1, maxLength: 64 }
+    SupplierOptions:
+      type: object
+      required: [categories, paymentTerms]
+      properties:
+        categories:
+          type: array
+          items: { type: string }
+        paymentTerms:
+          type: array
+          items: { type: string }
     VendorInvoiceInput:
       type: object
       required: [vendor, item, quantity, unitPrice]

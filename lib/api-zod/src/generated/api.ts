@@ -8,6 +8,27 @@
 import * as zod from 'zod';
 
 
+export const ListSupplierOptionsResponse = zod.object({
+  "categories": zod.array(zod.string()),
+  "paymentTerms": zod.array(zod.string())
+})
+
+
+export const createSupplierOptionBodyNameMax = 64;
+
+
+
+export const CreateSupplierOptionBody = zod.object({
+  "kind": zod.enum(['category', 'paymentTerm']),
+  "name": zod.string().min(1).max(createSupplierOptionBodyNameMax)
+})
+
+export const CreateSupplierOptionResponse = zod.object({
+  "categories": zod.array(zod.string()),
+  "paymentTerms": zod.array(zod.string())
+})
+
+
 
 
 export const createVendorInvoiceBodyGoodsReceiptIdMultipleOf = 1;

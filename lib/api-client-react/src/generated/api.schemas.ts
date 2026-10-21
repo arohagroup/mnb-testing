@@ -5,6 +5,28 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type SupplierOptionInputKind = typeof SupplierOptionInputKind[keyof typeof SupplierOptionInputKind];
+
+
+export const SupplierOptionInputKind = {
+  category: 'category',
+  paymentTerm: 'paymentTerm',
+} as const;
+
+export interface SupplierOptionInput {
+  kind: SupplierOptionInputKind;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  name: string;
+}
+
+export interface SupplierOptions {
+  categories: string[];
+  paymentTerms: string[];
+}
+
 export interface VendorInvoiceInput {
   /** @minLength 1 */
   vendor: string;

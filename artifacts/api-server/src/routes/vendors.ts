@@ -1,8 +1,10 @@
 import { Router } from "express";
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
 import { vendors } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { submitForApproval } from "../lib/approval-links";
+import { CreateSupplierOptionBody, CreateSupplierOptionResponse, ListSupplierOptionsResponse } from "@workspace/api-zod";
+import { addSupplierOption, loadSupplierOptions } from "../lib/supplier-options";
 
 const router = Router();
 
@@ -13,6 +15,34 @@ router.get("/vendors", async (req, res) => {
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
+});
+
+router.get("/vendors/options", async (_req, res) => {
+  try {
+    res.json(ListSupplierOptionsResponse.parse(await loadSupplierOptions(pool)));
+  } catch {
+    res.status(500).json({ error: "Could not load supplier categories and payment terms." });
+  }
+});
+
+router.post("/vendors/options", async (req, res) => {
+  const body = CreateSupplierOptionBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "Choose a valid option type and enter a name between 1 and 64 characters." });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const options = CreateSupplierOptionResponse.parse(await addSupplierOption(client, body.data));
+    await client.query("COMMIT");
+    res.status(201).json(options);
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+    res.status(error.statusCode ?? 500).json({
+      error: error.statusCode ? error.message : "Could not save the supplier option. Please try again.",
+    });
+  } finally { client.release(); }
 });
 
 router.get("/vendors/:id", async (req, res) => {
