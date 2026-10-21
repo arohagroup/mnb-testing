@@ -156,6 +156,7 @@ const posFinanceEvents = [
     source_payload: { amount: 50 },
   },
 ];
+let postingEventRows: any[] = posFinanceEvents;
 
 const purchaseEntries = [
   { id: 1, no: "PUR-VAT-SENTINEL", date: "2026-09-14", vendor_name: "Supplier", item: "Produce",
@@ -228,7 +229,7 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
       status: "NeedsReview", reason: params[4], source_payload: JSON.parse(String(params[5])),
     }];
   }
-  if (/FROM finance_posting_events\b/i.test(sql)) return posFinanceEvents;
+  if (/FROM finance_posting_events\b/i.test(sql)) return postingEventRows;
   if (/FROM orders\b/i.test(sql)) {
     return /date\s*>=\s*\$1/i.test(sql) ? postCutoffPosOrders : posOrders;
   }
@@ -704,10 +705,31 @@ test("posting review retries rebuild lines from current mappings and post once",
   assert.equal(state.accounts[0].balance, 25.5);
 });
 
-test("posting review endpoint returns the wrapped event list expected by the UI", async () => {
-  const { response, body } = await getJson("/finance/posting-events");
-  assert.equal(response.status, 200);
-  assert.deepEqual(body, { events: [] });
+test("posting review endpoint marks eligible GRNs retryable without exposing their payload", async () => {
+  const previousFixtureMode = fixtureMode;
+  const previousEvents = postingEventRows;
+  fixtureMode = true;
+  postingEventRows = [{
+    id: "grn-event-sentinel",
+    source_type: "goods_receiving",
+    source_id: "14",
+    event_type: "posted",
+    journal_id: null,
+    status: "NeedsReview",
+    reason: "An account mapping is not available to this branch",
+    source_payload: { accountingFlow: "grni_v1", accountId: "private-account-id" },
+  }];
+  try {
+    const { response, body } = await getJson("/finance/posting-events");
+    assert.equal(response.status, 200);
+    assert.equal(body.events.length, 1);
+    assert.equal(body.events[0].retryable, true);
+    assert.equal(Object.hasOwn(body.events[0], "source_payload"), false);
+    assert.equal(queryLog.at(-1)?.sql.includes("source_payload"), true);
+  } finally {
+    fixtureMode = previousFixtureMode;
+    postingEventRows = previousEvents;
+  }
 });
 
 test("reversal lines swap sides while preserving line metadata", () => {

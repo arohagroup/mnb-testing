@@ -201,15 +201,18 @@ router.get("/finance/posting-events", async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit ?? 100) || 100, 1), 500);
     values.push(limit);
     const { rows } = await q(
-      `SELECT id,source_type,source_id,event_type,journal_id,status,reason,created_at,updated_at
+      `SELECT id,source_type,source_id,event_type,journal_id,status,reason,source_payload,created_at,updated_at
        FROM finance_posting_events ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
        ORDER BY updated_at DESC LIMIT $${values.length}`,
       values,
     );
-    res.json({ events: rows.map((event: any) => ({
-      ...event,
-      retryable: isFinancePostingEventRetryable(event),
-    })) });
+    res.json({ events: rows.map((event: any) => {
+      const { source_payload: _sourcePayload, ...publicEvent } = event;
+      return {
+        ...publicEvent,
+        retryable: isFinancePostingEventRetryable(event),
+      };
+    }) });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
