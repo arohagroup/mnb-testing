@@ -19,6 +19,10 @@ export async function run(client: any) {
     [JSON.stringify(value)],
   );
   await saveMap(map);
+  await client.query(`INSERT INTO vendors(id,name,contact_person,phone,email,category,status) VALUES
+    ('vendor-active','Test Vendor','Test','','','Other','Active'),
+    ('vendor-pending','Pending Vendor','Test','','','Other','Pending'),
+    ('vendor-inactive','Inactive Vendor','Test','','','Other','Inactive')`);
   await client.query(`INSERT INTO accounts(id,code,name,type,branch,status,balance) VALUES
     ('asset','100','Test Furniture','Assets','Muharraq','Active',0),
     ('wrong-branch','101','Head Office Asset','Assets','Head Office','Active',0),
@@ -63,6 +67,14 @@ export async function run(client: any) {
     goodsReceiptId: g.id, accountId: "asset", date: "2026-10-20",
   });
   try {
+    const receiptsBeforeSupplierChecks = await count("goods_receiving");
+    for (const vendor of ["Pending Vendor", "Inactive Vendor", "Unknown Vendor"]) {
+      const rejected = await call("/goods-receiving", "POST", {
+        vendor, branch: "Muharraq", lines: [{ item: "Test Furniture Item", receivedQty: 1, unit: "kg", unitCost: 1 }],
+      }, 400);
+      assert.match(rejected.error, /approved, active supplier/);
+    }
+    assert.equal(await count("goods_receiving"), receiptsBeforeSupplierChecks);
     const g = await receipt();
     assert.equal(g.grniFlow, true);
     assert.equal(await balance("asset"), 0);

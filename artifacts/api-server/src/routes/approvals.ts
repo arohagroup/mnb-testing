@@ -2,6 +2,7 @@ import { Router } from "express";
 import { journalError } from "../lib/journal-errors";
 import { pool } from "@workspace/db";
 import { assertJournalScope, canApproveJournal } from "../lib/accounting-rules";
+import { addApprovalSupplierNames } from "../lib/approval-suppliers";
 import {
   APPROVAL_STATUSES,
   decideApproval,
@@ -57,6 +58,7 @@ function mapRow(r: any) {
     description: r.description, status: r.status, comment: r.comment ?? "",
     sourceType: r.source_type ?? null, sourceId: r.source_id ?? null,
     sourceNo: r.source_no ?? null, sourcePath: r.source_path ?? null,
+    supplierName: r.supplier_name ?? null,
     decidedBy: r.decided_by ?? null, decidedAt: r.decided_at ?? null,
   };
 }
@@ -73,7 +75,7 @@ router.get("/approvals", async (req, res) => {
     if (conditions.length) sql += ` WHERE ${conditions.join(" AND ")}`;
     sql += ` ORDER BY created_at DESC`;
     const { rows } = await q(sql, params);
-    res.json(rows.map(mapRow));
+    res.json((await addApprovalSupplierNames(pool, rows)).map(mapRow));
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
@@ -100,7 +102,7 @@ router.patch("/approvals/:id/status", async (req, res) => {
       comment ?? "",
       { id: req.staff!.id, name: req.staff!.name, canApproveOwnJournal: canApproveJournal(req.staff) },
     );
-    res.json(mapRow(row));
+    res.json(mapRow((await addApprovalSupplierNames(pool, [row]))[0]));
   } catch (e: any) {
     journalError(req, res, e);
   }
@@ -131,7 +133,7 @@ router.post("/approvals/:id/resubmit", async (req, res) => {
       amount: approval.amount === null ? null : Number(approval.amount),
       description: approval.description,
     });
-    res.json(mapRow(updated));
+    res.json(mapRow((await addApprovalSupplierNames(pool, [updated]))[0]));
   } catch (e: any) {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }

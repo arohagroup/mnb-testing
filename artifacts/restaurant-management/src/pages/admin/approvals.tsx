@@ -31,6 +31,7 @@ interface ApprovalRequest {
   sourceNo?: string | null;
   sourcePath?: string | null;
   decidedBy?: string | null;
+  supplierName?: string | null;
 }
 
 const STATUS_COLORS: Record<ApprovalStatus, string> = {
@@ -76,6 +77,7 @@ export default function Approvals() {
     const matchSearch =
       req.id.toLowerCase().includes(search.toLowerCase()) ||
       req.submittedBy.toLowerCase().includes(search.toLowerCase()) ||
+      (req.supplierName ?? "").toLowerCase().includes(search.toLowerCase()) ||
       req.description.toLowerCase().includes(search.toLowerCase());
     const matchStatus = !statusFilter || req.status === statusFilter;
     const matchType = !typeFilter || req.type === typeFilter;
@@ -180,7 +182,12 @@ export default function Approvals() {
                 <span className="text-sm font-medium text-foreground truncate">{req.submittedBy}</span>
                 <span className="text-sm text-muted-foreground">{req.date}</span>
                 <span className="text-left text-sm font-semibold tabular-nums text-foreground whitespace-nowrap">{req.amount !== null ? `BHD ${req.amount.toFixed(3)}` : <span className="text-muted-foreground font-normal">-</span>}</span>
-                <span className="text-sm text-muted-foreground truncate" title={req.description}>{req.description}</span>
+                <span className="min-w-0">
+                  {req.type === "Vendor Creation" && req.supplierName && (
+                    <span className="block text-sm font-semibold break-words">{req.supplierName}</span>
+                  )}
+                  <span className="block text-sm text-muted-foreground truncate" title={req.description}>{req.description}</span>
+                </span>
                 <span className="text-right"><Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[req.status]}`}>{req.status}</Badge></span>
                 <span className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
                   {req.status === "Pending" ? (
@@ -222,6 +229,9 @@ export default function Approvals() {
               </div>
               <Badge variant="outline" className={`text-[10px] font-semibold border shrink-0 ${STATUS_COLORS[req.status]}`}>{req.status}</Badge>
             </div>
+            {req.type === "Vendor Creation" && req.supplierName && (
+              <p className="text-sm font-semibold break-words mb-1">{req.supplierName}</p>
+            )}
             <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{req.description}</p>
             <div className="flex justify-between items-center text-xs pt-2 border-t border-border/50">
               <span className="text-muted-foreground">{req.date}</span>
@@ -261,6 +271,14 @@ export default function Approvals() {
                 </div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Submitted By</p><p className="font-medium text-base">{selected.submittedBy}</p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Date Submitted</p><p className="font-medium text-base">{selected.date}</p></div>
+                {selected.type === "Vendor Creation" && (
+                  <div className="col-span-2">
+                    <p className="text-xs text-muted-foreground mb-0.5">Supplier Name</p>
+                    <p className="font-semibold text-base break-words">
+                      {selected.supplierName || "Supplier not linked or no longer available"}
+                    </p>
+                  </div>
+                )}
                 <div className="col-span-2">
                   <p className="text-xs text-muted-foreground mb-0.5">Summary / Description</p>
                   <p className="font-medium">{selected.description}</p>
@@ -320,6 +338,12 @@ export default function Approvals() {
           <DialogHeader><DialogTitle>{actionDialog.type} Request</DialogTitle></DialogHeader>
           <div className="space-y-4 py-3">
             <p className="text-sm text-muted-foreground">You are about to {actionDialog.type.toLowerCase()} request <strong className="text-foreground">{actionDialog.request?.id}</strong>.</p>
+            {actionDialog.request?.type === "Vendor Creation" && (
+              <div className="text-sm">
+                <p className="text-xs text-muted-foreground mb-0.5">Supplier Name</p>
+                <p className="font-semibold break-words">{actionDialog.request.supplierName || "Supplier not linked or no longer available"}</p>
+              </div>
+            )}
             <div className="space-y-2">
               <Label>Comments (Optional)</Label>
               <Textarea placeholder={`Reason for ${actionDialog.type.toLowerCase()}...`} value={comment} onChange={e => setComment(e.target.value)} className="rounded-xl min-h-[100px]" />

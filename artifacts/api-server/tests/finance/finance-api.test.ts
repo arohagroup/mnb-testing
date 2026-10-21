@@ -1,5 +1,31 @@
 import assert from "node:assert/strict";
+import { addApprovalSupplierNames } from "../../src/lib/approval-suppliers";
 import { after, before, test } from "node:test";
+test("approval names come from linked supplier records in a single batch, not descriptions", async () => {
+  const calls: any[] = [];
+  const client = { query: async (sql: string, params?: any[]) => {
+    calls.push({ sql, params });
+    return { rows: [{ id: "vendor-1", name: "Current supplier name" }] };
+  } };
+  const rows = await addApprovalSupplierNames(client, [
+    { id: "a", source_type: "vendor", source_id: "vendor-1", description: "Old name" },
+    { id: "b", source_type: "vendor", source_id: "vendor-1" },
+    { id: "c", source_type: "vendor", source_id: "deleted" },
+    { id: "d", source_type: "journal_entry", source_id: "vendor-1" },
+    { id: "e", source_type: "vendor", source_id: null },
+  ]);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].params, [["vendor-1", "deleted"]]);
+  assert.deepEqual(rows.map(row => row.supplier_name), ["Current supplier name", "Current supplier name", null, null, null]);
+  assert.equal(rows[0].description, "Old name");
+});
+
+test("legacy and non-supplier approvals need no supplier lookup", async () => {
+  const rows = await addApprovalSupplierNames({ query: async () => { throw new Error("Unexpected query"); } }, [
+    { source_type: null }, { source_type: "journal_entry", source_id: "journal-1" },
+  ]);
+  assert.deepEqual(rows.map(row => row.supplier_name), [null, null]);
+});
 import express from "express";
 import expensesRouter from "../../src/routes/expenses";
 import financeRouter from "../../src/routes/finance";

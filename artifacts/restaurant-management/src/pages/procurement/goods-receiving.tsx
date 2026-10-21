@@ -106,10 +106,16 @@ export default function GoodsReceiving() {
     queryFn: () => api.goodsReceiving.list(),
   });
 
-  const { data: vendors = [] } = useQuery<any[]>({
+  const { data: vendors = [], isLoading: vendorsLoading, isError: vendorsError } = useQuery<any[]>({
     queryKey: ["vendors"],
     queryFn: api.vendors.list,
+    enabled: createOpen,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchInterval: createOpen ? 15000 : false,
   });
+  const approvedVendors = vendors.filter(vendor => vendor.status === "Active");
+  const selectedVendorApproved = approvedVendors.some(vendor => vendor.name === form.vendor);
   const {
     data: branches = [],
     isLoading: branchesLoading,
@@ -179,6 +185,9 @@ export default function GoodsReceiving() {
   };
 
   const handleCreate = () => {
+    if (vendorsLoading || vendorsError || !selectedVendorApproved) {
+      toast({ title: "Validation Error", description: "Choose an approved, active supplier before creating a GRN.", variant: "destructive" }); return;
+    }
     if (!form.vendor || form.lines.some(l => !l.item)) {
       toast({ title: "Validation Error", description: "Vendor and all line items are required.", variant: "destructive" }); return;
     }
@@ -376,16 +385,15 @@ export default function GoodsReceiving() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label>Vendor *</Label>
-                {vendors.length > 0 ? (
-                  <select value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
+                <Label htmlFor="grn-vendor">Vendor *</Label>
+                  <select id="grn-vendor" value={selectedVendorApproved ? form.vendor : ""} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
+                    disabled={vendorsLoading || vendorsError || approvedVendors.length === 0}
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                    <option value="">— Select vendor —</option>
-                    {vendors.map((v: any) => <option key={v.id} value={v.name}>{v.name}</option>)}
+                    <option value="">{vendorsLoading ? "Loading suppliers…" : vendorsError ? "Unable to load suppliers" : approvedVendors.length === 0 ? "No approved suppliers available" : "— Select vendor —"}</option>
+                    {approvedVendors.map((v: any) => <option key={v.id} value={v.name}>{v.name}</option>)}
                   </select>
-                ) : (
-                  <Input value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))} placeholder="Vendor name" className="rounded-xl" />
-                )}
+                <p className="text-xs text-muted-foreground">Only approved, active suppliers can be used for a new GRN.</p>
+                {vendorsError && <p role="alert" className="text-xs text-destructive">Could not load suppliers. Close and reopen this form to retry.</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="grn-branch">Branch *</Label>
@@ -503,7 +511,7 @@ export default function GoodsReceiving() {
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
             <Button
               onClick={handleCreate}
-              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch}
+              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || vendorsLoading || vendorsError || !selectedVendorApproved}
               className="rounded-xl gap-2">
               <Package className="w-4 h-4" />
               {createMutation.isPending ? "Saving…" : "Create GRN"}

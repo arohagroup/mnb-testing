@@ -86,6 +86,19 @@ router.post("/goods-receiving", async (req, res) => {
   }
   try { assertProcurementBranch(req.staff, branch); }
   catch (e: any) { res.status(e.statusCode).json({ error: e.message }); return; }
+  try {
+    const { rows: approvedVendors } = await pool.query(
+      "SELECT id FROM vendors WHERE name=$1 AND status='Active' LIMIT 1",
+      [vendor],
+    );
+    if (!approvedVendors.length) {
+      res.status(400).json({ error: "Choose an approved, active supplier before creating a GRN." });
+      return;
+    }
+  } catch {
+    res.status(500).json({ error: "Could not verify supplier approval. Please try again." });
+    return;
+  }
   const requestedAccountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
   const accountId = requestedAccountId || null;
 

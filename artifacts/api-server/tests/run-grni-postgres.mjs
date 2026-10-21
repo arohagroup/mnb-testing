@@ -17,7 +17,7 @@ try {
   const target = (await client.query("SELECT current_database() AS name, inet_server_addr()::text AS host")).rows[0];
   assert.equal(target.name, "heliumdb", "Refusing a non-Replit-development target");
   assert(!target.host || ["127.0.0.1", "::1"].includes(target.host), "Refusing a remote target");
-  const tables = ["accounts", "journal_entries", "finance_posting_events", "company_settings",
+  const tables = ["vendors", "accounts", "journal_entries", "finance_posting_events", "company_settings",
     "goods_receiving", "goods_receiving_returns", "purchase_entries", "inventory_items", "inventory_transactions"];
   const fingerprints = async () => {
     const values = {};

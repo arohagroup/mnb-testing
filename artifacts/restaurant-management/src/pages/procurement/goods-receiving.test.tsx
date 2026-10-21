@@ -53,7 +53,11 @@ describe("Goods Receiving branch selector", () => {
     ]);
     mocks.goodsReceivingList.mockResolvedValue([]);
     mocks.goodsReceivingCreate.mockResolvedValue({ no: "GRN-TEST" });
-    mocks.vendorsList.mockResolvedValue([]);
+    mocks.vendorsList.mockResolvedValue([
+      { id: "active", name: "Approved Supplier", status: "Active" },
+      { id: "pending", name: "Pending Supplier", status: "Pending" },
+      { id: "inactive", name: "Inactive Supplier", status: "Inactive" },
+    ]);
     mocks.purchaseOrdersList.mockResolvedValue([]);
     mocks.inventoryAll.mockResolvedValue([]);
     mocks.listInventoryUnits.mockResolvedValue(["kg"]);
@@ -74,6 +78,9 @@ describe("Goods Receiving branch selector", () => {
 
     fireEvent.change(branchSelect, { target: { value: "Adliya Block 338" } });
     expect(branchSelect.value).toBe("Adliya Block 338");
+    const vendorSelect = await screen.findByRole("combobox", { name: "Vendor *" });
+    await screen.findByRole("option", { name: "Approved Supplier" });
+    fireEvent.change(vendorSelect, { target: { value: "Approved Supplier" } });
     expect((createButton as HTMLButtonElement).disabled).toBe(false);
 
     const accountSelect = await screen.findByRole("combobox", { name: "Account" }) as HTMLSelectElement;
@@ -84,5 +91,35 @@ describe("Goods Receiving branch selector", () => {
     ]);
     fireEvent.change(accountSelect, { target: { value: "acct-cash" } });
     expect(accountSelect.value).toBe("acct-cash");
+  });
+
+  it("shows only approved active suppliers", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
+    await screen.findByRole("option", { name: "Approved Supplier" });
+    const select = screen.getByRole("combobox", { name: "Vendor *" }) as HTMLSelectElement;
+    expect(Array.from(select.options).map(option => option.textContent)).toEqual(["— Select vendor —", "Approved Supplier"]);
+    expect(screen.queryByRole("option", { name: "Pending Supplier" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Inactive Supplier" })).toBeNull();
+  });
+
+  it("does not allow a typed supplier when no approved suppliers exist", async () => {
+    mocks.vendorsList.mockResolvedValue([{ id: "pending", name: "Pending Supplier", status: "Pending" }]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
+    await screen.findByRole("option", { name: "No approved suppliers available" });
+    expect((screen.getByRole("combobox", { name: "Vendor *" }) as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.queryByPlaceholderText("Vendor name")).toBeNull();
+    expect((screen.getByRole("button", { name: "Create GRN" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(mocks.goodsReceivingCreate).not.toHaveBeenCalled();
+  });
+
+  it("blocks supplier selection and creation if suppliers fail to load", async () => {
+    mocks.vendorsList.mockRejectedValue(new Error("Unavailable"));
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
+    await screen.findByRole("option", { name: "Unable to load suppliers" });
+    expect((screen.getByRole("combobox", { name: "Vendor *" }) as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Create GRN" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
