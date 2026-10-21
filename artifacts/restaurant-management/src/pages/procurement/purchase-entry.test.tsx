@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PurchaseEntry from "./purchase-entry";
 
@@ -48,6 +49,10 @@ function renderPage() {
 
 describe("Vendor Invoice account selector", () => {
   beforeEach(() => {
+    HTMLElement.prototype.hasPointerCapture ??= () => false;
+    HTMLElement.prototype.setPointerCapture ??= () => {};
+    HTMLElement.prototype.releasePointerCapture ??= () => {};
+    HTMLElement.prototype.scrollIntoView ??= () => {};
     mocks.accountOptions.mockResolvedValue([
       { id: "acct-cash", code: "12000", name: "Cash in Hand", type: "Assets", status: "Active", isGroupAccount: false },
       { id: "acct-inactive", code: "13000", name: "Old Bank Account", type: "Assets", status: "Inactive", isGroupAccount: true },
@@ -89,11 +94,13 @@ describe("Vendor Invoice account selector", () => {
     mocks.grnOptions.mockResolvedValue([{ id: 72, no: "GRN-TEST", vendor: "Test Vendor",
       branch: "Muharraq", accountId: "acct-cash", remainingValue: 50, originalValue: 50, item: "Goods from GRN-TEST" }]);
     renderPage();
+    const user = userEvent.setup();
     const button = screen.getByRole("button", { name: /New Purchase/ }) as HTMLButtonElement;
     await waitFor(() => expect(button.disabled).toBe(false));
-    fireEvent.click(button);
-    await screen.findByRole("option", { name: /GRN-TEST/ });
-    fireEvent.change(screen.getByRole("combobox", { name: "Match Posted GRN (optional)" }), { target: { value: "72" } });
+    await user.click(button);
+    const grnSelect = await screen.findByRole("combobox", { name: "Match Posted GRN (optional)" });
+    await user.click(grnSelect);
+    await user.click(await screen.findByRole("option", { name: /GRN-TEST/ }));
     expect((screen.getByPlaceholderText("e.g. Gulf Fresh Produce") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByPlaceholderText("0.000") as HTMLInputElement).value).toBe("50.000");
     expect((screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement).disabled).toBe(true);

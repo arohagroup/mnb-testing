@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
@@ -42,6 +43,7 @@ const STATUS_COLORS: Record<PurchaseStatus, string> = {
 
 const ALL_STATUSES: PurchaseStatus[] = ["Draft", "Approved", "Received", "Paid"];
 const CATEGORIES = ["Produce", "Meat & Poultry", "Beverages", "Dry Goods", "Packaging", "Other"];
+const DIRECT_INVOICE_GRN_VALUE = "__direct_invoice__";
 
 const fmtDate = (d: string) => {
   if (!d) return "";
@@ -347,21 +349,47 @@ export default function PurchaseEntry() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2">
                 <Label htmlFor="invoice-grn">Match Posted GRN (optional)</Label>
-                <select id="invoice-grn" value={form.goodsReceiptId} disabled={grnLoading || grnError}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-                  onChange={e => {
-                    const id = e.target.value;
+                <Select
+                  value={form.goodsReceiptId || DIRECT_INVOICE_GRN_VALUE}
+                  disabled={grnLoading || grnError}
+                  onValueChange={value => {
+                    const id = value === DIRECT_INVOICE_GRN_VALUE ? "" : value;
                     const match = grnOptions.find(g => String(g.id) === id);
                     setForm(p => ({ ...p, goodsReceiptId: id, ...(match ? {
                       vendor: match.vendor, accountId: match.accountId, item: match.item,
                       quantity: "1", unitPrice: Number(match.remainingValue).toFixed(3),
                     } : {}) }));
-                  }}>
-                  <option value="">{grnLoading ? "Loading GRNs…" : "Direct invoice — no GRN match"}</option>
+                  }}
+                >
+                  <SelectTrigger
+                    id="invoice-grn"
+                    aria-label="Match Posted GRN (optional)"
+                    className="h-10 rounded-xl"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent
+                    align="start"
+                    className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+                  >
+                    <SelectItem value={DIRECT_INVOICE_GRN_VALUE}>
+                      Direct invoice — no GRN match
+                    </SelectItem>
                   {form.goodsReceiptId && !grnOptions.some(g => String(g.id) === form.goodsReceiptId) &&
-                    <option value={form.goodsReceiptId}>Current GRN #{form.goodsReceiptId} — recheck matching eligibility</option>}
-                  {grnOptions.map(g => <option key={g.id} value={g.id}>{g.no} — {g.vendor} — {g.branch} — BHD {Number(g.remainingValue).toFixed(3)}</option>)}
-                </select>
+                    <SelectItem value={form.goodsReceiptId} className="h-auto min-h-9 whitespace-normal break-words leading-snug">
+                      Current GRN #{form.goodsReceiptId} — recheck matching eligibility
+                    </SelectItem>}
+                  {grnOptions.map(g => (
+                    <SelectItem
+                      key={g.id}
+                      value={String(g.id)}
+                      className="h-auto min-h-9 whitespace-normal break-words leading-snug"
+                    >
+                      {g.no} — {g.vendor} — {g.branch} — BHD {Number(g.remainingValue).toFixed(3)}
+                    </SelectItem>
+                  ))}
+                  </SelectContent>
+                </Select>
                 <p className="text-xs text-muted-foreground">One full-value invoice per GRN. Only new, unmatched GRNs with posted finance entries appear. Match the goods value before VAT; partial invoices and price differences need separate review.</p>
                 {grnError && <p role="alert" className="text-xs text-destructive">Could not load GRNs. Refresh before choosing a match.</p>}
               </div>
