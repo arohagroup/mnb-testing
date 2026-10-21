@@ -1,6 +1,7 @@
 import { pool } from "@workspace/db";
 import { randomUUID } from "node:crypto";
 import { validateAccount, isGroup, assertJournalScope } from "./accounting-rules";
+import { accountBranchOptions, BRANCH_LOCATION_NAMES_SQL } from "./branch-options";
 
 export async function maintainAccount(staff: any, input: any, id?: string, deactivate = false) {
   const client = await pool.connect();
@@ -16,14 +17,14 @@ export async function maintainAccount(staff: any, input: any, id?: string, deact
       await client.query("COMMIT");
       return result.rows[0];
     }
-    const branches = await client.query("SELECT name FROM branches");
+    const branches = await client.query(BRANCH_LOCATION_NAMES_SQL);
     const body = validateAccount({
       ...current,
       parentId: current?.parent_id,
       isGroupAccount: current?.is_group_account ?? false,
       status: current?.status ?? "Active",
       ...input,
-    }, accounts, ["Head Office", "All Branches", ...branches.rows.map(b => b.name)], id);
+    }, accounts, accountBranchOptions(branches.rows.map(b => b.name)), id);
     assertJournalScope(staff, body);
     if (current) {
       const used = await client.query(

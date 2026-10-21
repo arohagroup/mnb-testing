@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { validateAccount, canApproveJournal, canDecideJournal, assertJournalScope } from "../../src/lib/accounting-rules";
+import { accountBranchOptions } from "../../src/lib/branch-options";
 import { validateJournalLines, postJournalEntry, submitForApproval, decideApproval } from "../../src/lib/approval-links";
 import { setFinanceTestQueryHandler } from "./finance-test-db";
 
@@ -19,6 +20,15 @@ test("account hierarchy and classification controls", () => {
   }
   assert.throws(()=>validateAccount({...body,parentId:"cash"},accounts,["Head Office"],"group"),/Circular/);
   assert.throws(()=>validateAccount({...body,parentId:null},accounts,["Head Office"],"group"),/children/);
+});
+test("account branch validation includes the same operational locations as the selector", () => {
+  const branchOptions = accountBranchOptions(["Central Kitchen", "Isa Town"]);
+  assert.deepEqual(branchOptions, ["Head Office", "All Branches", "Central Kitchen", "Isa Town"]);
+  const body = {
+    code: "12120", name: "Inventory", type: "Assets", classification: "Current Assets",
+    branch: "Central Kitchen", parentId: null, isGroupAccount: false, status: "Active",
+  };
+  assert.equal(validateAccount(body, accounts, branchOptions).branch, "Central Kitchen");
 });
 test("double entry rejects groups, inactive, missing, zero, negative, precision and unbalanced values", () => {
   assert.equal(validateJournalLines(lines,accounts).ok,true);

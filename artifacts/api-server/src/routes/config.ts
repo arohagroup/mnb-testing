@@ -1,16 +1,12 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
+import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
 
 const router = Router();
 
 // Returns all branch/location names from restaurant_tables + Central Kitchen
 router.get("/branches", async (_req, res) => {
-  const { rows } = await pool.query(`
-    SELECT DISTINCT location AS name FROM restaurant_tables
-    UNION
-    SELECT 'Central Kitchen'
-    ORDER BY name
-  `);
+  const { rows } = await pool.query(BRANCH_LOCATION_NAMES_SQL);
   res.json(rows.map(r => r.name));
 });
 
