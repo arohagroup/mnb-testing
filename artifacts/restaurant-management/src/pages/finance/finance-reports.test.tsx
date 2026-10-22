@@ -7,12 +7,14 @@ import { api } from "@/lib/api";
 import GeneralLedger from "./general-ledger";
 import TrialBalance from "./trial-balance";
 import BalanceSheet from "./balance-sheet";
+import PnL from "./pnl";
 
 vi.mock("@/lib/api", () => ({
   api: {
     finance: {
       generalLedger: vi.fn(),
       trialBalance: vi.fn(),
+      pnl: vi.fn(),
       balanceSheet: vi.fn(),
     },
     config: {
@@ -210,6 +212,7 @@ describe("finance report interactions", () => {
   beforeEach(() => {
     mockLedger();
     vi.mocked(api.finance.trialBalance).mockResolvedValue(trialBalanceRows as Awaited<ReturnType<typeof api.finance.trialBalance>>);
+    vi.mocked(api.finance.pnl).mockResolvedValue([] as Awaited<ReturnType<typeof api.finance.pnl>>);
     vi.mocked(api.finance.balanceSheet).mockResolvedValue(balanceSheetRows as Awaited<ReturnType<typeof api.finance.balanceSheet>>);
   });
 
@@ -278,6 +281,16 @@ describe("finance report interactions", () => {
     await waitFor(() => expect(api.finance.trialBalance).toHaveBeenCalledWith("2026-10"));
     expect(screen.getByText(/PTD: 1–31 October 2026/)).toBeTruthy();
     expect(screen.getByText(/YTD: 1 April 2026–31 October 2026/)).toBeTruthy();
+  });
+
+  it("filters Profit & Loss using the selected start and end dates", async () => {
+    renderWithQuery(<PnL />);
+    expect(await screen.findByRole("heading", { name: "Profit & Loss" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("P&L from date"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("P&L to date"), { target: { value: "2026-01-31" } });
+
+    await waitFor(() => expect(api.finance.pnl).toHaveBeenLastCalledWith("2026-01-01", "2026-01-31"));
+    expect(screen.getByText("Only posted entries dated in this range are included.")).toBeTruthy();
   });
 
   it("includes unclosed Profit & Loss in Equity and preserves abnormal balance signs", async () => {

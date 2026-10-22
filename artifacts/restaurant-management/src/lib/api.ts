@@ -394,7 +394,13 @@ export const api = {
     generalLedger:      ()  => request<any>("/general-ledger").then(financeAliases),
     journalRegister:    ()  => request<any[]>("/journal-register").then(financeAliases),
     trialBalance:       (month?: string) => request<any[]>(`/trial-balance${month ? `?month=${encodeURIComponent(month)}` : ""}`),
-    pnl:                ()  => request<any[]>("/pnl"),
+    pnl:                (from?: string, to?: string) => {
+      const params = new URLSearchParams();
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      const query = params.toString();
+      return request<any[]>(`/pnl${query ? `?${query}` : ""}`);
+    },
     balanceSheet:       ()  => request<any[]>("/balance-sheet"),
     accountsPayable:    ()  => request<any>("/accounts-payable"),
     accountsReceivable: ()  => request<any>("/accounts-receivable"),

@@ -195,7 +195,12 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
         : accounts;
   }
   if (/FROM journal_entries\b/i.test(sql)) {
-    return /status='Posted'/i.test(sql) ? postedJournals.filter((j) => j.status === "Posted") : postedJournals;
+    const journalRows = /status='Posted'/i.test(sql)
+      ? postedJournals.filter((j) => j.status === "Posted")
+      : postedJournals;
+    return /date\s*>=\s*\$1/i.test(sql)
+      ? journalRows.filter((journal) => journal.date >= params[0] && journal.date <= params[1])
+      : journalRows;
   }
   if (/FROM invoices\b/i.test(sql)) {
     const sourceInvoices = /date\s*>=\s*\$1/i.test(sql) ? postCutoffRevenueInvoices : invoices;
@@ -347,7 +352,7 @@ test("accounting reports change when the database journal fixture changes", asyn
   assert.equal(trialBalance.body[2].closing_credit, 0);
   assert.ok(!trialBalance.body.some((row: any) => ["acct-zero-group", "acct-inactive-zero"].includes(row.id)));
 
-  const pnl = await getJson("/pnl");
+  const pnl = await getJson("/pnl?from=2026-09-01&to=2026-09-30");
   assert.equal(pnl.body.length, 1);
   assert.equal(pnl.body[0].period_amount, 321.75);
   const balanceSheet = await getJson("/balance-sheet");
@@ -362,6 +367,36 @@ test("accounting reports change when the database journal fixture changes", asyn
     reportJournalQueries.every(({ sql }) => /WHERE status='Posted'/i.test(sql)),
     "draft journals must not be included in posted-ledger reports",
   );
+});
+
+test("Profit & Loss includes only posted activity inside the selected dates", async () => {
+  fixtureMode = true;
+  const testJournals = [
+    {
+      id: "je-pnl-december",
+      date: "2025-12-29",
+      status: "Posted",
+      lines: [{ accountId: "acct-sales-sentinel", debit: 0, credit: 250 }],
+    },
+    {
+      id: "je-pnl-january",
+      date: "2026-01-12",
+      status: "Posted",
+      lines: [{ accountId: "acct-sales-sentinel", debit: 0, credit: 75 }],
+    },
+  ];
+  postedJournals.push(...testJournals);
+  try {
+    const january = await getJson("/pnl?from=2026-01-01&to=2026-01-31");
+    assert.equal(january.response.status, 200);
+    assert.equal(january.body.find((row: any) => row.id === "acct-sales-sentinel").period_amount, 75);
+    const december = await getJson("/pnl?from=2025-12-01&to=2025-12-31");
+    assert.equal(december.body.find((row: any) => row.id === "acct-sales-sentinel").period_amount, 250);
+    const invalidRange = await getJson("/pnl?from=2026-02-30&to=2026-03-01");
+    assert.equal(invalidRange.response.status, 400);
+  } finally {
+    postedJournals.splice(postedJournals.length - testJournals.length, testJournals.length);
+  }
 });
 
 test("trial balance PTD uses the selected month and YTD uses the fiscal year starting April 1", async () => {

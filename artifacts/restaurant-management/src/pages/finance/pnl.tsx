@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
@@ -8,8 +9,23 @@ const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const INCOME_TYPES = ["Revenue","Other Income"];
 const EXPENSE_TYPES = ["Cost of Goods Sold","Expenses","Other Expenses"];
 
+function bahrainToday() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bahrain",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  return `${parts.find(part => part.type === "year")?.value}-${parts.find(part => part.type === "month")?.value}-${parts.find(part => part.type === "day")?.value}`;
+}
+
 export default function PnL() {
-  const { data: rows, isLoading, isError } = useQuery({ queryKey: ["pnl"], queryFn: api.finance.pnl });
+  const [toDate, setToDate] = useState(bahrainToday);
+  const [fromDate, setFromDate] = useState(() => `${bahrainToday().slice(0, 7)}-01`);
+  const { data: rows, isLoading, isError } = useQuery({
+    queryKey: ["pnl", fromDate, toDate],
+    queryFn: () => api.finance.pnl(fromDate, toDate),
+  });
   const items: any[] = Array.isArray(rows) ? rows : [];
 
   const income   = items.filter(r => INCOME_TYPES.includes(r.type));
@@ -35,8 +51,43 @@ export default function PnL() {
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Profit & Loss</h1>
-        <p className="text-muted-foreground text-sm mt-0.5">Income statement from posted journal entries</p>
+        <p className="text-muted-foreground text-sm mt-0.5">Income and expenses from posted journal entries for the selected dates.</p>
       </div>
+
+      <Card className="flex flex-wrap items-end gap-4 rounded-2xl border p-4">
+        <div className="space-y-1.5">
+          <label htmlFor="pnl-from-date" className="text-sm font-medium">From</label>
+          <input
+            id="pnl-from-date"
+            aria-label="P&L from date"
+            type="date"
+            value={fromDate}
+            max={toDate}
+            onChange={event => {
+              if (!event.target.value) return;
+              setFromDate(event.target.value);
+              if (event.target.value > toDate) setToDate(event.target.value);
+            }}
+            className="rounded-lg border bg-background px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="pnl-to-date" className="text-sm font-medium">To</label>
+          <input
+            id="pnl-to-date"
+            aria-label="P&L to date"
+            type="date"
+            value={toDate}
+            min={fromDate}
+            max={bahrainToday()}
+            onChange={event => {
+              if (event.target.value && event.target.value >= fromDate) setToDate(event.target.value);
+            }}
+            className="rounded-lg border bg-background px-3 py-2 text-sm"
+          />
+        </div>
+        <p className="pb-2 text-xs text-muted-foreground">Only posted entries dated in this range are included.</p>
+      </Card>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20">

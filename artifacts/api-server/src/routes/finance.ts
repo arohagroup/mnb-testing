@@ -747,12 +747,34 @@ router.get("/trial-balance", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // PROFIT & LOSS
 // ══════════════════════════════════════════════════════════════════════════════
-router.get("/pnl", async (_req, res) => {
+router.get("/pnl", async (req, res) => {
   try {
+    const todayParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bahrain",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const today = `${todayParts.find(part => part.type === "year")?.value}-${todayParts.find(part => part.type === "month")?.value}-${todayParts.find(part => part.type === "day")?.value}`;
+    const defaultFrom = `${today.slice(0, 7)}-01`;
+    const from = typeof req.query.from === "string" ? req.query.from : defaultFrom;
+    const to = typeof req.query.to === "string" ? req.query.to : today;
+    const isValidDate = (value: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (!isValidDate(from) || !isValidDate(to) || from > to) {
+      res.status(400).json({ error: "A valid P&L date range is required (YYYY-MM-DD, from must not be after to)." });
+      return;
+    }
     const { rows: accs } = await q(
       `SELECT * FROM accounts WHERE type IN ('Revenue','Cost of Goods Sold','Expenses','Other Income','Other Expenses') ORDER BY code`
     );
-    const { rows: jes } = await q(`SELECT * FROM journal_entries WHERE status='Posted'`);
+    const { rows: jes } = await q(
+      `SELECT * FROM journal_entries WHERE status='Posted' AND date >= $1 AND date <= $2`,
+      [from, to],
+    );
     const totals: Record<string, number> = {};
     for (const je of jes) {
       const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
