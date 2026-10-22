@@ -485,6 +485,248 @@ export const ChangePurchaseCreditStatusResponse = zod.object({
 export const GetAccountClassificationsResponse = zod.record(zod.string(), zod.array(zod.string()))
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const GetFinanceAccountMappingsResponse = zod.object({
+  "accountsReceivable": zod.string().min(1).optional(),
+  "accountsPayable": zod.string().min(1).optional(),
+  "cashOnHand": zod.string().min(1).optional(),
+  "pettyCash": zod.string().min(1).optional(),
+  "vatControl": zod.string().min(1).optional(),
+  "vatInputControl": zod.string().min(1).optional(),
+  "salesRevenue": zod.string().min(1).optional(),
+  "serviceChargeRevenue": zod.string().min(1).optional(),
+  "operatingExpense": zod.string().min(1).optional(),
+  "payrollExpense": zod.string().min(1).optional(),
+  "fixedAssets": zod.string().min(1).optional(),
+  "cashOverage": zod.string().min(1).optional(),
+  "cashShortage": zod.string().min(1).optional(),
+  "grniClearing": zod.string().min(1).optional(),
+  "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
+}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.').and(zod.object({
+  "branchMappings": zod.record(zod.string(), zod.object({
+  "accountsReceivable": zod.string().min(1).optional(),
+  "accountsPayable": zod.string().min(1).optional(),
+  "cashOnHand": zod.string().min(1).optional(),
+  "pettyCash": zod.string().min(1).optional(),
+  "vatControl": zod.string().min(1).optional(),
+  "vatInputControl": zod.string().min(1).optional(),
+  "salesRevenue": zod.string().min(1).optional(),
+  "serviceChargeRevenue": zod.string().min(1).optional(),
+  "operatingExpense": zod.string().min(1).optional(),
+  "payrollExpense": zod.string().min(1).optional(),
+  "fixedAssets": zod.string().min(1).optional(),
+  "cashOverage": zod.string().min(1).optional(),
+  "cashShortage": zod.string().min(1).optional(),
+  "grniClearing": zod.string().min(1).optional(),
+  "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
+}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
+}))
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const SaveFinanceAccountMappingsBody = zod.object({
+  "accountsReceivable": zod.string().min(1).optional(),
+  "accountsPayable": zod.string().min(1).optional(),
+  "cashOnHand": zod.string().min(1).optional(),
+  "pettyCash": zod.string().min(1).optional(),
+  "vatControl": zod.string().min(1).optional(),
+  "vatInputControl": zod.string().min(1).optional(),
+  "salesRevenue": zod.string().min(1).optional(),
+  "serviceChargeRevenue": zod.string().min(1).optional(),
+  "operatingExpense": zod.string().min(1).optional(),
+  "payrollExpense": zod.string().min(1).optional(),
+  "fixedAssets": zod.string().min(1).optional(),
+  "cashOverage": zod.string().min(1).optional(),
+  "cashShortage": zod.string().min(1).optional(),
+  "grniClearing": zod.string().min(1).optional(),
+  "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
+}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.').and(zod.object({
+  "branchMappings": zod.record(zod.string(), zod.object({
+  "accountsReceivable": zod.string().min(1).optional(),
+  "accountsPayable": zod.string().min(1).optional(),
+  "cashOnHand": zod.string().min(1).optional(),
+  "pettyCash": zod.string().min(1).optional(),
+  "vatControl": zod.string().min(1).optional(),
+  "vatInputControl": zod.string().min(1).optional(),
+  "salesRevenue": zod.string().min(1).optional(),
+  "serviceChargeRevenue": zod.string().min(1).optional(),
+  "operatingExpense": zod.string().min(1).optional(),
+  "payrollExpense": zod.string().min(1).optional(),
+  "fixedAssets": zod.string().min(1).optional(),
+  "cashOverage": zod.string().min(1).optional(),
+  "cashShortage": zod.string().min(1).optional(),
+  "grniClearing": zod.string().min(1).optional(),
+  "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
+}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
+}))
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const SaveFinanceAccountMappingsResponse = zod.object({
+  "accountsReceivable": zod.string().min(1).optional(),
+  "accountsPayable": zod.string().min(1).optional(),
+  "cashOnHand": zod.string().min(1).optional(),
+  "pettyCash": zod.string().min(1).optional(),
+  "vatControl": zod.string().min(1).optional(),
+  "vatInputControl": zod.string().min(1).optional(),
+  "salesRevenue": zod.string().min(1).optional(),
+  "serviceChargeRevenue": zod.string().min(1).optional(),
+  "operatingExpense": zod.string().min(1).optional(),
+  "payrollExpense": zod.string().min(1).optional(),
+  "fixedAssets": zod.string().min(1).optional(),
+  "cashOverage": zod.string().min(1).optional(),
+  "cashShortage": zod.string().min(1).optional(),
+  "grniClearing": zod.string().min(1).optional(),
+  "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
+}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.').and(zod.object({
+  "branchMappings": zod.record(zod.string(), zod.object({
+  "accountsReceivable": zod.string().min(1).optional(),
+  "accountsPayable": zod.string().min(1).optional(),
+  "cashOnHand": zod.string().min(1).optional(),
+  "pettyCash": zod.string().min(1).optional(),
+  "vatControl": zod.string().min(1).optional(),
+  "vatInputControl": zod.string().min(1).optional(),
+  "salesRevenue": zod.string().min(1).optional(),
+  "serviceChargeRevenue": zod.string().min(1).optional(),
+  "operatingExpense": zod.string().min(1).optional(),
+  "payrollExpense": zod.string().min(1).optional(),
+  "fixedAssets": zod.string().min(1).optional(),
+  "cashOverage": zod.string().min(1).optional(),
+  "cashShortage": zod.string().min(1).optional(),
+  "grniClearing": zod.string().min(1).optional(),
+  "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
+  "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
+}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
+}))
+
+
 /**
  * @summary List recorded supplier returns
  */

@@ -384,6 +384,7 @@ router.post("/orders", async (req, res): Promise<void> => {
     }
 
       const sourcePayload = {
+        branch: location,
         amount: Number(rows[0].amount),
         items: taxCalculation?.items ?? items?.map((item: any) => ({
           itemId: item.itemId,

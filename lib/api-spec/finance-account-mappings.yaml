@@ -1,0 +1,76 @@
+openapi: 3.1.0
+info:
+  title: Finance Account Mappings
+  version: 1.0.0
+paths:
+  /finance/account-mappings:
+    get:
+      operationId: getFinanceAccountMappings
+      responses:
+        "200":
+          description: Base mappings and explicit branch overrides
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceMappingConfiguration"
+        "409":
+          description: Stored mappings contain invalid account references
+    put:
+      operationId: saveFinanceAccountMappings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FinanceMappingConfiguration"
+      responses:
+        "200":
+          description: Validated and saved mappings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceMappingConfiguration"
+        "400":
+          description: Invalid account type, status, role or branch
+components:
+  schemas:
+    FinanceMappingSet:
+      type: object
+      description: Account IDs; branch overrides must reference matching or explicitly shared accounts.
+      properties:
+        accountsReceivable: { type: string, minLength: 1 }
+        accountsPayable: { type: string, minLength: 1 }
+        cashOnHand: { type: string, minLength: 1 }
+        pettyCash: { type: string, minLength: 1 }
+        vatControl: { type: string, minLength: 1 }
+        vatInputControl: { type: string, minLength: 1 }
+        salesRevenue: { type: string, minLength: 1 }
+        serviceChargeRevenue: { type: string, minLength: 1 }
+        operatingExpense: { type: string, minLength: 1 }
+        payrollExpense: { type: string, minLength: 1 }
+        fixedAssets: { type: string, minLength: 1 }
+        cashOverage: { type: string, minLength: 1 }
+        cashShortage: { type: string, minLength: 1 }
+        grniClearing: { type: string, minLength: 1 }
+        bankAccounts:
+          type: object
+          additionalProperties: { type: string, minLength: 1 }
+        paymentMethodAccounts:
+          type: object
+          additionalProperties: { type: string, minLength: 1 }
+        expenseCategoryAccounts:
+          type: object
+          additionalProperties: { type: string, minLength: 1 }
+        purchaseCategoryAccounts:
+          type: object
+          additionalProperties: { type: string, minLength: 1 }
+    FinanceMappingConfiguration:
+      allOf:
+        - $ref: "#/components/schemas/FinanceMappingSet"
+        - type: object
+          properties:
+            branchMappings:
+              type: object
+              description: Specific branch names, never All Branches; nested branch overrides are not allowed.
+              additionalProperties:
+                $ref: "#/components/schemas/FinanceMappingSet"

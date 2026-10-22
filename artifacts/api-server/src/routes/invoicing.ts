@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { db, pool } from "@workspace/db";
 import { backOfficeInvoices, invoiceLines } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -45,7 +46,7 @@ function calculateInvoiceAmounts(lines: any[], taxSettings: Awaited<ReturnType<t
 async function postInvoiceIssue(row: any, eventType: "issued" | "settlement") {
   const { rows } = await pool.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);
   let mappings: any = {};
-  try { mappings = rows[0]?.value ? JSON.parse(rows[0].value) : {}; } catch { mappings = {}; }
+  try { mappings = resolveFinanceMappings(rows[0]?.value, row.branch); } catch { mappings = {}; }
   const total = Number(row.total);
   const net = Number(row.subtotal);
   const vat = Number(row.vat);

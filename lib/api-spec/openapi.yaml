@@ -159,6 +159,8 @@ paths:
                 additionalProperties:
                   type: array
                   items: { type: string }
+  /finance/account-mappings:
+    $ref: "./finance-account-mappings.yaml#/paths/~1finance~1account-mappings"
   /goods-receiving/returns:
     get:
       operationId: listGoodsReceiptReturns

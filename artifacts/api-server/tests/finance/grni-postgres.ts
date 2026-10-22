@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import express from "express";
 import procurementRouter from "../../src/routes/procurement-entries";
-import { retryFinancePostingEvent, isFinancePostingEventRetryable } from "../../src/lib/finance-posting";
+import { createFinancePostingEvent, retryFinancePostingEvent, isFinancePostingEventRetryable } from "../../src/lib/finance-posting";
 import { setFinanceTestQueryHandler } from "./finance-test-db";
 import { addSupplierOption, loadSupplierOptions, removeSupplierCategory } from "../../src/lib/supplier-options";
 
@@ -197,7 +197,55 @@ export async function run(client: any) {
       [`Reversal of journal ${reversalSource.financePosting.journal_id} (test) — test`],
     );
     await call("/purchase-entries", "POST", invoice(reversalGrn), 409);
-    console.log("PASS: receipt/invoice journals, VAT, exact matching, duplicate and branch controls, draft editing, returns, retry and atomic rollback.");
+    await client.query(`INSERT INTO accounts(id,code,name,type,branch,status,balance) VALUES
+      ('ho-ap','HO-AP','HO Payables','Liabilities','Head Office','Active',0),
+      ('ho-vat','HO-VAT','HO VAT','Assets','Head Office','Active',0),
+      ('ho-petty','HO-PC','HO Petty Cash','Assets','Head Office','Active',0),
+      ('branch-ap','M-AP','Muharraq Payables','Liabilities','Muharraq','Active',0),
+      ('branch-vat','M-VAT','Muharraq VAT','Assets','Muharraq','Active',0),
+      ('branch-petty','M-PC','Muharraq Petty Cash','Assets','Muharraq','Active',0),
+      ('branch-fuel','M-FUEL','Muharraq Fuel','Expenses','Muharraq','Active',0),
+      ('hoora-petty','H-PC','Hoora Petty Cash','Assets','Hoora','Active',0),
+      ('hoora-repairs','H-REP','Hoora Repairs','Expenses','Hoora','Active',0)`);
+    const baseMap = { ...map, accountsPayable: "ho-ap", vatInputControl: "ho-vat", pettyCash: "ho-petty" };
+    await saveMap(baseMap);
+    const branchReceipt = await receipt();
+    await postReceipt(branchReceipt);
+    const branchInvoice = await call("/purchase-entries", "POST", invoice(branchReceipt), 201);
+    await call(`/purchase-entries/${branchInvoice.id}/status`, "PATCH", { status: "Approved" });
+    const blockedInvoice = await call(`/purchase-entries/${branchInvoice.id}/status`, "PATCH", { status: "Received" });
+    assert.equal(blockedInvoice.financePosting.status, "NeedsReview");
+    const blockedCash = [];
+    for (const [branch, category, amount] of [["Muharraq", "Fuel", 10], ["Hoora", "Repairs", 25]] as const) {
+      blockedCash.push(await createFinancePostingEvent(client, {
+        sourceType: "petty_cash", sourceId: `test-${branch}`, eventType: "paid",
+        sourcePayload: { category, amount }, branch, date: "2026-10-20",
+        description: `${branch} cash expense`, reason: "Missing branch mapping",
+      }));
+    }
+    const stockBeforeBranchRetries = await stock();
+    const grniBeforeBranchRetries = await balance("grni");
+    await saveMap({ ...baseMap, branchMappings: {
+      Muharraq: { accountsPayable: "branch-ap", vatInputControl: "branch-vat",
+        pettyCash: "branch-petty", expenseCategoryAccounts: { Fuel: "branch-fuel" } },
+      Hoora: { pettyCash: "hoora-petty", expenseCategoryAccounts: { Repairs: "hoora-repairs" } },
+    } });
+    for (const event of [blockedInvoice.financePosting, ...blockedCash]) {
+      assert.equal((await retryFinancePostingEvent(client, event.id, { id: "test", name: "Test" })).status, "Posted");
+      await assert.rejects(retryFinancePostingEvent(client, event.id));
+    }
+    assert.equal(await balance("branch-ap"), 110);
+    assert.equal(await balance("branch-vat"), 10);
+    assert.equal(await balance("grni"), grniBeforeBranchRetries - 100);
+    assert.equal(await balance("branch-fuel"), 10);
+    assert.equal(await balance("hoora-repairs"), 25);
+    assert.equal(await balance("branch-petty"), -10);
+    assert.equal(await balance("hoora-petty"), -25);
+    assert.equal(await balance("ho-ap"), 0);
+    assert.equal(await balance("ho-vat"), 0);
+    assert.equal(await balance("ho-petty"), 0);
+    assert.equal(await stock(), stockBeforeBranchRetries, "Accounting retries must not receive inventory again");
+    console.log("PASS: receipt/invoice journals, VAT, exact matching, duplicate and branch controls, draft editing, returns, branch-specific retries and atomic rollback.");
   } finally {
     await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
   }

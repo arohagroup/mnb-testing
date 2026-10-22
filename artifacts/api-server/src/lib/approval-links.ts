@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
+import { resolveFinanceMappings } from "./finance-account-mappings";
 import { isGroup } from "./accounting-rules";
 
 export const APPROVAL_STATUSES = ["Pending", "Approved", "Rejected", "Returned"] as const;
@@ -403,6 +404,7 @@ async function createApprovedSourcePosting(
     const source = await client.query(`SELECT * FROM expenses WHERE id=$1 FOR UPDATE`, [sourceId]);
     const row = source.rows[0];
     if (!row) return;
+    mappings = resolveFinanceMappings(mappings, row.branch);
     const accountId = mappings.expenseCategoryAccounts?.[row.category];
     const amount = Number(row.amount);
     return createFinancePostingEvent(client, {
@@ -423,6 +425,7 @@ async function createApprovedSourcePosting(
   const source = await client.query(`SELECT * FROM fixed_assets WHERE id=$1 FOR UPDATE`, [sourceId]);
   const row = source.rows[0];
   if (!row) return;
+  mappings = resolveFinanceMappings(mappings, row.branch);
   const amount = Number(row.purchase_value ?? row.purchaseValue);
   return createFinancePostingEvent(client, {
     sourceType, sourceId, eventType: "approved",

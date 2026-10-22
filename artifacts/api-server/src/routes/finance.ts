@@ -3,12 +3,14 @@ import { randomUUID } from "node:crypto";
 import { journalError } from "../lib/journal-errors";
 import { pool } from "@workspace/db";
 import { ListAccountGoodsReceiptsParams, ListAccountGoodsReceiptsResponse } from "@workspace/api-zod";
+import type { FinanceMappingConfiguration } from "@workspace/api-zod";
 import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, validateJournalLines } from "../lib/approval-links";
 import { ACCOUNT_CLASSIFICATIONS, assertJournalScope, canApproveJournal, canDecideJournal, isGroup, nextVoucherNumber, validateJournalHeader } from "../lib/accounting-rules";
 import { maintainAccount } from "../lib/account-maintenance";
 import { getPosPaymentTotals } from "../lib/pos-payments";
 import { orderBalances } from "../lib/purchase-credit-policy";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
+import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import {
   buildInvoiceReceiptLines,
   createFinancePostingEvent,
@@ -47,15 +49,7 @@ export const ACCOUNT_MAPPING_TYPES = {
   grniClearing: "Liabilities",
 } as const;
 
-export type FinanceAccountMappings = {
-  [K in keyof typeof ACCOUNT_MAPPING_TYPES]?: string;
-} & {
-  bankAccounts?: Record<string, string>;
-  paymentMethodAccounts?: Record<string, string>;
-  expenseCategoryAccounts?: Record<string, string>;
-  purchaseCategoryAccounts?: Record<string, string>;
-  vatInputControl?: string;
-};
+export type FinanceAccountMappings = FinanceMappingConfiguration;
 
 /**
  * Validate mappings against the current chart without applying defaults.
@@ -66,6 +60,7 @@ export function validateAccountMappings(
   value: unknown,
   accounts: any[],
   bankAccounts: any[],
+  branch?: string,
 ): { ok: true; mappings: FinanceAccountMappings } | { ok: false; error: string } {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { ok: false, error: "Account mappings must be an object" };
@@ -74,6 +69,7 @@ export function validateAccountMappings(
   const allowed = new Set([
     ...Object.keys(ACCOUNT_MAPPING_TYPES), "bankAccounts", "paymentMethodAccounts",
     "expenseCategoryAccounts", "purchaseCategoryAccounts", "vatInputControl",
+    ...(!branch ? ["branchMappings"] : []),
   ]);
   const unknown = Object.keys(input).find((key) => !allowed.has(key));
   if (unknown) return { ok: false, error: `Unknown account mapping field: ${unknown}` };
@@ -138,15 +134,34 @@ export function validateAccountMappings(
       return { ok: false, error: "vatInputControl must reference an active leaf Assets account" };
     }
   }
+  if (branch) {
+    const ids = Object.values(input).flatMap(value =>
+      typeof value === "string" ? [value] : Object.values(value as Record<string, string>));
+    if (ids.some(id => ![branch, "All Branches"].includes(byId.get(id)?.branch))) {
+      return { ok: false, error: `Branch mappings for ${branch} must use accounts belonging to that branch or All Branches` };
+    }
+  }
+  if (input.branchMappings !== undefined) {
+    if (!input.branchMappings || typeof input.branchMappings !== "object" || Array.isArray(input.branchMappings)) {
+      return { ok: false, error: "branchMappings must be an object" };
+    }
+    for (const [name, mapping] of Object.entries(input.branchMappings)) {
+      if (!name.trim() || name === "All Branches" || ["__proto__", "constructor", "prototype"].includes(name)) {
+        return { ok: false, error: "Choose a specific branch for branch mappings" };
+      }
+      const validation = validateAccountMappings(mapping, accounts, bankAccounts, name);
+      if (!validation.ok) return validation;
+    }
+  }
   return { ok: true, mappings: input as FinanceAccountMappings };
 }
 
-async function readAccountMappings() {
+async function readAccountMappings(branch?: string) {
   const { rows } = await q(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);
   if (!rows[0]?.value) return {};
   try {
     const parsed = JSON.parse(rows[0].value);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    return branch ? resolveFinanceMappings(parsed, branch) : parsed;
   } catch {
     throw Object.assign(new Error("Stored finance account mappings are not valid JSON"), { statusCode: 500 });
   }
@@ -1252,6 +1267,7 @@ router.post("/invoice-receipts", async (req, res) => {
     const branch = invoice.branch ?? invoice.location ?? "Head Office";
     const payload = {
       sourceType,
+      branch,
       invoiceId,
       amount: Math.round(amount * 1000) / 1000,
       paymentMethodId,
@@ -1344,7 +1360,7 @@ router.post("/cashier-adjustments", async (req, res) => {
       [id, no, b.date, b.branch, b.cashier, b.shift, exp, act, type, b.approvedBy || "", b.remarks || ""]
     );
     if (Math.abs(act - exp) >= 0.0005) {
-      const mappings = await readAccountMappings();
+      const mappings = await readAccountMappings(b.branch);
       const amount = Math.abs(act - exp);
       const lines = act > exp && mappings.cashOnHand && mappings.cashOverage
         ? [{ accountId: mappings.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings.cashOverage, debit: 0, credit: amount }]
@@ -1684,7 +1700,7 @@ router.post("/cash-closings", async (req, res) => {
         JSON.stringify(paymentTotalsSnapshot), JSON.stringify(declaredPaymentTotals)]
      );
      if (Math.abs(diff) >= 0.0005) {
-       const mappings = await readAccountMappings();
+       const mappings = await readAccountMappings(b.branch);
        const amount = Math.abs(diff);
        const lines = diff > 0 && mappings.cashOnHand && mappings.cashOverage
          ? [{ accountId: mappings.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings.cashOverage, debit: 0, credit: amount }]
@@ -1730,7 +1746,7 @@ router.post("/petty-cash", async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
       [id, no, b.date, b.category, num(b.amount), b.description, b.branch, b.payee || "", "Paid"]
     );
-     const mappings = await readAccountMappings();
+     const mappings = await readAccountMappings(b.branch);
      const expenseAccount = mappings.expenseCategoryAccounts?.[b.category];
      const amount = num(b.amount);
      await createFinancePostingEventTransactionally(pool, {

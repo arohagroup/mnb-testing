@@ -47,6 +47,10 @@ const PAYMENT_METHOD_FALLBACKS = [
 ];
 const EXPENSE_CATEGORY_FALLBACKS = ["HR & Training", "Insurance", "Maintenance", "Marketing", "Office", "Utilities"];
 const PURCHASE_CATEGORY_FALLBACKS = ["Dairy", "Dry Goods", "Meat & Poultry", "Packaging", "Produce", "Seafood"];
+const cleanMappingForm = (value: Record<string, any>): Record<string, any> => Object.fromEntries(
+  Object.entries(value).filter(([key, item]) => key !== "__loaded" && item !== "" && item !== undefined)
+    .map(([key, item]) => [key, item && typeof item === "object" ? cleanMappingForm(item) : item]),
+);
 
 const mappingTypesFor = (field: string) => {
   if (field === "expenseCategoryAccounts") return ["Expenses"];
@@ -78,10 +82,17 @@ export default function ChartOfAccounts() {
   const { data: bankAccounts = [] } = useQuery({ queryKey: ["bank-accounts"], queryFn: api.finance.bankAccounts });
   const { data: paymentMethods = [] } = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
   const { data: expenses = [] } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
+  const { data: pettyCash = [] } = useQuery({ queryKey: ["petty-cash"], queryFn: api.pettyCash.list });
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
   const postingEventsQuery = useQuery({ queryKey: ["finance-posting-events"], queryFn: api.finance.postingEvents });
   const accounts: any[] = Array.isArray(raw) ? raw : [];
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
+  const [mappingBranch, setMappingBranch] = useState("");
+  const selectedMappings = mappingBranch ? mappingForm.branchMappings?.[mappingBranch] || {} : mappingForm;
+  const updateSelectedMappings = (update: (previous: Record<string, any>) => Record<string, any>) =>
+    setMappingForm(previous => mappingBranch
+      ? { ...previous, branchMappings: { ...previous.branchMappings, [mappingBranch]: update(previous.branchMappings?.[mappingBranch] || {}) } }
+      : update(previous));
   const [mappingError, setMappingError] = useState("");
   const postingRetry = useMutation({
     mutationFn: api.finance.retryPostingEvent,
@@ -93,6 +104,12 @@ export default function ChartOfAccounts() {
     const parentIds = new Set(accounts.map(a => a.parentId ?? a.parent_id).filter(Boolean));
     return accounts.filter(a => a.status === "Active" && !a.is_group_account && !parentIds.has(a.id));
   }, [accounts]);
+  const mappingAccounts = leafAccounts.filter(account =>
+    !mappingBranch || [mappingBranch, "All Branches"].includes(account.branch));
+  const mappingBranches = Array.from(new Set([
+    "Head Office", ...(Array.isArray(branches) ? branches : []).map((branch: any) => typeof branch === "string" ? branch : branch.name),
+    ...Object.keys(mappingForm.branchMappings || {}),
+  ])).filter(branch => branch && branch !== "All Branches");
   const mappingMutation = useMutation({
     mutationFn: api.finance.updateAccountMappings,
     onSuccess: () => {
@@ -196,7 +213,9 @@ export default function ChartOfAccounts() {
   const paymentOptions = (Array.isArray(paymentMethods) && paymentMethods.length
     ? paymentMethods.map((m: any) => [String(m.id), m.name || m.label || String(m.id)])
     : PAYMENT_METHOD_FALLBACKS);
-  const expenseCategories = Array.from(new Set((Array.isArray(expenses) ? expenses : []).map((e: any) => e.category).filter(Boolean)));
+   const expenseCategories = Array.from(new Set([
+     ...(Array.isArray(expenses) ? expenses : []), ...(Array.isArray(pettyCash) ? pettyCash : []),
+   ].map((e: any) => e.category).filter(Boolean)));
   const purchaseCategories = Array.from(new Set((Array.isArray(purchaseEntries) ? purchaseEntries : []).flatMap((p: any) => {
     const lines = typeof p.lines === "string" ? (() => { try { return JSON.parse(p.lines); } catch { return []; } })() : (p.lines || []);
     return [p.category, ...lines.map((l: any) => l.category)].filter(Boolean);
@@ -206,11 +225,11 @@ export default function ChartOfAccounts() {
   const accountSelect = (field: string, value: string, onChange: (value: string) => void, allowedTypes = mappingTypesFor(field)) => (
     <select className="w-full border rounded-lg px-3 py-2 bg-background" value={value || ""} onChange={e => onChange(e.target.value)}>
       <option value="">Not configured</option>
-      {leafAccounts.filter(a => allowedTypes.includes(a.type)).map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+       {mappingAccounts.filter(a => allowedTypes.includes(a.type)).map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
     </select>
   );
   const setNestedMapping = (group: string, key: string, value: string) =>
-    setMappingForm(prev => ({ ...prev, [group]: { ...(prev[group] || {}), [key]: value || undefined } }));
+    updateSelectedMappings(prev => ({ ...prev, [group]: { ...(prev[group] || {}), [key]: value || undefined } }));
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
@@ -249,28 +268,34 @@ export default function ChartOfAccounts() {
             <p className="text-sm text-muted-foreground">Choose active leaf accounts for automated finance postings. No defaults are assumed.</p>
           </div>
           <Button onClick={() => {
-            const { __loaded, ...payload } = mappingForm;
-            mappingMutation.mutate({
-              ...payload,
-              bankAccounts: Object.fromEntries(Object.entries(payload.bankAccounts || {}).filter(([, value]) => value)),
-              paymentMethodAccounts: Object.fromEntries(Object.entries(payload.paymentMethodAccounts || {}).filter(([, value]) => value)),
-              expenseCategoryAccounts: Object.fromEntries(Object.entries(payload.expenseCategoryAccounts || {}).filter(([, value]) => value)),
-              purchaseCategoryAccounts: Object.fromEntries(Object.entries(payload.purchaseCategoryAccounts || {}).filter(([, value]) => value)),
-            });
-          }} disabled={mappingMutation.isPending || mappingsLoading} className="rounded-xl">
+            mappingMutation.mutate(cleanMappingForm(mappingForm));
+          }} disabled={mappingMutation.isPending || mappingsLoading || mappingsError} className="rounded-xl">
             {mappingMutation.isPending ? "Saving…" : "Save mappings"}
           </Button>
         </div>
         {mappingError && <p className="text-sm text-destructive mb-3">{mappingError}</p>}
         {mappingsError && <p role="alert" className="text-sm text-destructive mb-3">Unable to load account mappings. Please try again.</p>}
+        <label className="block max-w-md space-y-1.5 text-sm mb-4">
+          <span className="font-medium">Mapping scope</span>
+          <select className="w-full border rounded-lg px-3 py-2 bg-background" value={mappingBranch}
+            onChange={event => setMappingBranch(event.target.value)}>
+            <option value="">Base mappings</option>
+            {mappingBranches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-muted-foreground mb-4">
+          {mappingBranch
+            ? `Editing overrides for ${mappingBranch}. Only accounts in this branch or All Branches can be selected. Blank fields use base mappings only when the account is branch-compatible.`
+            : "Base mappings are unchanged unless you edit them. Select a branch to configure its separate posting accounts."}
+        </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {Object.entries(MAPPING_TYPES).map(([field, type]) => (
             <label key={field} className="space-y-1.5 text-sm">
               <span className="font-medium">{MAPPING_LABELS[field]} <span className="text-muted-foreground">({type})</span></span>
-              <select className="w-full border rounded-lg px-3 py-2 bg-background" value={mappingForm[field] || ""}
-                onChange={e => setMappingForm(prev => ({ ...prev, [field]: e.target.value || undefined }))}>
+              <select className="w-full border rounded-lg px-3 py-2 bg-background" value={selectedMappings[field] || ""}
+                onChange={e => updateSelectedMappings(prev => ({ ...prev, [field]: e.target.value || undefined }))}>
                 <option value="">Not configured</option>
-                {leafAccounts.filter(a => a.type === type).map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+                {mappingAccounts.filter(a => a.type === type).map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
               </select>
             </label>
           ))}
@@ -282,10 +307,10 @@ export default function ChartOfAccounts() {
               {bankAccounts.map((bank: any) => (
                 <label key={bank.id} className="space-y-1.5 text-sm">
                   <span className="font-medium">{bank.code || bank.id} — {bank.name || "Bank account"}</span>
-                  <select className="w-full border rounded-lg px-3 py-2 bg-background" value={(mappingForm.bankAccounts || {})[bank.id] || ""}
-                    onChange={e => setMappingForm(prev => ({ ...prev, bankAccounts: { ...(prev.bankAccounts || {}), [bank.id]: e.target.value } }))}>
+                  <select className="w-full border rounded-lg px-3 py-2 bg-background" value={(selectedMappings.bankAccounts || {})[bank.id] || ""}
+                    onChange={e => setNestedMapping("bankAccounts", bank.id, e.target.value)}>
                     <option value="">Not configured</option>
-                    {leafAccounts.filter(a => a.type === "Assets").map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+                    {mappingAccounts.filter(a => a.type === "Assets").map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
                   </select>
                 </label>
               ))}
@@ -300,7 +325,7 @@ export default function ChartOfAccounts() {
                 <span className="font-medium">{label} <span className="text-muted-foreground">({id})</span></span>
                 {accountSelect(
                   "paymentMethodAccounts",
-                  mappingForm.paymentMethodAccounts?.[id],
+                  selectedMappings.paymentMethodAccounts?.[id],
                   value => setNestedMapping("paymentMethodAccounts", id, value),
                   id === "pm-6" ? ["Assets", "Liabilities"] : ["Assets"],
                 )}
@@ -312,7 +337,7 @@ export default function ChartOfAccounts() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {configuredExpenseCategories.map(category => <label key={category} className="space-y-1.5 text-sm">
                 <span className="font-medium">{category}</span>
-                {accountSelect("expenseCategoryAccounts", mappingForm.expenseCategoryAccounts?.[category], value => setNestedMapping("expenseCategoryAccounts", category, value))}
+                {accountSelect("expenseCategoryAccounts", selectedMappings.expenseCategoryAccounts?.[category], value => setNestedMapping("expenseCategoryAccounts", category, value))}
               </label>)}
             </div>
           </div>
@@ -321,13 +346,13 @@ export default function ChartOfAccounts() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {configuredPurchaseCategories.map(category => <label key={category} className="space-y-1.5 text-sm">
                 <span className="font-medium">{category}</span>
-                {accountSelect("purchaseCategoryAccounts", mappingForm.purchaseCategoryAccounts?.[category], value => setNestedMapping("purchaseCategoryAccounts", category, value))}
+                {accountSelect("purchaseCategoryAccounts", selectedMappings.purchaseCategoryAccounts?.[category], value => setNestedMapping("purchaseCategoryAccounts", category, value))}
               </label>)}
             </div>
           </div>
           <label className="block max-w-md space-y-1.5 text-sm">
             <span className="font-medium">Input VAT control <span className="text-muted-foreground">(Assets)</span></span>
-            {accountSelect("vatInputControl", mappingForm.vatInputControl, value => setMappingForm(prev => ({ ...prev, vatInputControl: value || undefined })))}
+            {accountSelect("vatInputControl", selectedMappings.vatInputControl, value => updateSelectedMappings(prev => ({ ...prev, vatInputControl: value || undefined })))}
           </label>
         </div>
       </Card>

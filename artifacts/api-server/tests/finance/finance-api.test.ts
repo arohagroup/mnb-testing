@@ -33,6 +33,7 @@ import { setFinanceTestQueryHandler } from "./finance-test-db";
 import { postJournalEntry, reverseJournalLines, validateJournalLines } from "../../src/lib/approval-links";
 import { isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
 import { validateAccountMappings } from "../../src/routes/finance";
+import { resolveFinanceMappings } from "../../src/lib/finance-account-mappings";
 import { getPermissionForPath } from "../../src/middlewares/authorization";
 
 type QueryLog = { sql: string; params: unknown[] };
@@ -825,6 +826,34 @@ test("posting rejects invalid journals and updates natural-side balances exactly
   assert.equal(retry.status, "Posted");
   assert.equal(state.accounts[0].balance, 10.5);
   assert.equal(state.locks, 3);
+});
+
+test("branch account mappings override only the selected branch and reject cross-branch references", () => {
+  const chart = [
+    { id: "ho-cash", type: "Assets", status: "Active", branch: "Head Office" },
+    { id: "ck-cash", type: "Assets", status: "Active", branch: "Central Kitchen" },
+    { id: "ck-fuel", type: "Expenses", status: "Active", branch: "Central Kitchen" },
+    { id: "shared-vat", type: "Assets", status: "Active", branch: "All Branches" },
+  ];
+  const config = {
+    pettyCash: "ho-cash",
+    vatInputControl: "shared-vat",
+    expenseCategoryAccounts: { Repairs: "base-repairs" },
+    branchMappings: { "Central Kitchen": { pettyCash: "ck-cash", expenseCategoryAccounts: { Fuel: "ck-fuel" } } },
+  };
+  const original = JSON.stringify(config);
+  const resolved = resolveFinanceMappings(JSON.stringify(config), "Central Kitchen");
+  assert.equal(resolved.pettyCash, "ck-cash");
+  assert.equal(resolved.vatInputControl, "shared-vat");
+  assert.deepEqual(resolved.expenseCategoryAccounts, { Repairs: "base-repairs", Fuel: "ck-fuel" });
+  assert.equal(resolveFinanceMappings(config, "Hoora").pettyCash, "ho-cash");
+  assert.equal(JSON.stringify(config), original);
+  assert.equal(validateAccountMappings({ branchMappings: config.branchMappings }, chart, []).ok, true);
+  assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { pettyCash: "ho-cash" } } }, chart, []).ok, false);
+  assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { vatInputControl: "shared-vat" } } }, chart, []).ok, true);
+  assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { expenseCategoryAccounts: { Fuel: "ck-cash" } } } }, chart, []).ok, false);
+  assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { branchMappings: {} } } }, chart, []).ok, false);
+  assert.equal(validateAccountMappings({ branchMappings: { "All Branches": {} } }, chart, []).ok, false);
 });
 
 test("posting review retries rebuild lines from current mappings and post once", async () => {

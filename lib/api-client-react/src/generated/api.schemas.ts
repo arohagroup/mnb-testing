@@ -561,6 +561,62 @@ export interface ProcurementWorkspace {
   generatedAt: string;
 }
 
+export type FinanceMappingSetBankAccounts = {[key: string]: string};
+
+export type FinanceMappingSetPaymentMethodAccounts = {[key: string]: string};
+
+export type FinanceMappingSetExpenseCategoryAccounts = {[key: string]: string};
+
+export type FinanceMappingSetPurchaseCategoryAccounts = {[key: string]: string};
+
+/**
+ * Account IDs; branch overrides must reference matching or explicitly shared accounts.
+ */
+export interface FinanceMappingSet {
+  /** @minLength 1 */
+  accountsReceivable?: string;
+  /** @minLength 1 */
+  accountsPayable?: string;
+  /** @minLength 1 */
+  cashOnHand?: string;
+  /** @minLength 1 */
+  pettyCash?: string;
+  /** @minLength 1 */
+  vatControl?: string;
+  /** @minLength 1 */
+  vatInputControl?: string;
+  /** @minLength 1 */
+  salesRevenue?: string;
+  /** @minLength 1 */
+  serviceChargeRevenue?: string;
+  /** @minLength 1 */
+  operatingExpense?: string;
+  /** @minLength 1 */
+  payrollExpense?: string;
+  /** @minLength 1 */
+  fixedAssets?: string;
+  /** @minLength 1 */
+  cashOverage?: string;
+  /** @minLength 1 */
+  cashShortage?: string;
+  /** @minLength 1 */
+  grniClearing?: string;
+  bankAccounts?: FinanceMappingSetBankAccounts;
+  paymentMethodAccounts?: FinanceMappingSetPaymentMethodAccounts;
+  expenseCategoryAccounts?: FinanceMappingSetExpenseCategoryAccounts;
+  purchaseCategoryAccounts?: FinanceMappingSetPurchaseCategoryAccounts;
+}
+
+/**
+ * Specific branch names, never All Branches; nested branch overrides are not allowed.
+ */
+export type FinanceMappingConfigurationBranchMappings = {[key: string]: FinanceMappingSet};
+
+export type FinanceMappingConfiguration = FinanceMappingSet & {
+  /** Specific branch names, never All Branches; nested branch overrides are not allowed. */
+  branchMappings?: FinanceMappingConfigurationBranchMappings;
+};
+
 export type ListInvoiceGrnOptionsParams = {
 /**
  * @minimum 1

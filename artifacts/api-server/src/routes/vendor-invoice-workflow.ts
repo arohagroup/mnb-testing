@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { pool } from "@workspace/db";
 import { CreateVendorInvoiceBody } from "@workspace/api-zod";
 import { createFinancePostingEvent } from "../lib/finance-posting";
@@ -152,7 +153,7 @@ router.patch("/purchase-entries/:id/status", async (req, res) => {
       else if (row.goods_receipt_id) proposal = await buildMatchedInvoiceLines(client, payload);
       else {
         const settings = (await client.query("SELECT value FROM company_settings WHERE key=$1", ["finance_account_mappings"])).rows[0]?.value;
-        const map = typeof settings === "string" ? JSON.parse(settings) : settings ?? {};
+        const map = resolveFinanceMappings(settings, row.branch);
         const net = milli(Number(row.quantity) * Number(row.unit_price)) / 1000;
         const vat = (milli(Number(row.total)) - milli(net)) / 1000;
         proposal = map.purchaseCategoryAccounts?.[row.category] && map.accountsPayable && (vat === 0 || map.vatInputControl)

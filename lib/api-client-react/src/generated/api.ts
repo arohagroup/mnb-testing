@@ -26,6 +26,7 @@ import type {
 
 import type {
   AccountGoodsReceiptNote,
+  FinanceMappingConfiguration,
   GetAccountClassifications200,
   GetPaymentTotalsParams,
   GetProcurementWorkspaceParams,
@@ -1152,6 +1153,183 @@ export function useGetAccountClassifications<TData = Awaited<ReturnType<typeof g
 
 
 
+
+export const getGetFinanceAccountMappingsUrl = () => {
+
+
+
+
+  return `/api/finance/account-mappings`
+}
+
+export const getFinanceAccountMappings = async ( options?: Parameters<typeof customFetch>[1]): Promise<FinanceMappingConfiguration> => {
+
+  return customFetch<FinanceMappingConfiguration>(getGetFinanceAccountMappingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFinanceAccountMappingsQueryKey = () => {
+    return [
+    `/api/finance/account-mappings`
+    ] as const;
+    }
+
+
+export const getGetFinanceAccountMappingsQueryOptions = <TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFinanceAccountMappingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFinanceAccountMappings>>> = ({ signal }) => getFinanceAccountMappings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFinanceAccountMappingsQueryResult = NonNullable<Awaited<ReturnType<typeof getFinanceAccountMappings>>>
+export type GetFinanceAccountMappingsQueryError = ErrorType<void>
+
+
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFinanceAccountMappings>>,
+          TError,
+          Awaited<ReturnType<typeof getFinanceAccountMappings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFinanceAccountMappings>>,
+          TError,
+          Awaited<ReturnType<typeof getFinanceAccountMappings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFinanceAccountMappingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveFinanceAccountMappingsUrl = () => {
+
+
+
+
+  return `/api/finance/account-mappings`
+}
+
+export const saveFinanceAccountMappings = async (financeMappingConfiguration: FinanceMappingConfiguration, options?: Parameters<typeof customFetch>[1]): Promise<FinanceMappingConfiguration> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<FinanceMappingConfiguration>(getSaveFinanceAccountMappingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(financeMappingConfiguration)
+  }
+);}
+
+
+
+
+
+export const getSaveFinanceAccountMappingsMutationKey = () => ['saveFinanceAccountMappings'] as const;
+
+export const getSaveFinanceAccountMappingsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFinanceAccountMappings>>, TError,SaveFinanceAccountMappingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveFinanceAccountMappings>>, TError,SaveFinanceAccountMappingsMutationVariables, TContext> => {
+
+const mutationKey = getSaveFinanceAccountMappingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveFinanceAccountMappings>>, SaveFinanceAccountMappingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveFinanceAccountMappings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveFinanceAccountMappingsMutationResult = NonNullable<Awaited<ReturnType<typeof saveFinanceAccountMappings>>>
+    export type SaveFinanceAccountMappingsMutationBody = BodyType<FinanceMappingConfiguration>
+    export type SaveFinanceAccountMappingsMutationError = ErrorType<void>
+    export type SaveFinanceAccountMappingsMutationVariables = {data: BodyType<FinanceMappingConfiguration>}
+
+    export const useSaveFinanceAccountMappings = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFinanceAccountMappings>>, TError,SaveFinanceAccountMappingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveFinanceAccountMappings>>,
+        TError,
+        SaveFinanceAccountMappingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveFinanceAccountMappingsMutationOptions(options), queryClient);
+    }
 
 export const getListGoodsReceiptReturnsUrl = () => {
 

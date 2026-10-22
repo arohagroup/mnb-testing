@@ -12,3 +12,11 @@ Receipt balances are source-specific: back-office `amount_due` is already the re
 **Why:** The user authorized automation for new finalized activity only, explicitly rejected historical backfill, and preferred review over guessed accounting.
 
 **How to apply:** Bind event creation to create/finalization transitions, keep review events idempotent, capture only the source fields needed to rebuild valid journal lines, preserve unresolved events for staff review, and use each invoice source's established balance semantics.
+
+## Branch accounting policy
+
+Keep separate accounting accounts for each branch. Do not reclassify Head Office accounts as shared merely to unblock another branch's posting. Existing explicitly shared accounts may remain shared.
+
+**Why:** The user explicitly chose separate branch accounts when resolving cross-branch invoice and petty-cash posting failures.
+
+**How to apply:** Configure explicit branch overrides, preserve other branches' mappings and historical journals, and enforce matching-branch or All Branches account eligibility. Missing real petty-cash funding must remain visible rather than being filled with an invented opening balance or transfer.

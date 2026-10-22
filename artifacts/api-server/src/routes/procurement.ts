@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
 import { pool } from "@workspace/db";
@@ -66,7 +67,7 @@ async function postVendorPayment(client: any, row: any) {
     client.query(`SELECT * FROM bank_accounts`),
   ]);
   let mappings: any = {};
-  try { mappings = settings[0]?.value ? JSON.parse(settings[0].value) : {}; } catch { mappings = {}; }
+  try { mappings = resolveFinanceMappings(settings[0]?.value, row.branch ?? "Head Office"); } catch { mappings = {}; }
   let paymentAccount: string | undefined;
   if (row.method === "Cash") paymentAccount = mappings.cashOnHand;
   else {

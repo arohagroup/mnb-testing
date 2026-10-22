@@ -2,7 +2,7 @@
  * Lightweight API client — all calls go to /api (proxied to the API server
  * in dev via Vite proxy; routed by Replit's path-based router in production).
  */
-import type { GoodsReceiptReturn, GoodsReceiptReturnInput, SupplierOptions, SupplierOptionInput } from "@workspace/api-client-react";
+import type { FinanceMappingConfiguration, GoodsReceiptReturn, GoodsReceiptReturnInput, SupplierOptions, SupplierOptionInput } from "@workspace/api-client-react";
 
 const BASE = "/api";
 
@@ -384,8 +384,8 @@ export const api = {
   },
   // Finance — Reports (read-only)
   finance: {
-    accountMappings:     () => request<any>("/finance/account-mappings"),
-    updateAccountMappings: (data: any) => request<any>("/finance/account-mappings", { method: "PUT", body: JSON.stringify(data) }),
+    accountMappings:     () => request<FinanceMappingConfiguration>("/finance/account-mappings"),
+    updateAccountMappings: (data: FinanceMappingConfiguration) => request<FinanceMappingConfiguration>("/finance/account-mappings", { method: "PUT", body: JSON.stringify(data) }),
     postingEvents: () => request<{ events: any[] }>("/finance/posting-events"),
     retryPostingEvent: (id: string) => request<any>(`/finance/posting-events/${encodeURIComponent(id)}/retry`, { method: "POST" }),
     journalApprovals: () => request<any[]>("/finance/journal-approvals"),

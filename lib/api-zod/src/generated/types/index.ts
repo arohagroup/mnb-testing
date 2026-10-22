@@ -8,6 +8,13 @@
 
 export * from './accountGoodsReceiptNote';
 export * from './accountGoodsReceiptNoteLinesItem';
+export * from './financeMappingConfiguration';
+export * from './financeMappingConfigurationBranchMappings';
+export * from './financeMappingSet';
+export * from './financeMappingSetBankAccounts';
+export * from './financeMappingSetExpenseCategoryAccounts';
+export * from './financeMappingSetPaymentMethodAccounts';
+export * from './financeMappingSetPurchaseCategoryAccounts';
 export * from './getAccountClassifications200';
 export * from './getPaymentTotalsParams';
 export * from './getProcurementWorkspaceParams';

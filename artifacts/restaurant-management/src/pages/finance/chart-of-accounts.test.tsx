@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,11 +20,15 @@ vi.mock("@/lib/api", () => ({
       accountMappings: vi.fn(),
       bankAccounts: vi.fn(),
       postingEvents: vi.fn(),
+      updateAccountMappings: vi.fn(),
     },
     paymentMethods: {
       list: vi.fn(),
     },
     expenses: {
+      list: vi.fn(),
+    },
+    pettyCash: {
       list: vi.fn(),
     },
     purchaseEntries: {
@@ -90,6 +94,7 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.finance.postingEvents).mockResolvedValue({ events: [] } as any);
     vi.mocked(api.paymentMethods.list).mockResolvedValue([] as any);
     vi.mocked(api.expenses.list).mockResolvedValue([] as any);
+    vi.mocked(api.pettyCash.list).mockResolvedValue([] as any);
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
     vi.mocked(api.accounts.goodsReceipts).mockImplementation(async (id: string) => {
       if (id === "account-furniture") return [{
@@ -137,5 +142,39 @@ describe("Chart of Accounts GRN links", () => {
     expect(await screen.findByText("GRN-2026-004")).toBeTruthy();
     expect(screen.getByText("ABC Spice Supplier")).toBeTruthy();
     expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-grni");
+  });
+
+  it("edits a branch's mapping without replacing base or other branch mappings", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      { id: "ho-cash", code: "12000", name: "Head Office cash", type: "Assets", status: "Active", branch: "Head Office" },
+      { id: "ck-cash", code: "12000-CK", name: "Central Kitchen cash", type: "Assets", status: "Active", branch: "Central Kitchen" },
+      { id: "hoora-cash", code: "12000-HOORA", name: "Hoora cash", type: "Assets", status: "Active", branch: "Hoora" },
+    ] as any);
+    vi.mocked(api.accounts.classifications).mockResolvedValue({});
+    vi.mocked(api.config.branches).mockResolvedValue(["Central Kitchen", "Hoora"] as any);
+    vi.mocked(api.finance.accountMappings).mockResolvedValue({
+      pettyCash: "ho-cash",
+      branchMappings: { Hoora: { pettyCash: "hoora-cash" } },
+    });
+    vi.mocked(api.finance.updateAccountMappings).mockResolvedValue({});
+    vi.mocked(api.finance.bankAccounts).mockResolvedValue([]);
+    vi.mocked(api.finance.postingEvents).mockResolvedValue({ events: [] });
+    vi.mocked(api.paymentMethods.list).mockResolvedValue([]);
+    vi.mocked(api.expenses.list).mockResolvedValue([]);
+    vi.mocked(api.pettyCash.list).mockResolvedValue([{ category: "Fuel" }] as any);
+    vi.mocked(api.purchaseEntries.list).mockResolvedValue([]);
+    renderWithQuery(<ChartOfAccounts />);
+    await screen.findByRole("button", { name: "View goods receipt notes for Head Office cash" });
+    await user.selectOptions(screen.getByLabelText("Mapping scope"), "Central Kitchen");
+    const petty = screen.getByLabelText("Petty cash", { exact: false });
+    expect(within(petty).queryByRole("option", { name: "12000 — Head Office cash" })).toBeNull();
+    await user.selectOptions(petty, "ck-cash");
+    expect(screen.getByText("Fuel")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save mappings" }));
+    await waitFor(() => expect(vi.mocked(api.finance.updateAccountMappings).mock.calls[0]?.[0]).toEqual({
+      pettyCash: "ho-cash",
+      branchMappings: { Hoora: { pettyCash: "hoora-cash" }, "Central Kitchen": { pettyCash: "ck-cash" } },
+    }));
   });
 });

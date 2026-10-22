@@ -1,4 +1,5 @@
 import type { FinancePostingClient } from "./finance-posting";
+import { resolveFinanceMappings } from "./finance-account-mappings";
 
 export const GRNI_FLOW = "grni_v1";
 const fail = (message: string) => Object.assign(new Error(message), { statusCode: 409 });
@@ -21,14 +22,14 @@ export function receiptAccountingSnapshot(row: any) {
   }
   if (!reason && amount <= 0) reason = "A positive valued receipt is required for GRNI posting";
   return {
-    accountingFlow: GRNI_FLOW, accountId: row.account_id ?? row.accountId ?? null,
+    accountingFlow: GRNI_FLOW, branch: row.branch, accountId: row.account_id ?? row.accountId ?? null,
     receivedValue: amount / 1000, receiptLines: lines, valuationError: reason,
   };
 }
 
-async function mappings(client: FinancePostingClient) {
+async function mappings(client: FinancePostingClient, branch?: string) {
   const result = await client.query("SELECT value FROM company_settings WHERE key=$1", ["finance_account_mappings"]);
-  return parse(result.rows[0]?.value) ?? {};
+  return resolveFinanceMappings(result.rows[0]?.value, branch);
 }
 
 export async function buildGrniReceiptLines(client: FinancePostingClient, payload: any) {
@@ -36,7 +37,7 @@ export async function buildGrniReceiptLines(client: FinancePostingClient, payloa
   if (payload.valuationError) return { reason: String(payload.valuationError) };
   const amount = Number(payload.receivedValue);
   if (!payload.accountId || !Number.isFinite(amount) || amount <= 0) return { reason: "Select a receipt account and provide a positive received value" };
-  const map = await mappings(client);
+  const map = await mappings(client, payload.branch);
   if (!map.grniClearing) return { reason: "Configure the GRNI clearing liability account in Chart of Accounts finance mappings" };
   if (map.grniClearing === payload.accountId) return { reason: "The receipt account and GRNI clearing account must be different" };
   const accounts = await client.query("SELECT * FROM accounts");
@@ -121,7 +122,7 @@ export async function buildMatchedInvoiceLines(client: FinancePostingClient, pay
         milli(net) !== milli(expectedNet) || milli(net) > milli(original.originalValue)) {
       return { reason: "The matched invoice goods value, GRN allocation and VAT do not reconcile" };
     }
-    const map = await mappings(client);
+    const map = await mappings(client, original.receipt.branch);
     if (!map.accountsPayable || (vat > 0 && !map.vatInputControl)) return { reason: "Configure Accounts Payable and Input VAT mappings before clearing GRNI" };
     if (map.accountsPayable === original.grniAccountId) return { reason: "Accounts Payable and GRNI clearing must be different accounts" };
     const accounts = await client.query("SELECT * FROM accounts");

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { db, pool } from "@workspace/db";
 import { payrollEntries } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -10,7 +11,7 @@ async function postPayrollApproval(row: any) {
   if (row.status !== "Approved") return;
   const { rows } = await pool.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);
   let mappings: any = {};
-  try { mappings = rows[0]?.value ? JSON.parse(rows[0].value) : {}; } catch { mappings = {}; }
+  try { mappings = resolveFinanceMappings(rows[0]?.value, row.branch); } catch { mappings = {}; }
   const amount = Number(row.basic_salary ?? 0) + Number(row.allowances ?? 0) + Number(row.overtime ?? 0);
   const deductions = Number(row.deductions ?? 0);
   const social = Number(row.social_insurance ?? 0);

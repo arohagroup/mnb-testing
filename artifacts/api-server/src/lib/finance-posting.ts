@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolveFinanceMappings } from "./finance-account-mappings";
 import { postJournalEntry, validateJournalLines } from "./approval-links";
 import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, buildMatchedInvoiceLines } from "./grni-accounting";
 
@@ -45,19 +46,19 @@ function parseMappings(value: unknown) {
   }
 }
 
-async function readMappings(client: FinancePostingClient) {
+async function readMappings(client: FinancePostingClient, branch?: string) {
   const result = await client.query(
     `SELECT value FROM company_settings WHERE key=$1`,
     ["finance_account_mappings"],
   );
-  return parseMappings(result.rows[0]?.value);
+  return resolveFinanceMappings(parseMappings(result.rows[0]?.value), branch);
 }
 
 /** Builds the POS sale journal from the immutable cart/tax/tender snapshot. */
 export async function buildPosOrderLines(client: FinancePostingClient, payload: any) {
   let mappings: any;
   try {
-    mappings = await readMappings(client);
+    mappings = await readMappings(client, payload?.branch);
   } catch (error: any) {
     return { lines: undefined, reason: error?.message ?? "Finance account mappings could not be read" };
   }
@@ -121,7 +122,7 @@ export async function buildPosOrderLines(client: FinancePostingClient, payload: 
 export async function buildInvoiceReceiptLines(client: FinancePostingClient, payload: any) {
   let mappings: any;
   try {
-    mappings = await readMappings(client);
+    mappings = await readMappings(client, payload?.branch);
   } catch (error: any) {
     return { lines: undefined, reason: error?.message ?? "Finance account mappings could not be read" };
   }
@@ -164,7 +165,7 @@ async function buildRetryLines(
   if (sourceType === "purchase_return" && eventType === "confirmed") {
     return { supported: true, lines: payload.originalJournalVerified && payload.originalJournalId && Array.isArray(payload.lines) ? payload.lines : undefined };
   }
-  const mappings = await readMappings(client);
+  const mappings = await readMappings(client, payload?.branch);
   const amountOf = (...keys: string[]) => Number(readField(payload, ...keys));
 
   if (sourceType === "expense" && eventType === "approved") {
