@@ -26,3 +26,9 @@ For this restaurant's Trial Balance YTD, the financial year starts on 1 April; P
 **Why:** The user specified an April–March financial year and asked for PTD/YTD balances alongside the existing all-time columns.
 
 **How to apply:** Keep the existing all-time Opening/Period/Closing columns intact unless the user explicitly asks to date-filter them; calculate PTD and YTD from posted journal lines only.
+
+Year-end closing is branch-specific: create a separate Draft JV for each branch, close completed April–March years oldest-first, and transfer the result to an explicitly selected compatible active Equity posting account. Keep approval and final posting as separate steps.
+
+**Why:** The user chose branch-specific closing drafts and had already approved the existing JV approval-then-Post workflow.
+
+**How to apply:** Never post a year-end close automatically or consolidate branch journals. Keep closing and reversal entries out of P&L period totals, while allowing a posted close to update Trial Balance and equity on the Balance Sheet.

@@ -394,13 +394,16 @@ export const api = {
     generalLedger:      ()  => request<any>("/general-ledger").then(financeAliases),
     journalRegister:    ()  => request<any[]>("/journal-register").then(financeAliases),
     trialBalance:       (month?: string) => request<any[]>(`/trial-balance${month ? `?month=${encodeURIComponent(month)}` : ""}`),
-    pnl:                (from?: string, to?: string) => {
+    pnl:                (from?: string, to?: string, branch?: string) => {
       const params = new URLSearchParams();
       if (from) params.set("from", from);
       if (to) params.set("to", to);
+      if (branch && branch !== "All Branches") params.set("branch", branch);
       const query = params.toString();
       return request<any[]>(`/pnl${query ? `?${query}` : ""}`);
     },
+    createYearEndCloseDraft: (data: { financialYearStart: number; branch: string; retainedEarningsAccountId: string }) =>
+      request<any>("/year-end-close/draft", { method: "POST", body: JSON.stringify(data) }),
     balanceSheet:       ()  => request<any[]>("/balance-sheet"),
     accountsPayable:    ()  => request<any>("/accounts-payable"),
     accountsReceivable: ()  => request<any>("/accounts-receivable"),

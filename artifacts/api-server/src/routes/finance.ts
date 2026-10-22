@@ -759,6 +759,7 @@ router.get("/pnl", async (req, res) => {
     const defaultFrom = `${today.slice(0, 7)}-01`;
     const from = typeof req.query.from === "string" ? req.query.from : defaultFrom;
     const to = typeof req.query.to === "string" ? req.query.to : today;
+    const reportBranch = typeof req.query.branch === "string" ? req.query.branch : "";
     const isValidDate = (value: string) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
       const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -768,12 +769,19 @@ router.get("/pnl", async (req, res) => {
       res.status(400).json({ error: "A valid P&L date range is required (YYYY-MM-DD, from must not be after to)." });
       return;
     }
+    if (reportBranch && reportBranch !== "All Branches") assertJournalScope(req.staff, { branch: reportBranch });
     const { rows: accs } = await q(
       `SELECT * FROM accounts WHERE type IN ('Revenue','Cost of Goods Sold','Expenses','Other Income','Other Expenses') ORDER BY code`
     );
+    const journalParams: any[] = [from, to];
+    const branchFilter = reportBranch && reportBranch !== "All Branches" ? " AND branch=$3" : "";
+    if (branchFilter) journalParams.push(reportBranch);
     const { rows: jes } = await q(
-      `SELECT * FROM journal_entries WHERE status='Posted' AND date >= $1 AND date <= $2`,
-      [from, to],
+      `SELECT * FROM journal_entries
+       WHERE status='Posted' AND date >= $1 AND date <= $2
+         AND COALESCE(reference_no, '') NOT LIKE 'YE-CLOSE:%'
+         AND COALESCE(reference_no, '') NOT LIKE 'REVERSAL:YE-CLOSE:%'${branchFilter}`,
+      journalParams,
     );
     const totals: Record<string, number> = {};
     for (const je of jes) {
@@ -791,7 +799,185 @@ router.get("/pnl", async (req, res) => {
       period_amount: (creditNormalTypes.has(a.type) ? -1 : 1) * (totals[a.id] ?? 0),
     }));
     res.json(rows);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+});
+
+router.post("/year-end-close/draft", async (req, res) => {
+  let client: any;
+  try {
+    const actor = req.staff;
+    if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+
+    const yearStart = Number(req.body?.financialYearStart);
+    const branch = typeof req.body?.branch === "string" ? req.body.branch.trim() : "";
+    const retainedEarningsAccountId = typeof req.body?.retainedEarningsAccountId === "string"
+      ? req.body.retainedEarningsAccountId
+      : "";
+    if (!Number.isInteger(yearStart) || yearStart < 1900 || yearStart > 9998 || !branch || !retainedEarningsAccountId) {
+      res.status(400).json({ error: "Choose a completed financial year, branch, and equity account." });
+      return;
+    }
+
+    const todayParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bahrain",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const today = `${todayParts.find(part => part.type === "year")?.value}-${todayParts.find(part => part.type === "month")?.value}-${todayParts.find(part => part.type === "day")?.value}`;
+    const periodStart = `${yearStart}-04-01`;
+    const periodEnd = `${yearStart + 1}-03-31`;
+    if (periodEnd >= today) {
+      res.status(400).json({ error: "Only a completed April–March financial year can be closed." });
+      return;
+    }
+
+    assertJournalScope(actor, { branch });
+    const referenceNo = `YE-CLOSE:${yearStart}-${yearStart + 1}:${branch}`;
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`year_end_close:${referenceNo}`]);
+
+    const existing = await client.query(
+      `SELECT id, no, status FROM journal_entries
+       WHERE reference_no=$1 AND status NOT IN ('Rejected','Cancelled') LIMIT 1`,
+      [referenceNo],
+    );
+    if (existing.rows[0]) {
+      throw Object.assign(
+        new Error(`A year-end closing journal already exists for this branch and year (${existing.rows[0].no}, ${existing.rows[0].status}).`),
+        { statusCode: 409 },
+      );
+    }
+
+    const accountResult = await client.query(`SELECT * FROM accounts`);
+    const accounts: any[] = accountResult.rows;
+    const equityAccount = accounts.find(account => String(account.id) === retainedEarningsAccountId);
+    if (!equityAccount || equityAccount.type !== "Equity" || equityAccount.status !== "Active" || isGroup(equityAccount, accounts)) {
+      throw Object.assign(new Error("Choose an active posting (leaf) account of type Equity."), { statusCode: 400 });
+    }
+    if (![branch, "All Branches"].includes(equityAccount.branch)) {
+      throw Object.assign(new Error("The selected equity account is not available to this branch."), { statusCode: 400 });
+    }
+
+    const { rows: journals } = await client.query(
+      `SELECT * FROM journal_entries
+       WHERE status='Posted' AND branch=$1 AND date >= $2 AND date <= $3
+         AND COALESCE(reference_no, '') NOT LIKE 'YE-CLOSE:%'
+         AND COALESCE(reference_no, '') NOT LIKE 'REVERSAL:YE-CLOSE:%'`,
+      [branch, periodStart, periodEnd],
+    );
+    const pnlTypes = new Set(["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"]);
+    const pnlAccounts = accounts.filter(account => pnlTypes.has(account.type));
+    const pnlAccountIds = new Set(pnlAccounts.map(account => String(account.id)));
+    const { rows: earlierJournals } = await client.query(
+      `SELECT * FROM journal_entries
+       WHERE status='Posted' AND branch=$1 AND date < $2`,
+      [branch, periodStart],
+    );
+    const earlierPeriodActivity = new Map<number, Map<string, number>>();
+    const closedEarlierPeriods = new Set<string>();
+    for (const journal of earlierJournals) {
+      const reference = String(journal.reference_no ?? "");
+      if (reference.startsWith("YE-CLOSE:")) {
+        if (journal.status === "Posted") closedEarlierPeriods.add(reference);
+        continue;
+      }
+      const date = String(journal.date ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const year = Number(date.slice(0, 4));
+      const month = Number(date.slice(5, 7));
+      const fiscalYearStart = month >= 4 ? year : year - 1;
+      const lines: any[] = Array.isArray(journal.lines) ? journal.lines : (journal.lines ? JSON.parse(journal.lines) : []);
+      const periodAmounts = earlierPeriodActivity.get(fiscalYearStart) ?? new Map<string, number>();
+      for (const line of lines) {
+        const accountId = String(line.accountId ?? line.account_id ?? "");
+        if (!pnlAccountIds.has(accountId)) continue;
+        periodAmounts.set(
+          accountId,
+          (periodAmounts.get(accountId) ?? 0) + (Number(line.debit) || 0) - (Number(line.credit) || 0),
+        );
+      }
+      earlierPeriodActivity.set(fiscalYearStart, periodAmounts);
+    }
+    const unclosedEarlierYear = [...earlierPeriodActivity.entries()]
+      .sort(([a], [b]) => a - b)
+      .find(([year, amounts]) => {
+        const hasUnclosedMovement = [...amounts.values()].some(amount => Math.abs(amount) >= 0.001);
+        const earlierReference = `YE-CLOSE:${year}-${year + 1}:${branch}`;
+        return hasUnclosedMovement && !closedEarlierPeriods.has(earlierReference);
+      });
+    if (unclosedEarlierYear) {
+      throw Object.assign(
+        new Error(`Close the earlier FY ${unclosedEarlierYear[0]}–${unclosedEarlierYear[0] + 1} for ${branch} first. Create and post its closing journal before closing a later year.`),
+        { statusCode: 409 },
+      );
+    }
+
+    const movementByAccount = new Map<string, number>();
+    for (const journal of journals) {
+      const lines: any[] = Array.isArray(journal.lines) ? journal.lines : (journal.lines ? JSON.parse(journal.lines) : []);
+      for (const line of lines) {
+        const accountId = String(line.accountId ?? line.account_id ?? "");
+        if (!pnlAccountIds.has(accountId)) continue;
+        movementByAccount.set(
+          accountId,
+          (movementByAccount.get(accountId) ?? 0) + (Number(line.debit) || 0) - (Number(line.credit) || 0),
+        );
+      }
+    }
+
+    const roundBhd = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
+    const lines: any[] = [];
+    for (const account of pnlAccounts) {
+      const movement = roundBhd(movementByAccount.get(String(account.id)) ?? 0);
+      if (Math.abs(movement) < 0.001) continue;
+      lines.push({
+        accountId: account.id,
+        debit: movement < 0 ? Math.abs(movement) : 0,
+        credit: movement > 0 ? movement : 0,
+        description: `Close ${account.name} for FY ${yearStart}–${yearStart + 1}`,
+      });
+    }
+    if (!lines.length) {
+      throw Object.assign(new Error("No posted income or expense activity was found for this branch and financial year."), { statusCode: 409 });
+    }
+
+    const pnlClosingNet = roundBhd(lines.reduce((sum, line) => sum + line.debit - line.credit, 0));
+    if (Math.abs(pnlClosingNet) >= 0.001) {
+      lines.push({
+        accountId: equityAccount.id,
+        debit: pnlClosingNet < 0 ? Math.abs(pnlClosingNet) : 0,
+        credit: pnlClosingNet > 0 ? pnlClosingNet : 0,
+        description: `Transfer FY ${yearStart}–${yearStart + 1} profit or loss to equity`,
+      });
+    }
+
+    const validation = validateJournalLines(lines, accounts, true);
+    if (!validation.ok) throw Object.assign(new Error(validation.error), { statusCode: 400 });
+    const journalInput = { date: periodEnd, branch, voucherType: "JV", lines: validation.lines };
+    await validateJournalHeader(client, journalInput, accounts);
+
+    const id = randomUUID();
+    const no = await nextVoucherNumber(client, "JV", periodEnd);
+    const description = `Year-end closing entry — FY ${yearStart}–${yearStart + 1}`;
+    const history = [{ date: new Date().toISOString(), action: "Saved", by: actor.name, actorId: actor.id }];
+    const { rows } = await client.query(
+      `INSERT INTO journal_entries (id,no,date,branch,voucher_type,reference_no,description,status,created_by,lines,approval_history)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'Draft',$8,$9,$10) RETURNING *`,
+      [
+        id, no, periodEnd, branch, "JV", referenceNo, description, actor.name,
+        JSON.stringify(validation.lines), JSON.stringify(history),
+      ],
+    );
+    await client.query("COMMIT");
+    res.status(201).json(rows[0]);
+  } catch (e: any) {
+    if (client) await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client?.release();
+  }
 });
 
 // ══════════════════════════════════════════════════════════════════════════════

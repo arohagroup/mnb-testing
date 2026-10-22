@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 
@@ -19,12 +20,51 @@ function bahrainToday() {
   return `${parts.find(part => part.type === "year")?.value}-${parts.find(part => part.type === "month")?.value}-${parts.find(part => part.type === "day")?.value}`;
 }
 
+function lastCompletedFinancialYearStart() {
+  const today = bahrainToday();
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  return (month >= 4 ? year : year - 1) - 1;
+}
+
 export default function PnL() {
   const [toDate, setToDate] = useState(bahrainToday);
   const [fromDate, setFromDate] = useState(() => `${bahrainToday().slice(0, 7)}-01`);
+  const [reportBranch, setReportBranch] = useState("All Branches");
+  const [financialYearStart, setFinancialYearStart] = useState(() => String(lastCompletedFinancialYearStart()));
+  const [closeBranch, setCloseBranch] = useState("");
+  const [retainedEarningsAccountId, setRetainedEarningsAccountId] = useState("");
+  const [createdClose, setCreatedClose] = useState<any>(null);
+  const queryClient = useQueryClient();
   const { data: rows, isLoading, isError } = useQuery({
-    queryKey: ["pnl", fromDate, toDate],
-    queryFn: () => api.finance.pnl(fromDate, toDate),
+    queryKey: ["pnl", fromDate, toDate, reportBranch],
+    queryFn: () => api.finance.pnl(fromDate, toDate, reportBranch),
+  });
+  const { data: configuredBranches = [] } = useQuery({
+    queryKey: ["config", "branches"],
+    queryFn: api.config.branches,
+  });
+  const { data: accounts = [] } = useQuery({
+    queryKey: ["accounts"],
+    queryFn: api.accounts.list,
+  });
+  const closeBranches = [...new Set([...configuredBranches, "Head Office"])];
+  useEffect(() => {
+    if (!closeBranch && closeBranches.length) setCloseBranch(closeBranches[0]);
+  }, [closeBranch, configuredBranches]);
+  const equityAccounts = accounts.filter((account: any) =>
+    account.type === "Equity" &&
+    account.status === "Active" &&
+    account.is_group_account !== true &&
+    account.isGroupAccount !== true &&
+    [closeBranch, "All Branches"].includes(String(account.branch ?? "")),
+  );
+  const createCloseDraft = useMutation({
+    mutationFn: api.finance.createYearEndCloseDraft,
+    onSuccess: (journal) => {
+      setCreatedClose(journal);
+      queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
+    },
   });
   const items: any[] = Array.isArray(rows) ? rows : [];
 
@@ -55,6 +95,19 @@ export default function PnL() {
       </div>
 
       <Card className="flex flex-wrap items-end gap-4 rounded-2xl border p-4">
+        <div className="space-y-1.5">
+          <label htmlFor="pnl-branch" className="text-sm font-medium">Branch</label>
+          <select
+            id="pnl-branch"
+            aria-label="P&L branch"
+            value={reportBranch}
+            onChange={event => setReportBranch(event.target.value)}
+            className="rounded-lg border bg-background px-3 py-2 text-sm"
+          >
+            <option value="All Branches">All Branches</option>
+            {closeBranches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+          </select>
+        </div>
         <div className="space-y-1.5">
           <label htmlFor="pnl-from-date" className="text-sm font-medium">From</label>
           <input
@@ -87,6 +140,98 @@ export default function PnL() {
           />
         </div>
         <p className="pb-2 text-xs text-muted-foreground">Only posted entries dated in this range are included.</p>
+      </Card>
+
+      <Card className="rounded-2xl border p-5">
+        <details>
+          <summary className="cursor-pointer font-semibold">Prepare a year-end closing draft</summary>
+          <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
+            Create one draft per branch for a completed April–March year, starting with the oldest unclosed year. It reverses that branch’s posted income and expense activity into an equity account. Creating a draft does not change balances; it must still be approved and posted.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>Financial year</span>
+              <select
+                aria-label="Financial year to close"
+                value={financialYearStart}
+                onChange={event => {
+                  setFinancialYearStart(event.target.value);
+                  setCreatedClose(null);
+                  createCloseDraft.reset();
+                }}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal"
+              >
+                {Array.from({ length: 10 }, (_, offset) => lastCompletedFinancialYearStart() - offset).map(year => (
+                  <option key={year} value={year}>{year}–{year + 1} (Apr–Mar)</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>Branch</span>
+              <select
+                aria-label="Branch to close"
+                value={closeBranch}
+                onChange={event => {
+                  setCloseBranch(event.target.value);
+                  setRetainedEarningsAccountId("");
+                  setCreatedClose(null);
+                  createCloseDraft.reset();
+                }}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal"
+              >
+                {closeBranches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>Equity account for retained profit/loss</span>
+              <select
+                aria-label="Equity account for closing entry"
+                value={retainedEarningsAccountId}
+                onChange={event => {
+                  setRetainedEarningsAccountId(event.target.value);
+                  setCreatedClose(null);
+                  createCloseDraft.reset();
+                }}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal"
+              >
+                <option value="">Select an equity account…</option>
+                {equityAccounts.map((account: any) => (
+                  <option key={account.id} value={account.id}>{account.code} — {account.name} ({account.branch})</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!equityAccounts.length && closeBranch && (
+            <p className="mt-2 text-sm text-amber-700">
+              No active posting Equity account is available for {closeBranch}. Add or activate a compatible Equity account in Chart of Accounts first.
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              disabled={!closeBranch || !retainedEarningsAccountId || createCloseDraft.isPending}
+              onClick={() => {
+                setCreatedClose(null);
+                createCloseDraft.mutate({
+                  financialYearStart: Number(financialYearStart),
+                  branch: closeBranch,
+                  retainedEarningsAccountId,
+                });
+              }}
+            >
+              {createCloseDraft.isPending ? "Creating draft…" : "Create closing JV draft"}
+            </Button>
+            <p className="text-xs text-muted-foreground">Create each branch’s draft separately, then submit it for approval and use the normal Post step.</p>
+          </div>
+          {createCloseDraft.isError && (
+            <p role="alert" className="mt-3 text-sm text-destructive">{(createCloseDraft.error as Error).message}</p>
+          )}
+          {createdClose && (
+            <p role="status" className="mt-3 text-sm text-emerald-700">
+              Draft {createdClose.no} created for {createdClose.branch}. It has not changed account balances.
+            </p>
+          )}
+        </details>
       </Card>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

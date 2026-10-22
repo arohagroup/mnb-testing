@@ -46,6 +46,7 @@ test("finance API client endpoints are present in the server routes", async () =
     "/journal-register",
     "/trial-balance",
     "/pnl",
+    "/year-end-close/draft",
     "/balance-sheet",
     "/accounts-payable",
     "/accounts-receivable",

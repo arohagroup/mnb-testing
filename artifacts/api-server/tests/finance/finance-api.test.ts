@@ -41,12 +41,17 @@ const queryLog: QueryLog[] = [];
 let fixtureMode = false;
 
 const accounts = [
-  { id: "acct-cash-sentinel", code: "1000", name: "Cash Sentinel", type: "Assets", balance: 421.75 },
-  { id: "acct-sales-sentinel", code: "4000", name: "Sales Sentinel", type: "Revenue", balance: 421.75 },
-  { id: "acct-zero-expense", code: "5000", name: "Zero Balance Expense", type: "Expenses", balance: 0, status: "Active", is_group_account: false },
+  { id: "acct-cash-sentinel", code: "1000", name: "Cash Sentinel", type: "Assets", balance: 421.75, status: "Active", branch: "Sentinel Outlet", is_group_account: false },
+  { id: "acct-sales-sentinel", code: "4000", name: "Sales Sentinel", type: "Revenue", balance: 421.75, status: "Active", branch: "Sentinel Outlet", is_group_account: false },
+  { id: "acct-zero-expense", code: "5000", name: "Zero Balance Expense", type: "Expenses", balance: 0, status: "Active", branch: "Sentinel Outlet", is_group_account: false },
   { id: "acct-zero-group", code: "6000", name: "Zero Balance Group", type: "Assets", balance: 0, status: "Active", is_group_account: true },
   { id: "acct-inactive-zero", code: "7000", name: "Inactive Zero Account", type: "Expenses", balance: 0, status: "Inactive", is_group_account: false },
 ];
+const yearEndCloseAccounts = [
+  { id: "acct-close-expense", code: "5100", name: "Close Test Expense", type: "Expenses", balance: 0, status: "Active", branch: "Sentinel Outlet", is_group_account: false },
+  { id: "acct-retained-sentinel", code: "3000", name: "Retained Earnings", type: "Equity", balance: 0, status: "Active", branch: "Sentinel Outlet", is_group_account: false },
+];
+const createdJournalEntries: any[] = [];
 
 const postedJournals = [
   {
@@ -82,6 +87,7 @@ test("hyphen-delimited finance routes receive the finance permission", () => {
   assert.equal(getPermissionForPath("/journal-entries/je-1/reverse"), "finance");
   assert.equal(getPermissionForPath("/journal-register"), "finance");
   assert.equal(getPermissionForPath("/cash-closings"), "finance");
+  assert.equal(getPermissionForPath("/year-end-close/draft"), "finance");
   assert.equal(getPermissionForPath("/unregistered-module"), undefined);
 });
 
@@ -175,6 +181,20 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
       payment_totals_snapshot: p[16], declared_payment_totals: p[17],
     }];
   }
+  if (/SELECT COALESCE\(MAX\(substring\(no from length\(\$1\)\+1\)::bigint\),0\)\+1 AS next/i.test(sql)) {
+    return [{ next: "1" }];
+  }
+  if (/INSERT INTO journal_entries\b/i.test(sql)) {
+    const [id, no, date, branch, voucher_type, reference_no, description, created_by, rawLines, rawHistory] = params as any[];
+    const journal = {
+      id, no, date, branch, voucher_type, reference_no, description, status: "Draft", created_by,
+      lines: typeof rawLines === "string" ? JSON.parse(rawLines) : rawLines,
+      approval_history: typeof rawHistory === "string" ? JSON.parse(rawHistory) : rawHistory,
+    };
+    createdJournalEntries.push(journal);
+    return [journal];
+  }
+  if (/FROM branches\b/i.test(sql)) return [{ name: "Sentinel Outlet" }];
   if (/FROM payment_methods\b/i.test(sql)) {
     return [
       { id: "pm-cash", name: "Cash", type: "cash" },
@@ -195,12 +215,26 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
         : accounts;
   }
   if (/FROM journal_entries\b/i.test(sql)) {
-    const journalRows = /status='Posted'/i.test(sql)
-      ? postedJournals.filter((j) => j.status === "Posted")
-      : postedJournals;
-    return /date\s*>=\s*\$1/i.test(sql)
-      ? journalRows.filter((journal) => journal.date >= params[0] && journal.date <= params[1])
-      : journalRows;
+    const journalRows = [
+      ...( /status='Posted'/i.test(sql) ? postedJournals.filter((j) => j.status === "Posted") : postedJournals),
+      ...createdJournalEntries,
+    ];
+    if (/reference_no\s*=\s*\$1/i.test(sql)) {
+      return journalRows.filter((journal) => journal.reference_no === params[0] && !["Rejected", "Cancelled"].includes(journal.status));
+    }
+    let filtered = journalRows;
+    if (/branch\s*=\s*\$1/i.test(sql)) filtered = filtered.filter((journal) => journal.branch === params[0]);
+    if (/branch\s*=\s*\$3/i.test(sql)) filtered = filtered.filter((journal) => journal.branch === params[2]);
+    if (/date\s*>=\s*\$1/i.test(sql)) filtered = filtered.filter((journal) => journal.date >= params[0] && journal.date <= params[1]);
+    if (/date\s*>=\s*\$2/i.test(sql)) filtered = filtered.filter((journal) => journal.date >= params[1] && journal.date <= params[2]);
+    if (/date\s*<\s*\$2/i.test(sql)) filtered = filtered.filter((journal) => journal.date < params[1]);
+    if (sql.includes("NOT LIKE 'YE-CLOSE:%'")) {
+      filtered = filtered.filter((journal) => !String(journal.reference_no ?? "").startsWith("YE-CLOSE:"));
+    }
+    if (sql.includes("NOT LIKE 'REVERSAL:YE-CLOSE:%'")) {
+      filtered = filtered.filter((journal) => !String(journal.reference_no ?? "").startsWith("REVERSAL:YE-CLOSE:"));
+    }
+    return filtered;
   }
   if (/FROM invoices\b/i.test(sql)) {
     const sourceInvoices = /date\s*>=\s*\$1/i.test(sql) ? postCutoffRevenueInvoices : invoices;
@@ -257,6 +291,12 @@ setFinanceTestQueryHandler(fakeQuery);
 
 const app = express();
 app.use(express.json());
+app.use((req: any, _res, next) => {
+  if (req.path === "/year-end-close/draft" || req.path === "/pnl") {
+    req.staff = { id: "finance-test-admin", name: "Finance Test Admin", role: "Super Admin", branch: "All Branches", outlets: [] };
+  }
+  next();
+});
 app.use(financeRouter);
 app.use(expensesRouter);
 
@@ -281,6 +321,15 @@ after(async () => {
 
 async function getJson(path: string) {
   const response = await fetch(`${origin}${path}`);
+  return { response, body: await response.json() as any };
+}
+
+async function postJson(path: string, payload: unknown) {
+  const response = await fetch(`${origin}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
   return { response, body: await response.json() as any };
 }
 
@@ -375,12 +424,30 @@ test("Profit & Loss includes only posted activity inside the selected dates", as
     {
       id: "je-pnl-december",
       date: "2025-12-29",
+      branch: "Sentinel Outlet",
       status: "Posted",
       lines: [{ accountId: "acct-sales-sentinel", debit: 0, credit: 250 }],
     },
     {
       id: "je-pnl-january",
       date: "2026-01-12",
+      branch: "Sentinel Outlet",
+      status: "Posted",
+      lines: [{ accountId: "acct-sales-sentinel", debit: 0, credit: 75 }],
+    },
+    {
+      id: "je-pnl-close",
+      date: "2026-01-31",
+      branch: "Sentinel Outlet",
+      reference_no: "YE-CLOSE:2025-2026:Sentinel Outlet",
+      status: "Posted",
+      lines: [{ accountId: "acct-sales-sentinel", debit: 75, credit: 0 }],
+    },
+    {
+      id: "je-pnl-close-reversal",
+      date: "2026-01-31",
+      branch: "Sentinel Outlet",
+      reference_no: "REVERSAL:YE-CLOSE:2025-2026:Sentinel Outlet",
       status: "Posted",
       lines: [{ accountId: "acct-sales-sentinel", debit: 0, credit: 75 }],
     },
@@ -390,12 +457,75 @@ test("Profit & Loss includes only posted activity inside the selected dates", as
     const january = await getJson("/pnl?from=2026-01-01&to=2026-01-31");
     assert.equal(january.response.status, 200);
     assert.equal(january.body.find((row: any) => row.id === "acct-sales-sentinel").period_amount, 75);
+    const branchJanuary = await getJson("/pnl?from=2026-01-01&to=2026-01-31&branch=Sentinel%20Outlet");
+    assert.equal(branchJanuary.body.find((row: any) => row.id === "acct-sales-sentinel").period_amount, 75);
     const december = await getJson("/pnl?from=2025-12-01&to=2025-12-31");
     assert.equal(december.body.find((row: any) => row.id === "acct-sales-sentinel").period_amount, 250);
     const invalidRange = await getJson("/pnl?from=2026-02-30&to=2026-03-01");
     assert.equal(invalidRange.response.status, 400);
   } finally {
     postedJournals.splice(postedJournals.length - testJournals.length, testJournals.length);
+  }
+});
+
+test("year-end close creates a branch-scoped Draft JV and prevents duplicate drafts", async () => {
+  fixtureMode = true;
+  createdJournalEntries.length = 0;
+  accounts.push(...yearEndCloseAccounts);
+  const sourceJournal = {
+    id: "je-close-source",
+    no: "JV-CLOSE-SOURCE",
+    date: "2020-06-10",
+    branch: "Sentinel Outlet",
+    status: "Posted",
+    reference_no: "SOURCE",
+    lines: [
+      { accountId: "acct-cash-sentinel", debit: 100, credit: 0 },
+      { accountId: "acct-close-expense", debit: 30, credit: 0 },
+      { accountId: "acct-sales-sentinel", debit: 0, credit: 130 },
+    ],
+  };
+  postedJournals.push(sourceJournal);
+  try {
+    const result = await postJson("/year-end-close/draft", {
+      financialYearStart: 2020,
+      branch: "Sentinel Outlet",
+      retainedEarningsAccountId: "acct-retained-sentinel",
+    });
+    assert.equal(result.response.status, 201);
+    assert.equal(result.body.status, "Draft");
+    assert.equal(result.body.branch, "Sentinel Outlet");
+    assert.equal(result.body.date, "2021-03-31");
+    const lines = result.body.lines;
+    assert.deepEqual(lines.find((line: any) => line.accountId === "acct-sales-sentinel"), {
+      accountId: "acct-sales-sentinel",
+      debit: 130,
+      credit: 0,
+      description: "Close Sales Sentinel for FY 2020–2021",
+    });
+    assert.deepEqual(lines.find((line: any) => line.accountId === "acct-close-expense"), {
+      accountId: "acct-close-expense",
+      debit: 0,
+      credit: 30,
+      description: "Close Close Test Expense for FY 2020–2021",
+    });
+    assert.deepEqual(lines.find((line: any) => line.accountId === "acct-retained-sentinel"), {
+      accountId: "acct-retained-sentinel",
+      debit: 0,
+      credit: 100,
+      description: "Transfer FY 2020–2021 profit or loss to equity",
+    });
+
+    const duplicate = await postJson("/year-end-close/draft", {
+      financialYearStart: 2020,
+      branch: "Sentinel Outlet",
+      retainedEarningsAccountId: "acct-retained-sentinel",
+    });
+    assert.equal(duplicate.response.status, 409);
+  } finally {
+    postedJournals.pop();
+    createdJournalEntries.length = 0;
+    accounts.splice(accounts.length - yearEndCloseAccounts.length, yearEndCloseAccounts.length);
   }
 });
 

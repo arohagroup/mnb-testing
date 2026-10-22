@@ -56,6 +56,7 @@ const permissionRules: Array<[string, PermissionKey | null]> = [
   ["/cashier-adjustments", "finance"],
   ["/general-ledger", "finance"],
   ["/pnl", "finance"],
+  ["/year-end-close", "finance"],
   ["/revenue-management", "finance"],
   ["/vat-reports", "finance"],
   ["/hr", "hr"],

@@ -15,7 +15,11 @@ vi.mock("@/lib/api", () => ({
       generalLedger: vi.fn(),
       trialBalance: vi.fn(),
       pnl: vi.fn(),
+      createYearEndCloseDraft: vi.fn(),
       balanceSheet: vi.fn(),
+    },
+    accounts: {
+      list: vi.fn(),
     },
     config: {
       branches: vi.fn(),
@@ -213,6 +217,10 @@ describe("finance report interactions", () => {
     mockLedger();
     vi.mocked(api.finance.trialBalance).mockResolvedValue(trialBalanceRows as Awaited<ReturnType<typeof api.finance.trialBalance>>);
     vi.mocked(api.finance.pnl).mockResolvedValue([] as Awaited<ReturnType<typeof api.finance.pnl>>);
+    vi.mocked(api.finance.createYearEndCloseDraft).mockResolvedValue({ no: "JV-CLOSE-001", branch: "Main" });
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      { id: "equity-main", code: "3000", name: "Retained Earnings", type: "Equity", status: "Active", branch: "Main", isGroupAccount: false },
+    ]);
     vi.mocked(api.finance.balanceSheet).mockResolvedValue(balanceSheetRows as Awaited<ReturnType<typeof api.finance.balanceSheet>>);
   });
 
@@ -289,7 +297,7 @@ describe("finance report interactions", () => {
     fireEvent.change(screen.getByLabelText("P&L from date"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("P&L to date"), { target: { value: "2026-01-31" } });
 
-    await waitFor(() => expect(api.finance.pnl).toHaveBeenLastCalledWith("2026-01-01", "2026-01-31"));
+    await waitFor(() => expect(api.finance.pnl).toHaveBeenLastCalledWith("2026-01-01", "2026-01-31", "All Branches"));
     expect(screen.getByText("Only posted entries dated in this range are included.")).toBeTruthy();
   });
 
