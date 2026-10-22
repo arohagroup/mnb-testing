@@ -8,6 +8,7 @@ import { ensurePosPaymentSchema } from "./lib/pos-payments";
 import { ensureRestaurantFlowSchema } from "./lib/restaurant-flow-schema";
 import { ensurePaymentMethodsTable } from "./routes/settings-extended";
 import { runSeed } from "./seed";
+import { ensurePurchaseOrderVatSchema } from "./lib/purchase-order-vat";
 
 const rawPort = process.env["PORT"];
 
@@ -37,6 +38,7 @@ async function startServer() {
     await ensurePosPaymentSchema();
   }
   await ensureRestaurantFlowSchema(pool);
+  await ensurePurchaseOrderVatSchema(pool);
   app.listen(port, (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");

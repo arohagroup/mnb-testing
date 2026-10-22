@@ -182,6 +182,7 @@ export function purchaseOrderImportDefinition(vendors: any[], branches: string[]
     { key: "vendor", header: "Vendor", required: true, hint: "Must match one existing vendor name." },
     { key: "date", header: "Order Date", required: true, hint: "YYYY-MM-DD." },
     { key: "deliveryDate", header: "Delivery Date", hint: "Optional; YYYY-MM-DD." },
+    { key: "vatRate", header: "VAT Rate (%)", hint: "Optional estimate, e.g. 10 or 0; use the same rate on every line in this PO. Blank uses configured VAT." },
     { key: "branch", header: "Branch", required: true, hint: branches.length ? `Choose an existing branch: ${branches.join(", ")}.` : "Enter the branch name." },
     { key: "notes", header: "Notes", hint: "Optional; keep the same value for every line in the PO." },
     { key: "item", header: "Line Item", required: true },
@@ -202,6 +203,12 @@ export function purchaseOrderImportDefinition(vendors: any[], branches: string[]
       const vendorName = hasConsistentValues(group.rows, "vendor", "Vendor", errors);
       const orderDateInput = hasConsistentValues(group.rows, "date", "Order Date", errors);
       const deliveryDateInput = hasConsistentValues(group.rows, "deliveryDate", "Delivery Date", errors);
+      const vatInput = hasConsistentValues(group.rows, "vatRate", "VAT Rate (%)", errors);
+      const vatRate = vatInput === "" ? undefined : excelNumber(vatInput);
+      if (vatRate === null || (vatRate !== undefined && (vatRate < 0 || vatRate > 1000 ||
+          Math.abs(vatRate * 1000 - Math.round(vatRate * 1000)) > 0.000001))) {
+        errors.push("VAT Rate (%) must be a valid rate from 0 to 1000 with up to 3 decimal places.");
+      }
       const branch = hasConsistentValues(group.rows, "branch", "Branch", errors);
       const notes = hasConsistentValues(group.rows, "notes", "Notes", errors);
       const vendorMatches = vendors.filter(vendor => normalized(vendor.name) === normalized(vendorName));
@@ -237,6 +244,7 @@ export function purchaseOrderImportDefinition(vendors: any[], branches: string[]
         branch,
         status: "Draft",
         deliveryDate: deliveryDate ?? "",
+        ...(vatRate === undefined || vatRate === null ? {} : { vatRate }),
         notes,
         lines,
       };

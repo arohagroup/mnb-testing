@@ -8,6 +8,111 @@
 import * as zod from 'zod';
 
 
+export const ListPurchaseOrdersResponseItem = zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "total": zod.union([zod.string(),zod.number()]).describe('Goods value before VAT, unchanged for existing finance and supplier calculations.'),
+  "vatRate": zod.number().nullable(),
+  "estimatedVat": zod.number().nullable(),
+  "estimatedGrossTotal": zod.number().nullable(),
+  "lines": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+export const ListPurchaseOrdersResponse = zod.array(ListPurchaseOrdersResponseItem)
+
+
+export const createPurchaseOrderBodyVatRateMin = 0;
+export const createPurchaseOrderBodyVatRateMax = 1000;
+
+export const createPurchaseOrderBodyLinesItemQtyExclusiveMin = 0;
+
+export const createPurchaseOrderBodyLinesItemUnitPriceMin = 0;
+
+
+
+export const CreatePurchaseOrderBody = zod.object({
+  "vendorId": zod.string().optional(),
+  "vendorName": zod.string().optional(),
+  "branch": zod.string().optional(),
+  "date": zod.string().optional(),
+  "deliveryDate": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "status": zod.string().optional(),
+  "vatRate": zod.number().min(createPurchaseOrderBodyVatRateMin).max(createPurchaseOrderBodyVatRateMax).optional().describe('Estimate only. New orders default to configured VAT; updates preserve the saved rate when omitted.'),
+  "lines": zod.array(zod.object({
+  "item": zod.string(),
+  "qty": zod.number().gt(createPurchaseOrderBodyLinesItemQtyExclusiveMin),
+  "unit": zod.string(),
+  "unitPrice": zod.number().min(createPurchaseOrderBodyLinesItemUnitPriceMin)
+})).optional()
+})
+
+export const CreatePurchaseOrderResponse = zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "total": zod.union([zod.string(),zod.number()]).describe('Goods value before VAT, unchanged for existing finance and supplier calculations.'),
+  "vatRate": zod.number().nullable(),
+  "estimatedVat": zod.number().nullable(),
+  "estimatedGrossTotal": zod.number().nullable(),
+  "lines": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
+export const GetPurchaseOrderParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetPurchaseOrderResponse = zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "total": zod.union([zod.string(),zod.number()]).describe('Goods value before VAT, unchanged for existing finance and supplier calculations.'),
+  "vatRate": zod.number().nullable(),
+  "estimatedVat": zod.number().nullable(),
+  "estimatedGrossTotal": zod.number().nullable(),
+  "lines": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
+export const UpdatePurchaseOrderParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const updatePurchaseOrderBodyVatRateMin = 0;
+export const updatePurchaseOrderBodyVatRateMax = 1000;
+
+export const updatePurchaseOrderBodyLinesItemQtyExclusiveMin = 0;
+
+export const updatePurchaseOrderBodyLinesItemUnitPriceMin = 0;
+
+
+
+export const UpdatePurchaseOrderBody = zod.object({
+  "vendorId": zod.string().optional(),
+  "vendorName": zod.string().optional(),
+  "branch": zod.string().optional(),
+  "date": zod.string().optional(),
+  "deliveryDate": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "status": zod.string().optional(),
+  "vatRate": zod.number().min(updatePurchaseOrderBodyVatRateMin).max(updatePurchaseOrderBodyVatRateMax).optional().describe('Estimate only. New orders default to configured VAT; updates preserve the saved rate when omitted.'),
+  "lines": zod.array(zod.object({
+  "item": zod.string(),
+  "qty": zod.number().gt(updatePurchaseOrderBodyLinesItemQtyExclusiveMin),
+  "unit": zod.string(),
+  "unitPrice": zod.number().min(updatePurchaseOrderBodyLinesItemUnitPriceMin)
+})).optional()
+})
+
+export const UpdatePurchaseOrderResponse = zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "total": zod.union([zod.string(),zod.number()]).describe('Goods value before VAT, unchanged for existing finance and supplier calculations.'),
+  "vatRate": zod.number().nullable(),
+  "estimatedVat": zod.number().nullable(),
+  "estimatedGrossTotal": zod.number().nullable(),
+  "lines": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
 export const getSupplierPayablesResponseInvoicesItemIdMultipleOf = 1;
 
 

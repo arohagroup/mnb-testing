@@ -5,6 +5,12 @@ description: User-approved receipt accrual and full-value invoice matching polic
 
 New posted GRNs accrue their valued goods: debit the explicitly selected asset/cost/expense account and credit a separately configured GRNI liability. Draft/Verified notes are document links only. Missing mappings, inactive/group accounts, invalid valuation or incompatible account branches stay in Finance Review; never guess or silently broaden an account's branch.
 
+Purchase Order VAT is an estimate carried to the GRN and then suggested on the supplier invoice. It never creates a journal or supplier debt by itself. Keep net goods value separate from estimated VAT/gross totals, and do not infer VAT on older orders.
+
+**Why:** The user approved VAT visibility throughout purchasing while requiring the existing accounting flow and historical balances to remain unchanged.
+
+**How to apply:** Save the estimate with new orders, allow explicit rate overrides, and recognize actual Input VAT only from the finalized supplier invoice. Do not add estimated VAT to values used for GRN accrual or legacy order-payable calculations.
+
 **Why:** After asking for the standard purchasing flow, the user approved posted-GRN accrual and later invoice matching. They approved new records only, not historical reposting.
 
 **How to apply:** Preserve legacy notes/invoices without backfill. A new GRN may store VAT as an estimate and carry its rate into the matched invoice as an editable suggestion; never include that estimate in goods value/GRNI or Input VAT reports. Match one full-value vendor invoice to one finance-posted new GRN, with matching vendor and goods value before VAT. Partial invoices and price differences need a separate policy, not inferred variance entries. Draft matches may be corrected/released before finalization. On invoice finalization, debit the original GRNI account, debit configured Input VAT when applicable, credit Accounts Payable, and never receive stock a second time. Use the receipt's original posted journal accounts, not mappings that may have since changed.

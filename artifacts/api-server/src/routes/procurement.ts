@@ -12,6 +12,7 @@ import { allocateInvoicePayment, invoiceBalance } from "../lib/supplier-payables
 import { assertProcurementBranch } from "../lib/procurement-access";
 import { supplierPayableReport } from "../lib/supplier-payables";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
+import { PurchaseOrderVatError, purchaseOrderNet, purchaseOrderVatSummary, resolvePurchaseOrderVatRate } from "../lib/purchase-order-vat";
 
 const router = Router();
 
@@ -124,6 +125,7 @@ router.get("/purchase-orders", async (req, res) => {
     const { rows: payments } = await pool.query("SELECT * FROM vendor_payments WHERE status='Completed'");
     const result = orders.map(o => ({
       ...o,
+      ...purchaseOrderVatSummary(o),
       ...(() => {
         const b = orderBalances({ ...o, vendor_id: o.vendorId, vendor_name: o.vendorName }, payments, credits);
         return { paidAmount: b.paid, creditAmount: b.credit, outstandingAmount: o.status === "Received" ? b.outstanding : 0, supplierCredit: b.supplierCredit };
@@ -141,7 +143,7 @@ router.get("/purchase-orders/:id", async (req, res) => {
     const [order] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
     if (!order) return res.status(404).json({ error: "Not found" });
     const lines = await db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, order.id));
-    res.json({ ...order, lines });
+    res.json({ ...order, ...purchaseOrderVatSummary(order), lines });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
@@ -149,49 +151,62 @@ router.get("/purchase-orders/:id", async (req, res) => {
 
 router.post("/purchase-orders", async (req, res) => {
   try {
-    const { id, lines = [], ...body } = req.body;
+    const { id, lines = [], vatRate: requestedRate, total: _total, estimatedVat: _vat, estimatedGrossTotal: _gross, ...body } = req.body;
+    const vatRate = await resolvePurchaseOrderVatRate(pool, requestedRate);
     const count = await db.select().from(purchaseOrders);
     const no = body.no || `PO-${new Date().getFullYear()}-${String(count.length + 1).padStart(3, "0")}`;
     const newId = id || no;
-    const total = lines.reduce((s: number, l: any) => s + l.qty * l.unitPrice, 0);
-    const [order] = await db.insert(purchaseOrders).values({ id: newId, no, ...body, total: String(total) }).returning();
+    const total = purchaseOrderNet(lines);
+    const result = await db.transaction(async tx => {
+    const [order] = await tx.insert(purchaseOrders).values({
+      ...body, id: newId, no, date: body.date || new Date().toISOString().slice(0, 10),
+      total: String(total), vatRate: String(vatRate),
+    }).returning();
     if (lines.length > 0) {
-      await db.insert(purchaseOrderLines).values(
+      await tx.insert(purchaseOrderLines).values(
         lines.map((l: any) => ({
           poId: newId, item: l.item || l.description, qty: String(l.qty),
-          unit: l.unit, unitPrice: String(l.unitPrice), total: String(l.qty * l.unitPrice),
+          unit: l.unit, unitPrice: String(l.unitPrice), total: String(purchaseOrderNet([l])),
         }))
       );
     }
-    const savedLines = await db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, newId));
-    res.status(201).json({ ...order, lines: savedLines });
+    const savedLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, newId));
+    return { ...order, ...purchaseOrderVatSummary(order), lines: savedLines };
+    });
+    res.status(201).json(result);
   } catch (e: any) {
-    res.status(500).json({ error: e.message });
+    res.status(e instanceof PurchaseOrderVatError ? e.status : 500).json({ error: e.message });
   }
 });
 
 router.put("/purchase-orders/:id", async (req, res) => {
   try {
-    const { id, lines, createdAt, updatedAt, ...body } = req.body;
-    const [order] = await db.update(purchaseOrders)
-      .set({ ...body, updatedAt: new Date() })
+    const { id, lines, createdAt, updatedAt, vatRate: requestedRate, total: _total, estimatedVat: _vat, estimatedGrossTotal: _gross, ...body } = req.body;
+    const vatFields = requestedRate === undefined ? {} : { vatRate: String(await resolvePurchaseOrderVatRate(pool, requestedRate)) };
+    const totalFields = lines === undefined ? {} : { total: String(purchaseOrderNet(lines)) };
+    const result = await db.transaction(async tx => {
+    const [order] = await tx.update(purchaseOrders)
+      .set({ ...body, ...vatFields, ...totalFields, updatedAt: new Date() })
       .where(eq(purchaseOrders.id, req.params.id)).returning();
-    if (!order) return res.status(404).json({ error: "Not found" });
-    if (lines) {
-      await db.delete(purchaseOrderLines).where(eq(purchaseOrderLines.poId, req.params.id));
+    if (!order) return null;
+    if (lines !== undefined) {
+      await tx.delete(purchaseOrderLines).where(eq(purchaseOrderLines.poId, req.params.id));
       if (lines.length > 0) {
-        await db.insert(purchaseOrderLines).values(
+        await tx.insert(purchaseOrderLines).values(
           lines.map((l: any) => ({
             poId: req.params.id, item: l.item || l.description, qty: String(l.qty),
-            unit: l.unit, unitPrice: String(l.unitPrice), total: String(l.qty * l.unitPrice),
+            unit: l.unit, unitPrice: String(l.unitPrice), total: String(purchaseOrderNet([l])),
           }))
         );
       }
     }
-    const savedLines = await db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, req.params.id));
-    res.json({ ...order, lines: savedLines });
+    const savedLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, req.params.id));
+    return { ...order, ...purchaseOrderVatSummary(order), lines: savedLines };
+    });
+    if (!result) { res.status(404).json({ error: "Not found" }); return; }
+    res.json(result);
   } catch (e: any) {
-    res.status(500).json({ error: e.message });
+    res.status(e instanceof PurchaseOrderVatError ? e.status : 500).json({ error: e.message });
   }
 });
 

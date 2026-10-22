@@ -151,7 +151,7 @@ export default function GoodsReceiving() {
     ? configuredVatRate
     : 0;
   const selectedVatRate = form.vatRate === "" ? defaultVatRate : Number(form.vatRate);
-  const vatRateOptions = [...new Set([0, 5, 10, defaultVatRate])].sort((a, b) => a - b);
+  const vatRateOptions = [...new Set([0, 5, 10, defaultVatRate, selectedVatRate])].sort((a, b) => a - b);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => api.goodsReceiving.create(data),
@@ -419,15 +419,20 @@ export default function GoodsReceiving() {
           <div className="p-6 space-y-5">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>PO Reference</Label>
+                <Label htmlFor="grn-po-reference">PO Reference</Label>
                 {purchaseOrders.length > 0 ? (
-                  <select value={form.poRef} onChange={e => setForm(p => ({ ...p, poRef: e.target.value }))}
+                  <select id="grn-po-reference" value={form.poRef} onChange={e => {
+                    const po = purchaseOrders.find((order: any) => order.poNumber === e.target.value);
+                    setForm(p => ({ ...p, poRef: e.target.value,
+                      vatRate: po?.vatRate == null ? "" : String(po.vatRate),
+                    }));
+                  }}
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                     <option value="">— None / Direct —</option>
                     {purchaseOrders.map((po: any) => <option key={po.id} value={po.poNumber}>{po.poNumber} — {po.vendorName}</option>)}
                   </select>
                 ) : (
-                  <Input value={form.poRef} onChange={e => setForm(p => ({ ...p, poRef: e.target.value }))} placeholder="PO-2026-XXX" className="rounded-xl" />
+                  <Input id="grn-po-reference" value={form.poRef} onChange={e => setForm(p => ({ ...p, poRef: e.target.value }))} placeholder="PO-2026-XXX" className="rounded-xl" />
                 )}
               </div>
               <div className="space-y-2">

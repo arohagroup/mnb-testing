@@ -339,6 +339,49 @@ export interface GoodsReceiptReturn {
   createdAt: string;
 }
 
+export type PurchaseOrderInputLinesItem = {
+  item: string;
+  /** @exclusiveMinimum 0 */
+  qty: number;
+  unit: string;
+  /** @minimum 0 */
+  unitPrice: number;
+};
+
+export interface PurchaseOrderInput {
+  vendorId?: string;
+  vendorName?: string;
+  branch?: string;
+  date?: string;
+  deliveryDate?: string;
+  notes?: string;
+  status?: string;
+  /**
+     * Estimate only. New orders default to configured VAT; updates preserve the saved rate when omitted.
+     * @minimum 0
+     * @maximum 1000
+     */
+  vatRate?: number;
+  lines?: PurchaseOrderInputLinesItem[];
+}
+
+export type PurchaseOrderDocumentLinesItem = { [key: string]: unknown };
+
+export interface PurchaseOrderDocument {
+  id: string;
+  no: string;
+  /** Goods value before VAT, unchanged for existing finance and supplier calculations. */
+  total: string | number;
+  /** @nullable */
+  vatRate: number | null;
+  /** @nullable */
+  estimatedVat: number | null;
+  /** @nullable */
+  estimatedGrossTotal: number | null;
+  lines: PurchaseOrderDocumentLinesItem[];
+  [key: string]: unknown;
+ }
+
 export type SupplierInvoicePaymentInputMethod = typeof SupplierInvoicePaymentInputMethod[keyof typeof SupplierInvoicePaymentInputMethod];
 
 

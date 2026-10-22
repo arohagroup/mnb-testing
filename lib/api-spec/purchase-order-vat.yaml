@@ -1,0 +1,109 @@
+openapi: 3.0.3
+info:
+  title: Purchase order VAT estimates
+  version: 1.0.0
+paths:
+  /purchase-orders:
+    get:
+      operationId: listPurchaseOrders
+      responses:
+        "200":
+          description: Purchase orders; total remains goods value before VAT. Estimates never post to finance.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PurchaseOrderDocument" }
+    post:
+      operationId: createPurchaseOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseOrderInput" }
+      responses:
+        "201":
+          description: Saved order with estimated VAT totals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDocument" }
+        "400": { description: Invalid VAT rate or order lines }
+        "503": { description: VAT settings must be configured }
+  /purchase-orders/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getPurchaseOrder
+      responses:
+        "200":
+          description: Order with saved VAT estimate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDocument" }
+        "404": { description: Order not found }
+    put:
+      operationId: updatePurchaseOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseOrderInput" }
+      responses:
+        "200":
+          description: Updated order; omitting vatRate preserves the saved rate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrderDocument" }
+        "400": { description: Invalid VAT rate or order lines }
+        "404": { description: Order not found }
+        "503": { description: VAT settings must be configured }
+components:
+  schemas:
+    PurchaseOrderInput:
+      type: object
+      properties:
+        vendorId: { type: string }
+        vendorName: { type: string }
+        branch: { type: string }
+        date: { type: string }
+        deliveryDate: { type: string }
+        notes: { type: string }
+        status: { type: string }
+        vatRate:
+          type: number
+          minimum: 0
+          maximum: 1000
+          description: Estimate only. New orders default to configured VAT; updates preserve the saved rate when omitted.
+        lines:
+          type: array
+          items:
+            type: object
+            required: [item, qty, unit, unitPrice]
+            properties:
+              item: { type: string }
+              qty: { type: number, exclusiveMinimum: true, minimum: 0 }
+              unit: { type: string }
+              unitPrice: { type: number, minimum: 0 }
+    PurchaseOrderDocument:
+      type: object
+      required: [id, no, total, lines, vatRate, estimatedVat, estimatedGrossTotal]
+      properties:
+        id: { type: string }
+        no: { type: string }
+        total:
+          oneOf:
+            - { type: string }
+            - { type: number }
+          description: Goods value before VAT, unchanged for existing finance and supplier calculations.
+        vatRate: { type: number, nullable: true }
+        estimatedVat: { type: number, nullable: true }
+        estimatedGrossTotal: { type: number, nullable: true }
+        lines:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      additionalProperties: true

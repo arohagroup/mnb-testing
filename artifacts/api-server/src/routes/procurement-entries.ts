@@ -112,7 +112,12 @@ router.post("/goods-receiving", async (req, res) => {
       return;
     }
     const configuredRate = vatSettings.vatRegistered ? Number(vatSettings.vatRate) : 0;
-    vatRate = req.body.vatRate === undefined ? configuredRate : Number(req.body.vatRate);
+    let inheritedRate: number | null = null;
+    if (req.body.vatRate === undefined && poRef) {
+      const { rows: orders } = await pool.query("SELECT vat_rate FROM purchase_orders WHERE no=$1", [poRef]);
+      if (orders[0]?.vat_rate !== null && orders[0]?.vat_rate !== undefined) inheritedRate = Number(orders[0].vat_rate);
+    }
+    vatRate = req.body.vatRate === undefined ? (inheritedRate ?? configuredRate) : Number(req.body.vatRate);
     if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 1000 ||
         (vatSettings.vatRegistered && (!Number.isFinite(configuredRate) || configuredRate < 0 || configuredRate > 1000)) ||
         (!vatSettings.vatRegistered && vatRate !== 0)) {

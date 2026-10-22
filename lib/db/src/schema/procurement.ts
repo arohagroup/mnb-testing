@@ -11,6 +11,7 @@ export const purchaseOrders = pgTable("purchase_orders", {
   notes: text("notes").default(""),
   deliveryDate: text("delivery_date").default(""),
   total: numeric("total", { precision: 12, scale: 3 }).notNull().default("0"),
+  vatRate: numeric("vat_rate", { precision: 7, scale: 3 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

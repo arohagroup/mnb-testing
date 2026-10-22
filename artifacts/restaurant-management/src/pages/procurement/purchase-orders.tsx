@@ -37,6 +37,12 @@ export default function PurchaseOrders() {
   const { data: orders = [] } = useQuery({ queryKey: ["purchase-orders"], queryFn: api.purchaseOrders.list });
   const { data: vendors = [], isLoading: vendorsLoading } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
   const { data: branches = [], isLoading: branchesLoading } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const { data: taxSettings, isLoading: taxLoading, isError: taxError } = useQuery({
+    queryKey: ["tax-settings"], queryFn: api.settings.tax, enabled: createOpen, staleTime: 60_000,
+  });
+  const vatRegistered = taxSettings?.vat?.vatRegistered === true;
+  const standardRate = Number(taxSettings?.vat?.vatRate);
+  const defaultVatRate = vatRegistered && Number.isFinite(standardRate) ? standardRate : 0;
 
   const createMutation = useMutation({
     mutationFn: (data: any) => api.purchaseOrders.create(data),
@@ -44,7 +50,7 @@ export default function PurchaseOrders() {
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
       toast({ title: "Purchase Order Created", description: `${saved.poNumber} submitted as Draft.` });
       setCreateOpen(false);
-      setForm({ vendorId: (vendors as any[])[0]?.id ?? "", deliveryDate: "", notes: "", lines: [{ description: "", qty: 1, unit: "kg", unitPrice: 0 }] });
+      setForm({ vendorId: "", deliveryDate: "", notes: "", vatRate: "", lines: [{ description: "", qty: 1, unit: "kg", unitPrice: 0 }] });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -56,12 +62,13 @@ export default function PurchaseOrders() {
   });
 
   const [form, setForm] = useState<{
-    vendorId: string; deliveryDate: string; notes: string;
+    vendorId: string; deliveryDate: string; notes: string; vatRate: string;
     lines: { description: string; qty: number; unit: string; unitPrice: number }[];
   }>({
     vendorId: (vendors as any[])[0]?.id ?? "",
     deliveryDate: "",
     notes: "",
+    vatRate: "",
     lines: [{ description: "", qty: 1, unit: "kg", unitPrice: 0 }],
   });
 
@@ -80,9 +87,17 @@ export default function PurchaseOrders() {
   const addLine    = () => setForm(p => ({ ...p, lines: [...p.lines, { description: "", qty: 1, unit: "kg", unitPrice: 0 }] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
 
-  const formTotal = form.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+  const formTotal = Math.round(form.lines.reduce((s, l) =>
+    s + Math.round(l.qty * l.unitPrice * 1000) / 1000, 0) * 1000) / 1000;
+  const selectedVatRate = vatRegistered ? (form.vatRate === "" ? defaultVatRate : Number(form.vatRate)) : 0;
+  const estimatedVat = Math.round(formTotal * selectedVatRate / 100 * 1000) / 1000;
+  const vatRates = [...new Set([0, 5, 10, defaultVatRate])].sort((a, b) => a - b);
 
   const handleCreate = () => {
+    if (taxLoading || taxError || !taxSettings) {
+      toast({ title: "VAT settings unavailable", description: "Load VAT settings before saving the order.", variant: "destructive" });
+      return;
+    }
     if (!form.vendorId || form.lines.every(l => !l.description)) {
       toast({ title: "Validation Error", description: "Select a vendor and add at least one item.", variant: "destructive" });
       return;
@@ -95,6 +110,7 @@ export default function PurchaseOrders() {
       deliveryDate: form.deliveryDate,
       status:       "Draft",
       notes:        form.notes,
+      vatRate:      selectedVatRate,
       lines:        form.lines.map(l => ({ item: l.description, qty: l.qty, unit: l.unit, unitPrice: l.unitPrice })),
     });
   };
@@ -158,7 +174,7 @@ export default function PurchaseOrders() {
       {/* Table */}
       <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
         <div className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>PO No.</span><span>Vendor</span><span>Issued</span><span>Delivery</span><span className="text-right">Total</span><span>Status</span><span className="text-right">Actions</span>
+          <span>PO No.</span><span>Vendor</span><span>Issued</span><span>Delivery</span><span className="text-right">Goods Value</span><span>Status</span><span className="text-right">Actions</span>
         </div>
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground"><ShoppingCart className="w-12 h-12 opacity-20" /><p className="text-sm">No purchase orders found</p></div>
@@ -170,7 +186,9 @@ export default function PurchaseOrders() {
                 <span className="text-sm font-medium text-foreground">{o.vendorName}</span>
                 <span className="text-sm text-muted-foreground">{o.issueDate}</span>
                 <span className="text-sm text-muted-foreground">{o.deliveryDate || "—"}</span>
-                <span className="text-sm font-semibold font-mono text-right">{fmtBHD(o.total)}</span>
+                <span className="text-sm font-semibold font-mono text-right">{fmtBHD(o.total)}
+                  {o.estimatedGrossTotal != null && <span className="block text-[10px] text-muted-foreground font-normal">Est. incl. VAT {fmtBHD(o.estimatedGrossTotal)}</span>}
+                </span>
                 <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${STATUS_COLORS[o.status as POStatus] ?? ""}`}>{o.status}</Badge>
                 <div className="flex items-center justify-end gap-1 opacity-60 hover:opacity-100">
                   <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={ev => { ev.stopPropagation(); setViewPO(o); }}><Eye className="w-4 h-4" /></Button>
@@ -192,6 +210,7 @@ export default function PurchaseOrders() {
                   <span>{o.issueDate}</span>
                   <span className="font-semibold text-foreground">{fmtBHD(o.total)}</span>
                 </div>
+                {o.estimatedGrossTotal != null && <p className="text-xs text-muted-foreground text-right">Est. incl. VAT {fmtBHD(o.estimatedGrossTotal)}</p>}
               </div>
             ))}
           </div>
@@ -236,10 +255,17 @@ export default function PurchaseOrders() {
                     </div>
                   ))}
                   <div className="grid grid-cols-[3fr_1fr_1fr_1fr_1fr] gap-3 px-3 py-2.5 font-bold text-sm bg-muted/20">
-                    <span className="col-span-4 text-right text-primary">Total</span>
+                    <span className="col-span-4 text-right text-primary">Goods value before VAT</span>
                     <span className="text-right font-mono">{fmtBHD(viewPO.total)}</span>
                   </div>
+                  {viewPO.vatRate != null && <>
+                    <div className="flex justify-between px-3 py-2 text-sm"><span>Estimated VAT ({viewPO.vatRate}%) — not posted</span><span>{fmtBHD(viewPO.estimatedVat ?? 0)}</span></div>
+                    <div className="flex justify-between px-3 py-2 text-sm font-semibold"><span>Estimated total including VAT</span><span>{fmtBHD(viewPO.estimatedGrossTotal ?? viewPO.total)}</span></div>
+                  </>}
                 </Card>
+                <p className="mt-2 text-xs text-muted-foreground">{viewPO.vatRate == null
+                  ? "No VAT estimate was saved on this older order. Its original value is unchanged."
+                  : "VAT is an estimate only. This order does not post to finance; actual VAT is recorded from the finalized supplier invoice."}</p>
               </div>
               {viewPO.notes && <p className="text-sm text-muted-foreground bg-muted/30 rounded-xl px-4 py-3"><span className="font-semibold">Notes: </span>{viewPO.notes}</p>}
               <DialogFooter className="gap-2 border-t pt-4">
@@ -261,13 +287,28 @@ export default function PurchaseOrders() {
           <DialogHeader><DialogTitle>New Purchase Order - LPO</DialogTitle><DialogDescription>Create a purchase order for a vendor.</DialogDescription></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2 col-span-2"><Label>Vendor *</Label>
-                <select value={form.vendorId} onChange={e => setForm(p => ({ ...p, vendorId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+              <div className="space-y-2 col-span-2"><Label htmlFor="po-vendor">Vendor *</Label>
+                <select id="po-vendor" value={form.vendorId} onChange={e => setForm(p => ({ ...p, vendorId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">Select vendor…</option>
                   {(vendors as any[]).map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </select>
               </div>
               <div className="space-y-2"><Label>Expected Delivery</Label><Input type="date" value={form.deliveryDate} onChange={e => setForm(p => ({ ...p, deliveryDate: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Notes</Label><Input value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes…" className="rounded-xl" /></div>
+              <div className="space-y-2 col-span-2">
+                <Label htmlFor="po-vat-rate">VAT Rate (estimate)</Label>
+                <select id="po-vat-rate" value={String(selectedVatRate)}
+                  disabled={taxLoading || taxError || !vatRegistered}
+                  onChange={e => setForm(p => ({ ...p, vatRate: e.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                  {vatRates.map(rate => <option key={rate} value={rate}>{rate}%</option>)}
+                </select>
+                <p className={`text-xs ${taxError ? "text-destructive" : "text-muted-foreground"}`} role={taxError ? "alert" : undefined}>
+                  {taxError ? "Could not load VAT settings. Saving is disabled." : vatRegistered
+                    ? "Estimate only. The rate carries to the GRN; actual VAT is recorded from the supplier invoice. No finance entry is created by this order."
+                    : "VAT is not enabled in tax settings, so the estimate is 0%."}
+                </p>
+              </div>
             </div>
             <div>
               <div className="flex items-center justify-between mb-2">
@@ -285,12 +326,16 @@ export default function PurchaseOrders() {
                   </div>
                 ))}
               </div>
-              {form.lines.length > 0 && <p className="text-sm font-semibold text-right mt-3 text-primary">Total: {fmtBHD(formTotal)}</p>}
+              {form.lines.length > 0 && <div className="space-y-1 text-sm text-right mt-3">
+                <p>Goods value before VAT: <strong>{fmtBHD(formTotal)}</strong></p>
+                <p>Estimated VAT ({selectedVatRate}%) — not posted: <strong>{fmtBHD(estimatedVat)}</strong></p>
+                <p className="font-semibold text-primary">Estimated total including VAT: {fmtBHD(formTotal + estimatedVat)}</p>
+              </div>}
             </div>
           </div>
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreate} className="rounded-xl bg-primary hover:bg-primary/90">Create PO</Button>
+            <Button onClick={handleCreate} disabled={createMutation.isPending || taxLoading || taxError || !taxSettings} className="rounded-xl bg-primary hover:bg-primary/90">Create PO</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

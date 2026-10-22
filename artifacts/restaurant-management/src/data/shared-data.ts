@@ -177,6 +177,9 @@ export interface PurchaseOrder {
   notes: string;
   deliveryDate: string;
   total: number;
+  vatRate?: number | null;
+  estimatedVat?: number | null;
+  estimatedGrossTotal?: number | null;
 }
 
 // Helper to compute total from lines

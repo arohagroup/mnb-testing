@@ -65,6 +65,18 @@ try {
   if (grnVatResult.error) throw grnVatResult.error;
   if (grnVatResult.status !== 0) process.exitCode = grnVatResult.status ?? 1;
   const controls = path.join(tempDir, "accounting-controls.test.mjs");
+  const poVatTest = path.join(tempDir, "purchase-order-vat-api.test.mjs");
+  await build({
+    entryPoints: [path.join(testsDir, "finance/purchase-order-vat-api.test.ts")],
+    outfile: poVatTest, bundle: true, platform: "node", format: "esm",
+    alias: { "@workspace/db": path.join(testsDir, "finance/purchase-order-vat-db.ts") },
+    external: ["express", "drizzle-orm"], logLevel: "silent",
+  });
+  const poVatResult = spawnSync(process.execPath, ["--test", poVatTest], {
+    cwd: repoRoot, stdio: "inherit", env: { ...process.env, NODE_ENV: "production" },
+  });
+  if (poVatResult.error) throw poVatResult.error;
+  if (poVatResult.status !== 0) process.exitCode = poVatResult.status ?? 1;
   await build({
     entryPoints: [path.join(testsDir,"finance/accounting-controls.test.ts")],
     outfile: controls, bundle:true, platform:"node",format:"esm",

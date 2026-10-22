@@ -109,6 +109,27 @@ describe("Goods Receiving branch selector", () => {
     expect(screen.queryByRole("option", { name: "Inactive Supplier" })).toBeNull();
   });
 
+  it("carries the selected PO estimate into the GRN and permits an override", async () => {
+    mocks.purchaseOrdersList.mockResolvedValue([
+      { id: "po", poNumber: "PO-VAT", vendorName: "Approved Supplier", vatRate: 7.5 },
+      { id: "old", poNumber: "PO-OLD", vendorName: "Approved Supplier", vatRate: null },
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
+    await screen.findByRole("option", { name: "PO-VAT — Approved Supplier" });
+    const vat = screen.getByRole("combobox", { name: "VAT Rate (estimate)" }) as HTMLSelectElement;
+    await waitFor(() => expect(vat.value).toBe("10"));
+    const po = screen.getByRole("combobox", { name: "PO Reference" });
+    fireEvent.change(po, { target: { value: "PO-VAT" } });
+    expect(vat.value).toBe("7.5");
+    fireEvent.change(vat, { target: { value: "5" } });
+    expect(vat.value).toBe("5");
+    fireEvent.change(po, { target: { value: "PO-OLD" } });
+    expect(vat.value).toBe("10");
+    fireEvent.change(po, { target: { value: "" } });
+    expect(vat.value).toBe("10");
+  });
+
   it("shows the configured VAT rate as an estimate without changing the GRN posting value", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New GRN" }));

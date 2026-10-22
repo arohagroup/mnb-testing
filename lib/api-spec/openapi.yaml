@@ -19,6 +19,10 @@ tags:
   - name: inventory
     description: Inventory unit options
 paths:
+  /purchase-orders:
+    $ref: "./purchase-order-vat.yaml#/paths/~1purchase-orders"
+  /purchase-orders/{id}:
+    $ref: "./purchase-order-vat.yaml#/paths/~1purchase-orders~1{id}"
   /accounts-payable:
     $ref: "./restaurant-flow.yaml#/paths/~1accounts-payable"
   /vendor-payments/options:
