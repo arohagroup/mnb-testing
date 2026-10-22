@@ -364,6 +364,52 @@ test("accounting reports change when the database journal fixture changes", asyn
   );
 });
 
+test("trial balance PTD uses the selected month and YTD uses the fiscal year starting April 1", async () => {
+  fixtureMode = true;
+  const additionalJournals = [
+    {
+      id: "je-before-fiscal-year",
+      date: "2026-03-31",
+      status: "Posted",
+      lines: [
+        { accountId: "acct-cash-sentinel", debit: 20, credit: 0 },
+        { accountId: "acct-sales-sentinel", debit: 0, credit: 20 },
+      ],
+    },
+    {
+      id: "je-fiscal-year-start",
+      date: "2026-04-01",
+      status: "Posted",
+      lines: [
+        { accountId: "acct-cash-sentinel", debit: 40, credit: 0 },
+        { accountId: "acct-sales-sentinel", debit: 0, credit: 40 },
+      ],
+    },
+    {
+      id: "je-selected-month",
+      date: "2026-10-31",
+      status: "Posted",
+      lines: [
+        { accountId: "acct-cash-sentinel", debit: 30, credit: 0 },
+        { accountId: "acct-sales-sentinel", debit: 0, credit: 30 },
+      ],
+    },
+  ];
+  postedJournals.push(...additionalJournals);
+  try {
+    const { response, body } = await getJson("/trial-balance?month=2026-10");
+    assert.equal(response.status, 200);
+    const cash = body.find((row: any) => row.id === "acct-cash-sentinel");
+    const sales = body.find((row: any) => row.id === "acct-sales-sentinel");
+    assert.equal(cash.ptd_net, 30);
+    assert.equal(cash.ytd_net, 391.75); // April + September + October; March is excluded.
+    assert.equal(sales.ptd_net, -30);
+    assert.equal(sales.ytd_net, -391.75);
+  } finally {
+    postedJournals.splice(postedJournals.length - additionalJournals.length, additionalJournals.length);
+  }
+});
+
 test("revenue and VAT reports keep legacy, back-office, POS, and purchase sources distinct", async () => {
   fixtureMode = true;
   queryLog.length = 0;

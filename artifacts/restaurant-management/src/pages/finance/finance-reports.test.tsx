@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
@@ -134,6 +134,8 @@ const trialBalanceRows = [
     period_credit: 0,
     closing_debit: 200,
     closing_credit: 0,
+    ptd_net: 100,
+    ytd_net: 200,
   },
   {
     id: "bank",
@@ -146,6 +148,8 @@ const trialBalanceRows = [
     period_credit: 0,
     closing_debit: 75,
     closing_credit: 0,
+    ptd_net: 25,
+    ytd_net: 50,
   },
   {
     id: "sales",
@@ -158,6 +162,8 @@ const trialBalanceRows = [
     period_credit: 100,
     closing_debit: 0,
     closing_credit: 100,
+    ptd_net: -100,
+    ytd_net: -200,
   },
   {
     id: "expense-zero",
@@ -170,6 +176,8 @@ const trialBalanceRows = [
     period_credit: 0,
     closing_debit: 0,
     closing_credit: 0,
+    ptd_net: 0,
+    ytd_net: 0,
   },
 ];
 
@@ -254,6 +262,22 @@ describe("finance report interactions", () => {
     await user.click(assets);
     expect(assets.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeTruthy();
+  });
+
+  it("shows PTD/YTD movement and lets the user choose the month without changing existing balance columns", async () => {
+    renderWithQuery(<TrialBalance />);
+    const monthInput = await screen.findByLabelText("Month for PTD and YTD");
+
+    expect(await screen.findByRole("columnheader", { name: "PTD" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "YTD" })).toBeTruthy();
+    const cashRow = screen.getByRole("row", { name: /1000 Cash Assets/ });
+    expect(within(cashRow).getByText("100.000 Dr")).toBeTruthy();
+    expect(within(cashRow).getByText("200.000 Dr")).toBeTruthy();
+
+    fireEvent.change(monthInput, { target: { value: "2026-10" } });
+    await waitFor(() => expect(api.finance.trialBalance).toHaveBeenCalledWith("2026-10"));
+    expect(screen.getByText(/PTD: 1–31 October 2026/)).toBeTruthy();
+    expect(screen.getByText(/YTD: 1 April 2026–31 October 2026/)).toBeTruthy();
   });
 
   it("includes unclosed Profit & Loss in Equity and preserves abnormal balance signs", async () => {

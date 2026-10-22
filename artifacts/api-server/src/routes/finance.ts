@@ -672,17 +672,47 @@ router.get("/general-ledger", async (_req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // TRIAL BALANCE
 // ══════════════════════════════════════════════════════════════════════════════
-router.get("/trial-balance", async (_req, res) => {
+router.get("/trial-balance", async (req, res) => {
   try {
+    const currentMonthParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bahrain",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(new Date());
+    const defaultMonth = `${currentMonthParts.find(part => part.type === "year")?.value}-${currentMonthParts.find(part => part.type === "month")?.value}`;
+    const requestedMonth = typeof req.query.month === "string" ? req.query.month : defaultMonth;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)) {
+      res.status(400).json({ error: "month must use YYYY-MM format" });
+      return;
+    }
+    const [year, month] = requestedMonth.split("-").map(Number);
+    const monthStart = `${requestedMonth}-01`;
+    const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    const fiscalYearStart = month >= 4 ? year : year - 1;
+    const ytdStart = `${fiscalYearStart}-04-01`;
+
     const { rows: accs } = await q(`SELECT * FROM accounts ORDER BY code`);
     const { rows: jes }  = await q(`SELECT * FROM journal_entries WHERE status='Posted'`);
     const totals: Record<string, { debit: number; credit: number }> = {};
+    const ptdTotals: Record<string, number> = {};
+    const ytdTotals: Record<string, number> = {};
     for (const je of jes) {
       const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
+      const journalDate = String(je.date ?? "").slice(0, 10);
+      const hasIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(journalDate);
       for (const l of jLines) {
         if (!totals[l.accountId]) totals[l.accountId] = { debit: 0, credit: 0 };
-        totals[l.accountId].debit  += Number(l.debit)  || 0;
-        totals[l.accountId].credit += Number(l.credit) || 0;
+        const debit = Number(l.debit) || 0;
+        const credit = Number(l.credit) || 0;
+        totals[l.accountId].debit += debit;
+        totals[l.accountId].credit += credit;
+        const netMovement = debit - credit;
+        if (hasIsoDate && journalDate >= monthStart && journalDate <= monthEnd) {
+          ptdTotals[l.accountId] = (ptdTotals[l.accountId] ?? 0) + netMovement;
+        }
+        if (hasIsoDate && journalDate >= ytdStart && journalDate <= monthEnd) {
+          ytdTotals[l.accountId] = (ytdTotals[l.accountId] ?? 0) + netMovement;
+        }
       }
     }
     const rows = accs.map((a: any) => {
@@ -700,6 +730,8 @@ router.get("/trial-balance", async (_req, res) => {
         closing_balance: closingNet,
         closing_debit: Math.max(closingNet, 0),
         closing_credit: Math.max(-closingNet, 0),
+        ptd_net: roundLedgerAmount(ptdTotals[a.id] ?? 0),
+        ytd_net: roundLedgerAmount(ytdTotals[a.id] ?? 0),
       };
     }).filter((r: any) => {
       const hasActivityOrBalance =

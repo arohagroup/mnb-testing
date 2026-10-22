@@ -393,7 +393,7 @@ export const api = {
       request<any>(`/finance/journal-approvals/${id}/status`, { method: "PATCH", body: JSON.stringify({ status, comment }) }),
     generalLedger:      ()  => request<any>("/general-ledger").then(financeAliases),
     journalRegister:    ()  => request<any[]>("/journal-register").then(financeAliases),
-    trialBalance:       ()  => request<any[]>("/trial-balance"),
+    trialBalance:       (month?: string) => request<any[]>(`/trial-balance${month ? `?month=${encodeURIComponent(month)}` : ""}`),
     pnl:                ()  => request<any[]>("/pnl"),
     balanceSheet:       ()  => request<any[]>("/balance-sheet"),
     accountsPayable:    ()  => request<any>("/accounts-payable"),

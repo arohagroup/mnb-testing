@@ -20,3 +20,9 @@ The Balance Sheet includes the signed, unclosed Profit & Loss account balance as
 **Why:** The user approved showing unclosed Profit & Loss separately in Equity after the report omitted it and appeared out of balance; absolute values obscured abnormal debit/credit sides.
 
 **How to apply:** Derive the line from current account balances using the ledger's account-type sign rules. Keep it clearly labeled as unclosed Profit & Loss, and preserve negative signs in detail rows and totals.
+
+For this restaurant's Trial Balance YTD, the financial year starts on 1 April; PTD is the selected calendar month, and YTD runs from 1 April through the selected month's end.
+
+**Why:** The user specified an April–March financial year and asked for PTD/YTD balances alongside the existing all-time columns.
+
+**How to apply:** Keep the existing all-time Opening/Period/Closing columns intact unless the user explicitly asks to date-filter them; calculate PTD and YTD from posted journal lines only.

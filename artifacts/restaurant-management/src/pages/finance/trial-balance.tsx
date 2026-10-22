@@ -5,17 +5,37 @@ import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 
 const fmtBHD = (v: number) => v === 0 ? "—" : `${Number(v).toFixed(3)}`;
+const fmtMovement = (value: number) => {
+  if (Math.abs(value) < 0.0005) return "—";
+  return `${Math.abs(value).toFixed(3)} ${value > 0 ? "Dr" : "Cr"}`;
+};
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const TYPE_ORDER = ["Assets","Liabilities","Equity","Revenue","Cost of Goods Sold","Expenses","Other Income","Other Expenses"];
 
+function currentReportMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
 export default function TrialBalance() {
-  const { data: rows, isLoading, isError } = useQuery({ queryKey: ["trial-balance"], queryFn: api.finance.trialBalance });
+  const [reportMonth, setReportMonth] = useState(currentReportMonth);
+  const { data: rows, isLoading, isError } = useQuery({
+    queryKey: ["trial-balance", reportMonth],
+    queryFn: () => api.finance.trialBalance(reportMonth),
+  });
   const [expandedTypes, setExpandedTypes] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(TYPE_ORDER.map((type) => [type, true])),
   );
 
   const items: any[] = Array.isArray(rows) ? rows : [];
+  const [selectedYear, selectedMonth] = reportMonth.split("-").map(Number);
+  const selectedMonthName = new Intl.DateTimeFormat(undefined, { month: "long" })
+    .format(new Date(selectedYear, selectedMonth - 1, 1));
+  const selectedMonthEnd = new Date(selectedYear, selectedMonth, 0).getDate();
+  const fiscalYearStart = selectedMonth >= 4 ? selectedYear : selectedYear - 1;
+  const ptdRangeLabel = `1–${selectedMonthEnd} ${selectedMonthName} ${selectedYear}`;
+  const ytdRangeLabel = `1 April ${fiscalYearStart}–${selectedMonthEnd} ${selectedMonthName} ${selectedYear}`;
 
   const groupedByType: Record<string,any[]> = {};
   for (const r of items) {
@@ -29,6 +49,8 @@ export default function TrialBalance() {
   const pc = (r: any) => Number(r.periodCredit  ?? r.period_credit)  || 0;
   const od = (r: any) => Number(r.openingDebit  ?? r.opening_debit)  || 0;
   const oc = (r: any) => Number(r.openingCredit ?? r.opening_credit) || 0;
+  const ptd = (r: any) => Number(r.ptdNet ?? r.ptd_net) || 0;
+  const ytd = (r: any) => Number(r.ytdNet ?? r.ytd_net) || 0;
   const totalDebit  = items.reduce((s,r) => s + cd(r), 0);
   const totalCredit = items.reduce((s,r) => s + cc(r), 0);
   const totalOpeningDebit = items.reduce((s,r) => s + od(r), 0);
@@ -40,13 +62,29 @@ export default function TrialBalance() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Trial Balance</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Active posting accounts, opening balances, and posted journal activity. Select a section to expand it, or an account to open its ledger.</p>
+          <p className="text-muted-foreground text-sm mt-0.5">The six existing balance columns are unchanged. PTD and YTD show net posted movement for the selected month and financial year.</p>
         </div>
         {!isLoading && items.length > 0 && (
           <div className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium ${isBalanced ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
             {isBalanced ? "✓ Balanced" : "⚠ Out of Balance"}
           </div>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3">
+        <label htmlFor="trial-balance-month" className="text-sm font-medium">Month for PTD and YTD</label>
+        <input
+          id="trial-balance-month"
+          type="month"
+          value={reportMonth}
+          onChange={event => {
+            if (/^\d{4}-\d{2}$/.test(event.target.value)) setReportMonth(event.target.value);
+          }}
+          className="rounded-lg border bg-background px-3 py-2 text-sm"
+        />
+        <p className="text-xs text-muted-foreground">
+          PTD: {ptdRangeLabel} · YTD: {ytdRangeLabel}
+        </p>
       </div>
 
       {/* Summary cards */}
@@ -90,13 +128,15 @@ export default function TrialBalance() {
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Period Credit</th>
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Closing Debit</th>
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Closing Credit</th>
+                  <th className="px-4 py-3 text-right font-medium text-muted-foreground" title={`Net posted movement for ${ptdRangeLabel}`}>PTD</th>
+                  <th className="px-4 py-3 text-right font-medium text-muted-foreground" title={`Net posted movement from ${ytdRangeLabel}`}>YTD</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {TYPE_ORDER.filter(t => groupedByType[t]).map(type => (
                   <React.Fragment key={type}>
                     <tr className="bg-muted/20">
-                      <td colSpan={9} className="px-4 py-2">
+                      <td colSpan={11} className="px-4 py-2">
                         <button
                           type="button"
                           className="flex w-full items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
@@ -128,6 +168,8 @@ export default function TrialBalance() {
                         <td className="px-4 py-2.5 text-right text-emerald-700 dark:text-emerald-400">{fmtBHD(pc(r))}</td>
                         <td className="px-4 py-2.5 text-right font-semibold">{fmtBHD(cd(r))}</td>
                         <td className="px-4 py-2.5 text-right font-semibold">{fmtBHD(cc(r))}</td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ptd(r))}</td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ytd(r))}</td>
                       </tr>
                     ))}
                   </React.Fragment>
@@ -142,6 +184,8 @@ export default function TrialBalance() {
                   <td className="px-4 py-3 text-right text-emerald-700">{items.reduce((s,r) => s + pc(r), 0).toFixed(3)}</td>
                   <td className="px-4 py-3 text-right">{totalDebit.toFixed(3)}</td>
                   <td className="px-4 py-3 text-right">{totalCredit.toFixed(3)}</td>
+                  <td className="px-4 py-3 text-right">{fmtMovement(items.reduce((sum, row) => sum + ptd(row), 0))}</td>
+                  <td className="px-4 py-3 text-right">{fmtMovement(items.reduce((sum, row) => sum + ytd(row), 0))}</td>
                 </tr>
               </tfoot>
             </table>
