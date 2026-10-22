@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import GoodsReceiving from "./goods-receiving";
 
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   purchaseOrdersList: vi.fn(),
   inventoryAll: vi.fn(),
   listInventoryUnits: vi.fn(),
+  taxSettings: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -26,6 +27,7 @@ vi.mock("@/lib/api", () => ({
     vendors: { list: mocks.vendorsList },
     purchaseOrders: { list: mocks.purchaseOrdersList },
     operations: { inventoryAll: mocks.inventoryAll },
+    settings: { tax: mocks.taxSettings },
   },
 }));
 
@@ -61,6 +63,7 @@ describe("Goods Receiving branch selector", () => {
     mocks.purchaseOrdersList.mockResolvedValue([]);
     mocks.inventoryAll.mockResolvedValue([]);
     mocks.listInventoryUnits.mockResolvedValue(["kg"]);
+    mocks.taxSettings.mockResolvedValue({ vat: { vatRegistered: true, vatRate: 10 }, categories: {} });
   });
 
   it("shows Head Office and actual locations, excludes All Branches, and requires a deliberate selection", async () => {
@@ -104,6 +107,17 @@ describe("Goods Receiving branch selector", () => {
     expect(Array.from(select.options).map(option => option.textContent)).toEqual(["— Select vendor —", "Approved Supplier"]);
     expect(screen.queryByRole("option", { name: "Pending Supplier" })).toBeNull();
     expect(screen.queryByRole("option", { name: "Inactive Supplier" })).toBeNull();
+  });
+
+  it("shows the configured VAT rate as an estimate without changing the GRN posting value", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
+
+    const vatSelect = await screen.findByRole("combobox", { name: "VAT Rate (estimate)" }) as HTMLSelectElement;
+    await waitFor(() => expect(vatSelect.value).toBe("10"));
+    expect(screen.getByText("Estimated VAT (10%) — not posted")).toBeTruthy();
+    expect(screen.getAllByText("Goods value before VAT").length).toBeGreaterThan(0);
+    expect(screen.getByText("Estimate only; it will not change inventory value or the GRNI posting. The invoice records actual VAT.")).toBeTruthy();
   });
 
   it("does not allow a typed supplier when no approved suppliers exist", async () => {

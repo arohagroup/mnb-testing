@@ -20,6 +20,15 @@ export async function run(client: any) {
     [JSON.stringify(value)],
   );
   await saveMap(map);
+  await client.query(
+    `INSERT INTO tax_settings(section,data) VALUES
+      ('vat',$1),('service',$2)
+     ON CONFLICT(section) DO UPDATE SET data=EXCLUDED.data`,
+    [
+      JSON.stringify({ vatRegistered: true, vatRate: 10, vatInclusive: false }),
+      JSON.stringify({ serviceChargeEnabled: false, serviceChargeRate: 0 }),
+    ],
+  );
   await client.query(`INSERT INTO vendors(id,name,contact_person,phone,email,category,status) VALUES
     ('vendor-active','Test Vendor','Test','','','Other','Active'),
     ('vendor-pending','Pending Vendor','Test','','','Other','Pending'),
@@ -55,8 +64,9 @@ export async function run(client: any) {
   const balance = async (id: string) => Number((await client.query("SELECT balance FROM accounts WHERE id=$1", [id])).rows[0].balance);
   const stock = async () => Number((await client.query("SELECT current_stock FROM inventory_items WHERE id='item'")).rows[0].current_stock);
   const count = async (table: string) => Number((await client.query(`SELECT count(*) AS n FROM ${table}`)).rows[0].n);
-  const receipt = async (accountId = "asset") => call("/goods-receiving", "POST", {
+  const receipt = async (accountId = "asset", vatRate?: number) => call("/goods-receiving", "POST", {
     vendor: "Test Vendor", branch: "Muharraq", accountId, date: "2026-10-20",
+    ...(vatRate !== undefined ? { vatRate } : {}),
     lines: [{ item: "Test Furniture Item", orderedQty: 10, receivedQty: 10, unit: "kg", unitCost: 10 }],
   }, 201);
   const postReceipt = async (g: any) => {
@@ -113,18 +123,21 @@ export async function run(client: any) {
     assert.equal(await count("goods_receiving"), receiptsBeforeSupplierChecks);
     const g = await receipt();
     assert.equal(g.grniFlow, true);
+    assert.equal(Number(g.lines[0].vatRate), 10, "The GRN saves the configured VAT estimate");
     assert.equal(await balance("asset"), 0);
     await call(`/goods-receiving/${g.id}/status`, "PATCH", { status: "Posted" }, 409);
     const posted = await postReceipt(g);
     assert.equal(posted.financePosting.status, "Posted");
     assert.equal(await balance("asset"), 100);
     assert.equal(await balance("grni"), 100);
+    assert.equal(await balance("vat"), 0, "A GRN VAT estimate must not post Input VAT");
     assert.equal(await stock(), 10);
     const journals = await count("journal_entries");
     await call(`/goods-receiving/${g.id}/status`, "PATCH", { status: "Posted" });
     assert.equal(await count("journal_entries"), journals);
     assert.equal(await stock(), 10);
-    assert((await call("/purchase-entries/grn-options")).some((o: any) => o.id === g.id));
+    const grnOption = (await call("/purchase-entries/grn-options")).find((o: any) => o.id === g.id);
+    assert.equal(grnOption.vatRate, 10, "The GRN estimate is offered as the invoice's starting VAT rate");
     assert.equal((await call("/purchase-entries/grn-options", "GET", undefined, 200, true)).length, 0);
     await call(`/goods-receiving/${g.id}/status`, "PATCH", { status: "Posted" }, 404, true);
     await call("/purchase-entries", "POST", invoice(g, 99), 409);

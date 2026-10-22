@@ -271,11 +271,28 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
     }];
   }
   if (/FROM goods_receiving gr\b/i.test(sql)) return accountGoodsReceiptRows;
-  if (/FROM finance_posting_events\b/i.test(sql)) return postingEventRows;
+  if (/FROM finance_posting_events\b/i.test(sql) && !/FROM purchase_entries pe\b/i.test(sql)) return postingEventRows;
   if (/FROM orders\b/i.test(sql)) {
     return /date\s*>=\s*\$1/i.test(sql) ? postCutoffPosOrders : posOrders;
   }
-  if (/FROM purchase_entries\b/i.test(sql)) return purchaseEntries;
+  if (/FROM purchase_entries\b/i.test(sql)) {
+    if (/COALESCE\(pe\.grni_flow, false\)=false/i.test(sql)) {
+      return [
+        ...purchaseEntries,
+        { id: 2, no: "PUR-APPROVED-ESTIMATE", date: "2026-09-15", vendor_name: "Supplier",
+          item: "Approved only", quantity: 1, unit_price: 100, vat: 10, total: 110,
+          status: "Approved", grni_flow: true, finance_posted: false },
+        { id: 3, no: "PUR-REVIEW-ESTIMATE", date: "2026-09-16", vendor_name: "Supplier",
+          item: "Needs review", quantity: 1, unit_price: 80, vat: 10, total: 88,
+          status: "Received", grni_flow: true, finance_posted: false },
+        { id: 4, no: "PUR-VAT-POSTED", date: "2026-09-17", vendor_name: "Supplier",
+          item: "Posted goods", quantity: 3, unit_price: 4, vat: 10, total: 13.2,
+          status: "Received", grni_flow: true, finance_posted: true },
+      ].filter((entry: any) => !entry.grni_flow ||
+        (["Received", "Paid"].includes(entry.status) && entry.finance_posted === true));
+    }
+    return purchaseEntries;
+  }
   if (/FROM (?:bank_accounts|bank_transactions|cashier_adjustments|cash_closings|petty_cash_vouchers|fixed_assets|purchase_orders|vendor_payments|purchase_entries|expenses)\b/i.test(sql)) {
     return [];
   }
@@ -606,10 +623,13 @@ test("revenue and VAT reports keep legacy, back-office, POS, and purchase source
   assert.equal(vat.body.output_lines[2].source, "Back-office invoice");
   assert.equal(vat.body.output_lines[4].vat_amount, 9);
   assert.equal(vat.body.total_output, 54);
+  assert.deepEqual(vat.body.input_lines.map((line: any) => line.reference), ["PUR-VAT-SENTINEL", "PUR-VAT-POSTED"]);
   assert.equal(vat.body.input_lines[0].net_amount, 10);
   assert.equal(vat.body.input_lines[0].vat_amount, 1);
-  assert.equal(vat.body.total_input, 1);
-  assert.equal(vat.body.net_payable, 53);
+  assert.equal(vat.body.input_lines[1].net_amount, 12);
+  assert.equal(vat.body.input_lines[1].vat_amount, 1.2);
+  assert.equal(vat.body.total_input, 2.2);
+  assert.equal(vat.body.net_payable, 51.8);
   assert.equal(vat.body.vat_rate, 0.1);
   assert.equal(vat.body.unclassified_pos_count, 1);
 });

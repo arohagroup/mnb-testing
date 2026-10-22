@@ -91,8 +91,10 @@ describe("Vendor Invoice account selector", () => {
   });
 
   it("fills a full GRN match and keeps the vendor, value and original account fixed", async () => {
+    mocks.taxSettings.mockResolvedValue({ categories: {}, vat: { vatRegistered: true, vatRate: 5 } });
     mocks.grnOptions.mockResolvedValue([{ id: 72, no: "GRN-TEST", vendor: "Test Vendor",
-      branch: "Muharraq", accountId: "acct-cash", remainingValue: 50, originalValue: 50, item: "Goods from GRN-TEST" }]);
+      branch: "Muharraq", accountId: "acct-cash", remainingValue: 50, originalValue: 50,
+      vatRate: 10, item: "Goods from GRN-TEST" }]);
     renderPage();
     const user = userEvent.setup();
     const button = screen.getByRole("button", { name: /New Purchase/ }) as HTMLButtonElement;
@@ -101,6 +103,7 @@ describe("Vendor Invoice account selector", () => {
     const grnSelect = await screen.findByRole("combobox", { name: "Match Posted GRN (optional)" });
     await user.click(grnSelect);
     await user.click(await screen.findByRole("option", { name: /GRN-TEST/ }));
+    expect((screen.getByLabelText("VAT (%)") as HTMLSelectElement).value).toBe("10");
     expect((screen.getByPlaceholderText("e.g. Gulf Fresh Produce") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByPlaceholderText("0.000") as HTMLInputElement).value).toBe("50.000");
     expect((screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement).disabled).toBe(true);
@@ -108,5 +111,6 @@ describe("Vendor Invoice account selector", () => {
     await waitFor(() => expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(
       expect.objectContaining({ goodsReceiptId: 72, vendor: "Test Vendor", quantity: 1, unitPrice: 50, accountId: "acct-cash" }),
     ));
+    expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(expect.objectContaining({ vat: 10 }));
   });
 });

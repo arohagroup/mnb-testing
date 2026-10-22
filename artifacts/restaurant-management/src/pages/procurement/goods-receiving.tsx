@@ -23,7 +23,7 @@ const fmtDate = (d: string) => {
 
 type GRNStatus = "Draft" | "Verified" | "Posted";
 
-interface GRNLine { item: string; orderedQty: number; receivedQty: number; unit: string; unitCost: number; }
+interface GRNLine { item: string; orderedQty: number; receivedQty: number; unit: string; unitCost: number; vatRate?: number; }
 interface GRN {
   id: string; no: string; date: string; poRef: string; vendor: string;
   branch: string; accountId?: string | null; status: GRNStatus; lines: GRNLine[]; remarks: string;
@@ -48,7 +48,7 @@ const STATUS_COLORS: Record<GRNStatus, string> = {
 };
 
 const emptyLine = (): GRNLine => ({ item: "", orderedQty: 0, receivedQty: 0, unit: "kg", unitCost: 0 });
-const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", accountId: "", date: "", remarks: "", lines: [emptyLine()] });
+const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", accountId: "", date: "", remarks: "", vatRate: "", lines: [emptyLine()] });
 
 function uniqueOptions(values: Array<string | null | undefined>) {
   const options = new Map<string, string>();
@@ -139,6 +139,19 @@ export default function GoodsReceiving() {
     queryKey: ["purchase-orders"],
     queryFn: api.purchaseOrders.list,
   });
+  const { data: taxSettings, isLoading: taxLoading, isError: taxError } = useQuery({
+    queryKey: ["tax-settings"],
+    queryFn: api.settings.tax,
+    enabled: createOpen,
+    staleTime: 60_000,
+  });
+  const vatRegistered = taxSettings?.vat?.vatRegistered === true;
+  const configuredVatRate = Number(taxSettings?.vat?.vatRate);
+  const defaultVatRate = vatRegistered && Number.isFinite(configuredVatRate) && configuredVatRate >= 0
+    ? configuredVatRate
+    : 0;
+  const selectedVatRate = form.vatRate === "" ? defaultVatRate : Number(form.vatRate);
+  const vatRateOptions = [...new Set([0, 5, 10, defaultVatRate])].sort((a, b) => a - b);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => api.goodsReceiving.create(data),
@@ -173,6 +186,17 @@ export default function GoodsReceiving() {
   });
 
   const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Math.round(Number(l.receivedQty) * Number(l.unitCost) * 1000), 0) / 1000;
+  const grnVatRate = (g: GRN) => {
+    if (!g.lines.length || g.lines.some(line => line.vatRate === undefined || line.vatRate === null)) return null;
+    const rates = [...new Set(g.lines.map(line => Number(line.vatRate)))];
+    return rates.length === 1 && Number.isFinite(rates[0]) ? rates[0] : null;
+  };
+  const grnVatAmount = (g: GRN) => {
+    const rate = grnVatRate(g);
+    return rate === null ? null : Math.round((grnTotal(g) * rate / 100 + Number.EPSILON) * 1000) / 1000;
+  };
+  const formNetValue = form.lines.reduce((sum, line) => sum + Math.round(Number(line.receivedQty) * Number(line.unitCost) * 1000), 0) / 1000;
+  const formVatAmount = Math.round((formNetValue * selectedVatRate / 100 + Number.EPSILON) * 1000) / 1000;
 
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
@@ -186,6 +210,9 @@ export default function GoodsReceiving() {
   };
 
   const handleCreate = () => {
+    if (taxLoading || taxError || !taxSettings?.vat) {
+      toast({ title: "VAT settings unavailable", description: "Load saved VAT settings before creating a GRN.", variant: "destructive" }); return;
+    }
     if (vendorsLoading || vendorsError || !selectedVendorApproved) {
       toast({ title: "Validation Error", description: "Choose an approved, active supplier before creating a GRN.", variant: "destructive" }); return;
     }
@@ -199,6 +226,7 @@ export default function GoodsReceiving() {
       poRef: form.poRef,
       date: form.date || undefined,
       remarks: form.remarks,
+      vatRate: selectedVatRate,
       lines: form.lines,
     });
   };
@@ -208,7 +236,7 @@ export default function GoodsReceiving() {
     { label: "Total GRNs",  value: grns.length,                                          sub: "All time" },
     { label: "Posted",      value: grns.filter(g => g.status === "Posted").length,        sub: "Inventory updated" },
     { label: "Pending",     value: grns.filter(g => g.status !== "Posted").length,        sub: "Draft + Verified" },
-    { label: "Total Value", value: fmtBHD(grns.filter(g => g.status !== "Draft").reduce((s, g) => s + grnTotal(g), 0)), sub: "Verified + Posted" },
+    { label: "Total Value", value: fmtBHD(grns.filter(g => g.status !== "Draft").reduce((s, g) => s + grnTotal(g), 0)), sub: "Goods value before VAT" },
   ];
 
   return (
@@ -316,10 +344,27 @@ export default function GoodsReceiving() {
                   </div>
                 ))}
                 <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-3 bg-muted/30 border-t-2 border-border text-sm font-bold">
-                  <span className="col-span-4">Total Received</span>
+                  <span className="col-span-4">Goods Received (before VAT)</span>
                   <span className="text-right text-primary">{fmtBHD(grnTotal(viewGRN))}</span>
                 </div>
               </Card>
+              <div className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3 text-sm space-y-1">
+                {grnVatRate(viewGRN) !== null && grnVatAmount(viewGRN) !== null ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Estimated VAT ({grnVatRate(viewGRN)}%) — not posted</span>
+                      <span>{fmtBHD(grnVatAmount(viewGRN)!)}</span>
+                    </div>
+                    <div className="flex justify-between font-semibold">
+                      <span>Estimated total including VAT</span>
+                      <span>{fmtBHD(grnTotal(viewGRN) + grnVatAmount(viewGRN)!)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">No VAT estimate was saved for this receipt.</p>
+                )}
+                <p className="text-xs text-muted-foreground">This is an estimate only. The supplier invoice records the actual Input VAT in Accounts &amp; Finance.</p>
+              </div>
 
               {/* Accounting entry */}
               <div className="bg-muted/30 rounded-xl p-3 text-xs text-muted-foreground space-y-1">
@@ -329,7 +374,7 @@ export default function GoodsReceiving() {
                 <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 font-bold uppercase tracking-wider text-[10px]"><span>Account</span><span className="text-right">Dr</span><span className="text-right">Cr</span></div>
                 <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>{accountById.get(viewGRN.accountId ?? "")?.name ?? "Selected receipt account (required)"}</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span><span className="text-right">—</span></div>
                 <div className="grid grid-cols-[2fr_1fr_1fr] gap-2"><span>GRNI clearing liability</span><span className="text-right">—</span><span className="text-right">{fmtBHD(grnTotal(viewGRN))}</span></div>
-                <p>Draft/Verified does not change balances. Posting requires active posting accounts available to this branch and a GRNI mapping in Chart of Accounts. Missing details appear in Finance Review, not as a ledger posting.</p>
+                <p>GRN posts only the goods value before VAT. The VAT estimate is not posted; the supplier invoice records actual Input VAT once. Draft/Verified does not change balances. Posting requires active posting accounts available to this branch and a GRNI mapping in Chart of Accounts. Missing details appear in Finance Review, not as a ledger posting.</p>
               </div>
 
               {/* Status actions */}
@@ -449,6 +494,26 @@ export default function GoodsReceiving() {
                 <Label>Receiving Date</Label>
                 <Input type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="rounded-xl" />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="grn-vat-rate">VAT Rate (estimate)</Label>
+                <select
+                  id="grn-vat-rate"
+                  value={String(selectedVatRate)}
+                  disabled={taxLoading || taxError || !vatRegistered}
+                  onChange={e => setForm(p => ({ ...p, vatRate: e.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  {vatRateOptions.map(rate => <option key={rate} value={rate}>{rate}%</option>)}
+                </select>
+                {taxError ? (
+                  <p role="alert" className="text-xs text-destructive">Could not load VAT settings.</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {vatRegistered
+                      ? "Estimate only; it will not change inventory value or the GRNI posting. The invoice records actual VAT."
+                      : "VAT is not enabled in tax settings, so the estimate is 0%."}
+                  </p>
+                )}
+              </div>
               <div className="col-span-2 space-y-2">
                 <Label>Remarks</Label>
                 <Input value={form.remarks} onChange={e => setForm(p => ({ ...p, remarks: e.target.value }))} placeholder="Any discrepancies or notes…" className="rounded-xl" />
@@ -500,11 +565,19 @@ export default function GoodsReceiving() {
                 ))}
               </Card>
               {/* Preview total */}
-              <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200/50 rounded-xl px-4 py-3 flex items-center justify-between">
-                <span className="text-sm text-blue-700 font-medium">Estimated Received Value</span>
-                <span className="text-base font-bold text-blue-700 tabular-nums">
-                  {fmtBHD(form.lines.reduce((s, l) => s + Number(l.receivedQty) * Number(l.unitCost), 0))}
-                </span>
+              <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200/50 rounded-xl px-4 py-3 space-y-1">
+                <div className="flex justify-between text-sm text-blue-700">
+                  <span className="font-medium">Goods value before VAT</span>
+                  <span className="font-semibold tabular-nums">{fmtBHD(formNetValue)}</span>
+                </div>
+                <div className="flex justify-between text-sm text-blue-700">
+                  <span>Estimated VAT ({selectedVatRate}%) — not posted</span>
+                  <span className="tabular-nums">{fmtBHD(formVatAmount)}</span>
+                </div>
+                <div className="flex justify-between border-t border-blue-200/70 pt-1 text-base font-bold text-blue-700">
+                  <span>Estimated total including VAT</span>
+                  <span className="tabular-nums">{fmtBHD(formNetValue + formVatAmount)}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -512,7 +585,7 @@ export default function GoodsReceiving() {
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
             <Button
               onClick={handleCreate}
-              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || vendorsLoading || vendorsError || !selectedVendorApproved}
+              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat}
               className="rounded-xl gap-2">
               <Package className="w-4 h-4" />
               {createMutation.isPending ? "Saving…" : "Create GRN"}

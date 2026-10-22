@@ -355,7 +355,7 @@ export default function PurchaseEntry() {
                   onValueChange={value => {
                     const id = value === DIRECT_INVOICE_GRN_VALUE ? "" : value;
                     const match = grnOptions.find(g => String(g.id) === id);
-                    setForm(p => ({ ...p, goodsReceiptId: id, ...(match ? {
+                    setForm(p => ({ ...p, goodsReceiptId: id, vat: match?.vatRate != null ? String(match.vatRate) : "", ...(match ? {
                       vendor: match.vendor, accountId: match.accountId, item: match.item,
                       quantity: "1", unitPrice: Number(match.remainingValue).toFixed(3),
                     } : {}) }));
@@ -385,7 +385,7 @@ export default function PurchaseEntry() {
                       value={String(g.id)}
                       className="h-auto min-h-9 whitespace-normal break-words leading-snug"
                     >
-                      {g.no} — {g.vendor} — {g.branch} — BHD {Number(g.remainingValue).toFixed(3)}
+                      {g.no} — {g.vendor} — {g.branch} — BHD {Number(g.remainingValue).toFixed(3)}{g.vatRate != null ? ` · VAT est. ${Number(g.vatRate)}%` : ""}
                     </SelectItem>
                   ))}
                   </SelectContent>
@@ -434,8 +434,8 @@ export default function PurchaseEntry() {
                 <Input type="number" min="0" step="0.001" placeholder="0.000" disabled={!!form.goodsReceiptId} value={form.unitPrice} onChange={e => setForm(p => ({ ...p, unitPrice: e.target.value }))} className="rounded-xl" />
               </div>
               <div className="space-y-2">
-                <Label>VAT (%)</Label>
-                 <select value={form.vat || String(defaultVat)} onChange={e => setForm(p => ({ ...p, vat: e.target.value }))}
+                <Label htmlFor="vendor-invoice-vat">VAT (%)</Label>
+                 <select id="vendor-invoice-vat" value={form.vat || String(defaultVat)} onChange={e => setForm(p => ({ ...p, vat: e.target.value }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                    <option value="0">0%</option><option value="5">5%</option><option value="10">10%</option>
                 </select>

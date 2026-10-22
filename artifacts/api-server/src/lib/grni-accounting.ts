@@ -101,7 +101,17 @@ export async function receiptMatchDetails(client: FinancePostingClient, receiptI
   const returned = returns.rows.reduce((sum, r) => sum + milli(Number(r.total_value)), 0);
   const remainingValue = (milli(original.originalValue) - returned) / 1000;
   if (remainingValue <= 0) throw fail("This GRN has no remaining value to invoice");
-  return { ...original, remainingValue };
+  const receiptLines = parse(original.receipt.lines) ?? [];
+  const vatRates = Array.isArray(receiptLines)
+    ? receiptLines.map((line: any) => line.vatRate ?? line.vat_rate)
+    : [];
+  const normalizedRates = vatRates.map(Number);
+  const vatRate = normalizedRates.length > 0 &&
+    vatRates.every((rate: unknown) => rate !== undefined && rate !== null) &&
+    normalizedRates.every((rate: number) => Number.isFinite(rate) && rate === normalizedRates[0])
+    ? normalizedRates[0]
+    : null;
+  return { ...original, remainingValue, vatRate };
 }
 
 export async function validateInvoiceMatch(client: FinancePostingClient, receiptId: number, vendor: string, net: number, excludeInvoiceId = 0) {

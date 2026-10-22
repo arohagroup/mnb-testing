@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import express from "express";
+import { after, test } from "node:test";
+import procurementRouter from "../../src/routes/procurement-entries";
+import { setFinanceTestQueryHandler } from "./finance-test-db";
+
+test("GRN VAT is saved as an estimate and rejected when VAT registration is off", async () => {
+  let vatSettings: Record<string, unknown> = { vatRegistered: true, vatRate: 10 };
+  const insertedRates: number[] = [];
+  let nextId = 1;
+
+  setFinanceTestQueryHandler(async (sql, params = []) => {
+    if (/SELECT id FROM vendors WHERE name=\$1 AND status='Active'/.test(sql)) {
+      return { rows: [{ id: "vendor-1" }] } as any;
+    }
+    if (/SELECT data FROM tax_settings WHERE section=\$1/.test(sql)) {
+      return { rows: [{ data: vatSettings }] } as any;
+    }
+    if (/SELECT no FROM goods_receiving ORDER BY id DESC LIMIT 1/.test(sql)) {
+      return { rows: [] } as any;
+    }
+    if (/INSERT INTO goods_receiving/.test(sql)) {
+      const lines = JSON.parse(String(params[6]));
+      insertedRates.push(Number(lines[0].vatRate));
+      return { rows: [{
+        id: nextId++, no: params[0], date: params[1], po_ref: params[2], vendor: params[3],
+        branch: params[4], account_id: params[5], status: "Draft", lines, remarks: params[7], grni_flow: true,
+      }] } as any;
+    }
+    throw new Error(`Unexpected query in GRN VAT test: ${sql}`);
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use((req: any, _res, next) => {
+    req.staff = { id: "test", name: "VAT test", role: "Super Admin", branch: "Head Office" };
+    req.log = { error() {} };
+    next();
+  });
+  app.use("/api", procurementRouter);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>(resolve => server.once("listening", resolve));
+  const call = async (vatRate?: number) => {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as any).port}/api/goods-receiving`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        vendor: "Test Vendor", branch: "Head Office",
+        ...(vatRate === undefined ? {} : { vatRate }),
+        lines: [{ item: "Rice", receivedQty: 5, unit: "kg", unitCost: 10 }],
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+
+  try {
+    const defaultRate = await call();
+    assert.equal(defaultRate.status, 201);
+    assert.equal(defaultRate.body.lines[0].vatRate, 10);
+    assert.equal(defaultRate.body.status, "Draft");
+
+    const overriddenRate = await call(5);
+    assert.equal(overriddenRate.status, 201);
+    assert.equal(overriddenRate.body.lines[0].vatRate, 5);
+
+    vatSettings = { vatRegistered: false, vatRate: 0 };
+    const unregisteredRate = await call(5);
+    assert.equal(unregisteredRate.status, 400);
+    assert.deepEqual(insertedRates, [10, 5], "Invalid VAT must not save another GRN");
+  } finally {
+    setFinanceTestQueryHandler(async () => ({ rows: [] } as any));
+    await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+  }
+});
+
+after(() => setFinanceTestQueryHandler(async () => ({ rows: [] } as any)));

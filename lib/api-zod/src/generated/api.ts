@@ -244,6 +244,9 @@ export const ListInvoiceGrnOptionsQueryParams = zod.object({
 
 export const listInvoiceGrnOptionsResponseIdMultipleOf = 1;
 
+export const listInvoiceGrnOptionsResponseVatRateMin = 0;
+export const listInvoiceGrnOptionsResponseVatRateMax = 1000;
+
 
 
 export const ListInvoiceGrnOptionsResponseItem = zod.object({
@@ -254,6 +257,7 @@ export const ListInvoiceGrnOptionsResponseItem = zod.object({
   "accountId": zod.string(),
   "remainingValue": zod.number(),
   "originalValue": zod.number(),
+  "vatRate": zod.number().min(listInvoiceGrnOptionsResponseVatRateMin).max(listInvoiceGrnOptionsResponseVatRateMax).nullable(),
   "item": zod.string()
 })
 export const ListInvoiceGrnOptionsResponse = zod.array(ListInvoiceGrnOptionsResponseItem)

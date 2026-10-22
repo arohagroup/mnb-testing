@@ -447,7 +447,7 @@ components:
         vat: { type: number, minimum: 0, maximum: 1000 }
     InvoiceGrnOption:
       type: object
-      required: [id, no, vendor, branch, accountId, remainingValue, originalValue, item]
+      required: [id, no, vendor, branch, accountId, remainingValue, originalValue, vatRate, item]
       properties:
         id: { type: number, multipleOf: 1 }
         no: { type: string }
@@ -456,6 +456,7 @@ components:
         accountId: { type: string }
         remainingValue: { type: number }
         originalValue: { type: number }
+        vatRate: { type: [number, "null"], minimum: 0, maximum: 1000 }
         item: { type: string }
     AccountGoodsReceiptNote:
       type: object

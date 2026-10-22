@@ -102,6 +102,28 @@ router.post("/goods-receiving", async (req, res) => {
   const requestedAccountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
   const accountId = requestedAccountId || null;
 
+  let vatRate: number;
+  try {
+    const { rows: vatRows } = await pool.query("SELECT data FROM tax_settings WHERE section=$1", ["vat"]);
+    const storedVat = vatRows[0]?.data;
+    const vatSettings = typeof storedVat === "string" ? JSON.parse(storedVat) : storedVat;
+    if (!vatSettings || typeof vatSettings.vatRegistered !== "boolean") {
+      res.status(503).json({ error: "Configure VAT registration settings before creating a GRN." });
+      return;
+    }
+    const configuredRate = vatSettings.vatRegistered ? Number(vatSettings.vatRate) : 0;
+    vatRate = req.body.vatRate === undefined ? configuredRate : Number(req.body.vatRate);
+    if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 1000 ||
+        (vatSettings.vatRegistered && (!Number.isFinite(configuredRate) || configuredRate < 0 || configuredRate > 1000)) ||
+        (!vatSettings.vatRegistered && vatRate !== 0)) {
+      res.status(400).json({ error: "Choose a valid VAT rate for the saved VAT registration settings." });
+      return;
+    }
+  } catch {
+    res.status(503).json({ error: "VAT settings could not be loaded. Please try again." });
+    return;
+  }
+
   if (accountId) {
     const { rows: matchingAccounts } = await pool.query(
       "SELECT id FROM accounts WHERE id=$1",
@@ -125,7 +147,8 @@ router.post("/goods-receiving", async (req, res) => {
   const { rows } = await pool.query(
     `INSERT INTO goods_receiving (no, date, po_ref, vendor, branch, account_id, status, lines, remarks, grni_flow)
      VALUES ($1,$2,$3,$4,$5,$6,'Draft',$7,$8,true) RETURNING *`,
-    [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, accountId, JSON.stringify(lines || []), remarks || ""]
+    [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, accountId,
+      JSON.stringify(lines.map((line: any) => ({ ...line, vatRate }))), remarks || ""]
   );
   res.status(201).json(camelize(rows[0]));
 });

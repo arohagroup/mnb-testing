@@ -1532,7 +1532,14 @@ router.get("/vat-reports", async (_req, res) => {
     // Input VAT from purchase entries
     const { rows: pes } = await q(
       `SELECT pe.*, v.name as vendor_name FROM purchase_entries pe LEFT JOIN vendors v ON pe.vendor_id=v.id
-       WHERE pe.status NOT IN ('Draft','Cancelled') ORDER BY pe.date`
+       WHERE (
+         (COALESCE(pe.grni_flow, false)=false AND pe.status NOT IN ('Draft','Cancelled'))
+         OR (pe.grni_flow=true AND pe.status IN ('Received','Paid') AND EXISTS (
+           SELECT 1 FROM finance_posting_events f
+           WHERE f.source_type='purchase_entry' AND f.source_id=pe.id::text
+             AND f.event_type='received' AND f.status='Posted'
+         ))
+       ) ORDER BY pe.date`
     );
     const inputLines = pes.map((pe: any) => ({
       date: pe.date, reference: pe.no, party: pe.vendor_name || "Vendor",

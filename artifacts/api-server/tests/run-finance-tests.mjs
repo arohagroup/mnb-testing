@@ -46,6 +46,24 @@ try {
 
   if (result.error) throw result.error;
   if (result.status !== 0) process.exitCode = result.status ?? 1;
+  const grnVatTest = path.join(tempDir, "grn-vat-api.test.mjs");
+  await build({
+    entryPoints: [path.join(testsDir, "finance/grn-vat-api.test.ts")],
+    outfile: grnVatTest,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    alias: { "@workspace/db": path.join(testsDir, "finance/finance-test-db.ts") },
+    external: ["express"],
+    logLevel: "silent",
+  });
+  const grnVatResult = spawnSync(process.execPath, ["--test", grnVatTest], {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: { ...process.env, NODE_ENV: "production" },
+  });
+  if (grnVatResult.error) throw grnVatResult.error;
+  if (grnVatResult.status !== 0) process.exitCode = grnVatResult.status ?? 1;
   const controls = path.join(tempDir, "accounting-controls.test.mjs");
   await build({
     entryPoints: [path.join(testsDir,"finance/accounting-controls.test.ts")],

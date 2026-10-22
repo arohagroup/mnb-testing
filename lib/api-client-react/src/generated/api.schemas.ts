@@ -70,6 +70,12 @@ export interface InvoiceGrnOption {
   accountId: string;
   remainingValue: number;
   originalValue: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     * @nullable
+     */
+  vatRate: number | null;
   item: string;
 }
 
