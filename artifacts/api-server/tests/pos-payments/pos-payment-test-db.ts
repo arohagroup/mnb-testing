@@ -161,6 +161,9 @@ async function fakeClientQuery(sql: string, params: any[] = []) {
   if (normalized.startsWith("update restaurant_tables")) {
     return { ...emptyResult, rows: [{ id: params[0] }], rowCount: 1, command: "UPDATE" };
   }
+  if (normalized.startsWith("select * from recipes where lower(trim(menu_item))=")) {
+    return emptyResult;
+  }
   throw new Error(`Unhandled test SQL: ${normalized}`);
 }
 

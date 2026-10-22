@@ -336,6 +336,9 @@ test("fully mapped itemized POS order posts one journal and event atomically", a
     { accountId: "card", debit: 6, credit: 0 },
     { accountId: "sales", debit: 0, credit: 10 },
   ]);
+  assert.equal(posPaymentTestState.accounts.find(account => account.id === "cash")?.balance, 4);
+  assert.equal(posPaymentTestState.accounts.find(account => account.id === "card")?.balance, 6);
+  assert.equal(posPaymentTestState.accounts.find(account => account.id === "sales")?.balance, 10);
   assert.equal(posPaymentTestState.commits, 1);
 });
 
