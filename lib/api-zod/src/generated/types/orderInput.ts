@@ -12,6 +12,8 @@ import type { OrderItemInput } from './orderItemInput';
 import type { OrderPaymentInput } from './orderPaymentInput';
 
 export interface OrderInput {
+  /** Optional pending QR request fulfilled atomically by this paid checkout. */
+  qrRequestId?: string;
   /** @minLength 1 */
   location: string;
   tableNo: string;

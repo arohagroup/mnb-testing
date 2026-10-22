@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useLocationContext } from "@/context/location-context";
+import { useLocationContext, LOCATION_NAMES, type LocationName } from "@/context/location-context";
+import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import {
   Flame, UtensilsCrossed, Utensils, Leaf, Droplets, Sandwich, IceCream, Coffee,
@@ -236,11 +237,17 @@ function OverlayPanel({ title, icon: Icon, iconColor = "text-gray-600", onClose,
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function PosTerminal() {
+  const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const { selectedLocation, addRevenue } = useLocationContext();
+  const { selectedLocation, setSelectedLocation, addRevenue } = useLocationContext();
   const queryClient = useQueryClient();
 
   const [cart, setCart]                 = useState<CartItem[]>([]);
+  const [qrRequestId, setQrRequestId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("qrRequest"));
+  const loadedQrRequest = useRef<string | null>(null);
+  const { data: qrRequests = [] } = useQuery({
+    queryKey: ["qr-order-requests"], queryFn: api.qrOrders.list, enabled: !!qrRequestId, refetchInterval: 10_000,
+  });
   const [activeCategory, setActiveCategory] = useState("Favorites");
   const [searchQuery, setSearchQuery]   = useState("");
   const [overlay, setOverlay]           = useState<OverlayType>(null);
@@ -316,6 +323,21 @@ export default function PosTerminal() {
     status: (t.status === "Available" ? "available" : t.status === "Occupied" ? "occupied" : t.status === "Reserved" ? "reserved" : "available") as TableStatus,
     waiter: undefined, covers: undefined, since: t.seated ?? undefined,
   }));
+  useEffect(() => {
+    if (!qrRequestId || loadedQrRequest.current === qrRequestId || !rawPosItems.length || !rawDbTables.length) return;
+    const request = qrRequests.find(row => row.id === qrRequestId);
+    if (!request) return;
+    const table = MOCK_TABLES.find(row => row.dbId === request.tableId && row.location === request.branch);
+    const requestedCart = request.items.map(line => ({ item: POS_ITEMS.find(item => item.id === line.itemId), qty: line.quantity }));
+    if (!table || requestedCart.some(line => !line.item)) {
+      setPaymentError("This QR request contains an unavailable item or table. Reject it and ask the customer to order again.");
+      return;
+    }
+    setCart(requestedCart as CartItem[]);
+    setSelectedTable(table);
+    if ((LOCATION_NAMES as readonly string[]).includes(request.branch)) setSelectedLocation(request.branch as LocationName);
+    setDiscount(0); setOrderType("dine-in"); loadedQrRequest.current = qrRequestId;
+  }, [qrRequestId, qrRequests, rawPosItems, rawDbTables]);
 
   const { data: rawOrders = [] } = useQuery({ queryKey: ["pos-orders", "all"], queryFn: () => api.orders.list("all"), staleTime: 15_000 });
   const MOCK_RUNNING_ORDERS: RunningOrder[] = (rawOrders as any[])
@@ -345,6 +367,7 @@ export default function PosTerminal() {
 
   const completeOrderMutation = useMutation({
     mutationFn: async () => {
+      if (qrRequestId && loadedQrRequest.current !== qrRequestId) throw new Error("The QR request is unavailable or still loading. No sale was saved.");
       const location = selectedTable?.location ?? (selectedLocation === "all" ? "Hoora" : selectedLocation);
       const tableNo  = selectedTable?.name ?? "Takeaway";
       const orderAmount = checkoutTotal;
@@ -365,6 +388,7 @@ export default function PosTerminal() {
           }));
       const tableId = selectedTable ? (selectedTable.dbId ?? tableNameToDbId[selectedTable.name]) : undefined;
       const saved = await api.orders.create({
+        ...(qrRequestId ? { qrRequestId } : {}),
         location, tableNo, tableId, amount: orderAmount, status: "Served", paymentMode, payments,
         orderType,
         items: cart.map(({ item, qty }) => ({
@@ -388,6 +412,13 @@ export default function PosTerminal() {
       return saved;
     },
     onSuccess: (saved: any) => {
+      setQrRequestId(null); loadedQrRequest.current = null;
+      window.history.replaceState(null, "", window.location.pathname);
+      queryClient.invalidateQueries();
+      if (saved.financePosting?.status === "NeedsReview" || saved.costPosting?.status === "NeedsReview") {
+        toast({ title: "Sale saved — accounting review required",
+          description: saved.financePosting?.reason || saved.costPosting?.reason || "Check Finance → Chart of Accounts → Posting review." });
+      }
       const authoritativeAmount = Number(saved?.amount ?? saved?.total ?? checkoutTotal);
       addRevenue(selectedLocation, authoritativeAmount);
       queryClient.invalidateQueries({ queryKey: ["pos-orders"] });

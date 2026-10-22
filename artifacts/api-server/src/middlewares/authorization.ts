@@ -76,6 +76,7 @@ const permissionRules: Array<[string, PermissionKey | null]> = [
   ["/tables", "pos"],
   ["/operations", "pos"],
   ["/orders", "pos"],
+  ["/qr-order-requests", "pos"],
   ["/restaurant-tables", "pos"],
   ["/inventory-items", "inventory"],
   ["/menu", "menu"],

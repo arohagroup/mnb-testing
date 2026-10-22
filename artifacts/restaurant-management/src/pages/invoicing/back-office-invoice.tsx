@@ -22,6 +22,7 @@ const STATUS_COLORS: Record<InvoiceStatus, string> = {
   Overdue:  "bg-red-100 text-red-700 border-red-200",
   Partial:  "bg-amber-100 text-amber-700 border-amber-200",
   Cancelled:"bg-rose-100 text-rose-600 border-rose-200",
+  Credited:"bg-violet-100 text-violet-700 border-violet-200",
 };
 
 export default function BackOfficeInvoice() {

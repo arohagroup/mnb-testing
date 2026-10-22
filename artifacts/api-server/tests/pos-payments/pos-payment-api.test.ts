@@ -123,7 +123,9 @@ test("single card tender is saved and returned as order payment detail", async (
   assert.equal(posPaymentTestState.orders.length, 1);
   assert.equal(posPaymentTestState.payments.length, 1);
   assert.equal(posPaymentTestState.payments[0].payment_method_id, "card-id");
-  assert.equal(posPaymentTestState.financeEvents.length, 1);
+  assert.equal(posPaymentTestState.financeEvents.length, 2);
+  assert.equal(posPaymentTestState.financeEvents[1].source_type, "pos_order_cost");
+  assert.equal(posPaymentTestState.financeEvents[1].status, "NeedsReview");
   assert.equal(posPaymentTestState.financeEvents[0].status, "NeedsReview");
   assert.match(posPaymentTestState.financeEvents[0].reason, /cart items|account mapping/i);
   assert.equal(posPaymentTestState.commits, 1);
@@ -305,7 +307,7 @@ test("POS accounting builder creates balanced mixed-tender sales and preserves r
   assert.match(review.reason ?? "", /No finance account mapping/);
 });
 
-test("fully mapped itemized POS order posts one journal and event atomically", async () => {
+test("mapped POS revenue posts once while missing recipes create a separate cost review", async () => {
   resetPosPaymentTestState(methods);
   posPaymentTestState.financeMappings = {
     salesRevenue: "sales", paymentMethodAccounts: { "cash-id": "cash", "card-id": "card" },
@@ -328,7 +330,9 @@ test("fully mapped itemized POS order posts one journal and event atomically", a
   const response = await createOrder(body);
   assert.equal(response.status, 201, JSON.stringify(await response.json()));
   assert.equal(posPaymentTestState.orders.length, 1);
-  assert.equal(posPaymentTestState.financeEvents.length, 1);
+  assert.equal(posPaymentTestState.financeEvents.length, 2);
+  assert.equal(posPaymentTestState.financeEvents[1].source_type, "pos_order_cost");
+  assert.equal(posPaymentTestState.financeEvents[1].status, "NeedsReview");
   assert.equal(posPaymentTestState.financeEvents[0].status, "Posted");
   assert.equal(posPaymentTestState.journals.length, 1);
   assert.deepEqual(posPaymentTestState.journals[0].lines, [
@@ -367,7 +371,7 @@ test("POS orders created before service keep a snapshot and post once when marke
   const servedResponse = await updateOrderStatus(order.id, "Served");
   assert.equal(servedResponse.status, 200);
   assert.equal((await servedResponse.json() as any).status, "Served");
-  assert.equal(posPaymentTestState.financeEvents.length, 1);
+  assert.equal(posPaymentTestState.financeEvents.length, 2);
   assert.equal(posPaymentTestState.financeEvents[0].event_type, "served");
   assert.equal(posPaymentTestState.financeEvents[0].status, "Posted");
   assert.equal(posPaymentTestState.financeEvents[0].source_payload.date, order.date);
@@ -377,6 +381,6 @@ test("POS orders created before service keep a snapshot and post once when marke
 
   const repeatedServeResponse = await updateOrderStatus(order.id, "Served");
   assert.equal(repeatedServeResponse.status, 200);
-  assert.equal(posPaymentTestState.financeEvents.length, 1);
+  assert.equal(posPaymentTestState.financeEvents.length, 2);
   assert.equal(posPaymentTestState.journals.length, 1);
 });

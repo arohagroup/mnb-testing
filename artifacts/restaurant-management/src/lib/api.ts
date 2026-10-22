@@ -3,6 +3,7 @@
  * in dev via Vite proxy; routed by Replit's path-based router in production).
  */
 import type { FinanceMappingConfiguration, GoodsReceiptReturn, GoodsReceiptReturnInput, SupplierOptions, SupplierOptionInput } from "@workspace/api-client-react";
+import type { QrMenu, QrOrderInput, QrOrderRequest, SalesRefundInput, SalesRefundReceipt } from "@workspace/api-client-react";
 
 const BASE = "/api";
 
@@ -181,6 +182,12 @@ function mapPayroll(e: any) {
 }
 
 export const api = {
+  qrOrders: {
+    menu: (table: string) => request<QrMenu>(`/public/qr-menu?table=${encodeURIComponent(table)}`),
+    create: (data: QrOrderInput) => request<QrOrderRequest>("/public/qr-orders", { method: "POST", body: JSON.stringify(data) }),
+    list: () => request<QrOrderRequest[]>("/qr-order-requests"),
+    reject: (id: string) => request<QrOrderRequest>(`/qr-order-requests/${encodeURIComponent(id)}/reject`, { method: "POST" }),
+  },
   // Vendors
   vendors: {
     options: () => request<SupplierOptions>("/vendors/options"),
@@ -275,6 +282,7 @@ export const api = {
   },
   // Sales Returns
   salesReturns: {
+    refund: (id: string, data: SalesRefundInput) => request<SalesRefundReceipt>(`/sales-returns/${encodeURIComponent(id)}/refund`, { method: "POST", body: JSON.stringify(data) }),
     list:         ()                           => request<any[]>("/sales-returns"),
     create:       (data: any)                  => request<any>("/sales-returns", { method: "POST", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/sales-returns/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),

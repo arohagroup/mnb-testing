@@ -1,9 +1,11 @@
 import app from "./app";
+import { pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureAdminTables } from "./routes/admin";
 import { ensureInventoryUnitSettingsTable } from "./routes/inventory-units";
 import { ensureInventoryCategorySettingsTable } from "./routes/inventory-categories";
 import { ensurePosPaymentSchema } from "./lib/pos-payments";
+import { ensureRestaurantFlowSchema } from "./lib/restaurant-flow-schema";
 import { ensurePaymentMethodsTable } from "./routes/settings-extended";
 import { runSeed } from "./seed";
 
@@ -34,6 +36,7 @@ async function startServer() {
     await ensurePaymentMethodsTable();
     await ensurePosPaymentSchema();
   }
+  await ensureRestaurantFlowSchema(pool);
   app.listen(port, (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");

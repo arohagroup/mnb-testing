@@ -9,16 +9,17 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 
-type InvoiceStatus = "Paid" | "Unpaid" | "Overdue" | "Draft";
+type InvoiceStatus = "Paid" | "Unpaid" | "Overdue" | "Draft" | "Credited";
 
 const STATUS_COLORS: Record<string, string> = {
   Paid:    "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400",
   Unpaid:  "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400",
   Overdue: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400",
   Draft:   "bg-muted text-muted-foreground border-border",
+  Credited: "bg-violet-100 text-violet-700 border-violet-200",
 };
 
-const ALL_STATUSES = ["Paid", "Unpaid", "Overdue", "Draft"];
+const ALL_STATUSES = ["Paid", "Unpaid", "Overdue", "Draft", "Credited"];
 
 function fmtDate(d: string) {
   if (!d) return "—";

@@ -7,7 +7,7 @@ import { createFinancePostingEventTransactionally } from "../lib/finance-posting
 import { getConfiguredInvoiceVatRate, loadTaxSettings } from "../lib/tax-calculations";
 
 const router = Router();
-const isFinalInvoiceStatus = (status: unknown) => ["Unpaid", "Issued", "Paid"].includes(String(status));
+const isFinalInvoiceStatus = (status: unknown) => ["Unpaid", "Issued", "Paid", "Credited"].includes(String(status));
 const roundMilli = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
 
 function calculateInvoiceAmounts(lines: any[], taxSettings: Awaited<ReturnType<typeof loadTaxSettings>>) {
@@ -131,6 +131,10 @@ router.put("/invoices/:id", async (req, res) => {
     const [current] = await db.select().from(backOfficeInvoices).where(eq(backOfficeInvoices.id, req.params.id));
     if (!current) {
       res.status(404).json({ error: "Not found" });
+      return;
+    }
+    if (current.status === "Credited") {
+      res.status(409).json({ error: "This invoice was credited. It cannot be reissued or cancelled again." });
       return;
     }
     if (isFinalInvoiceStatus(current.status)) {

@@ -14,6 +14,7 @@
 - [Finance ledger balance semantics](restaurant-erp-ledger-balances.md) — opening = current normal-side balance less posted movement; use a period cutoff if report dates are added.
 - [Neon TLS compatibility](neon-tls-compatibility.md) — pg warns that `sslmode=require` changes semantics in a future major; preserve hostname verification explicitly.
 - [POS finance posting](pos-finance-posting.md) — post only new itemized POS sales through configured mappings; keep incomplete details unmapped in review and never backfill history.
+- [Restaurant sales accounting safety](restaurant-sales-policy.md) — QR requests are unpaid; credits and payouts are separate; cooked returns do not restock ingredients; preserve original cost valuations.
 - [Restaurant ERP Excel imports](restaurant-erp-excel-imports.md) — import through existing create workflows, keep transactions Draft, and confirm approval or opening-stock side effects.
 - [OpenAPI codegen runtime](openapi-codegen-runtime.md) — Orval Zod generation uses `Map.groupBy`, which is unavailable in this workspace's Node 20 runtime.
 - [Accounting business review](accounting-business-review.md) — no inferred legacy classifications; keep ambiguous hierarchy changes for review and approval powers explicit.

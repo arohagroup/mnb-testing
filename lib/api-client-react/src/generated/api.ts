@@ -30,6 +30,7 @@ import type {
   GetAccountClassifications200,
   GetPaymentTotalsParams,
   GetProcurementWorkspaceParams,
+  GetPublicQrMenuParams,
   GoodsReceiptReturn,
   GoodsReceiptReturnInput,
   HealthStatus,
@@ -49,6 +50,11 @@ import type {
   PurchaseCredit,
   PurchaseCreditDecision,
   PurchaseCreditInput,
+  QrMenu,
+  QrOrderInput,
+  QrOrderRequest,
+  SalesRefundInput,
+  SalesRefundReceipt,
   SupplierCategoryDeleteInput,
   SupplierOptionInput,
   SupplierOptions,
@@ -1329,6 +1335,436 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSaveFinanceAccountMappingsMutationOptions(options), queryClient);
+    }
+
+export const getGetPublicQrMenuUrl = (params: GetPublicQrMenuParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/qr-menu?${stringifiedParams}` : `/api/public/qr-menu`
+}
+
+export const getPublicQrMenu = async (params: GetPublicQrMenuParams, options?: Parameters<typeof customFetch>[1]): Promise<QrMenu> => {
+
+  return customFetch<QrMenu>(getGetPublicQrMenuUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicQrMenuQueryKey = (params?: GetPublicQrMenuParams,) => {
+    return [
+    `/api/public/qr-menu`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPublicQrMenuQueryOptions = <TData = Awaited<ReturnType<typeof getPublicQrMenu>>, TError = ErrorType<unknown>>(params: GetPublicQrMenuParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQrMenu>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicQrMenuQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicQrMenu>>> = ({ signal }) => getPublicQrMenu(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicQrMenu>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicQrMenuQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicQrMenu>>>
+export type GetPublicQrMenuQueryError = ErrorType<unknown>
+
+
+export function useGetPublicQrMenu<TData = Awaited<ReturnType<typeof getPublicQrMenu>>, TError = ErrorType<unknown>>(
+ params: GetPublicQrMenuParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQrMenu>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicQrMenu>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicQrMenu>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicQrMenu<TData = Awaited<ReturnType<typeof getPublicQrMenu>>, TError = ErrorType<unknown>>(
+ params: GetPublicQrMenuParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQrMenu>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicQrMenu>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicQrMenu>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicQrMenu<TData = Awaited<ReturnType<typeof getPublicQrMenu>>, TError = ErrorType<unknown>>(
+ params: GetPublicQrMenuParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQrMenu>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetPublicQrMenu<TData = Awaited<ReturnType<typeof getPublicQrMenu>>, TError = ErrorType<unknown>>(
+ params: GetPublicQrMenuParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicQrMenu>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicQrMenuQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSubmitQrOrderUrl = () => {
+
+
+
+
+  return `/api/public/qr-orders`
+}
+
+export const submitQrOrder = async (qrOrderInput: QrOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<QrOrderRequest> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<QrOrderRequest>(getSubmitQrOrderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(qrOrderInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitQrOrderMutationKey = () => ['submitQrOrder'] as const;
+
+export const getSubmitQrOrderMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitQrOrder>>, TError,SubmitQrOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitQrOrder>>, TError,SubmitQrOrderMutationVariables, TContext> => {
+
+const mutationKey = getSubmitQrOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitQrOrder>>, SubmitQrOrderMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitQrOrder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitQrOrderMutationResult = NonNullable<Awaited<ReturnType<typeof submitQrOrder>>>
+    export type SubmitQrOrderMutationBody = BodyType<QrOrderInput>
+    export type SubmitQrOrderMutationError = ErrorType<unknown>
+    export type SubmitQrOrderMutationVariables = {data: BodyType<QrOrderInput>}
+
+    export const useSubmitQrOrder = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitQrOrder>>, TError,SubmitQrOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitQrOrder>>,
+        TError,
+        SubmitQrOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitQrOrderMutationOptions(options), queryClient);
+    }
+
+export const getListQrOrderRequestsUrl = () => {
+
+
+
+
+  return `/api/qr-order-requests`
+}
+
+export const listQrOrderRequests = async ( options?: Parameters<typeof customFetch>[1]): Promise<QrOrderRequest[]> => {
+
+  return customFetch<QrOrderRequest[]>(getListQrOrderRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListQrOrderRequestsQueryKey = () => {
+    return [
+    `/api/qr-order-requests`
+    ] as const;
+    }
+
+
+export const getListQrOrderRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listQrOrderRequests>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQrOrderRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListQrOrderRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listQrOrderRequests>>> = ({ signal }) => listQrOrderRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listQrOrderRequests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListQrOrderRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listQrOrderRequests>>>
+export type ListQrOrderRequestsQueryError = ErrorType<unknown>
+
+
+export function useListQrOrderRequests<TData = Awaited<ReturnType<typeof listQrOrderRequests>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQrOrderRequests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listQrOrderRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listQrOrderRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListQrOrderRequests<TData = Awaited<ReturnType<typeof listQrOrderRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQrOrderRequests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listQrOrderRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listQrOrderRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListQrOrderRequests<TData = Awaited<ReturnType<typeof listQrOrderRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQrOrderRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListQrOrderRequests<TData = Awaited<ReturnType<typeof listQrOrderRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listQrOrderRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListQrOrderRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRejectQrOrderRequestUrl = (id: string,) => {
+
+
+
+
+  return `/api/qr-order-requests/${id}/reject`
+}
+
+export const rejectQrOrderRequest = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<QrOrderRequest> => {
+
+  return customFetch<QrOrderRequest>(getRejectQrOrderRequestUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRejectQrOrderRequestMutationKey = () => ['rejectQrOrderRequest'] as const;
+
+export const getRejectQrOrderRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectQrOrderRequest>>, TError,RejectQrOrderRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectQrOrderRequest>>, TError,RejectQrOrderRequestMutationVariables, TContext> => {
+
+const mutationKey = getRejectQrOrderRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectQrOrderRequest>>, RejectQrOrderRequestMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  rejectQrOrderRequest(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectQrOrderRequestMutationResult = NonNullable<Awaited<ReturnType<typeof rejectQrOrderRequest>>>
+
+    export type RejectQrOrderRequestMutationError = ErrorType<unknown>
+    export type RejectQrOrderRequestMutationVariables = {id: string}
+
+    export const useRejectQrOrderRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectQrOrderRequest>>, TError,RejectQrOrderRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectQrOrderRequest>>,
+        TError,
+        RejectQrOrderRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRejectQrOrderRequestMutationOptions(options), queryClient);
+    }
+
+export const getPaySalesReturnRefundUrl = (id: string,) => {
+
+
+
+
+  return `/api/sales-returns/${id}/refund`
+}
+
+export const paySalesReturnRefund = async (id: string,
+    salesRefundInput: SalesRefundInput, options?: Parameters<typeof customFetch>[1]): Promise<SalesRefundReceipt> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SalesRefundReceipt>(getPaySalesReturnRefundUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(salesRefundInput)
+  }
+);}
+
+
+
+
+
+export const getPaySalesReturnRefundMutationKey = () => ['paySalesReturnRefund'] as const;
+
+export const getPaySalesReturnRefundMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof paySalesReturnRefund>>, TError,PaySalesReturnRefundMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof paySalesReturnRefund>>, TError,PaySalesReturnRefundMutationVariables, TContext> => {
+
+const mutationKey = getPaySalesReturnRefundMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof paySalesReturnRefund>>, PaySalesReturnRefundMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  paySalesReturnRefund(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PaySalesReturnRefundMutationResult = NonNullable<Awaited<ReturnType<typeof paySalesReturnRefund>>>
+    export type PaySalesReturnRefundMutationBody = BodyType<SalesRefundInput>
+    export type PaySalesReturnRefundMutationError = ErrorType<unknown>
+    export type PaySalesReturnRefundMutationVariables = {id: string;data: BodyType<SalesRefundInput>}
+
+    export const usePaySalesReturnRefund = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof paySalesReturnRefund>>, TError,PaySalesReturnRefundMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof paySalesReturnRefund>>,
+        TError,
+        PaySalesReturnRefundMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPaySalesReturnRefundMutationOptions(options), queryClient);
     }
 
 export const getListGoodsReceiptReturnsUrl = () => {

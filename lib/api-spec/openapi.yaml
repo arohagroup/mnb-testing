@@ -161,6 +161,16 @@ paths:
                   items: { type: string }
   /finance/account-mappings:
     $ref: "./finance-account-mappings.yaml#/paths/~1finance~1account-mappings"
+  /public/qr-menu:
+    $ref: "./restaurant-flow.yaml#/paths/~1public~1qr-menu"
+  /public/qr-orders:
+    $ref: "./restaurant-flow.yaml#/paths/~1public~1qr-orders"
+  /qr-order-requests:
+    $ref: "./restaurant-flow.yaml#/paths/~1qr-order-requests"
+  /qr-order-requests/{id}/reject:
+    $ref: "./restaurant-flow.yaml#/paths/~1qr-order-requests~1{id}~1reject"
+  /sales-returns/{id}/refund:
+    $ref: "./restaurant-flow.yaml#/paths/~1sales-returns~1{id}~1refund"
   /goods-receiving/returns:
     get:
       operationId: listGoodsReceiptReturns
@@ -548,6 +558,9 @@ components:
       type: object
       required: [location, tableNo, amount, paymentMode, payments]
       properties:
+        qrRequestId:
+          type: string
+          description: Optional pending QR request fulfilled atomically by this paid checkout.
         location:
           type: string
           minLength: 1

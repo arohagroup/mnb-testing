@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import SalesReturnRefundDialog from "@/components/sales-return-refund-dialog";
 import { Search, Plus, RotateCcw, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,7 @@ export default function SalesReturns() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ReturnStatus | null>(null);
   const [viewReturn, setViewReturn] = useState<any | null>(null);
+  const [refundReturnId, setRefundReturnId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<{
     invoiceRef: string; customer: string; branch: string;
@@ -60,10 +62,8 @@ export default function SalesReturns() {
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.salesReturns.updateStatus(id, status),
-    onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ["sales-returns"] });
-      if (viewReturn) setViewReturn((p: any) => ({ ...p, status: data.status }));
-    },
+    onSuccess: () => { qc.invalidateQueries(); setViewReturn(null); },
+    onError: (error: Error) => toast({ title: "Return could not be updated", description: error.message, variant: "destructive" }),
   });
 
   const returnTotal = (r: any) => (r.lines ?? []).reduce((s: number, l: any) => s + l.qty * l.unitPrice, 0);
@@ -154,7 +154,7 @@ export default function SalesReturns() {
           {viewReturn && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><p className="text-xs text-muted-foreground mb-0.5">Invoice Ref</p><p className="font-medium">{viewReturn.invoiceRef}</p></div>
+                <div><p className="text-xs text-muted-foreground mb-0.5">Invoice / POS receipt reference</p><p className="font-medium">{viewReturn.invoiceRef}</p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Date</p><p className="font-medium">{viewReturn.date}</p></div>
                 <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Reason</p><p className="font-medium">{viewReturn.reason}</p></div>
                 {viewReturn.notes && <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Notes</p><p className="text-sm text-muted-foreground">{viewReturn.notes}</p></div>}
@@ -179,7 +179,7 @@ export default function SalesReturns() {
               <div className="border-t border-border pt-3">
                 <Label className="text-sm font-semibold mb-2 block">Update Status</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  {ALL_STATUSES.map(s => (
+                  {ALL_STATUSES.filter(s => s !== "Refunded").map(s => (
                     <button key={s} disabled={statusMutation.isPending}
                       onClick={() => statusMutation.mutate({ id: viewReturn.id, status: s })}
                       className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all disabled:opacity-60 ${viewReturn.status === s ? `${STATUS_COLORS[s]} border-current scale-[1.02]` : "border-border text-muted-foreground hover:border-primary/40"}`}>
@@ -191,10 +191,20 @@ export default function SalesReturns() {
               </div>
             </div>
           )}
-          <DialogFooter><Button variant="outline" onClick={() => setViewReturn(null)} className="rounded-xl">Close</Button></DialogFooter>
+          {viewReturn?.creditPostingStatus && <p className="text-sm" role="status">
+            Credit accounting: {viewReturn.creditPostingStatus}. {viewReturn.creditPostingReason}
+          </p>}
+          <p className="text-xs text-muted-foreground">Approving records a sales credit, not a cash payout. Full credits can post automatically; partial credits require tax review. Returned cooked food is not restocked.</p>
+          <DialogFooter>
+            {viewReturn?.status === "Approved" && <Button onClick={() => { setRefundReturnId(viewReturn.id); setViewReturn(null); }}>Record Refund</Button>}
+            <Button variant="outline" onClick={() => setViewReturn(null)} className="rounded-xl">Close</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {refundReturnId && <SalesReturnRefundDialog
+        salesReturn={returns.find((row: any) => row.id === refundReturnId) || { id: refundReturnId }}
+        onClose={() => setRefundReturnId(null)} onSuccess={() => qc.invalidateQueries()} />}
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-[600px] rounded-2xl max-h-[90vh] overflow-y-auto">
@@ -202,8 +212,9 @@ export default function SalesReturns() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Invoice Reference</Label>
-                <Input value={form.invoiceRef} onChange={e => setForm(p => ({ ...p, invoiceRef: e.target.value }))} placeholder="e.g. INV-2026-1042" className="rounded-xl" />
+                <Label>Invoice / POS receipt reference</Label>
+                <Input value={form.invoiceRef} onChange={e => setForm(p => ({ ...p, invoiceRef: e.target.value }))} placeholder="Customer invoice number or POS order number" className="rounded-xl" />
+                <p className="text-xs text-muted-foreground">Use the original sale reference. For automatic full credit, enter its full total including original VAT. Partial credits stay in accounting review.</p>
               </div>
               <div className="space-y-2">
                 <Label>Customer</Label>

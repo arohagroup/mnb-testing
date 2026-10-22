@@ -8,3 +8,5 @@ export * from "./payroll";
 export * from "./menu";
 export * from "./operations";
 export * from "./finance";
+export * from "./qr-order-requests";
+export * from "./sales-return-refunds";

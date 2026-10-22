@@ -32,6 +32,7 @@ const MAPPING_TYPES: Record<string, string> = {
   vatControl:"Liabilities", salesRevenue:"Revenue", serviceChargeRevenue:"Revenue", operatingExpense:"Expenses", payrollExpense:"Expenses", fixedAssets:"Assets",
   cashOverage:"Other Income", cashShortage:"Other Expenses",
   grniClearing:"Liabilities",
+  inventoryAsset:"Assets", costOfSales:"Cost of Goods Sold",
 };
 const MAPPING_LABELS: Record<string, string> = {
   accountsReceivable:"Accounts receivable", accountsPayable:"Accounts payable", cashOnHand:"Cash on hand",
@@ -40,6 +41,7 @@ const MAPPING_LABELS: Record<string, string> = {
   fixedAssets:"Fixed assets", cashOverage:"Cash overage",
   cashShortage:"Cash shortage",
   grniClearing:"GRNI clearing (goods received, invoice not matched)",
+  inventoryAsset:"Ingredient inventory asset", costOfSales:"POS ingredient cost of sales",
 };
 const PAYMENT_METHOD_FALLBACKS = [
   ["pm-1", "Cash"], ["pm-2", "Credit / Debit Card"], ["pm-3", "Benefit Pay"],

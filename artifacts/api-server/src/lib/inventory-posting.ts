@@ -50,13 +50,13 @@ export function convertQuantity(quantity: number, fromUnit: string | undefined, 
 async function findInventoryItem(client: InventoryPostingClient, itemName: string, branch: string | undefined) {
   if (branch) {
     const { rows } = await client.query(
-      `SELECT * FROM inventory_items WHERE lower(trim(item))=$1 AND lower(trim(location))=$2`,
+      `SELECT * FROM inventory_items WHERE lower(trim(item))=$1 AND lower(trim(location))=$2 FOR UPDATE`,
       [normalize(itemName), normalize(branch)],
     );
     return rows;
   }
   const { rows } = await client.query(
-    `SELECT * FROM inventory_items WHERE lower(trim(item))=$1`,
+    `SELECT * FROM inventory_items WHERE lower(trim(item))=$1 FOR UPDATE`,
     [normalize(itemName)],
   );
   return rows;
@@ -116,6 +116,11 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
       continue;
     }
     const item = matches[0];
+    if (!Number.isFinite(line.quantity) || line.quantity === 0 || !Number.isFinite(Number(item.current_stock))) {
+      results.push(await saveReview(client, existing.rows[0]?.id, request, lineNo, line,
+        "A valid stock quantity and finite nonzero movement are required"));
+      continue;
+    }
     const deltaInItemUnit = convertQuantity(line.quantity, line.unit, item.unit);
     if (deltaInItemUnit === undefined) {
       results.push(await saveReview(client, existing.rows[0]?.id, request, lineNo, line,
@@ -124,6 +129,14 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
     }
 
     const newStock = Number(item.current_stock) + deltaInItemUnit;
+    if (request.sourceType === "pos_order" && newStock < -0.0005) {
+      results.push(await saveReview(client, existing.rows[0]?.id, request, lineNo, line, "Insufficient ingredient stock; stock was not reduced below zero"));
+      continue;
+    }
+    const valuedUnitCost = request.sourceType === "pos_order"
+      ? (item.unit_cost !== null && item.unit_cost !== "" && Number.isFinite(Number(item.unit_cost)) && Number(item.unit_cost) >= 0
+        ? Number(item.unit_cost) * deltaInItemUnit / line.quantity : null)
+      : line.unitCost ?? null;
     const newStatus = newStock <= 0 ? "Critical" : newStock <= Number(item.min_stock) ? "Low" : "OK";
     await client.query(`UPDATE inventory_items SET current_stock=$1, status=$2 WHERE id=$3`,
       [newStock.toFixed(3), newStatus, item.id]);
@@ -134,10 +147,11 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
          (id,source_type,source_id,event_type,line_no,item_name,branch,quantity,unit,unit_cost,inventory_item_id,status,reason,created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Posted',NULL,$12)
        ON CONFLICT (source_type,source_id,event_type,line_no)
-       DO UPDATE SET status='Posted', reason=NULL, inventory_item_id=EXCLUDED.inventory_item_id, updated_at=NOW()
+       DO UPDATE SET status='Posted', reason=NULL, inventory_item_id=EXCLUDED.inventory_item_id,
+         unit_cost=EXCLUDED.unit_cost, updated_at=NOW()
        RETURNING *`,
       [id, request.sourceType, request.sourceId, request.eventType, lineNo, line.itemName, request.branch ?? item.location,
-        line.quantity, line.unit ?? null, line.unitCost ?? null, item.id, request.createdBy ?? "system"],
+        line.quantity, line.unit ?? null, valuedUnitCost, item.id, request.createdBy ?? "system"],
     );
     results.push(posted.rows[0]);
   }

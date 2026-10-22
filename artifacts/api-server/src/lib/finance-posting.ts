@@ -166,6 +166,13 @@ async function buildRetryLines(
     return { supported: true, lines: payload.originalJournalVerified && payload.originalJournalId && Array.isArray(payload.lines) ? payload.lines : undefined };
   }
   const mappings = await readMappings(client, payload?.branch);
+  if (sourceType === "pos_order_cost" && eventType === "consumed") {
+    const amount = Number(payload.totalCost);
+    return { supported: true, lines: payload.valuationVerified === true && amount > 0 &&
+      Number.isFinite(amount) && mappings.inventoryAsset && mappings.costOfSales
+      ? [{ accountId: mappings.costOfSales, debit: amount, credit: 0 },
+        { accountId: mappings.inventoryAsset, debit: 0, credit: amount }] : undefined };
+  }
   const amountOf = (...keys: string[]) => Number(readField(payload, ...keys));
 
   if (sourceType === "expense" && eventType === "approved") {
@@ -311,6 +318,7 @@ async function buildRetryLines(
 }
 
 const RETRYABLE_EVENT_KEYS = new Set([
+  "pos_order_cost:consumed",
   "expense:approved",
   "asset_purchase:approved",
   "cash_closing:variance",

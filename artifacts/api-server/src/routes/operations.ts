@@ -8,7 +8,8 @@ import { CreateOrderBody } from "@workspace/api-zod";
 import { assignedBranch } from "../middlewares/authorization";
 import { validatePaymentAllocations } from "../lib/pos-payments";
 import { buildPosOrderLines, createFinancePostingEvent } from "../lib/finance-posting";
-import { buildRecipeConsumptionLines, postInventoryMovement } from "../lib/inventory-posting";
+import { postPosConsumption } from "../lib/pos-consumption";
+import { lockQrCheckout } from "../lib/qr-orders";
 import { calculatePosTax, loadTaxSettings } from "../lib/tax-calculations";
 
 const router = Router();
@@ -273,6 +274,7 @@ router.post("/orders", async (req, res): Promise<void> => {
     await client.query("BEGIN");
     transactionOpen = true;
     await client.query("SELECT pg_advisory_xact_lock(6283740291)");
+    await lockQrCheckout(client, req.staff, req.body.qrRequestId, items ?? [], location, tableId ?? "");
 
     let authoritativeAmount = Number(amount);
     let taxCalculation: ReturnType<typeof calculatePosTax> | undefined;
@@ -418,25 +420,24 @@ router.post("/orders", async (req, res): Promise<void> => {
       const posPosting = isServed
         ? await buildPosOrderLines(client, sourcePayload)
         : { lines: undefined, reason: "POS order is not served yet; finance posting will wait for finalization" };
-      await createFinancePostingEvent(client, {
+      const financePosting = await createFinancePostingEvent(client, {
         sourceType: "pos_order", sourceId: id, eventType: isServed ? "served" : "awaiting_service",
         sourcePayload,
         lines: posPosting.lines,
         reason: posPosting.reason ?? "Required POS accounting mapping or detail is missing",
        description: `POS order ${id}`, date: businessDate, branch: location,
      });
-    if (isServed && (sourcePayload.items ?? []).length) {
-      const consumptionLines = await buildRecipeConsumptionLines(client, sourcePayload.items ?? []);
-      await postInventoryMovement(client, {
-        sourceType: "pos_order", sourceId: id, eventType: "served",
-        branch: location, createdBy: "system",
-        lines: consumptionLines,
-      });
-    }
+    const costPosting = isServed ? await postPosConsumption(client, {
+      id, branch: location, date: businessDate, items: sourcePayload.items ?? [], createdBy: req.staff?.name,
+    }) : undefined;
+    if (req.body.qrRequestId) await client.query(
+      "UPDATE qr_order_requests SET status='CheckedOut',order_id=$1,updated_at=now() WHERE id=$2", [id, req.body.qrRequestId],
+    );
     await client.query("COMMIT");
     transactionOpen = false;
     res.status(201).json({
       ...rows[0],
+      financePosting, costPosting,
       amount: Number(rows[0].amount),
       payments: allocationResult.payments.map(payment => ({
         payment_method_id: payment.paymentMethodId,
@@ -451,7 +452,7 @@ router.post("/orders", async (req, res): Promise<void> => {
   } catch (error: any) {
     if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
     req.log.error({ err: error }, "Unable to complete POS order");
-    res.status(500).json({ error: "The order could not be saved. No payment record was created." });
+    res.status(error.statusCode ?? 500).json({ error: error.statusCode ? error.message : "The order could not be saved. No payment record was created." });
   } finally {
     client.release();
   }
@@ -517,14 +518,10 @@ router.patch("/orders/:id/status", async (req, res) => {
           date: sourcePayload.date ?? order.date,
           branch: sourcePayload.branch ?? order.location,
         });
-        if (sourcePayload.items?.length) {
-          const consumptionLines = await buildRecipeConsumptionLines(client, sourcePayload.items);
-          await postInventoryMovement(client, {
-            sourceType: "pos_order", sourceId: order.id, eventType: "served",
-            branch: sourcePayload.branch ?? order.location, createdBy: "system",
-            lines: consumptionLines,
-          });
-        }
+        await postPosConsumption(client, {
+          id: order.id, branch: sourcePayload.branch ?? order.location, date: sourcePayload.date ?? order.date,
+          items: sourcePayload.items ?? [], createdBy: req.staff?.name,
+        });
         await client.query(`DELETE FROM finance_posting_events WHERE id=$1`, [pending.rows[0].id]);
       }
     }

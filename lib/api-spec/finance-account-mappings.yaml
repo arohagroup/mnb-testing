@@ -52,6 +52,8 @@ components:
         cashOverage: { type: string, minLength: 1 }
         cashShortage: { type: string, minLength: 1 }
         grniClearing: { type: string, minLength: 1 }
+        inventoryAsset: { type: string, minLength: 1 }
+        costOfSales: { type: string, minLength: 1 }
         bankAccounts:
           type: object
           additionalProperties: { type: string, minLength: 1 }

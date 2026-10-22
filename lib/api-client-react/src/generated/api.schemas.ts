@@ -180,6 +180,8 @@ export const OrderInputPaymentMode = {
 } as const;
 
 export interface OrderInput {
+  /** Optional pending QR request fulfilled atomically by this paid checkout. */
+  qrRequestId?: string;
   /** @minLength 1 */
   location: string;
   tableNo: string;
@@ -601,6 +603,10 @@ export interface FinanceMappingSet {
   cashShortage?: string;
   /** @minLength 1 */
   grniClearing?: string;
+  /** @minLength 1 */
+  inventoryAsset?: string;
+  /** @minLength 1 */
+  costOfSales?: string;
   bankAccounts?: FinanceMappingSetBankAccounts;
   paymentMethodAccounts?: FinanceMappingSetPaymentMethodAccounts;
   expenseCategoryAccounts?: FinanceMappingSetExpenseCategoryAccounts;
@@ -616,6 +622,98 @@ export type FinanceMappingConfiguration = FinanceMappingSet & {
   /** Specific branch names, never All Branches; nested branch overrides are not allowed. */
   branchMappings?: FinanceMappingConfigurationBranchMappings;
 };
+
+export interface QrMenuItem {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+}
+
+export interface QrMenu {
+  tableId: string;
+  tableNumber: string;
+  branch: string;
+  items: QrMenuItem[];
+}
+
+export interface QrOrderLineInput {
+  /** @minLength 1 */
+  itemId: string;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  quantity: number;
+}
+
+export interface QrOrderInput {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  requestId: string;
+  /** @minLength 1 */
+  tableId: string;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  items: QrOrderLineInput[];
+}
+
+export interface QrOrderLine {
+  itemId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export type QrOrderRequestStatus = typeof QrOrderRequestStatus[keyof typeof QrOrderRequestStatus];
+
+
+export const QrOrderRequestStatus = {
+  Pending: 'Pending',
+  CheckedOut: 'CheckedOut',
+  Rejected: 'Rejected',
+} as const;
+
+export interface QrOrderRequest {
+  id: string;
+  tableId: string;
+  tableNumber: string;
+  branch: string;
+  status: QrOrderRequestStatus;
+  items: QrOrderLine[];
+  total: number;
+  createdAt: string;
+  /** @nullable */
+  orderId?: string | null;
+}
+
+export interface SalesRefundInput {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  requestId: string;
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  /** @minLength 1 */
+  paymentMethodId: string;
+  date: string;
+  /** @maxLength 150 */
+  reference?: string;
+}
+
+export type SalesRefundReceiptStatus = typeof SalesRefundReceiptStatus[keyof typeof SalesRefundReceiptStatus];
+
+
+export const SalesRefundReceiptStatus = {
+  Posted: 'Posted',
+} as const;
+
+export interface SalesRefundReceipt {
+  id: string;
+  returnId: string;
+  amount: number;
+  journalId: string;
+  status: SalesRefundReceiptStatus;
+}
 
 export type ListInvoiceGrnOptionsParams = {
 /**
@@ -641,6 +739,10 @@ export const GetProcurementWorkspaceView = {
 } as const;
 
 export type GetAccountClassifications200 = {[key: string]: string[]};
+
+export type GetPublicQrMenuParams = {
+table: string;
+};
 
 export type GetPaymentTotalsParams = {
 from: string;

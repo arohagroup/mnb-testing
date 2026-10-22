@@ -42,6 +42,10 @@ export interface FinanceMappingSet {
   cashShortage?: string;
   /** @minLength 1 */
   grniClearing?: string;
+  /** @minLength 1 */
+  inventoryAsset?: string;
+  /** @minLength 1 */
+  costOfSales?: string;
   bankAccounts?: FinanceMappingSetBankAccounts;
   paymentMethodAccounts?: FinanceMappingSetPaymentMethodAccounts;
   expenseCategoryAccounts?: FinanceMappingSetExpenseCategoryAccounts;

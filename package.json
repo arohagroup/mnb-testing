@@ -8,7 +8,8 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "test:finance-ui": "pnpm exec vitest run --config artifacts/restaurant-management/vitest.config.ts",
-    "test:grni": "node artifacts/api-server/tests/run-grni-postgres.mjs --temporary-tables"
+    "test:grni": "node artifacts/api-server/tests/run-grni-postgres.mjs --temporary-tables",
+    "test:restaurant-flow": "node artifacts/api-server/tests/run-restaurant-flow-postgres.mjs --temporary-tables"
   },
   "private": true,
   "devDependencies": {

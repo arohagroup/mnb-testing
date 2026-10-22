@@ -523,6 +523,10 @@ export const GetAccountClassificationsResponse = zod.record(zod.string(), zod.ar
 
 
 
+
+
+
+
 export const GetFinanceAccountMappingsResponse = zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -538,6 +542,8 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
   "grniClearing": zod.string().min(1).optional(),
+  "inventoryAsset": zod.string().min(1).optional(),
+  "costOfSales": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
@@ -558,12 +564,18 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
   "grniClearing": zod.string().min(1).optional(),
+  "inventoryAsset": zod.string().min(1).optional(),
+  "costOfSales": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
 }).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
+
+
 
 
 
@@ -619,6 +631,8 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
   "grniClearing": zod.string().min(1).optional(),
+  "inventoryAsset": zod.string().min(1).optional(),
+  "costOfSales": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
@@ -639,12 +653,18 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
   "grniClearing": zod.string().min(1).optional(),
+  "inventoryAsset": zod.string().min(1).optional(),
+  "costOfSales": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
 }).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
+
+
 
 
 
@@ -699,6 +719,8 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
   "grniClearing": zod.string().min(1).optional(),
+  "inventoryAsset": zod.string().min(1).optional(),
+  "costOfSales": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
@@ -719,12 +741,139 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
   "grniClearing": zod.string().min(1).optional(),
+  "inventoryAsset": zod.string().min(1).optional(),
+  "costOfSales": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
 }).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
+export const GetPublicQrMenuQueryParams = zod.object({
+  "table": zod.coerce.string()
+})
+
+export const GetPublicQrMenuResponse = zod.object({
+  "tableId": zod.string(),
+  "tableNumber": zod.string(),
+  "branch": zod.string(),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "price": zod.number()
+}))
+})
+
+
+export const submitQrOrderBodyRequestIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+
+export const submitQrOrderBodyItemsItemQuantityMax = 20;
+export const submitQrOrderBodyItemsItemQuantityMultipleOf = 1;
+
+export const submitQrOrderBodyItemsMax = 30;
+
+
+
+export const SubmitQrOrderBody = zod.object({
+  "requestId": zod.string().regex(submitQrOrderBodyRequestIdRegExp),
+  "tableId": zod.string().min(1),
+  "items": zod.array(zod.object({
+  "itemId": zod.string().min(1),
+  "quantity": zod.number().min(1).max(submitQrOrderBodyItemsItemQuantityMax).multipleOf(submitQrOrderBodyItemsItemQuantityMultipleOf)
+})).min(1).max(submitQrOrderBodyItemsMax)
+})
+
+export const SubmitQrOrderResponse = zod.object({
+  "id": zod.string(),
+  "tableId": zod.string(),
+  "tableNumber": zod.string(),
+  "branch": zod.string(),
+  "status": zod.enum(['Pending', 'CheckedOut', 'Rejected']),
+  "items": zod.array(zod.object({
+  "itemId": zod.string(),
+  "name": zod.string(),
+  "quantity": zod.number(),
+  "unitPrice": zod.number()
+})),
+  "total": zod.number(),
+  "createdAt": zod.string(),
+  "orderId": zod.string().nullish()
+})
+
+
+export const ListQrOrderRequestsResponseItem = zod.object({
+  "id": zod.string(),
+  "tableId": zod.string(),
+  "tableNumber": zod.string(),
+  "branch": zod.string(),
+  "status": zod.enum(['Pending', 'CheckedOut', 'Rejected']),
+  "items": zod.array(zod.object({
+  "itemId": zod.string(),
+  "name": zod.string(),
+  "quantity": zod.number(),
+  "unitPrice": zod.number()
+})),
+  "total": zod.number(),
+  "createdAt": zod.string(),
+  "orderId": zod.string().nullish()
+})
+export const ListQrOrderRequestsResponse = zod.array(ListQrOrderRequestsResponseItem)
+
+
+export const RejectQrOrderRequestParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RejectQrOrderRequestResponse = zod.object({
+  "id": zod.string(),
+  "tableId": zod.string(),
+  "tableNumber": zod.string(),
+  "branch": zod.string(),
+  "status": zod.enum(['Pending', 'CheckedOut', 'Rejected']),
+  "items": zod.array(zod.object({
+  "itemId": zod.string(),
+  "name": zod.string(),
+  "quantity": zod.number(),
+  "unitPrice": zod.number()
+})),
+  "total": zod.number(),
+  "createdAt": zod.string(),
+  "orderId": zod.string().nullish()
+})
+
+
+export const PaySalesReturnRefundParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const paySalesReturnRefundBodyRequestIdRegExp = new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+export const paySalesReturnRefundBodyAmountExclusiveMin = 0;
+export const paySalesReturnRefundBodyAmountMultipleOf = 0.001;
+
+
+export const paySalesReturnRefundBodyReferenceMax = 150;
+
+
+
+export const PaySalesReturnRefundBody = zod.object({
+  "requestId": zod.string().regex(paySalesReturnRefundBodyRequestIdRegExp),
+  "amount": zod.number().gt(paySalesReturnRefundBodyAmountExclusiveMin).multipleOf(paySalesReturnRefundBodyAmountMultipleOf),
+  "paymentMethodId": zod.string().min(1),
+  "date": zod.coerce.date(),
+  "reference": zod.string().max(paySalesReturnRefundBodyReferenceMax).optional()
+})
+
+export const PaySalesReturnRefundResponse = zod.object({
+  "id": zod.string(),
+  "returnId": zod.string(),
+  "amount": zod.number(),
+  "journalId": zod.string(),
+  "status": zod.enum(['Posted'])
+})
 
 
 /**
@@ -975,6 +1124,7 @@ export const createOrderBodyServiceChargeMultipleOf = 0.001;
 
 
 export const CreateOrderBody = zod.object({
+  "qrRequestId": zod.string().optional().describe('Optional pending QR request fulfilled atomically by this paid checkout.'),
   "location": zod.string().min(1),
   "tableNo": zod.string(),
   "tableId": zod.string().optional(),

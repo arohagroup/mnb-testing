@@ -231,7 +231,7 @@ export const VENDOR_PAYMENTS: VendorPayment[] = [
 ];
 
 // ─── BACK-OFFICE INVOICES ────────────────────────────────────────────────────
-export type InvoiceStatus = "Draft" | "Sent" | "Paid" | "Cancelled" | "Overdue" | "Partial";
+export type InvoiceStatus = "Draft" | "Sent" | "Paid" | "Cancelled" | "Overdue" | "Partial" | "Credited";
 
 export interface InvoiceLine {
   id?: string;

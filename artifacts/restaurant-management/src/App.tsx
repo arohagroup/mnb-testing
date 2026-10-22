@@ -9,6 +9,7 @@ import { AuthProvider, type PermissionKey, useStaffAuth } from "@/context/auth-c
 
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
+import CustomerOrder from "@/pages/customer-order";
 import PosTerminal from "@/pages/pos-terminal";
 import Dashboard from "@/pages/dashboard";
 import DashboardOperations from "@/pages/dashboard-operations";
@@ -385,6 +386,7 @@ function AppRoutes() {
 function Router() {
   return (
     <Switch>
+      <Route path="/customer-order" component={CustomerOrder} />
       <Route path="/" component={HomeRoute} />
       <Route path="/login" component={() => <Redirect to="/" />} />
       <Route path="/sign-in/*?" component={() => <Redirect to="/" />} />

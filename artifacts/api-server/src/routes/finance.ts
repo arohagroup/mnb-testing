@@ -47,6 +47,8 @@ export const ACCOUNT_MAPPING_TYPES = {
   cashOverage: "Other Income",
   cashShortage: "Other Expenses",
   grniClearing: "Liabilities",
+  inventoryAsset: "Assets",
+  costOfSales: "Cost of Goods Sold",
 } as const;
 
 export type FinanceAccountMappings = FinanceMappingConfiguration;
