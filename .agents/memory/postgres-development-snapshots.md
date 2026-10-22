@@ -8,3 +8,9 @@ For production-to-development snapshots, use the dump client compatible with the
 **Why:** The restaurant app uses an external Neon production database and Replit-managed PostgreSQL for development; their major versions may differ, and development startup normally writes seed data.
 
 **How to apply:** Confirm source and target versions first, keep the source read-only, preserve rollback with a single-transaction restore, compare table/row counts, then run the app with development seeding/bootstrap disabled when using a production snapshot.
+
+For development-to-production merges, missing primary keys alone are not enough to establish a safe import. Check schema compatibility, business-key conflicts, and changes to existing records before writing. Do not copy posted journals independently of their current account balances and source-posting state.
+
+**Why:** Posted journals can depend on an existing account balance/branch change and existing posting-event links. An insert-only journal copy can leave closing balances incorrect or allow a later retry to post the same source again.
+
+**How to apply:** Audit read-only first, preserve production-only records, and obtain explicit permission before expanding an insert-only import into schema additions or targeted changes to existing accounting records. Do not perform a partial financial import when those dependencies are unresolved.
