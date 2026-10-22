@@ -8,8 +8,22 @@ import { eq } from "drizzle-orm";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { submitForApproval } from "../lib/approval-links";
 import { orderBalances } from "../lib/purchase-credit-policy";
+import { allocateInvoicePayment, invoiceBalance } from "../lib/supplier-payables";
+import { assertProcurementBranch } from "../lib/procurement-access";
+import { supplierPayableReport } from "../lib/supplier-payables";
+import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
 
 const router = Router();
+
+router.get("/vendor-payments/options", async (req, res) => {
+  try {
+    const report = await supplierPayableReport(pool,
+      branch => Boolean(req.staff && purchaseBranchAllowed(req.staff, branch)),
+      Boolean(req.staff && globalPurchaseScope(req.staff)));
+    const banks = (await pool.query("SELECT id,code,name,bank_name FROM bank_accounts")).rows;
+    res.json({ ...report, banks });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
 
 function mapVendorPayment(row: any) {
   return {
@@ -71,22 +85,34 @@ async function postVendorPayment(client: any, row: any) {
   let paymentAccount: string | undefined;
   if (row.method === "Cash") paymentAccount = mappings.cashOnHand;
   else {
-    const bank = banks.find((candidate: any) => String(candidate.code) === String(row.bank) || String(candidate.name) === String(row.bank) || String(candidate.bank_name) === String(row.bank));
+    const matches = banks.filter((candidate: any) => String(candidate.id) === String(row.bank) || String(candidate.code) === String(row.bank) || String(candidate.name) === String(row.bank) || String(candidate.bank_name) === String(row.bank));
+    const bank = matches.length === 1 ? matches[0] : undefined;
     paymentAccount = bank ? mappings.bankAccounts?.[bank.id] : undefined;
   }
   const amount = Number(row.amount);
-  const lines = paymentAccount && mappings.accountsPayable && Number.isFinite(amount)
-    ? [{ accountId: mappings.accountsPayable, debit: amount, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount }]
+  const apAccount = row.payableAccountId ?? mappings.accountsPayable;
+  const lines = paymentAccount && apAccount && Number.isFinite(amount)
+    ? [{ accountId: apAccount, debit: amount, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount }]
     : undefined;
   return createFinancePostingEvent(client, {
     sourceType: "vendor_payment", sourceId: String(row.id), eventType: "completed",
     sourcePayload: {
       method: row.method, bank: row.bank, amount: row.amount,
       poRef: row.po_ref ?? row.poRef, vendorId: row.vendor_id ?? row.vendorId,
+      purchaseInvoiceId: row.purchase_invoice_id, payableAccountId: apAccount, branch: row.branch,
     }, lines,
     reason: lines ? undefined : "Completed vendor payment requires exact Cash or configured bank-account resolution",
-    description: `Vendor payment ${row.no || row.id}`, date: row.date,
+    description: `Vendor payment ${row.no || row.id}`, date: row.date, branch: row.branch,
   });
+}
+
+async function updateSettledInvoice(client: any, invoice: any) {
+  const payments = (await client.query("SELECT * FROM vendor_payments WHERE purchase_invoice_id=$1", [invoice.id])).rows;
+  const credits = (await client.query("SELECT * FROM purchase_returns WHERE source_invoice_id=$1 AND status='Confirmed'", [invoice.id])).rows;
+  if (invoiceBalance(invoice, payments, credits).outstanding <= 0.0005) {
+    // This is a derived label, not another payment or accounting entry.
+    await client.query("UPDATE purchase_entries SET status='Paid' WHERE id=$1", [invoice.id]);
+  }
 }
 
 // ── Purchase Orders ──────────────────────────────────────────────────────────
@@ -204,7 +230,11 @@ router.patch("/purchase-orders/:id/status", async (req, res) => {
 // ── Vendor Payments ──────────────────────────────────────────────────────────
 router.get("/vendor-payments", async (req, res) => {
   try {
-    const rows = await db.select().from(vendorPayments).orderBy(vendorPayments.date);
+    const all = (await pool.query(`SELECT p.*,i.branch AS invoice_branch,po.branch AS po_branch
+      FROM vendor_payments p LEFT JOIN purchase_entries i ON i.id=p.purchase_invoice_id
+      LEFT JOIN purchase_orders po ON po.id=p.po_ref OR po.no=p.po_ref ORDER BY p.date DESC`)).rows;
+    const rows = all.filter(p => req.staff && (globalPurchaseScope(req.staff)
+      || purchaseBranchAllowed(req.staff, p.invoice_branch ?? p.po_branch)));
     res.json(rows.map(mapVendorPayment));
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -219,13 +249,19 @@ router.post("/vendor-payments", async (req, res) => {
   const vendorId = body.vendorId ? String(body.vendorId) : null;
   const vendorName = String(body.vendorName ?? body.vendor ?? "").trim();
   const poRef = String(body.poRef ?? body.poNumber ?? "").trim();
+  const invoiceId = body.purchaseInvoiceId;
   const date = String(body.date ?? body.paymentDate ?? new Date().toISOString().slice(0, 10));
   const method = String(body.method ?? "");
-  if (!vendorName || !Number.isFinite(amount) || amount <= 0 || !method ||
+  if (!vendorName || !Number.isFinite(amount) || amount <= 0 || !["Cash","Bank Transfer","Cheque"].includes(method) ||
+      Math.abs(amount * 1000 - Math.round(amount * 1000)) > 0.000001 ||
+      (invoiceId != null && (!Number.isSafeInteger(Number(invoiceId)) || Number(invoiceId) < 1)) ||
       !["Pending", "Processed", "Cleared", "Completed", "Cancelled"].includes(status) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     res.status(400).json({ error: "Vendor, positive amount, payment method, valid date, and status are required." });
     return;
+  }
+  if (status === "Completed" && method !== "Cash" && (!body.bank || !String(body.reference ?? "").trim())) {
+    res.status(400).json({ error: "Select the paying bank account and enter a payment reference." }); return;
   }
   const client = await pool.connect();
   let transactionOpen = false;
@@ -233,17 +269,19 @@ router.post("/vendor-payments", async (req, res) => {
     await client.query("BEGIN");
     transactionOpen = true;
     let order: any;
-    if (poRef) {
+    let invoice: any;
+    if (invoiceId) {
+      invoice = await allocateInvoicePayment(client, { invoiceId, vendorName, amount, currency });
+      assertProcurementBranch(req.staff, invoice.branch);
+      if (date < invoice.date) throw Object.assign(new Error("Payment date cannot precede the supplier invoice."), { statusCode: 409 });
+    }
+    if (poRef && !invoice) {
       order = await validatePaymentAllocation(client, {
         poRef, vendorId, vendorName, amount, currency,
       });
     }
     if (status === "Completed") {
-      if (!order) {
-        order = await validatePaymentAllocation(client, {
-          poRef, vendorId, vendorName, amount, currency,
-        });
-      }
+      if (!invoice) throw Object.assign(new Error("Select a finalized supplier invoice. PO-only settlements must be reviewed, not guessed."), { statusCode: 409 });
     }
     await client.query("SELECT pg_advisory_xact_lock(6283740292)");
     const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS count FROM vendor_payments`);
@@ -251,22 +289,26 @@ router.post("/vendor-payments", async (req, res) => {
     const id = body.id || randomUUID();
     const { rows } = await client.query(
       `INSERT INTO vendor_payments
-       (id,no,date,vendor_id,vendor_name,po_ref,amount,method,bank,reference,status,currency,notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+       (id,no,date,vendor_id,vendor_name,po_ref,amount,method,bank,reference,status,currency,notes,purchase_invoice_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [
         id, no, date, vendorId, vendorName, order?.id ?? null,
         amount.toFixed(3), method, body.bank || null, String(body.reference ?? ""),
-        status, currency, String(body.notes ?? ""),
+        status, currency, String(body.notes ?? ""), invoice?.id ?? null,
       ],
     );
     const row = rows[0];
-    if (row.status === "Completed") await postVendorPayment(client, row);
+    if (row.status === "Completed") {
+      const posting = await postVendorPayment(client, { ...row, branch: invoice.branch, payableAccountId: invoice.payableAccountId });
+      if (posting?.status !== "Posted") throw Object.assign(new Error("Payment accounting could not post. Check the branch cash/bank mapping before completing payment."), { statusCode: 409 });
+      await updateSettledInvoice(client, invoice);
+    }
     await client.query("COMMIT");
     transactionOpen = false;
     res.status(201).json(mapVendorPayment(row));
   } catch (e: any) {
     if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
-    res.status(e?.statusCode ?? 500).json({ error: e?.message ?? "Vendor payment could not be recorded." });
+    res.status(e?.code === "23505" ? 409 : e?.statusCode ?? 500).json({ error: e?.code === "23505" ? "This payment reference has already been recorded. Check the payment list before retrying." : e?.message ?? "Vendor payment could not be recorded." });
   } finally {
     client.release();
   }
@@ -308,17 +350,19 @@ router.put("/vendor-payments/:id", async (req, res) => {
     const amount = Number(body.amount ?? current.amount);
     const currency = String(body.currency ?? current.currency ?? "BHD");
     const rawPoRef = body.poRef ?? body.poNumber ?? current.po_ref ?? "";
+    const invoiceId = body.purchaseInvoiceId ?? current.purchase_invoice_id;
+    let invoice: any;
+    if (invoiceId) {
+      invoice = await allocateInvoicePayment(client, { invoiceId, vendorName, amount, currency }, String(current.id));
+      assertProcurementBranch(req.staff, invoice.branch);
+    }
     let order: any;
-    if (rawPoRef) {
+    if (rawPoRef && !invoice) {
       order = await validatePaymentAllocation(client, {
         poRef: String(rawPoRef), vendorId, vendorName, amount, currency,
       }, String(current.id));
     }
-    if (status === "Completed" && !order) {
-      order = await validatePaymentAllocation(client, {
-        poRef: String(rawPoRef), vendorId, vendorName, amount, currency,
-      }, String(current.id));
-    }
+    if (status === "Completed" && !invoice) throw Object.assign(new Error("Select a finalized supplier invoice before completing payment."), { statusCode: 409 });
     if (!Number.isFinite(amount) || amount <= 0) {
       res.status(400).json({ error: "Payment amount must be greater than zero." });
       await client.query("ROLLBACK");
@@ -326,20 +370,36 @@ router.put("/vendor-payments/:id", async (req, res) => {
       return;
     }
     const date = String(body.date ?? body.paymentDate ?? current.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)
+      || Math.abs(amount * 1000 - Math.round(amount * 1000)) > 0.000001
+      || (invoice && date < invoice.date)) {
+      throw Object.assign(new Error("Enter a valid payment date and amount with no more than three decimal places."), { statusCode: 400 });
+    }
+    const method = String(body.method ?? current.method);
+    if (!["Cash","Bank Transfer","Cheque"].includes(method)
+      || (status === "Completed" && method !== "Cash"
+        && (!(body.bank ?? current.bank) || !String(body.reference ?? current.reference ?? "").trim()))) {
+      throw Object.assign(new Error("Select a supported method, bank account and payment reference."), { statusCode: 400 });
+    }
     const { rows } = await client.query(
       `UPDATE vendor_payments SET
          date=$1,vendor_id=$2,vendor_name=$3,po_ref=$4,amount=$5,method=$6,bank=$7,
-         reference=$8,status=$9,currency=$10,notes=$11,updated_at=NOW()
+         reference=$8,status=$9,currency=$10,notes=$11,updated_at=NOW(),
+         purchase_invoice_id=$13
        WHERE id=$12 RETURNING *`,
       [
         date, vendorId, vendorName, order?.id ?? null, amount.toFixed(3),
         body.method ?? current.method, body.bank ?? current.bank,
         body.reference ?? current.reference, status, currency,
-        body.notes ?? current.notes, current.id,
+        body.notes ?? current.notes, current.id, invoice?.id ?? null,
       ],
     );
     const row = rows[0];
-    if (row.status === "Completed") await postVendorPayment(client, row);
+    if (row.status === "Completed") {
+      const posting = await postVendorPayment(client, { ...row, branch: invoice.branch, payableAccountId: invoice.payableAccountId });
+      if (posting?.status !== "Posted") throw Object.assign(new Error("Payment accounting could not post. Check the branch cash/bank mapping."), { statusCode: 409 });
+      await updateSettledInvoice(client, invoice);
+    }
     await client.query("COMMIT");
     transactionOpen = false;
     res.json(mapVendorPayment(row));

@@ -8,6 +8,128 @@
 import * as zod from 'zod';
 
 
+export const getSupplierPayablesResponseInvoicesItemIdMultipleOf = 1;
+
+
+
+export const GetSupplierPayablesResponse = zod.object({
+  "invoices": zod.array(zod.object({
+  "id": zod.number().multipleOf(getSupplierPayablesResponseInvoicesItemIdMultipleOf),
+  "no": zod.string(),
+  "vendor": zod.string(),
+  "date": zod.string().optional(),
+  "branch": zod.string().nullish(),
+  "invoice_no": zod.string().nullish(),
+  "total": zod.string(),
+  "outstandingAmount": zod.number(),
+  "paidAmount": zod.number(),
+  "creditAmount": zod.number(),
+  "supplierCredit": zod.number(),
+  "netBalance": zod.number(),
+  "postingStatus": zod.enum(['Posted', 'NeedsReview'])
+})),
+  "payments": zod.array(zod.record(zod.string(), zod.unknown())),
+  "unallocatedPayments": zod.array(zod.record(zod.string(), zod.unknown())),
+  "needsReview": zod.array(zod.record(zod.string(), zod.unknown())),
+  "reconciliation": zod.object({
+  "documentBalance": zod.number(),
+  "ledgerBalance": zod.number().nullable(),
+  "difference": zod.number().nullable(),
+  "scopeLimited": zod.boolean(),
+  "reconciled": zod.boolean()
+})
+})
+
+
+export const getSupplierPaymentOptionsResponseOneInvoicesItemIdMultipleOf = 1;
+
+
+
+export const GetSupplierPaymentOptionsResponse = zod.object({
+  "invoices": zod.array(zod.object({
+  "id": zod.number().multipleOf(getSupplierPaymentOptionsResponseOneInvoicesItemIdMultipleOf),
+  "no": zod.string(),
+  "vendor": zod.string(),
+  "date": zod.string().optional(),
+  "branch": zod.string().nullish(),
+  "invoice_no": zod.string().nullish(),
+  "total": zod.string(),
+  "outstandingAmount": zod.number(),
+  "paidAmount": zod.number(),
+  "creditAmount": zod.number(),
+  "supplierCredit": zod.number(),
+  "netBalance": zod.number(),
+  "postingStatus": zod.enum(['Posted', 'NeedsReview'])
+})),
+  "payments": zod.array(zod.record(zod.string(), zod.unknown())),
+  "unallocatedPayments": zod.array(zod.record(zod.string(), zod.unknown())),
+  "needsReview": zod.array(zod.record(zod.string(), zod.unknown())),
+  "reconciliation": zod.object({
+  "documentBalance": zod.number(),
+  "ledgerBalance": zod.number().nullable(),
+  "difference": zod.number().nullable(),
+  "scopeLimited": zod.boolean(),
+  "reconciled": zod.boolean()
+})
+}).and(zod.object({
+  "banks": zod.array(zod.record(zod.string(), zod.unknown())).optional()
+}))
+
+
+export const recordSupplierInvoicePaymentBodyPurchaseInvoiceIdMultipleOf = 1;
+
+export const recordSupplierInvoicePaymentBodyAmountExclusiveMin = 0;
+
+
+
+export const RecordSupplierInvoicePaymentBody = zod.object({
+  "id": zod.string().optional().describe('Stable payment identifier to prevent duplicate recording on retries'),
+  "purchaseInvoiceId": zod.number().min(1).multipleOf(recordSupplierInvoicePaymentBodyPurchaseInvoiceIdMultipleOf).optional(),
+  "vendorId": zod.string().optional(),
+  "vendorName": zod.string().optional(),
+  "amount": zod.number().gt(recordSupplierInvoicePaymentBodyAmountExclusiveMin).optional(),
+  "method": zod.enum(['Cash', 'Bank Transfer', 'Cheque']).optional(),
+  "bank": zod.string().optional(),
+  "date": zod.string().optional(),
+  "paymentDate": zod.string().optional(),
+  "reference": zod.string().optional(),
+  "status": zod.enum(['Pending', 'Processed', 'Cleared', 'Completed', 'Cancelled']).optional(),
+  "currency": zod.enum(['BHD']).optional(),
+  "notes": zod.string().optional()
+})
+
+export const RecordSupplierInvoicePaymentResponse = zod.void()
+
+
+export const UpdateSupplierInvoicePaymentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const updateSupplierInvoicePaymentBodyPurchaseInvoiceIdMultipleOf = 1;
+
+export const updateSupplierInvoicePaymentBodyAmountExclusiveMin = 0;
+
+
+
+export const UpdateSupplierInvoicePaymentBody = zod.object({
+  "id": zod.string().optional().describe('Stable payment identifier to prevent duplicate recording on retries'),
+  "purchaseInvoiceId": zod.number().min(1).multipleOf(updateSupplierInvoicePaymentBodyPurchaseInvoiceIdMultipleOf).optional(),
+  "vendorId": zod.string().optional(),
+  "vendorName": zod.string().optional(),
+  "amount": zod.number().gt(updateSupplierInvoicePaymentBodyAmountExclusiveMin).optional(),
+  "method": zod.enum(['Cash', 'Bank Transfer', 'Cheque']).optional(),
+  "bank": zod.string().optional(),
+  "date": zod.string().optional(),
+  "paymentDate": zod.string().optional(),
+  "reference": zod.string().optional(),
+  "status": zod.enum(['Pending', 'Processed', 'Cleared', 'Completed', 'Cancelled']).optional(),
+  "currency": zod.enum(['BHD']).optional(),
+  "notes": zod.string().optional()
+})
+
+export const UpdateSupplierInvoicePaymentResponse = zod.unknown()
+
+
 export const ListSupplierOptionsResponse = zod.object({
   "deletableCategories": zod.array(zod.string()),
   "categories": zod.array(zod.string()),

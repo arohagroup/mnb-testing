@@ -19,6 +19,14 @@ tags:
   - name: inventory
     description: Inventory unit options
 paths:
+  /accounts-payable:
+    $ref: "./restaurant-flow.yaml#/paths/~1accounts-payable"
+  /vendor-payments/options:
+    $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments~1options"
+  /vendor-payments:
+    $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments"
+  /vendor-payments/{id}:
+    $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments~1{id}"
   /vendors/options:
     get:
       operationId: listSupplierOptions

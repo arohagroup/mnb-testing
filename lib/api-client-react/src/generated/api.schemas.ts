@@ -333,6 +333,195 @@ export interface GoodsReceiptReturn {
   createdAt: string;
 }
 
+export type SupplierInvoicePaymentInputMethod = typeof SupplierInvoicePaymentInputMethod[keyof typeof SupplierInvoicePaymentInputMethod];
+
+
+export const SupplierInvoicePaymentInputMethod = {
+  Cash: 'Cash',
+  Bank_Transfer: 'Bank Transfer',
+  Cheque: 'Cheque',
+} as const;
+
+export type SupplierInvoicePaymentInputStatus = typeof SupplierInvoicePaymentInputStatus[keyof typeof SupplierInvoicePaymentInputStatus];
+
+
+export const SupplierInvoicePaymentInputStatus = {
+  Pending: 'Pending',
+  Processed: 'Processed',
+  Cleared: 'Cleared',
+  Completed: 'Completed',
+  Cancelled: 'Cancelled',
+} as const;
+
+export type SupplierInvoicePaymentInputCurrency = typeof SupplierInvoicePaymentInputCurrency[keyof typeof SupplierInvoicePaymentInputCurrency];
+
+
+export const SupplierInvoicePaymentInputCurrency = {
+  BHD: 'BHD',
+} as const;
+
+export interface SupplierInvoicePaymentInput {
+  /** Stable payment identifier to prevent duplicate recording on retries */
+  id?: string;
+  /** @minimum 1 */
+  purchaseInvoiceId?: number;
+  vendorId?: string;
+  vendorName?: string;
+  /** @exclusiveMinimum 0 */
+  amount?: number;
+  method?: SupplierInvoicePaymentInputMethod;
+  bank?: string;
+  date?: string;
+  paymentDate?: string;
+  reference?: string;
+  status?: SupplierInvoicePaymentInputStatus;
+  currency?: SupplierInvoicePaymentInputCurrency;
+  notes?: string;
+}
+
+export type SupplierPayableInvoicePostingStatus = typeof SupplierPayableInvoicePostingStatus[keyof typeof SupplierPayableInvoicePostingStatus];
+
+
+export const SupplierPayableInvoicePostingStatus = {
+  Posted: 'Posted',
+  NeedsReview: 'NeedsReview',
+} as const;
+
+export interface SupplierPayableInvoice {
+  id: number;
+  no: string;
+  vendor: string;
+  date?: string;
+  /** @nullable */
+  branch?: string | null;
+  /** @nullable */
+  invoice_no?: string | null;
+  total: string;
+  outstandingAmount: number;
+  paidAmount: number;
+  creditAmount: number;
+  supplierCredit: number;
+  netBalance: number;
+  postingStatus: SupplierPayableInvoicePostingStatus;
+  [key: string]: unknown;
+ }
+
+export type SupplierPayableReportPaymentsItem = { [key: string]: unknown };
+
+export type SupplierPayableReportUnallocatedPaymentsItem = { [key: string]: unknown };
+
+export type SupplierPayableReportNeedsReviewItem = { [key: string]: unknown };
+
+export type SupplierPayableReportReconciliation = {
+  documentBalance: number;
+  /** @nullable */
+  ledgerBalance: number | null;
+  /** @nullable */
+  difference: number | null;
+  scopeLimited: boolean;
+  reconciled: boolean;
+};
+
+export interface SupplierPayableReport {
+  invoices: SupplierPayableInvoice[];
+  payments: SupplierPayableReportPaymentsItem[];
+  unallocatedPayments: SupplierPayableReportUnallocatedPaymentsItem[];
+  needsReview: SupplierPayableReportNeedsReviewItem[];
+  reconciliation: SupplierPayableReportReconciliation;
+}
+
+export interface QrMenuItem {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+}
+
+export interface QrMenu {
+  tableId: string;
+  tableNumber: string;
+  branch: string;
+  items: QrMenuItem[];
+}
+
+export interface QrOrderLineInput {
+  /** @minLength 1 */
+  itemId: string;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  quantity: number;
+}
+
+export interface QrOrderInput {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  requestId: string;
+  /** @minLength 1 */
+  tableId: string;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  items: QrOrderLineInput[];
+}
+
+export interface QrOrderLine {
+  itemId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export type QrOrderRequestStatus = typeof QrOrderRequestStatus[keyof typeof QrOrderRequestStatus];
+
+
+export const QrOrderRequestStatus = {
+  Pending: 'Pending',
+  CheckedOut: 'CheckedOut',
+  Rejected: 'Rejected',
+} as const;
+
+export interface QrOrderRequest {
+  id: string;
+  tableId: string;
+  tableNumber: string;
+  branch: string;
+  status: QrOrderRequestStatus;
+  items: QrOrderLine[];
+  total: number;
+  createdAt: string;
+  /** @nullable */
+  orderId?: string | null;
+}
+
+export interface SalesRefundInput {
+  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
+  requestId: string;
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  /** @minLength 1 */
+  paymentMethodId: string;
+  date: string;
+  /** @maxLength 150 */
+  reference?: string;
+}
+
+export type SalesRefundReceiptStatus = typeof SalesRefundReceiptStatus[keyof typeof SalesRefundReceiptStatus];
+
+
+export const SalesRefundReceiptStatus = {
+  Posted: 'Posted',
+} as const;
+
+export interface SalesRefundReceipt {
+  id: string;
+  returnId: string;
+  amount: number;
+  journalId: string;
+  status: SalesRefundReceiptStatus;
+}
+
 export interface PurchaseCreditInput {
   /** @minimum 1 */
   sourceInvoiceId: number;
@@ -623,97 +812,11 @@ export type FinanceMappingConfiguration = FinanceMappingSet & {
   branchMappings?: FinanceMappingConfigurationBranchMappings;
 };
 
-export interface QrMenuItem {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-}
+export type GetSupplierPaymentOptions200BanksItem = { [key: string]: unknown };
 
-export interface QrMenu {
-  tableId: string;
-  tableNumber: string;
-  branch: string;
-  items: QrMenuItem[];
-}
-
-export interface QrOrderLineInput {
-  /** @minLength 1 */
-  itemId: string;
-  /**
-     * @minimum 1
-     * @maximum 20
-     */
-  quantity: number;
-}
-
-export interface QrOrderInput {
-  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
-  requestId: string;
-  /** @minLength 1 */
-  tableId: string;
-  /**
-     * @minItems 1
-     * @maxItems 30
-     */
-  items: QrOrderLineInput[];
-}
-
-export interface QrOrderLine {
-  itemId: string;
-  name: string;
-  quantity: number;
-  unitPrice: number;
-}
-
-export type QrOrderRequestStatus = typeof QrOrderRequestStatus[keyof typeof QrOrderRequestStatus];
-
-
-export const QrOrderRequestStatus = {
-  Pending: 'Pending',
-  CheckedOut: 'CheckedOut',
-  Rejected: 'Rejected',
-} as const;
-
-export interface QrOrderRequest {
-  id: string;
-  tableId: string;
-  tableNumber: string;
-  branch: string;
-  status: QrOrderRequestStatus;
-  items: QrOrderLine[];
-  total: number;
-  createdAt: string;
-  /** @nullable */
-  orderId?: string | null;
-}
-
-export interface SalesRefundInput {
-  /** @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ */
-  requestId: string;
-  /** @exclusiveMinimum 0 */
-  amount: number;
-  /** @minLength 1 */
-  paymentMethodId: string;
-  date: string;
-  /** @maxLength 150 */
-  reference?: string;
-}
-
-export type SalesRefundReceiptStatus = typeof SalesRefundReceiptStatus[keyof typeof SalesRefundReceiptStatus];
-
-
-export const SalesRefundReceiptStatus = {
-  Posted: 'Posted',
-} as const;
-
-export interface SalesRefundReceipt {
-  id: string;
-  returnId: string;
-  amount: number;
-  journalId: string;
-  status: SalesRefundReceiptStatus;
-}
+export type GetSupplierPaymentOptions200 = SupplierPayableReport & {
+  banks?: GetSupplierPaymentOptions200BanksItem[];
+};
 
 export type ListInvoiceGrnOptionsParams = {
 /**

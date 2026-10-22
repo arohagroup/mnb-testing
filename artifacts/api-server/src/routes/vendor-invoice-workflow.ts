@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { invoiceBalance } from "../lib/supplier-payables";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { pool } from "@workspace/db";
 import { CreateVendorInvoiceBody } from "@workspace/api-zod";
@@ -176,12 +177,11 @@ router.patch("/purchase-entries/:id/status", async (req, res) => {
         lines: [{ itemName: row.item, quantity: Number(row.quantity) }],
       });
     } else if (req.body.status === "Paid") {
-      financePosting = await createFinancePostingEvent(client, {
-        sourceType: "purchase_entry", sourceId: String(row.id), eventType: "paid",
-        sourcePayload: { amount: row.total }, branch: row.branch ?? "Head Office",
-        reason: "Paid status alone does not specify a payment account or settlement reference. Record/review the payment separately.",
-        description: `Vendor invoice settlement ${row.no}`, date: row.date,
-      }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
+      const payments = (await client.query("SELECT * FROM vendor_payments WHERE purchase_invoice_id=$1", [row.id])).rows;
+      const credits = (await client.query("SELECT * FROM purchase_returns WHERE source_invoice_id=$1 AND status='Confirmed'", [row.id])).rows;
+      if (invoiceBalance(row, payments, credits).outstanding > 0.0005) {
+        throw error("Record the invoice payment in Purchase → Payment first. A Paid label cannot settle supplier debt.");
+      }
     }
     const saved = (await client.query("UPDATE purchase_entries SET status=$1 WHERE id=$2 RETURNING *", [req.body.status, row.id])).rows[0];
     await client.query("COMMIT");

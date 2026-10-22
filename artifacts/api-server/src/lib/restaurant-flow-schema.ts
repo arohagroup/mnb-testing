@@ -1,6 +1,8 @@
 import type { FinancePostingClient } from "./finance-posting";
 
 export async function ensureRestaurantFlowSchema(client: FinancePostingClient) {
+  await client.query(`ALTER TABLE vendor_payments ADD COLUMN IF NOT EXISTS purchase_invoice_id integer REFERENCES purchase_entries(id)`);
+  await client.query(`CREATE INDEX IF NOT EXISTS vendor_payments_invoice_idx ON vendor_payments(purchase_invoice_id)`);
   await client.query(`CREATE TABLE IF NOT EXISTS qr_order_requests (
     id text PRIMARY KEY, table_id text NOT NULL REFERENCES restaurant_tables(id),
     table_number text NOT NULL, branch text NOT NULL, items jsonb NOT NULL,

@@ -18,7 +18,8 @@ try {
   assert(!target.host || ["127.0.0.1","::1"].includes(target.host),"Refusing remote database");
   const tables=["accounts","journal_entries","finance_posting_events","company_settings","inventory_items","inventory_transactions",
     "restaurant_tables","menu_items","recipes","orders","order_payments","payment_methods","tax_settings",
-    "sales_returns","sales_return_lines","back_office_invoices"];
+    "sales_returns","sales_return_lines","back_office_invoices","purchase_entries","vendor_payments",
+    "purchase_returns","purchase_orders","vendors","bank_accounts"];
   const fingerprint=async()=>{
     const values={};
     for (const table of tables) values[table]=(await client.query(
@@ -53,6 +54,7 @@ try {
   await client.query(`ALTER TABLE sales_returns ADD COLUMN IF NOT EXISTS credited_amount numeric(12,3);
     ALTER TABLE sales_returns ADD COLUMN IF NOT EXISTS refundable_amount numeric(12,3);
     ALTER TABLE sales_returns ADD COLUMN IF NOT EXISTS credit_account_id text`);
+  await client.query(`ALTER TABLE vendor_payments ADD COLUMN IF NOT EXISTS purchase_invoice_id integer`);
   const outfile=path.join(tmp,"restaurant-flow.mjs");
   await build({entryPoints:[path.join(dir,"finance/restaurant-flow-postgres.ts")],outfile,bundle:true,platform:"node",format:"esm",logLevel:"silent",
     alias:{"@workspace/db/schema":path.join(dir,"pos-payments/pos-payment-schema-test-db.ts"),"@workspace/db":path.join(dir,"finance/finance-test-db.ts")},
@@ -64,6 +66,11 @@ try {
     return client.query(sql,params);
   }};
   await(await import(pathToFileURL(outfile).href)).run(pinned);
+  const payableOut=path.join(tmp,"supplier-payables.mjs");
+  await build({entryPoints:[path.join(dir,"finance/supplier-payables-postgres.ts")],outfile:payableOut,bundle:true,platform:"node",format:"esm",logLevel:"silent",
+    alias:{"@workspace/db/schema":path.join(dir,"pos-payments/pos-payment-schema-test-db.ts"),"@workspace/db":path.join(dir,"finance/finance-test-db.ts")},
+    external:["express","drizzle-orm"]});
+  await(await import(pathToFileURL(payableOut).href)).run(pinned);
   await client.query("ROLLBACK");
   assert.deepEqual(await fingerprint(),before,"Persistent records changed during isolated tests");
   console.log("PASS: Restaurant flows verified against PostgreSQL; persistent records and sequences were not test targets.");

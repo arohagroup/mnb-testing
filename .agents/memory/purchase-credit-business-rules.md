@@ -7,10 +7,10 @@ Purchase Return means an invoice-linked supplier credit, separate from the Goods
 
 **Why:** The user explicitly chose invoice-linked supplier credit rather than making Purchase Return a second physical goods-return process.
 
-**How to apply:** Keep the source invoice and supplier traceable. Drafts do not change payables; confirmed credits reduce the explicitly linked LPO payable once. Do not change inventory or issue cash refunds when confirming a financial credit.
+**How to apply:** Keep the source invoice and supplier traceable. Drafts do not change payables; confirmed credits reduce the explicitly linked invoice payable once. Do not change inventory or issue cash refunds when confirming a financial credit.
 
-Keep invoices and GRNs informational in payable reports while received LPOs remain the existing payable basis.
+Accounts Payable follows finalized supplier invoices minus invoice-linked confirmed credits and completed payments. Purchase orders are commitments; GRNs accrue GRNI and must not create a second supplier debt.
 
-**Why:** The existing invoice register does not reliably identify its LPO; treating every invoice or receipt as a second payable would double-count supplier debt. Historical source balances are not verified opening balances.
+**Why:** The user approved changing Accounts Payable from the former received-LPO basis to the standard invoice-based flow. Counting invoices and received purchase orders together would double-count debt.
 
-**How to apply:** Require explicit source links for credits, show ambiguous financial mappings for review, and state the report's current-document basis rather than presenting inferred historical balances as audited figures.
+**How to apply:** Require explicit invoice links for new settlements. Preserve older PO-only payments as unallocated for review; never infer their invoice or backfill ledger history. Compare document net debt with the AP control-account balance and show differences, including opening balances/manual postings. Do not claim a scoped reconciliation when a shared account mixes inaccessible branches.

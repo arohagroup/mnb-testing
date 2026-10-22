@@ -263,22 +263,24 @@ async function buildRetryLines(
   }
 
   if (sourceType === "vendor_payment" && eventType === "completed") {
+    const apAccount = readField(payload, "payableAccountId") || mappings.accountsPayable;
     let paymentAccount = readField(payload, "method") === "Cash" ? mappings.cashOnHand : undefined;
     if (!paymentAccount) {
       const bankValue = readField(payload, "bank");
       const banks = await client.query(`SELECT * FROM bank_accounts`);
-      const bank = banks.rows.find((candidate: any) =>
-        String(candidate.code) === String(bankValue) ||
+      const candidates = banks.rows.filter((candidate: any) =>
+        String(candidate.id) === String(bankValue) || String(candidate.code) === String(bankValue) ||
         String(candidate.name) === String(bankValue) ||
         String(candidate.bank_name) === String(bankValue),
       );
+      const bank = candidates.length === 1 ? candidates[0] : undefined;
       if (bank) paymentAccount = mappings.bankAccounts?.[String(bank.id)];
     }
     const amount = amountOf("amount");
     return {
       supported: true,
-      lines: paymentAccount && mappings.accountsPayable && Number.isFinite(amount)
-        ? [{ accountId: mappings.accountsPayable, debit: amount, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount }]
+      lines: paymentAccount && apAccount && Number.isFinite(amount)
+        ? [{ accountId: apAccount, debit: amount, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount }]
         : undefined,
     };
   }

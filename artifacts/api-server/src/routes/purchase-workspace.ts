@@ -13,7 +13,6 @@ import {
 } from "../lib/purchase-workspace";
 import { creditAmounts, money, normalizedName, reverseInvoiceJournal } from "../lib/purchase-credit-policy";
 import { createFinancePostingEvent, type FinancePostingClient } from "../lib/finance-posting";
-import { postInventoryMovement } from "../lib/inventory-posting";
 
 const router = Router();
 type CreditClient = FinancePostingClient & { release: () => void };
@@ -211,15 +210,11 @@ router.post("/procurement/purchase-returns/:id/status", async (req, res): Promis
           description: `Supplier credit ${row.no} / ${row.source_invoice_no}`, date: row.date, branch: row.branch, createdBy: staff.name,
           sourcePayload: { sourceInvoiceId: row.source_invoice_id, purchaseOrderId: row.purchase_order_id,
             originalJournalId: original?.id, amount: Number(row.total), quantity: Number(row.quantity),
-            stockEffect: "decrease", originalJournalVerified: Boolean(lines) },
+            stockEffect: "none", originalJournalVerified: Boolean(lines) },
           lines,
           reason: lines ? undefined : "No complete, posted source-invoice journal was verified. Supplier payable credit is recorded; an accountant must review the GL reversal. No historical invoice is backfilled.",
         }, { id: staff.id, name: staff.name });
-        await postInventoryMovement(client, {
-          sourceType: "purchase_return", sourceId: row.id, eventType: "confirmed",
-          branch: row.branch, createdBy: staff.name,
-          lines: [{ itemName: row.item, quantity: -Number(row.quantity) }],
-        });
+        // This is a financial supplier credit. Physical returns belong to GRN Returns.
         await client.query(`UPDATE purchase_returns SET status='Confirmed',confirmed_by=$1,confirmed_at=NOW(),
           version=version+1,updated_at=NOW() WHERE id=$2`, [staff.name, row.id]);
       } else {

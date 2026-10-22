@@ -32,6 +32,7 @@ export const vendorPayments = pgTable("vendor_payments", {
   vendorId: text("vendor_id"),
   vendorName: text("vendor_name").notNull(),
   poRef: text("po_ref"),
+  purchaseInvoiceId: integer("purchase_invoice_id"),
   amount: numeric("amount", { precision: 12, scale: 3 }).notNull(),
   method: text("method").notNull(),
   bank: text("bank"),

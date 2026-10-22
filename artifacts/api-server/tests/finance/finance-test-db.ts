@@ -31,6 +31,9 @@ export const pool = {
 };
 
 export const expenses = { date: "date", amount: "amount", branch: "branch" };
+export const purchaseOrders = {};
+export const purchaseOrderLines = {};
+export const vendorPayments = {};
 export const db = {
   select() {
     return {

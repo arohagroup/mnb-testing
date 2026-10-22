@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { supplierPayableReport } from "../lib/supplier-payables";
 import { randomUUID } from "node:crypto";
 import { journalError } from "../lib/journal-errors";
 import { pool } from "@workspace/db";
@@ -1038,70 +1039,10 @@ router.get("/balance-sheet", async (_req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 router.get("/accounts-payable", async (req, res) => {
   try {
-    const { rows: allPoRows } = await q(
-      `SELECT po.*, v.name as vendor_name
-       FROM purchase_orders po LEFT JOIN vendors v ON po.vendor_id=v.id
-       WHERE po.status <> 'Cancelled' ORDER BY po.date DESC`
-    );
-    const poRows = allPoRows.filter((order: any) => req.staff && purchaseBranchAllowed(req.staff, order.branch));
-    const { rows: allPayments } = await q(`SELECT * FROM vendor_payments ORDER BY date DESC`);
-    const { rows: allCredits } = await q(`SELECT * FROM purchase_returns WHERE status='Confirmed' ORDER BY date DESC`);
-    const purchaseCredits = allCredits.filter((credit: any) => req.staff && purchaseBranchAllowed(req.staff, credit.branch));
-    const ordersByIdOrNo = new Map<string, any>();
-    for (const order of poRows) {
-      ordersByIdOrNo.set(String(order.id), order);
-      ordersByIdOrNo.set(String(order.no), order);
-    }
-    const payments = allPayments.filter((payment: any) => {
-      if (req.staff && globalPurchaseScope(req.staff)) return true;
-      const order = ordersByIdOrNo.get(String(payment.po_ref ?? ""));
-      return Boolean(order && (
-        (payment.vendor_id && order.vendor_id && payment.vendor_id === order.vendor_id)
-        || ((!payment.vendor_id || !order.vendor_id)
-          && String(payment.vendor_name).trim().toLowerCase() === String(order.vendor_name).trim().toLowerCase())
-      ));
-    });
-    const paidByOrder = new Map<string, number>();
-    const unallocatedPayments: any[] = [];
-    for (const payment of payments) {
-      if (payment.status !== "Completed" || String(payment.currency ?? "BHD") !== "BHD") continue;
-      const po = ordersByIdOrNo.get(String(payment.po_ref ?? "").trim());
-      const vendorMatches = po && (
-        (payment.vendor_id && po.vendor_id && String(payment.vendor_id) === String(po.vendor_id)) ||
-        ((!payment.vendor_id || !po.vendor_id) &&
-          String(payment.vendor_name ?? "").trim().toLowerCase() === String(po.vendor_name ?? "").trim().toLowerCase())
-      );
-      if (!po || !vendorMatches) {
-        unallocatedPayments.push(payment);
-        continue;
-      }
-      paidByOrder.set(String(po.id), (paidByOrder.get(String(po.id)) ?? 0) + num(payment.amount));
-    }
-    const purchaseOrdersWithBalances = poRows.map((order: any) => {
-      const balance = orderBalances(order, payments, purchaseCredits);
-      const isPayable = String(order.status) === "Received";
-      return {
-        ...order,
-        paid_amount: balance.paid,
-        credit_amount: balance.credit,
-        supplier_credit: isPayable ? balance.supplierCredit : 0,
-        outstanding_amount: isPayable ? balance.outstanding : 0,
-        remaining_commitment: balance.outstanding,
-        is_payable: isPayable,
-      };
-    });
-    const { rows: needsReview } = await q(
-      `SELECT id, source_type, source_id, reason, updated_at FROM finance_posting_events
-       WHERE status='NeedsReview' AND source_type IN ('purchase_entry','goods_receiving','purchase_return','vendor_payment')
-       ORDER BY updated_at DESC`,
-    );
-    res.json({
-      purchase_orders: purchaseOrdersWithBalances, payments, purchase_credits: purchaseCredits, unallocated_payments: unallocatedPayments,
-      // This report totals purchase_orders/vendor_payments/purchase_returns directly; it does not read the
-      // GL's AP control account. Anything listed here has not reached the ledger, so the two can disagree
-      // until each row is resolved via /finance/posting-events/:id/retry.
-      needs_review: needsReview,
-    });
+    const report = await supplierPayableReport({ query: q },
+      branch => Boolean(req.staff && purchaseBranchAllowed(req.staff, branch)),
+      Boolean(req.staff && globalPurchaseScope(req.staff)));
+    res.json(report);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

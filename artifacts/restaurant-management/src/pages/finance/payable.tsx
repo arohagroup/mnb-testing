@@ -23,14 +23,12 @@ export default function Payable() {
   const [search, setSearch] = useState("");
   const { data, isLoading, isError } = useQuery({ queryKey: ["accounts-payable"], queryFn: api.finance.accountsPayable, refetchInterval: 30_000 });
 
-  const apiPos: any[]   = (data as any)?.purchase_orders ?? [];
-  // Use the authoritative allocated balances, never raw LPO totals from a second query.
-  const pos: any[] = apiPos.filter(p => String(p.status ?? "").toLowerCase() === "received");
+  const pos: any[] = (data as any)?.invoices ?? [];
   const payments: any[] = (data as any)?.payments ?? [];
 
   const filtered = pos.filter(p => {
     const q = search.toLowerCase();
-    return (p.no||p.id||"").toLowerCase().includes(q) || (p.vendor_name||"").toLowerCase().includes(q);
+    return String(p.no||p.id||"").toLowerCase().includes(q) || (p.vendor||"").toLowerCase().includes(q);
   });
 
   const openPoValue = filtered.reduce((s,p)=>s+Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0),0);
@@ -38,7 +36,8 @@ export default function Payable() {
   const totalPaid = payments
     .filter((p) => p.status === "Completed" && p.currency === "BHD")
     .reduce((s,p)=>s+Number(p.amount),0);
-  const unallocatedCompleted = payments.filter(p => p.status === "Completed" && !(p.poRef ?? p.po_ref));
+  const unallocatedCompleted: any[] = data?.unallocatedPayments ?? [];
+  const reconciliation = data?.reconciliation;
 
   // Open PO age buckets use PO date; they are not payment-due aging.
   const buckets = { current:0, d30_60:0, d61_90:0, over90:0 };
@@ -59,7 +58,7 @@ export default function Payable() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Accounts Payable</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            Received LPO values less matched completed payments and confirmed supplier credits. Invoice and GRN values are not counted again.
+            Finalized supplier invoices less invoice-linked completed payments and confirmed credits. Purchase orders and GRNs are not counted as a second debt.
           </p>
         </div>
         <div className="relative w-64">
@@ -70,23 +69,30 @@ export default function Payable() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border p-5 bg-muted/30">
-          <p className="text-sm text-muted-foreground">Open Purchase Order Value</p>
+          <p className="text-sm text-muted-foreground">Unpaid Supplier Invoices</p>
           <p className="text-xl font-bold text-primary mt-1">{fmtBHD(openPoValue)}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20">
-          <p className="text-sm text-muted-foreground">POs dated ≤30 days ago</p>
+          <p className="text-sm text-muted-foreground">Invoices dated ≤30 days ago</p>
           <p className="text-xl font-bold text-emerald-700 mt-1">{fmtBHD(buckets.current)}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-amber-50 dark:bg-amber-900/20">
-          <p className="text-sm text-muted-foreground">POs dated 31–60 days ago</p>
+          <p className="text-sm text-muted-foreground">Invoices dated 31–60 days ago</p>
           <p className="text-xl font-bold text-amber-700 mt-1">{fmtBHD(buckets.d30_60)}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-red-50 dark:bg-red-900/20">
-          <p className="text-sm text-muted-foreground">POs dated over 60 days ago</p>
+          <p className="text-sm text-muted-foreground">Invoices dated over 60 days ago</p>
           <p className="text-xl font-bold text-red-700 mt-1">{fmtBHD(buckets.d61_90 + buckets.over90)}</p>
         </Card>
       </div>
 
+      {reconciliation && <Card className="rounded-2xl border p-4 space-y-2 text-sm">
+        <h2 className="font-semibold">Ledger Reconciliation — {reconciliation.reconciled ? "Reconciled" : "Review needed"}</h2>
+        <p>Invoice net balance: <strong>{fmtBHD(reconciliation.documentBalance)}</strong> · AP ledger balance: <strong>{reconciliation.ledgerBalance == null ? "Unavailable—check mapping and branch scope" : fmtBHD(reconciliation.ledgerBalance)}</strong> · Difference: <strong>{reconciliation.difference == null ? "—" : fmtBHD(reconciliation.difference)}</strong></p>
+        {!reconciliation.reconciled && <p className="text-amber-700">Older unallocated payments, missing or reversed postings, manual journals, or opening balances may explain differences. No historical balances have been changed automatically.</p>}
+        <p className="text-muted-foreground">Age below is measured from the invoice date, not the payment due date. Stock usage does not reduce supplier debt.</p>
+        {(data?.needsReview ?? []).map((r: any) => <p key={r.id} className="text-amber-700">{r.sourceType} {r.sourceId}: {r.reason}</p>)}
+      </Card>}
       {supplierCredit > 0 && (
         <Card className="rounded-2xl border border-emerald-200 p-4 text-sm">
           Supplier credit available: <strong>{fmtBHD(supplierCredit)}</strong>. This is an overpaid/credited supplier position, not a cash refund.
@@ -101,13 +107,13 @@ export default function Payable() {
       ) : (
         <Card className="rounded-2xl border overflow-hidden">
           <div className="px-6 py-4 border-b bg-muted/20">
-            <h2 className="font-semibold">Open Purchase Orders</h2>
+            <h2 className="font-semibold">Finalized Supplier Invoices</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                   {["PO No","Vendor","Date","Delivery Due","Remaining","Paid","Supplier Credits","Status","Age"].map(h=>(
+                   {["Invoice No","Vendor","Date","Branch","Remaining","Paid","Supplier Credits","Accounting","Age"].map(h=>(
                     <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
                   ))}
                 </tr>
@@ -122,14 +128,14 @@ export default function Payable() {
                   return (
                     <tr key={p.id} className="hover:bg-muted/20">
                       <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{p.no}</td>
-                      <td className="px-4 py-3 font-medium">{p.vendor_name||"—"}</td>
+                      <td className="px-4 py-3 font-medium">{p.vendor||"—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{p.date}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{p.delivery_date||"—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{p.branch||"Unassigned"}</td>
                        <td className="px-4 py-3 font-semibold">{fmtBHD(outstanding)}</td>
                        <td className="px-4 py-3">{fmtBHD(paid)}</td>
                        <td className="px-4 py-3">{fmtBHD(Number(p.credit_amount ?? p.creditAmount ?? 0))}</td>
                       <td className="px-4 py-3">
-                        <Badge variant="outline" className="text-xs">{p.status}</Badge>
+                        <Badge variant="outline" className="text-xs">{p.postingStatus === "Posted" ? "Posted" : "Needs review"}</Badge>
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant="outline" className={`text-xs ${age.color}`}>{age.label}</Badge>
@@ -141,7 +147,7 @@ export default function Payable() {
               {filtered.length > 0 && (
                 <tfoot className="bg-muted/20 border-t font-bold">
                   <tr>
-                    <td colSpan={4} className="px-4 py-3 text-right">Open PO Total</td>
+                    <td colSpan={4} className="px-4 py-3 text-right">Unpaid Invoice Total</td>
                     <td className="px-4 py-3">{fmtBHD(openPoValue)}</td>
                      <td colSpan={4}/>
                   </tr>
@@ -156,7 +162,8 @@ export default function Payable() {
       )}
       {unallocatedCompleted.length > 0 && (
         <Card role="alert" className="rounded-2xl border border-red-300 bg-red-50 dark:bg-red-900/20 p-4 text-sm text-red-800 dark:text-red-200">
-          {unallocatedCompleted.length} completed vendor payment{unallocatedCompleted.length === 1 ? "" : "s"} are unallocated to a purchase order and are excluded from PO balances.
+          {unallocatedCompleted.length} completed vendor payment{unallocatedCompleted.length === 1 ? "" : "s"} are not reliably linked to a finalized invoice and are excluded from invoice settlements. Review the original documents; these payments have not been deleted.
+          <ul className="mt-2">{unallocatedCompleted.map((p: any) => <li key={p.id}>{p.no} · {p.vendorName} · {fmtBHD(Number(p.amount))} · PO {p.poRef || "—"}</li>)}</ul>
         </Card>
       )}
 
@@ -181,7 +188,7 @@ export default function Payable() {
                 {payments.slice(0,10).map((p:any)=>(
                   <tr key={p.id} className="hover:bg-muted/20">
                     <td className="px-4 py-3 font-mono text-xs text-primary">{p.no||p.payment_no}</td>
-                    <td className="px-4 py-3">{p.vendor}</td>
+                    <td className="px-4 py-3">{p.vendorName||p.vendor||"—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">{p.date||p.payment_date}</td>
                     <td className="px-4 py-3">{p.method}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{p.reference}</td>

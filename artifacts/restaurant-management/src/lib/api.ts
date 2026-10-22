@@ -4,6 +4,7 @@
  */
 import type { FinanceMappingConfiguration, GoodsReceiptReturn, GoodsReceiptReturnInput, SupplierOptions, SupplierOptionInput } from "@workspace/api-client-react";
 import type { QrMenu, QrOrderInput, QrOrderRequest, SalesRefundInput, SalesRefundReceipt } from "@workspace/api-client-react";
+import type { SupplierPayableReport } from "@workspace/api-client-react";
 
 const BASE = "/api";
 
@@ -238,6 +239,7 @@ export const api = {
   },
   // Vendor Payments
   vendorPayments: {
+    options: () => request<SupplierPayableReport & { banks: Record<string, any>[] }>("/vendor-payments/options"),
     list:   ()           => request<any[]>("/vendor-payments").then(r => r.map(mapVP)),
     create: (data: any)  => request<any>("/vendor-payments", { method: "POST", body: JSON.stringify(data) }).then(mapVP),
     update: (id: string, data: any) => request<any>(`/vendor-payments/${id}`, { method: "PUT", body: JSON.stringify(data) }).then(mapVP),
@@ -413,7 +415,7 @@ export const api = {
     createYearEndCloseDraft: (data: { financialYearStart: number; branch: string; retainedEarningsAccountId: string }) =>
       request<any>("/year-end-close/draft", { method: "POST", body: JSON.stringify(data) }),
     balanceSheet:       ()  => request<any[]>("/balance-sheet"),
-    accountsPayable:    ()  => request<any>("/accounts-payable"),
+    accountsPayable:    ()  => request<SupplierPayableReport>("/accounts-payable"),
     accountsReceivable: ()  => request<any>("/accounts-receivable"),
     revenueManagement:  ()  => request<any>("/revenue-management"),
     bankReconciliation: ()  => request<any>("/bank-reconciliation"),

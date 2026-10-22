@@ -1,6 +1,55 @@
 openapi: 3.1.0
 info: { title: Restaurant Flow, version: 1.0.0 }
 paths:
+  /accounts-payable:
+    get:
+      operationId: getSupplierPayables
+      responses:
+        "200":
+          description: Finalized invoice balances and explicit ledger reconciliation; old PO payments stay unallocated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierPayableReport" }
+  /vendor-payments/options:
+    get:
+      operationId: getSupplierPaymentOptions
+      responses:
+        "200":
+          description: Branch-scoped finalized invoices and bank choices for recording payment
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/SupplierPayableReport" }
+                  - type: object
+                    properties:
+                      banks:
+                        type: array
+                        items: { type: object, additionalProperties: true }
+  /vendor-payments:
+    post:
+      operationId: recordSupplierInvoicePayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierInvoicePaymentInput" }
+      responses:
+        "201": { description: Payment recorded; Completed requires a successful journal posting }
+        "409": { description: "Invoice, outstanding balance or accounting setup needs review" }
+  /vendor-payments/{id}:
+    put:
+      operationId: updateSupplierInvoicePayment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierInvoicePaymentInput" }
+      responses:
+        "200": { description: Pending payment updated; Completed payments are immutable }
+        "409": { description: "Invoice, outstanding balance or accounting setup needs review" }
   /public/qr-menu:
     get:
       operationId: getPublicQrMenu
@@ -66,6 +115,65 @@ paths:
               schema: { $ref: "#/components/schemas/SalesRefundReceipt" }
 components:
   schemas:
+    SupplierInvoicePaymentInput:
+      type: object
+      properties:
+        id: { type: string, description: Stable payment identifier to prevent duplicate recording on retries }
+        purchaseInvoiceId: { type: number, minimum: 1, multipleOf: 1 }
+        vendorId: { type: string }
+        vendorName: { type: string }
+        amount: { type: number, exclusiveMinimum: 0 }
+        method: { type: string, enum: [Cash, Bank Transfer, Cheque] }
+        bank: { type: string }
+        date: { type: string }
+        paymentDate: { type: string }
+        reference: { type: string }
+        status: { type: string, enum: [Pending, Processed, Cleared, Completed, Cancelled] }
+        currency: { type: string, enum: [BHD] }
+        notes: { type: string }
+    SupplierPayableInvoice:
+      type: object
+      additionalProperties: true
+      required: [id, no, vendor, total, outstandingAmount, paidAmount, creditAmount, supplierCredit, netBalance, postingStatus]
+      properties:
+        id: { type: number, multipleOf: 1 }
+        no: { type: string }
+        vendor: { type: string }
+        date: { type: string }
+        branch: { type: ["string", "null"] }
+        invoice_no: { type: ["string", "null"] }
+        total: { type: string }
+        outstandingAmount: { type: number }
+        paidAmount: { type: number }
+        creditAmount: { type: number }
+        supplierCredit: { type: number }
+        netBalance: { type: number }
+        postingStatus: { type: string, enum: [Posted, NeedsReview] }
+    SupplierPayableReport:
+      type: object
+      required: [invoices, payments, unallocatedPayments, needsReview, reconciliation]
+      properties:
+        invoices:
+          type: array
+          items: { $ref: "#/components/schemas/SupplierPayableInvoice" }
+        payments:
+          type: array
+          items: { type: object, additionalProperties: true }
+        unallocatedPayments:
+          type: array
+          items: { type: object, additionalProperties: true }
+        needsReview:
+          type: array
+          items: { type: object, additionalProperties: true }
+        reconciliation:
+          type: object
+          required: [documentBalance, ledgerBalance, difference, scopeLimited, reconciled]
+          properties:
+            documentBalance: { type: number }
+            ledgerBalance: { type: ["number", "null"] }
+            difference: { type: ["number", "null"] }
+            scopeLimited: { type: boolean }
+            reconciled: { type: boolean }
     QrMenuItem:
       type: object
       required: [id, name, category, price]

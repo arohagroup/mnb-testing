@@ -1,0 +1,72 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import Payable from "./finance/payable";
+import VendorPayments from "./procurement/vendor-payments";
+
+vi.mock("@/lib/api", () => ({ api: {
+  finance: { accountsPayable: vi.fn() },
+  vendors: { list: vi.fn() },
+  vendorPayments: { list: vi.fn(), options: vi.fn(), create: vi.fn(), update: vi.fn() },
+} }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+
+const report = {
+  invoices: [{ id: 1, no: "PUR-1", vendor: "ABC Spices", branch: "Hoora", date: "2026-10-01",
+    total: "55", status: "Received", outstandingAmount: 35, paidAmount: 20, creditAmount: 0,
+    supplierCredit: 0, netBalance: 35, postingStatus: "Posted" }],
+  payments: [], unallocatedPayments: [], needsReview: [],
+  reconciliation: { documentBalance: 35, ledgerBalance: 35, difference: 0, scopeLimited: false, reconciled: true },
+};
+const wrap = (ui: React.ReactElement) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.finance.accountsPayable).mockResolvedValue(report as any);
+  vi.mocked(api.vendors.list).mockResolvedValue([{ id: "supplier", name: "ABC Spices" }]);
+  vi.mocked(api.vendorPayments.list).mockResolvedValue([]);
+  vi.mocked(api.vendorPayments.options).mockResolvedValue({ ...report, banks: [] } as any);
+});
+
+describe("Supplier invoice payable flow", () => {
+  it("shows invoice-based balances and the actual ledger reconciliation", async () => {
+    wrap(<Payable />);
+    expect(await screen.findByText("PUR-1")).toBeTruthy();
+    expect(screen.getByText("ABC Spices")).toBeTruthy();
+    expect(screen.getByText("Ledger Reconciliation — Reconciled")).toBeTruthy();
+    expect(screen.queryByText("Open Purchase Orders")).toBeNull();
+  });
+
+  it("keeps legacy unallocated payments visible without claiming reconciliation", async () => {
+    vi.mocked(api.finance.accountsPayable).mockResolvedValue({ ...report,
+      unallocatedPayments: [{ id:"old", no:"VP-OLD", vendorName:"ABC Spices", amount:5, poRef:"PO-1" }],
+      reconciliation: { ...report.reconciliation, reconciled:false, difference:-5 },
+    } as any);
+    wrap(<Payable />);
+    expect(await screen.findByText("Ledger Reconciliation — Review needed")).toBeTruthy();
+    expect(screen.getByText(/VP-OLD/)).toBeTruthy();
+    expect(screen.getByText(/have not been deleted/)).toBeTruthy();
+  });
+
+  it("records payment against the selected invoice, not a purchase order", async () => {
+    vi.mocked(api.vendorPayments.create).mockResolvedValue({ id:"pay", paymentNo:"VP-1" });
+    const user=userEvent.setup();
+    wrap(<VendorPayments />);
+    await user.click(screen.getByRole("button", { name:"Record Payment" }));
+    const dialog=await screen.findByRole("dialog");
+    await within(dialog).findByRole("option", { name:"ABC Spices" });
+    await user.selectOptions(within(dialog).getAllByRole("combobox")[0], "supplier");
+    await user.selectOptions(within(dialog).getAllByRole("combobox")[1], "Cash");
+    await user.selectOptions(within(dialog).getAllByRole("combobox")[2], "Completed");
+    await user.selectOptions(within(dialog).getAllByRole("combobox")[3], "1");
+    await user.type(within(dialog).getByRole("spinbutton"), "20");
+    await user.click(within(dialog).getByRole("button", { name:"Record Payment" }));
+    await waitFor(() => expect(api.vendorPayments.create).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.vendorPayments.create).mock.calls[0][0]).toMatchObject({
+      purchaseInvoiceId:1, vendorName:"ABC Spices", amount:20, method:"Cash", status:"Completed", currency:"BHD",
+    });
+    expect(vi.mocked(api.vendorPayments.create).mock.calls[0][0].poRef).toBeUndefined();
+  });
+});

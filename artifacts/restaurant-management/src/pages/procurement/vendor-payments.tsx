@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { AP_AGEING, fmtBHD, type VendorPayment, type PaymentMethod } from "@/data/shared-data";
+import { fmtBHD, type VendorPayment, type PaymentMethod } from "@/data/shared-data";
 import { api } from "@/lib/api";
 
 const METHODS: PaymentMethod[] = ["Bank Transfer", "Cheque", "Cash"];
@@ -36,7 +36,8 @@ export default function VendorPayments() {
   const [statusFilter, setStatusFilter] = useState<VendorPayment["status"] | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const [form, setForm] = useState<Partial<VendorPayment>>({
+  const [form, setForm] = useState<Partial<VendorPayment> & { purchaseInvoiceId?: number; bank?: string }>({
+    id: crypto.randomUUID(),
     vendorId: "",
     method:   "Bank Transfer",
     status:   "Pending",
@@ -45,18 +46,20 @@ export default function VendorPayments() {
 
   const { data: payments = [] } = useQuery({ queryKey: ["vendor-payments"], queryFn: api.vendorPayments.list, refetchInterval: 30_000 });
   const { data: vendors = [] } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
-  const { data: purchaseOrders = [] } = useQuery<any[]>({ queryKey: ["purchase-orders"], queryFn: api.purchaseOrders.list, refetchInterval: 30_000 });
+  const { data: paymentOptions, isError: optionsError } = useQuery({ queryKey: ["supplier-payment-options"], queryFn: api.vendorPayments.options, refetchInterval: 30_000 });
+  const invoices: any[] = paymentOptions?.invoices ?? [];
 
   const createMutation = useMutation({
     mutationFn: (data: Partial<VendorPayment>) => api.vendorPayments.create(data),
     onSuccess: (saved) => {
+      queryClient.invalidateQueries();
       queryClient.invalidateQueries({ queryKey: ["vendor-payments"] });
       queryClient.invalidateQueries({ queryKey: ["accounts-payable"] });
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/procurement/workspace"] });
       toast({ title: "Payment Recorded", description: `${saved.paymentNo ?? ""} added.` });
       setCreateOpen(false);
-      setForm({ vendorId: (vendors as any[])[0]?.id ?? "", method: "Bank Transfer", status: "Pending", currency: "BHD" });
+      setForm({ id: crypto.randomUUID(), vendorId: (vendors as any[])[0]?.id ?? "", method: "Bank Transfer", status: "Pending", currency: "BHD" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -64,6 +67,8 @@ export default function VendorPayments() {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<VendorPayment> }) => api.vendorPayments.update(id, data),
     onSuccess: () => {
+      queryClient.invalidateQueries();
+      toast({ title: "Payment Updated", description: "The saved payment and accounting balances have been refreshed." });
       queryClient.invalidateQueries({ queryKey: ["vendor-payments"] });
       queryClient.invalidateQueries({ queryKey: ["accounts-payable"] });
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
@@ -86,16 +91,20 @@ export default function VendorPayments() {
   const totalProcessed = (payments as VendorPayment[]).filter(p => p.status === "Processed").reduce((s, p) => s + Number(p.amount), 0);
 
   const handleSave = () => {
-    if (!form.vendorId || !form.amount) {
+    if (!form.vendorId || !Number.isFinite(form.amount) || Number(form.amount) <= 0) {
       toast({ title: "Validation Error", description: "Vendor and Amount are required.", variant: "destructive" });
       return;
     }
     const vendor = (vendors as any[]).find(v => v.id === form.vendorId);
-    if (form.status === "Completed" && !form.poRef) {
-      toast({ title: "Purchase order required", description: "Completed payments must be allocated to a received purchase order.", variant: "destructive" });
+    if (form.status === "Completed" && !form.purchaseInvoiceId) {
+      toast({ title: "Supplier invoice required", description: "Select a finalized invoice before completing payment.", variant: "destructive" });
       return;
     }
-    const selectedOrder = purchaseOrders.find(po => po.id === form.poRef);
+    if (form.status === "Completed" && form.method !== "Cash" && (!form.bank || !form.reference?.trim())) {
+      toast({ title: "Bank details required", description: "Select the paying bank account and enter the payment reference.", variant: "destructive" });
+      return;
+    }
+    const selectedOrder = invoices.find(i => i.id === form.purchaseInvoiceId);
     if (form.status === "Completed" && (form.currency ?? "BHD") === "BHD"
         && selectedOrder?.outstandingAmount != null
         && Number(form.amount) > Number(selectedOrder.outstandingAmount) + 0.0005) {
@@ -111,12 +120,11 @@ export default function VendorPayments() {
 
   const markComplete = (id: string) => {
     const payment = (payments as VendorPayment[]).find(p => p.id === id) as any;
-    if (!payment?.poRef && !payment?.po_ref) {
-      toast({ title: "Cannot complete payment", description: "Allocate this payment to a received purchase order first.", variant: "destructive" });
+    if (!payment?.purchaseInvoiceId) {
+      toast({ title: "Invoice allocation needed", description: "This older payment is not linked to an invoice. Review its original documents before completing it.", variant: "destructive" });
       return;
     }
     updateMutation.mutate({ id, data: { status: "Completed" } });
-    toast({ title: "Payment Completed", description: "Payment status updated to Completed." });
   };
 
   return (
@@ -145,15 +153,15 @@ export default function VendorPayments() {
       </div>
 
       {/* Outstanding AP notice */}
-      {AP_AGEING.filter(a => a.status === "Overdue").length > 0 && (
+      {invoices.some(i => i.outstandingAmount > 0) && (
         <Card className="rounded-2xl border border-red-200 bg-red-50 dark:bg-red-900/10 p-4 flex items-start gap-3">
           <CreditCard className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
           <div>
-            <p className="text-sm font-semibold text-red-700">Overdue invoices requiring payment</p>
+            <p className="text-sm font-semibold text-red-700">Unpaid supplier invoices</p>
             <p className="text-xs text-red-600 mt-0.5">
-              {AP_AGEING.filter(a => a.status === "Overdue").length} overdue invoices totalling{" "}
-              {fmtBHD(AP_AGEING.filter(a => a.status === "Overdue").reduce((s, a) => s + a.amount, 0))} BHD.
-              Visit Accounts Payable to review the ageing report.
+              {invoices.filter(i => i.outstandingAmount > 0).length} unpaid invoices totalling{" "}
+              {fmtBHD(invoices.reduce((s, i) => s + i.outstandingAmount, 0))}.
+              Visit Accounts Payable to review invoice balances and ledger reconciliation.
             </p>
           </div>
         </Card>
@@ -223,7 +231,8 @@ export default function VendorPayments() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2"><Label>Vendor *</Label>
-                <select value={form.vendorId} onChange={e => setForm(p => ({ ...p, vendorId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                <select value={form.vendorId} onChange={e => setForm(p => ({ ...p, vendorId: e.target.value, purchaseInvoiceId: undefined }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">Select supplier</option>
                   {(vendors as any[]).map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </select>
               </div>
@@ -240,18 +249,29 @@ export default function VendorPayments() {
                 </select>
               </div>
               <div className="space-y-2 col-span-2"><Label>Reference</Label><Input value={form.reference ?? ""} onChange={e => setForm(p => ({ ...p, reference: e.target.value }))} placeholder="TRF / CHQ / PO reference" className="rounded-xl font-mono text-sm" /></div>
-               <div className="space-y-2 col-span-2"><Label>Received Purchase Order{form.status === "Completed" ? " *" : ""}</Label>
-                 <select value={(form as any).poRef ?? ""} onChange={e => setForm(p => ({ ...p, poRef: e.target.value || undefined }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                   <option value="">Select received PO</option>
-                   {(purchaseOrders as any[]).filter(po => String(po.status ?? "").toLowerCase() === "received").filter(po => !form.vendorId || String(po.vendorId ?? po.vendor_id) === String(form.vendorId)).map(po => <option key={po.id} value={po.id}>{po.poNumber ?? po.po_number ?? po.no} — {po.vendorName ?? po.vendor_name ?? ""} — Remaining {po.outstandingAmount == null ? "—" : fmtBHD(Number(po.outstandingAmount))}</option>)}
+               <div className="space-y-2 col-span-2"><Label>Supplier Invoice{form.status === "Completed" ? " *" : ""}</Label>
+                 <select value={form.purchaseInvoiceId ?? ""} onChange={e => setForm(p => ({ ...p, purchaseInvoiceId: e.target.value ? Number(e.target.value) : undefined }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                   <option value="">Select finalized invoice</option>
+                   {invoices.filter(i => i.postingStatus === "Posted" && i.outstandingAmount > 0).filter(i => {
+                     const vendor = (vendors as any[]).find(v => v.id === form.vendorId);
+                     return vendor && String(i.vendor).trim().toLowerCase() === String(vendor.name).trim().toLowerCase();
+                   }).map(i => <option key={i.id} value={i.id}>{i.no} — {i.branch || "Unassigned"} — Remaining {fmtBHD(i.outstandingAmount)}</option>)}
                  </select>
+                 <p className="text-xs text-muted-foreground">Only finalized invoices with posted accounting and an unpaid balance are available. Approved is not finalized: move it to Received in Vendor Invoice Register first.</p>
+                 {optionsError && <p role="alert" className="text-xs text-destructive">Unable to load invoice balances. Try again before recording payment.</p>}
                </div>
+              {form.method !== "Cash" && <div className="space-y-2 col-span-2"><Label>Paying Bank Account *</Label>
+                <select value={form.bank ?? ""} onChange={e => setForm(p => ({ ...p, bank: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">Select bank account</option>
+                  {(paymentOptions?.banks ?? []).map((b: any) => <option key={b.id} value={b.id}>{b.name || b.bankName}</option>)}
+                </select>
+              </div>}
               <div className="space-y-2 col-span-2"><Label>Notes</Label><Input value={form.notes ?? ""} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes" className="rounded-xl" /></div>
             </div>
           </div>
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} className="rounded-xl bg-primary hover:bg-primary/90">Record Payment</Button>
+            <Button onClick={handleSave} disabled={createMutation.isPending || optionsError} className="rounded-xl bg-primary hover:bg-primary/90">Record Payment</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
