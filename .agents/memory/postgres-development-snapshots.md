@@ -13,7 +13,7 @@ For development-to-production merges, missing primary keys alone are not enough 
 
 **Why:** Posted journals can depend on an existing account balance/branch change and existing posting-event links. An insert-only journal copy can leave closing balances incorrect or allow a later retry to post the same source again.
 
-**How to apply:** Audit read-only first, preserve production-only records, and obtain explicit permission before expanding an insert-only import into schema additions or targeted changes to existing accounting records. Do not perform a partial financial import when those dependencies are unresolved.
+**How to apply:** Audit read-only first, preserve production-only records, and obtain explicit permission before expanding an insert-only import into schema additions or targeted changes to existing accounting records. Do not perform a partial financial import when those dependencies are unresolved. When the databases are separate connections, fetch key/content-hash sets independently and compare them client-side; row counts alone miss changed records, and a SQL join cannot span the two connections.
 
 Keep one-off merges manual and transactional, with protected, Git-excluded preimages of any approved existing-row changes. When importing explicit serial IDs, advance sequences with a transactional `ALTER SEQUENCE ... RESTART` under the write lock, never `setval` inside a rollback rehearsal.
 
