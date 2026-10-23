@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Search, Plus, Edit2, Trash2, Power, Eye, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -95,6 +95,7 @@ export default function ChartOfAccounts() {
   const accounts: any[] = Array.isArray(raw) ? raw : [];
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
   const [mappingBranch, setMappingBranch] = useState("");
+  const mappingEditorRef = useRef<HTMLDivElement>(null);
   const selectedMappings = mappingBranch ? mappingForm.branchMappings?.[mappingBranch] || {} : mappingForm;
   const updateSelectedMappings = (update: (previous: Record<string, any>) => Record<string, any>) =>
     setMappingForm(previous => mappingBranch
@@ -274,10 +275,13 @@ export default function ChartOfAccounts() {
       {!isLoading && !mappingsLoading && !paymentMethodsLoading && !branchesLoading &&
         !mappingsError && !accountsError && !paymentMethodsError && !branchesError && <PosAccountingReadiness
         branches={mappingBranches} mappings={mappingData ?? {}} accounts={accounts} methods={paymentMethods}
-        onConfigure={branch => setMappingBranch(branch)}
+        onConfigure={branch => {
+          setMappingBranch(branch);
+          mappingEditorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+        }}
       />}
 
-      <Card className="rounded-2xl border p-5">
+      <Card id="finance-account-mappings" ref={mappingEditorRef} className="rounded-2xl border p-5 scroll-mt-6">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
           <div>
             <h2 className="font-semibold">Finance account mappings</h2>
