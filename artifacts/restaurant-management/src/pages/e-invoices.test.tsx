@@ -5,6 +5,7 @@ import EInvoices from "./e-invoices";
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
+  xlsxWriteFile: vi.fn(),
   invoicesList: vi.fn(),
   invoicesListByType: vi.fn(),
   invoiceCreate: vi.fn(),
@@ -15,6 +16,11 @@ const mocks = vi.hoisted(() => ({
   taxSettings: vi.fn(),
   paymentMethodsList: vi.fn(),
 }));
+
+vi.mock("xlsx", async importOriginal => {
+  const actual = await importOriginal<typeof import("xlsx")>();
+  return { ...actual, writeFile: mocks.xlsxWriteFile };
+});
 
 vi.mock("@/lib/api", () => ({
   api: {
@@ -67,6 +73,7 @@ const sampleInvoice = (overrides: Record<string, unknown> = {}) => ({
 describe("E-Invoices", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.xlsxWriteFile.mockClear();
     mocks.invoicesList.mockResolvedValue([]);
     mocks.invoicesListByType.mockImplementation((documentType: string) => {
       expect(documentType).toBe("EInvoice");
@@ -146,6 +153,61 @@ describe("E-Invoices", () => {
       amount: 22,
       paymentMethodId: "method-1",
     })));
+  });
+
+  it("filters by issue-date range and downloads only the matching invoices", async () => {
+    mocks.invoicesList.mockResolvedValue([
+      sampleInvoice({ id: "old", invoiceNo: "EINV-2026-OLD", issueDate: "2026-10-01" }),
+      sampleInvoice({ id: "current", invoiceNo: "EINV-2026-CURRENT", issueDate: "2026-10-22" }),
+    ]);
+    renderPage();
+
+    fireEvent.change(await screen.findByLabelText("Issue date from"), { target: { value: "2026-10-20" } });
+    fireEvent.change(screen.getByLabelText("Issue date to"), { target: { value: "2026-10-31" } });
+
+    expect(screen.queryByText("EINV-2026-OLD")).toBeNull();
+    expect(screen.getByText("EINV-2026-CURRENT")).toBeTruthy();
+    expect(screen.getByText(/1 matching invoice/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Download Excel" }));
+    await waitFor(() => expect(mocks.xlsxWriteFile).toHaveBeenCalledTimes(1));
+    const [workbook, filename] = mocks.xlsxWriteFile.mock.calls[0];
+    expect(filename).toBe("e-invoices-2026-10-20-to-2026-10-31.xlsx");
+    const rows = (await import("xlsx")).utils.sheet_to_json((workbook as any).Sheets["E-Invoices"]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      "Invoice No": "EINV-2026-CURRENT",
+      "Issue Date": "2026-10-22",
+    });
+  });
+
+  it("imports CSV invoices as E-Invoice drafts without issuing them", async () => {
+    renderPage();
+    const uploadButton = await screen.findByRole("button", { name: "Import Excel/CSV" });
+    await waitFor(() => expect((uploadButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(uploadButton);
+    const csv = [
+      "Import Group,Customer,Invoice Date,Due Date,Branch,Notes,Line Description,Quantity,Unit,Unit Price",
+      "BATCH-001,ABC Customer,2026-10-21,2026-11-20,Head Office,Uploaded draft,Lunch service,2,meal,10",
+    ].join("\n");
+    const file = new File([csv], "e-invoices.csv", { type: "text/csv" });
+    Object.defineProperty(file, "arrayBuffer", {
+      value: async () => new TextEncoder().encode(csv).buffer,
+    });
+    fireEvent.change(screen.getByTestId("input-excel-file"), { target: { files: [file] } });
+
+    expect(await screen.findByText(/1 ready to import/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Import 1 record" }));
+    await waitFor(() => expect(mocks.invoiceCreate).toHaveBeenCalledTimes(1));
+    expect(mocks.invoiceCreate.mock.calls[0][0]).toMatchObject({
+      documentType: "EInvoice",
+      customerId: "customer-1",
+      customerName: "ABC Customer",
+      branch: "Head Office",
+      status: "Draft",
+      lines: [{ description: "Lunch service", qty: 2, unit: "meal", unitPrice: 10 }],
+    });
+    expect(mocks.invoiceUpdateStatus).not.toHaveBeenCalled();
   });
 
   it("creates a draft E-Invoice with item lines and VAT-derived values", async () => {

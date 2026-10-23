@@ -1,14 +1,17 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Download, LoaderCircle, Plus, Receipt, Search, Send } from "lucide-react";
+import * as XLSX from "xlsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
 
 type InvoiceLine = { description: string; qty: number; unit: string; unitPrice: number };
 type InvoiceForm = {
@@ -93,6 +96,8 @@ export default function EInvoices() {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [issueDateFrom, setIssueDateFrom] = useState("");
+  const [issueDateTo, setIssueDateTo] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [receiptInvoice, setReceiptInvoice] = useState<any | null>(null);
@@ -231,7 +236,13 @@ export default function EInvoices() {
     }),
   });
 
-  const filtered = invoices.filter((invoice: any) => {
+  const dateRangeError = Boolean(issueDateFrom && issueDateTo && issueDateFrom > issueDateTo);
+  const dateFilteredInvoices = invoices.filter((invoice: any) => {
+    const issueDate = String(invoice.issueDate ?? invoice.date ?? "").slice(0, 10);
+    return (!issueDateFrom || issueDate >= issueDateFrom) &&
+      (!issueDateTo || issueDate <= issueDateTo);
+  });
+  const filtered = dateFilteredInvoices.filter((invoice: any) => {
     const status = invoiceStatus(invoice);
     const query = search.toLowerCase();
     const matchSearch = [
@@ -239,17 +250,60 @@ export default function EInvoices() {
       invoice.customerName ?? invoice.customer,
       invoice.branch,
     ].some(value => String(value ?? "").toLowerCase().includes(query));
-    return matchSearch && (!statusFilter || status === statusFilter);
+    return !dateRangeError && matchSearch && (!statusFilter || status === statusFilter);
   });
 
   const stats = {
-    total: invoices.length,
-    drafts: invoices.filter((invoice: any) => invoiceStatus(invoice) === "Draft").length,
-    outstanding: invoices.reduce((sum: number, invoice: any) => sum + Math.max(0, Number(invoice.amountDue ?? 0)), 0),
-    collected: invoices.reduce((sum: number, invoice: any) =>
+    total: dateFilteredInvoices.length,
+    drafts: dateFilteredInvoices.filter((invoice: any) => invoiceStatus(invoice) === "Draft").length,
+    outstanding: dateFilteredInvoices.reduce((sum: number, invoice: any) => sum + Math.max(0, Number(invoice.amountDue ?? 0)), 0),
+    collected: dateFilteredInvoices.reduce((sum: number, invoice: any) =>
       ["Paid", "Partially Paid", "Overdue", "Sent"].includes(invoiceStatus(invoice))
         ? sum + Math.max(0, Number(invoice.total ?? 0) - Number(invoice.amountDue ?? 0))
         : sum, 0),
+  };
+
+  const downloadFiltered = () => {
+    if (dateRangeError || filtered.length === 0) return;
+    const rows = filtered.map((invoice: any) => {
+      const values: Record<string, string | number> = {
+        "Invoice No": invoice.invoiceNo ?? invoice.no ?? "",
+        Source: invoiceSourceLabel(invoice),
+        Customer: invoice.customerName ?? invoice.customer ?? "",
+        Branch: invoice.branch ?? "",
+        "Issue Date": String(invoice.issueDate ?? invoice.date ?? "").slice(0, 10),
+        "Due Date": String(invoice.dueDate ?? "").slice(0, 10),
+        Subtotal: Number(invoice.subtotal ?? 0),
+        VAT: Number(invoice.vat ?? (Number(invoice.itemVat ?? 0) + Number(invoice.serviceChargeVat ?? 0))),
+        Total: Number(invoice.total ?? 0),
+        "Amount Due": Number(invoice.amountDue ?? 0),
+        Status: invoiceStatus(invoice),
+      };
+      for (const [key, value] of Object.entries(values)) {
+        if (typeof value === "string" && /^[=+\-@\t\r]/.test(value)) values[key] = `'${value}`;
+      }
+      return values;
+    });
+    try {
+      const workbook = XLSX.utils.book_new();
+      const sheet = XLSX.utils.json_to_sheet(rows);
+      sheet["!cols"] = Object.keys(rows[0]).map(header => ({ wch: Math.min(Math.max(header.length + 4, 14), 28) }));
+      XLSX.utils.book_append_sheet(workbook, sheet, "E-Invoices");
+      const range = issueDateFrom || issueDateTo
+        ? `${issueDateFrom || "start"}-to-${issueDateTo || "end"}`
+        : today();
+      XLSX.writeFile(workbook, `e-invoices-${range}.xlsx`);
+      toast({
+        title: "E-Invoices downloaded",
+        description: `${rows.length} invoice${rows.length === 1 ? "" : "s"} exported using the current filters.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Could not download E-Invoices",
+        description: error?.message ?? "Try again or use Print / Save PDF on an individual invoice.",
+        variant: "destructive",
+      });
+    }
   };
 
   const updateLine = (index: number, field: keyof InvoiceLine, value: string | number) => {
@@ -389,11 +443,36 @@ export default function EInvoices() {
           <p className="mt-1 text-xs text-muted-foreground">In-app electronic invoices; this screen does not submit invoices to a government portal.</p>
           <p className="mt-1 text-xs text-muted-foreground">Completed POS bills appear from saved sale, VAT, and payment records. Older POS sales without those details are not reconstructed, and POS accounting is not posted twice.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search invoices…" className="rounded-xl pl-9" />
           </div>
+          <ExcelBulkImport
+            {...invoiceImportDefinition(customers, branches)}
+            title="Upload E-Invoices"
+            description="Upload Excel or CSV rows to create new draft E-Invoices."
+            filename="e-invoices-sample"
+            notice="Uploaded invoices are saved as drafts only. The server calculates VAT; no accounting entry is posted until you issue an invoice. Do not upload the same invoice file twice, as it will create duplicate drafts."
+            disabled={customersQuery.isLoading || customersQuery.isError || customers.length === 0 ||
+              branchesQuery.isLoading || branchesQuery.isError || taxQuery.isLoading || taxQuery.isError || !taxQuery.data}
+            onImport={data => api.invoices.create({ ...data, documentType: "EInvoice" })}
+            onComplete={async () => {
+              await refreshInvoices();
+              toast({
+                title: "Draft E-Invoices imported",
+                description: "Successful rows are saved as drafts. Review them before issuing.",
+              });
+            }}
+          />
+          <Button
+            variant="outline"
+            onClick={downloadFiltered}
+            disabled={invoicesQuery.isLoading || dateRangeError || filtered.length === 0}
+            className="shrink-0 gap-2 rounded-xl"
+          >
+            <Download className="h-4 w-4" />Download Excel
+          </Button>
           <Button onClick={openCreate} disabled={customersQuery.isLoading || branchesQuery.isLoading || taxQuery.isLoading} className="shrink-0 gap-2 rounded-xl">
             <Plus className="h-4 w-4" /> New E-Invoice
           </Button>
@@ -430,12 +509,39 @@ export default function EInvoices() {
         ))}
       </div>
 
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+        <div className="space-y-1">
+          <Label htmlFor="einvoice-filter-from" className="text-xs text-muted-foreground">Issue date from</Label>
+          <Input id="einvoice-filter-from" type="date" value={issueDateFrom} onChange={event => setIssueDateFrom(event.target.value)} className="w-44" />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="einvoice-filter-to" className="text-xs text-muted-foreground">Issue date to</Label>
+          <Input id="einvoice-filter-to" type="date" value={issueDateTo} onChange={event => setIssueDateTo(event.target.value)} className="w-44" />
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={!issueDateFrom && !issueDateTo}
+          onClick={() => {
+            setIssueDateFrom("");
+            setIssueDateTo("");
+          }}
+        >
+          Clear dates
+        </Button>
+        <p className="ml-auto text-xs text-muted-foreground">
+          {filtered.length} matching invoice{filtered.length === 1 ? "" : "s"} · summary totals follow the date range
+        </p>
+      </div>
+      {dateRangeError && <p role="alert" className="text-sm text-destructive">The start date must be on or before the end date.</p>}
+
       <Card className="overflow-hidden rounded-2xl">
         {invoicesQuery.isLoading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Loading E-Invoices…</div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
-            {search || statusFilter ? "No matching E-Invoices." : "No E-Invoices yet. Create a draft to get started."}
+            {search || statusFilter || issueDateFrom || issueDateTo ? "No matching E-Invoices." : "No E-Invoices yet. Create a draft to get started."}
           </div>
         ) : (
           <div className="overflow-x-auto">

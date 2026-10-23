@@ -225,7 +225,7 @@ export function ExcelBulkImport<T>({
     <>
       <Button variant="outline" className="rounded-xl gap-2" disabled={disabled} onClick={() => setOpen(true)}>
         <FileSpreadsheet className="h-4 w-4" />
-        Import Excel
+        Import Excel/CSV
       </Button>
       <Dialog
         open={open}
@@ -260,14 +260,14 @@ export function ExcelBulkImport<T>({
               onClick={() => inputRef.current?.click()}
             >
               <Upload className="h-4 w-4" />
-              Choose Excel File
+              Choose Excel or CSV File
             </Button>
             <input
               ref={inputRef}
               className="sr-only"
               type="file"
-              accept=".xlsx,.xls"
-              aria-label="Choose an Excel file"
+              accept=".xlsx,.xls,.csv"
+              aria-label="Choose an Excel or CSV file"
               data-testid="input-excel-file"
               tabIndex={-1}
               onChange={event => {
