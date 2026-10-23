@@ -247,6 +247,9 @@ export const api = {
   // Invoices
   invoices: {
     list:         ()                           => request<any[]>("/invoices").then(r => r.map(mapInvoice)),
+    listByType:   (documentType: "EInvoice" | "BackOffice") => request<any[]>(
+      documentType ? `/invoices?documentType=${encodeURIComponent(documentType)}` : "/invoices",
+    ).then(r => r.map(mapInvoice)),
     get:          (id: string)                 => request<any>(`/invoices/${id}`).then(mapInvoice),
     create:       (data: any)                  => request<any>("/invoices", { method: "POST", body: JSON.stringify(data) }).then(mapInvoice),
     update:       (id: string, data: any)      => request<any>(`/invoices/${id}`, { method: "PUT", body: JSON.stringify(data) }).then(mapInvoice),

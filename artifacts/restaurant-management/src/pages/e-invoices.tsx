@@ -1,0 +1,605 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, Download, LoaderCircle, Plus, Receipt, Search, Send } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
+
+type InvoiceLine = { description: string; qty: number; unit: string; unitPrice: number };
+type InvoiceForm = {
+  customerId: string;
+  branch: string;
+  date: string;
+  dueDate: string;
+  notes: string;
+  lines: InvoiceLine[];
+};
+
+const today = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+const datePlusDays = (days: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+const fmtBHD = (value: number) =>
+  `BHD ${Number.isFinite(Number(value)) ? Number(value).toFixed(3) : "0.000"}`;
+const roundMilli = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
+const fmtDate = (value?: string) => {
+  if (!value) return "—";
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return value;
+  return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
+};
+
+const statusClasses: Record<string, string> = {
+  Draft: "bg-slate-100 text-slate-700 border-slate-200",
+  Sent: "bg-blue-100 text-blue-700 border-blue-200",
+  "Partially Paid": "bg-amber-100 text-amber-700 border-amber-200",
+  Overdue: "bg-red-100 text-red-700 border-red-200",
+  Paid: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  Cancelled: "bg-rose-100 text-rose-700 border-rose-200",
+  Credited: "bg-violet-100 text-violet-700 border-violet-200",
+};
+
+function emptyForm(): InvoiceForm {
+  const issueDate = today();
+  return {
+    customerId: "",
+    branch: "",
+    date: issueDate,
+    dueDate: datePlusDays(30),
+    notes: "",
+    lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }],
+  };
+}
+
+function invoiceStatus(invoice: any) {
+  const total = Number(invoice.total ?? 0);
+  const due = Number(invoice.amountDue ?? 0);
+  const raw = String(invoice.status ?? "Draft");
+  if (raw === "Draft" || raw === "Cancelled" || raw === "Credited") return raw;
+  if (total > 0 && due <= 0) return "Paid";
+  if (due > 0 && due < total) return "Partially Paid";
+  if (invoice.dueDate && String(invoice.dueDate).slice(0, 10) < today()) return "Overdue";
+  return "Sent";
+}
+
+function escapeHtml(value: unknown) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[character] as string));
+}
+
+export default function EInvoices() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
+  const [receiptInvoice, setReceiptInvoice] = useState<any | null>(null);
+  const [form, setForm] = useState<InvoiceForm>(emptyForm);
+  const [receiptForm, setReceiptForm] = useState({
+    date: today(), amount: "", paymentMethodId: "", reference: "",
+  });
+
+  const invoicesQuery = useQuery({
+    queryKey: ["invoices", "EInvoice"],
+    queryFn: () => api.invoices.listByType("EInvoice"),
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
+  });
+  const customersQuery = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
+  const branchesQuery = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const taxQuery = useQuery({ queryKey: ["tax-settings"], queryFn: api.settings.tax, staleTime: 60_000 });
+  const paymentMethodsQuery = useQuery({
+    queryKey: ["payment-methods"],
+    queryFn: api.paymentMethods.list,
+  });
+
+  const invoices = invoicesQuery.data ?? [];
+  const customers = (customersQuery.data ?? []).filter((customer: any) => customer.status !== "Inactive");
+  const branches = [...new Set([
+    "Head Office",
+    ...(branchesQuery.data ?? []).filter((branch: string) =>
+      branch && branch !== "All Branches" && branch !== "All Locations"),
+  ])];
+  const paymentMethods = (paymentMethodsQuery.data ?? []).filter((method: any) => method.enabled !== false);
+  const tax = taxQuery.data?.vat;
+  const vatRate = tax?.vatRegistered === true ? Number(tax.vatRate ?? 0) : 0;
+  const vatInclusive = tax?.vatInclusive === true;
+
+  const totals = useMemo(() => {
+    let subtotal = 0;
+    let vat = 0;
+    let entered = 0;
+    for (const line of form.lines) {
+      const lineTotal = roundMilli(Math.max(0, Number(line.qty) || 0) * Math.max(0, Number(line.unitPrice) || 0));
+      entered += lineTotal;
+      if (vatInclusive && vatRate > 0) {
+        const lineVat = roundMilli(lineTotal * vatRate / (100 + vatRate));
+        vat += lineVat;
+        subtotal += lineTotal - lineVat;
+      } else {
+        subtotal += lineTotal;
+        if (vatRate > 0) vat += roundMilli(lineTotal * vatRate / 100);
+      }
+    }
+    subtotal = roundMilli(subtotal);
+    vat = roundMilli(vat);
+    return {
+      subtotal,
+      vat,
+      total: vatInclusive ? roundMilli(entered) : roundMilli(subtotal + vat),
+    };
+  }, [form.lines, vatInclusive, vatRate]);
+
+  const refreshInvoices = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["invoices"] }),
+    queryClient.invalidateQueries({ queryKey: ["front-invoices"] }),
+  ]);
+  const refreshAccounting = () => Promise.all([
+    refreshInvoices(),
+    queryClient.invalidateQueries({ queryKey: ["accounts-receivable"] }),
+    queryClient.invalidateQueries({ queryKey: ["finance-posting-events"] }),
+    queryClient.invalidateQueries({ queryKey: ["trial-balance"] }),
+    queryClient.invalidateQueries({ queryKey: ["balance-sheet"] }),
+    queryClient.invalidateQueries({ queryKey: ["general-ledger"] }),
+    queryClient.invalidateQueries({ queryKey: ["vat-reports"] }),
+    queryClient.invalidateQueries({ queryKey: ["pnl"] }),
+    queryClient.invalidateQueries({ queryKey: ["revenue-management"] }),
+  ]);
+
+  const createMutation = useMutation({
+    mutationFn: (payload: any) => api.invoices.create(payload),
+    onSuccess: async saved => {
+      await refreshInvoices();
+      setCreateOpen(false);
+      setForm(emptyForm());
+      toast({
+        title: "Draft E-Invoice saved",
+        description: `${saved.invoiceNo ?? saved.no} is saved as a draft. Drafts do not post to finance.`,
+      });
+    },
+    onError: (error: any) => toast({
+      title: "Could not save E-Invoice",
+      description: error.message ?? "Check the invoice details and try again.",
+      variant: "destructive",
+    }),
+  });
+
+  const issueMutation = useMutation({
+    mutationFn: (id: string) => api.invoices.updateStatus(id, "Sent"),
+    onSuccess: async result => {
+      await refreshAccounting();
+      setSelectedInvoice(null);
+      if (result.financePosting?.status === "NeedsReview") {
+        toast({
+          title: "Invoice issued — finance review needed",
+          description: result.financePosting.reason ?? "Check the finance posting review.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "E-Invoice issued",
+          description: "Accounts Receivable, sales, and VAT reports have been refreshed.",
+        });
+      }
+    },
+    onError: (error: any) => toast({
+      title: "Could not issue E-Invoice",
+      description: error.message ?? "The invoice is still a draft. Try again.",
+      variant: "destructive",
+    }),
+  });
+
+  const receiptMutation = useMutation({
+    mutationFn: (payload: any) => api.invoiceReceipts.create(payload),
+    onSuccess: async result => {
+      await refreshAccounting();
+      setReceiptInvoice(null);
+      toast({
+        title: result?.status === "NeedsReview" ? "Receipt saved — finance review needed" : "Receipt recorded",
+        description: result?.status === "NeedsReview"
+          ? result.reason ?? "The receipt was saved, but its accounting entry needs review."
+          : "The balance and finance reports have been refreshed.",
+        variant: result?.status === "NeedsReview" ? "destructive" : "default",
+      });
+    },
+    onError: (error: any) => toast({
+      title: "Could not record receipt",
+      description: error.message ?? "Check the payment details and try again.",
+      variant: "destructive",
+    }),
+  });
+
+  const filtered = invoices.filter((invoice: any) => {
+    const status = invoiceStatus(invoice);
+    const query = search.toLowerCase();
+    const matchSearch = [
+      invoice.invoiceNo ?? invoice.no,
+      invoice.customerName ?? invoice.customer,
+      invoice.branch,
+    ].some(value => String(value ?? "").toLowerCase().includes(query));
+    return matchSearch && (!statusFilter || status === statusFilter);
+  });
+
+  const stats = {
+    total: invoices.length,
+    drafts: invoices.filter((invoice: any) => invoiceStatus(invoice) === "Draft").length,
+    outstanding: invoices.reduce((sum: number, invoice: any) => sum + Math.max(0, Number(invoice.amountDue ?? 0)), 0),
+    collected: invoices.reduce((sum: number, invoice: any) =>
+      ["Paid", "Partially Paid", "Overdue", "Sent"].includes(invoiceStatus(invoice))
+        ? sum + Math.max(0, Number(invoice.total ?? 0) - Number(invoice.amountDue ?? 0))
+        : sum, 0),
+  };
+
+  const updateLine = (index: number, field: keyof InvoiceLine, value: string | number) => {
+    setForm(current => ({
+      ...current,
+      lines: current.lines.map((line, lineIndex) =>
+        lineIndex === index ? { ...line, [field]: value } : line),
+    }));
+  };
+  const openCreate = () => {
+    setForm(emptyForm());
+    setCreateOpen(true);
+  };
+  const saveDraft = () => {
+    const customer = customers.find((item: any) => String(item.id) === form.customerId);
+    if (!customer || !form.branch || !form.date || !form.dueDate ||
+        form.lines.some(line => !line.description.trim() || line.qty <= 0 || line.unitPrice < 0)) {
+      toast({
+        title: "Complete the invoice details",
+        description: "Choose a customer and branch, enter both dates, and complete every item line.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!taxQuery.data || taxQuery.isError) {
+      toast({
+        title: "VAT settings unavailable",
+        description: "Load the saved VAT settings before creating an E-Invoice.",
+        variant: "destructive",
+      });
+      return;
+    }
+    createMutation.mutate({
+      documentType: "EInvoice",
+      customerId: form.customerId,
+      customerName: customer.name ?? customer.customerName,
+      branch: form.branch,
+      date: form.date,
+      dueDate: form.dueDate,
+      notes: form.notes,
+      status: "Draft",
+      lines: form.lines.map(line => ({
+        description: line.description.trim(),
+        qty: Number(line.qty),
+        unit: line.unit.trim() || "unit",
+        unitPrice: Number(line.unitPrice),
+      })),
+    });
+  };
+
+  const openReceipt = (invoice: any) => {
+    setSelectedInvoice(null);
+    setReceiptInvoice(invoice);
+    setReceiptForm({
+      date: today(),
+      amount: String(Number(invoice.amountDue ?? 0).toFixed(3)),
+      paymentMethodId: String(paymentMethods[0]?.id ?? ""),
+      reference: "",
+    });
+  };
+  const saveReceipt = () => {
+    const amount = Number(receiptForm.amount);
+    const due = Number(receiptInvoice?.amountDue ?? 0);
+    if (!receiptInvoice || !receiptForm.date || !receiptForm.paymentMethodId ||
+        !Number.isFinite(amount) || amount <= 0 || amount > due + 0.0005) {
+      toast({
+        title: "Check the receipt details",
+        description: "Choose a payment method and enter an amount no greater than the outstanding balance.",
+        variant: "destructive",
+      });
+      return;
+    }
+    receiptMutation.mutate({
+      sourceType: "back_office",
+      invoiceId: String(receiptInvoice.id),
+      date: receiptForm.date,
+      amount,
+      paymentMethodId: receiptForm.paymentMethodId,
+      ...(receiptForm.reference.trim() ? { reference: receiptForm.reference.trim() } : {}),
+    });
+  };
+
+  const printInvoice = (invoice: any) => {
+    const printWindow = window.open("", "_blank", "width=900,height=700");
+    if (!printWindow) {
+      toast({ title: "Print window blocked", description: "Allow pop-ups to print or save the E-Invoice as PDF.", variant: "destructive" });
+      return;
+    }
+    const items = (invoice.items ?? []).map((line: any) => `
+      <tr><td>${escapeHtml(line.description)}</td><td>${escapeHtml(line.qty)}</td>
+      <td>${escapeHtml(line.unit)}</td><td>${fmtBHD(Number(line.unitPrice))}</td>
+      <td>${fmtBHD(Number(line.total ?? Number(line.qty) * Number(line.unitPrice)))}</td></tr>`).join("");
+    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(invoice.invoiceNo)} — E-Invoice</title>
+      <style>
+        body{font:14px Arial,sans-serif;color:#172033;margin:40px}
+        h1{margin-bottom:4px} .muted{color:#637083}.row{display:flex;justify-content:space-between;gap:24px;margin:24px 0}
+        table{width:100%;border-collapse:collapse;margin:24px 0}th,td{padding:10px;border-bottom:1px solid #d9e0e8;text-align:left}
+        th:last-child,td:last-child{text-align:right}.totals{margin-left:auto;width:280px}.totals div{display:flex;justify-content:space-between;padding:6px 0}
+        .grand{font-weight:bold;border-top:2px solid #172033;padding-top:10px!important}
+        @media print{body{margin:16mm}}
+      </style></head><body>
+      <h1>E-Invoice</h1><div class="muted">${escapeHtml(invoice.invoiceNo)}</div>
+      <div class="row"><div><strong>Bill to</strong><br>${escapeHtml(invoice.customerName)}<br>${escapeHtml(invoice.branch)}</div>
+      <div><strong>Issue date</strong><br>${fmtDate(invoice.issueDate)}<br><br><strong>Due date</strong><br>${fmtDate(invoice.dueDate)}</div></div>
+      <table><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Unit price</th><th>Total</th></tr></thead><tbody>${items}</tbody></table>
+      <div class="totals"><div><span>Subtotal</span><span>${fmtBHD(Number(invoice.subtotal))}</span></div>
+      <div><span>VAT</span><span>${fmtBHD(Number(invoice.vat))}</span></div>
+      <div class="grand"><span>Total</span><span>${fmtBHD(Number(invoice.total))}</span></div></div>
+      ${invoice.notes ? `<p class="muted">${escapeHtml(invoice.notes)}</p>` : ""}
+      <script>window.onload=()=>window.print()</script></body></html>`);
+    printWindow.document.close();
+  };
+
+  return (
+    <div className="mx-auto max-w-[1400px] space-y-6 p-4 pb-20 md:p-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">E-Invoices</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Create and track customer invoices. Issued invoices post through your configured finance accounts.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">In-app electronic invoices; this screen does not submit invoices to a government portal.</p>
+        </div>
+        <div className="flex gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search invoices…" className="rounded-xl pl-9" />
+          </div>
+          <Button onClick={openCreate} disabled={customersQuery.isLoading || branchesQuery.isLoading || taxQuery.isLoading} className="shrink-0 gap-2 rounded-xl">
+            <Plus className="h-4 w-4" /> New E-Invoice
+          </Button>
+        </div>
+      </div>
+
+      {(invoicesQuery.isError || customersQuery.isError || branchesQuery.isError || taxQuery.isError) && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          Some invoice data or settings could not be loaded. Refresh the page before creating or issuing an invoice.
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {[
+          { label: "Total invoices", value: String(stats.total), color: "text-foreground" },
+          { label: "Drafts", value: String(stats.drafts), color: "text-slate-600" },
+          { label: "Outstanding", value: fmtBHD(stats.outstanding), color: "text-amber-700" },
+          { label: "Collected", value: fmtBHD(stats.collected), color: "text-emerald-700" },
+        ].map(card => (
+          <Card key={card.label} className="rounded-2xl p-5">
+            <p className="text-sm text-muted-foreground">{card.label}</p>
+            <p className={`mt-1 text-xl font-bold ${card.color}`}>{card.value}</p>
+          </Card>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {["", "Draft", "Sent", "Partially Paid", "Overdue", "Paid"].map(status => (
+          <button key={status || "All"} onClick={() => setStatusFilter(status)}
+            className={`rounded-lg border px-3 py-1.5 text-sm ${statusFilter === status ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}>
+            {status || "All"}
+          </button>
+        ))}
+      </div>
+
+      <Card className="overflow-hidden rounded-2xl">
+        {invoicesQuery.isLoading ? (
+          <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Loading E-Invoices…</div>
+        ) : filtered.length === 0 ? (
+          <div className="py-16 text-center text-sm text-muted-foreground">
+            {search || statusFilter ? "No matching E-Invoices." : "No E-Invoices yet. Create a draft to get started."}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[850px] text-sm">
+              <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-5 py-3">Invoice</th><th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3">Branch</th><th className="px-5 py-3">Issued</th>
+                  <th className="px-5 py-3 text-right">VAT</th><th className="px-5 py-3 text-right">Total</th>
+                  <th className="px-5 py-3 text-right">Due</th><th className="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filtered.map((invoice: any) => {
+                  const status = invoiceStatus(invoice);
+                  return (
+                    <tr key={invoice.id} className="cursor-pointer hover:bg-muted/20" onClick={() => setSelectedInvoice(invoice)}>
+                      <td className="px-5 py-4 font-mono font-semibold text-primary">{invoice.invoiceNo ?? invoice.no}</td>
+                      <td className="px-5 py-4 font-medium">{invoice.customerName ?? invoice.customer}</td>
+                      <td className="px-5 py-4 text-muted-foreground">{invoice.branch}</td>
+                      <td className="px-5 py-4 text-muted-foreground">{fmtDate(invoice.issueDate)}</td>
+                      <td className="px-5 py-4 text-right font-mono">{fmtBHD(Number(invoice.vat))}</td>
+                      <td className="px-5 py-4 text-right font-mono font-semibold">{fmtBHD(Number(invoice.total))}</td>
+                      <td className="px-5 py-4 text-right font-mono">{fmtBHD(Number(invoice.amountDue))}</td>
+                      <td className="px-5 py-4"><Badge variant="outline" className={statusClasses[status] ?? ""}>{status}</Badge></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-[760px]">
+          <DialogHeader>
+            <DialogTitle>New E-Invoice</DialogTitle>
+            <DialogDescription>Save as a draft first. Issuing it creates the accounting entry.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-5 py-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="einvoice-customer">Customer *</Label>
+                <select id="einvoice-customer" value={form.customerId} onChange={event => setForm(current => ({ ...current, customerId: event.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">Select customer</option>
+                  {customers.map((customer: any) => <option key={customer.id} value={String(customer.id)}>{customer.name ?? customer.customerName}</option>)}
+                </select>
+                {customers.length === 0 && !customersQuery.isLoading && <p className="text-xs text-amber-700">Add a customer in Customer Management before creating an invoice.</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="einvoice-branch">Branch *</Label>
+                <select id="einvoice-branch" value={form.branch} onChange={event => setForm(current => ({ ...current, branch: event.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">Select branch</option>
+                  {branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="einvoice-date">Issue date *</Label>
+                <Input id="einvoice-date" type="date" value={form.date} onChange={event => setForm(current => ({ ...current, date: event.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="einvoice-due-date">Due date *</Label>
+                <Input id="einvoice-due-date" type="date" min={form.date} value={form.dueDate} onChange={event => setForm(current => ({ ...current, dueDate: event.target.value }))} />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>Invoice lines *</Label>
+                <Button type="button" variant="outline" size="sm" onClick={() => setForm(current => ({
+                  ...current, lines: [...current.lines, { description: "", qty: 1, unit: "unit", unitPrice: 0 }],
+                }))}>Add line</Button>
+              </div>
+              {form.lines.map((line, index) => (
+                <div key={index} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(160px,2fr)_90px_100px_120px_auto] sm:items-end">
+                  <div className="space-y-1"><Label htmlFor={`einvoice-line-description-${index}`} className="text-xs">Description</Label><Input id={`einvoice-line-description-${index}`} value={line.description} onChange={event => updateLine(index, "description", event.target.value)} placeholder="Product or service" /></div>
+                  <div className="space-y-1"><Label htmlFor={`einvoice-line-qty-${index}`} className="text-xs">Quantity</Label><Input id={`einvoice-line-qty-${index}`} type="number" min="0.001" step="0.001" value={line.qty} onChange={event => updateLine(index, "qty", Number(event.target.value))} /></div>
+                  <div className="space-y-1"><Label htmlFor={`einvoice-line-unit-${index}`} className="text-xs">Unit</Label><Input id={`einvoice-line-unit-${index}`} value={line.unit} onChange={event => updateLine(index, "unit", event.target.value)} /></div>
+                  <div className="space-y-1"><Label htmlFor={`einvoice-line-price-${index}`} className="text-xs">Unit price (BHD)</Label><Input id={`einvoice-line-price-${index}`} type="number" min="0" step="0.001" value={line.unitPrice} onChange={event => updateLine(index, "unitPrice", Number(event.target.value))} /></div>
+                  <Button type="button" variant="ghost" disabled={form.lines.length === 1} aria-label={`Remove line ${index + 1}`}
+                    onClick={() => setForm(current => ({ ...current, lines: current.lines.filter((_, lineIndex) => lineIndex !== index) }))}>Remove</Button>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-[1fr_280px]">
+              <div className="space-y-2"><Label htmlFor="einvoice-notes">Notes</Label><Input id="einvoice-notes" value={form.notes} onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} placeholder="Optional note for the customer" /></div>
+              <div className="space-y-1 rounded-xl bg-muted/40 p-4 text-sm">
+                <div className="flex justify-between"><span>Subtotal</span><span className="font-mono">{fmtBHD(totals.subtotal)}</span></div>
+                <div className="flex justify-between"><span>VAT ({vatRate}%)</span><span className="font-mono">{fmtBHD(totals.vat)}</span></div>
+                <div className="flex justify-between border-t pt-2 font-bold"><span>Total</span><span className="font-mono">{fmtBHD(totals.total)}</span></div>
+                <p className="pt-1 text-xs text-muted-foreground">VAT is calculated from saved company tax settings and rechecked by the server.</p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2 border-t pt-4">
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button onClick={saveDraft} disabled={createMutation.isPending || taxQuery.isLoading || !customers.length || !branches.length}>
+              {createMutation.isPending ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />Saving…</> : "Save draft"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!selectedInvoice} onOpenChange={open => !open && setSelectedInvoice(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-[700px]">
+          {selectedInvoice && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex flex-wrap items-center gap-2">
+                  {selectedInvoice.invoiceNo ?? selectedInvoice.no}
+                  <Badge variant="outline" className={statusClasses[invoiceStatus(selectedInvoice)] ?? ""}>{invoiceStatus(selectedInvoice)}</Badge>
+                </DialogTitle>
+                <DialogDescription>{selectedInvoice.customerName} · {selectedInvoice.branch}</DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                {[
+                  ["Issue date", fmtDate(selectedInvoice.issueDate)],
+                  ["Due date", fmtDate(selectedInvoice.dueDate)],
+                  ["Outstanding", fmtBHD(Number(selectedInvoice.amountDue))],
+                  ["Total", fmtBHD(Number(selectedInvoice.total))],
+                ].map(([label, value]) => <div key={label} className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>)}
+              </div>
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="p-3">Item</th><th className="p-3 text-right">Qty</th><th className="p-3 text-right">Price</th><th className="p-3 text-right">Total</th></tr></thead>
+                  <tbody className="divide-y">
+                    {(selectedInvoice.items ?? []).map((line: any, index: number) => <tr key={line.id ?? index}>
+                      <td className="p-3">{line.description}</td><td className="p-3 text-right">{line.qty} {line.unit}</td>
+                      <td className="p-3 text-right font-mono">{fmtBHD(Number(line.unitPrice))}</td>
+                      <td className="p-3 text-right font-mono">{fmtBHD(Number(line.total ?? Number(line.qty) * Number(line.unitPrice)))}</td>
+                    </tr>)}
+                  </tbody>
+                </table>
+              </div>
+              <div className="ml-auto w-full max-w-xs space-y-1 text-sm">
+                <div className="flex justify-between"><span>Subtotal</span><span>{fmtBHD(Number(selectedInvoice.subtotal))}</span></div>
+                <div className="flex justify-between"><span>VAT</span><span>{fmtBHD(Number(selectedInvoice.vat))}</span></div>
+                <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Total</span><span>{fmtBHD(Number(selectedInvoice.total))}</span></div>
+                <div className="flex justify-between text-muted-foreground"><span>Amount due</span><span>{fmtBHD(Number(selectedInvoice.amountDue))}</span></div>
+              </div>
+              {selectedInvoice.notes && <p className="rounded-xl bg-muted/30 p-3 text-sm">{selectedInvoice.notes}</p>}
+              {invoiceStatus(selectedInvoice) === "Draft" && <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">This is a draft. It will not change accounting reports until you issue it.</p>}
+              {selectedInvoice.financePosting?.status === "NeedsReview" && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Finance posting needs review: {selectedInvoice.financePosting.reason}</p>}
+              <DialogFooter className="flex-wrap gap-2 border-t pt-4">
+                <Button variant="outline" onClick={() => printInvoice(selectedInvoice)} className="gap-2"><Download className="h-4 w-4" />Print / Save PDF</Button>
+                {invoiceStatus(selectedInvoice) === "Draft" && <Button onClick={() => issueMutation.mutate(String(selectedInvoice.id))} disabled={issueMutation.isPending} className="gap-2">
+                  {issueMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Issue invoice
+                </Button>}
+                {["Sent", "Partially Paid", "Overdue"].includes(invoiceStatus(selectedInvoice)) && Number(selectedInvoice.amountDue) > 0 && <Button onClick={() => openReceipt(selectedInvoice)} className="gap-2"><Receipt className="h-4 w-4" />Record receipt</Button>}
+                <Button variant="outline" onClick={() => setSelectedInvoice(null)}>Close</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!receiptInvoice} onOpenChange={open => !open && setReceiptInvoice(null)}>
+        <DialogContent className="rounded-2xl sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Record customer receipt</DialogTitle>
+            <DialogDescription>{receiptInvoice?.invoiceNo ?? receiptInvoice?.no} · Outstanding {fmtBHD(Number(receiptInvoice?.amountDue ?? 0))}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2"><Label htmlFor="receipt-date">Receipt date *</Label><Input id="receipt-date" type="date" value={receiptForm.date} onChange={event => setReceiptForm(current => ({ ...current, date: event.target.value }))} /></div>
+            <div className="space-y-2"><Label htmlFor="receipt-amount">Amount (BHD) *</Label><Input id="receipt-amount" type="number" min="0.001" step="0.001" max={Number(receiptInvoice?.amountDue ?? 0)} value={receiptForm.amount} onChange={event => setReceiptForm(current => ({ ...current, amount: event.target.value }))} /></div>
+            <div className="space-y-2"><Label htmlFor="receipt-method">Payment method *</Label>
+              <select id="receipt-method" value={receiptForm.paymentMethodId} onChange={event => setReceiptForm(current => ({ ...current, paymentMethodId: event.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                <option value="">Select payment method</option>
+                {paymentMethods.map((method: any) => <option key={method.id} value={String(method.id)}>{method.name ?? method.label ?? method.method}</option>)}
+              </select>
+              {paymentMethods.length === 0 && <p className="text-xs text-amber-700">Enable a payment method in settings before recording a receipt.</p>}
+            </div>
+            <div className="space-y-2"><Label htmlFor="receipt-reference">Reference (optional)</Label><Input id="receipt-reference" value={receiptForm.reference} onChange={event => setReceiptForm(current => ({ ...current, reference: event.target.value }))} placeholder="Card slip, bank transfer, etc." /></div>
+          </div>
+          <DialogFooter className="gap-2 border-t pt-4">
+            <Button variant="outline" onClick={() => setReceiptInvoice(null)}>Cancel</Button>
+            <Button onClick={saveReceipt} disabled={receiptMutation.isPending || paymentMethods.length === 0}>
+              {receiptMutation.isPending ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />Saving…</> : <><Receipt className="mr-2 h-4 w-4" />Record receipt</>}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

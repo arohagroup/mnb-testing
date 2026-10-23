@@ -24,3 +24,4 @@
 - [Account document links](account-document-links.md) — selected GRN accounts provide document lookup from Chart of Accounts, separate from ledger posting.
 - [GRNI workflow](grni-workflow.md) — new posted receipts accrue GRNI; full-value matched invoices clear it without duplicate stock; legacy records stay untouched.
 - [Supplier catalog safety](supplier-catalog-policy.md) — category deletion removes unused custom choices only; protect built-ins and existing supplier classifications.
+- [In-app E-Invoice scope](e-invoice-scope.md) — keep Restaurant Operations E-Invoices in-app; government submission is outside the chosen scope.

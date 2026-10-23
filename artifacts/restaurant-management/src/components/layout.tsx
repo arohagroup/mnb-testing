@@ -127,7 +127,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Table Management", href: "/tables", locked: false },
       {
         label: "Invoicing", href: "/invoicing", locked: false, children: [
-          { label: "Invoices", href: "/invoicing/invoices", locked: false },
+          { label: "E-Invoices", href: "/invoicing/invoices", locked: false },
           { label: "Quotations", href: "/invoicing/quotations", locked: false },
           { label: "Sales Returns", href: "/invoicing/sales-returns", locked: false },
           { label: "Back Office Invoice", href: "/invoicing/back-office-invoice", locked: false },

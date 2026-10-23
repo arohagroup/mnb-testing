@@ -19,7 +19,7 @@ import RevenueReport from "@/pages/reports/revenue";
 import OrdersReport from "@/pages/reports/orders";
 import TablesReport from "@/pages/reports/tables-report";
 import InventoryReport from "@/pages/reports/inventory";
-import Invoices from "@/pages/invoices";
+import EInvoices from "@/pages/e-invoices";
 import Quotations from "@/pages/quotations";
 import ChartOfAccounts from "@/pages/finance/chart-of-accounts";
 import GeneralLedger from "@/pages/finance/general-ledger";
@@ -259,7 +259,7 @@ function AppRoutes() {
         <Route path="/reports/orders" component={OrdersReport} />
         <Route path="/reports/tables" component={TablesReport} />
         <Route path="/reports/inventory" component={InventoryReport} />
-        <Route path="/invoicing/invoices" component={Invoices} />
+        <Route path="/invoicing/invoices" component={EInvoices} />
         <Route path="/invoicing/quotations" component={Quotations} />
         <Route path="/finance/chart-of-accounts" component={ChartOfAccounts} />
         <Route path="/finance/general-ledger" component={GeneralLedger} />

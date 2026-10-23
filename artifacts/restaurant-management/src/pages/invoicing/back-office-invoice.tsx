@@ -33,7 +33,10 @@ export default function BackOfficeInvoice() {
   const [createOpen, setCreateOpen] = useState(false);
   const [viewInv, setViewInv]       = useState<BackOfficeInvoice | null>(null);
 
-  const { data: invoices = [] } = useQuery({ queryKey: ["invoices"], queryFn: api.invoices.list });
+  const { data: invoices = [] } = useQuery({
+    queryKey: ["invoices", "BackOffice"],
+    queryFn: () => api.invoices.listByType("BackOffice"),
+  });
   const { data: importCustomers = [], isLoading: customersLoading } = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
   const { data: importBranches = [], isLoading: branchesLoading } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
   const { data: taxSettings, isLoading: taxLoading, isError: taxError } = useQuery({
