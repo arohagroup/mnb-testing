@@ -631,6 +631,17 @@ router.patch("/inventory-items/:id", async (req, res) => {
     const minimumInput = parseInventoryNumber(minStock ?? cur[0].min_stock, "Minimum stock");
     if (!minimumInput.ok) { res.status(400).json({ error: minimumInput.error }); return; }
     const costInput = unitCost === undefined ? undefined : parseInventoryNumber(unitCost, "Unit cost");
+    const currentQuantity = Number(cur[0].current_stock);
+    const stockValuationLocked = !Number.isFinite(currentQuantity) || currentQuantity !== 0;
+    if (stockValuationLocked &&
+        ((location !== undefined && location !== cur[0].location) ||
+         (unit !== undefined && unit !== cur[0].unit) ||
+         (unitCost !== undefined && Number(unitCost) !== Number(cur[0].unit_cost)))) {
+      res.status(400).json({
+        error: "Branch, unit, and unit cost cannot be changed while stock is on hand or invalid. Use the approved stock movement process; correct the catalog cost only when on-hand stock is zero.",
+      });
+      return;
+    }
     const sets: string[] = []; const vals: any[] = []; let i = 1;
     if (item          !== undefined) { sets.push(`item=$${i++}`);          vals.push(item); }
     if (category      !== undefined) { sets.push(`category=$${i++}`);      vals.push(category); }
@@ -639,15 +650,17 @@ router.patch("/inventory-items/:id", async (req, res) => {
     if (costInput?.ok)              { sets.push(`unit_cost=$${i++}`);     vals.push(costInput.value.toFixed(3)); }
     if (minStock      !== undefined) { sets.push(`min_stock=$${i++}`);     vals.push(String(minimumInput.value)); }
     // Current quantity is inventory-ledger controlled, not a catalog-edit field.
-    const cs  = Number(cur[0].current_stock);
+    const cs = currentQuantity;
     const ms  = minimumInput.value;
-    const st  = cs <= 0 ? "Critical" : cs <= ms ? "Low" : "OK";
-    sets.push(`status=$${i++}`); vals.push(st);
+    if (Number.isFinite(cs) && cs >= 0) {
+      const st = cs <= 0 ? "Critical" : cs <= ms ? "Low" : "OK";
+      sets.push(`status=$${i++}`); vals.push(st);
+    }
     vals.push(req.params.id);
     const { rows } = await pool.query(
       `UPDATE inventory_items SET ${sets.join(",")} WHERE id=$${i} RETURNING *`, vals
     );
-    res.json(rows[0]);
+    return res.json(rows[0]);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

@@ -295,6 +295,8 @@ export default function InventoryManagement() {
       unit: item.unit, location: item.location, unitCost: item.unit_cost ?? "0",
     });
   }
+  const lockedStockItem = !!editItem &&
+    (!Number.isFinite(Number(editItem.current_stock)) || Number(editItem.current_stock) !== 0);
 
   function closeItemDialog() {
     setAddOpen(false);
@@ -311,13 +313,13 @@ export default function InventoryManagement() {
   function handleSubmit(isEdit: boolean) {
     const payload = {
       item: form.item, category: form.category,
-      currentStock: form.currentStock, minStock: form.minStock,
+      minStock: form.minStock,
       unit: form.unit, location: form.location, unitCost: form.unitCost,
     };
     if (isEdit && editItem) {
       updateMutation.mutate({ id: editItem.id, data: payload });
     } else {
-      createMutation.mutate(payload);
+      createMutation.mutate({ ...payload, currentStock: "0" });
     }
   }
 
@@ -635,14 +637,18 @@ export default function InventoryManagement() {
                 <div className="flex h-5 items-center">
                   <Label className="text-xs">Location / Branch</Label>
                 </div>
-                <Select value={form.location} onValueChange={f("location")}>
+                <Select value={form.location} onValueChange={f("location")} disabled={lockedStockItem}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{LOCATIONS.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent>
                 </Select>
+                {lockedStockItem && <p className="text-[11px] text-muted-foreground">Branch cannot change while stock is on hand. Use Stock Transfer for a branch move.</p>}
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Current Stock</Label>
-                <Input type="number" value={form.currentStock} onChange={e => f("currentStock")(e.target.value)} placeholder="0" />
+                <Input type="number" value={form.currentStock || "0"} disabled />
+                <p className="text-[11px] text-muted-foreground">
+                  Stock quantities are changed through Stock Adjustments so the inventory and accounting records stay together.
+                </p>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Minimum Stock</Label>
@@ -674,6 +680,7 @@ export default function InventoryManagement() {
                       role="combobox"
                       aria-expanded={unitDropdownOpen}
                       className="w-full justify-between font-normal"
+                      disabled={lockedStockItem}
                     >
                       <span className="truncate">{form.unit}</span>
                       <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -773,7 +780,8 @@ export default function InventoryManagement() {
                 <div className="flex h-5 items-center">
                   <Label className="text-xs">Unit Cost (BHD)</Label>
                 </div>
-                <Input type="number" step="0.001" value={form.unitCost} onChange={e => f("unitCost")(e.target.value)} placeholder="0.000" />
+                <Input type="number" step="0.001" value={form.unitCost} onChange={e => f("unitCost")(e.target.value)} placeholder="0.000" disabled={lockedStockItem} />
+                {lockedStockItem && <p className="text-[11px] text-muted-foreground">Unit cost is locked while stock is on hand to protect its accounting value.</p>}
               </div>
             </div>
             <DialogFooter>

@@ -29,11 +29,18 @@ async function buildAdjustmentSnapshot(
     if (seen.has(itemId)) throw httpError(400, "An item can appear only once in an adjustment.");
     seen.add(itemId);
     const { rows } = await client.query(
-      `SELECT id,item,current_stock,unit,location,unit_cost FROM inventory_items WHERE id=$1`,
+      `SELECT id,item,current_stock,unit,location,unit_cost FROM inventory_items WHERE id=$1 FOR UPDATE`,
       [itemId],
     );
     const item = rows[0];
     if (!item || item.location !== branch) throw httpError(400, "Choose an inventory item from the selected branch.");
+    const sameName = await client.query(
+      `SELECT id FROM inventory_items WHERE lower(trim(item))=lower(trim($1)) AND lower(trim(location))=lower(trim($2))`,
+      [item.item, branch],
+    );
+    if (sameName.rows.length !== 1 || sameName.rows[0].id !== item.id) {
+      throw httpError(409, `${item.item} is not unique at ${branch}; rename the duplicate item before adjusting stock.`);
+    }
     const systemQty = Number(item.current_stock);
     const unitCost = Number(item.unit_cost);
     if (!Number.isFinite(systemQty) || systemQty < 0 || !Number.isFinite(unitCost) || unitCost <= 0) {
@@ -116,13 +123,14 @@ router.post("/stock-adjustments", async (req, res) => {
     const adjDate = date || new Date().toISOString().split("T")[0];
     const result = await client.query(
       `INSERT INTO stock_adjustments (no,date,branch,type,status,reason,lines) VALUES ($1,$2,$3,$4,'Draft',$5,$6) RETURNING *`,
-      [no, adjDate, branch.trim(), type, reason.trim(), JSON.stringify(snapshot)]
+      [no, adjDate, branch.trim(), type, reason.trim(),
+        JSON.stringify(snapshot.map(line => ({ ...line, accountingWorkflowVersion: 1 })))]
     );
     await client.query("COMMIT");
-    res.status(201).json(result.rows[0]);
+    return res.status(201).json(result.rows[0]);
   } catch (err: any) {
     await client.query("ROLLBACK").catch(() => undefined);
-    res.status(err.statusCode ?? 500).json({ error: err.message });
+    return res.status(err.statusCode ?? 500).json({ error: err.message });
   } finally {
     client.release();
   }
@@ -140,6 +148,9 @@ router.patch("/stock-adjustments/:id/status", async (req, res) => {
         return res.status(409).json({ error: "Only a draft or rejected adjustment can be submitted." });
       }
       const lines = Array.isArray(adjustment.lines) ? adjustment.lines : JSON.parse(adjustment.lines || "[]");
+      if (!lines.length || lines.some((line: any) => line.accountingWorkflowVersion !== 1)) {
+        return res.status(409).json({ error: "This older adjustment cannot be resubmitted because its stock flow predates accounting controls. Create a new adjustment; no history will be changed." });
+      }
       const client = await pool.connect();
       try {
         const snapshot = await buildAdjustmentSnapshot(client, adjustment.branch, adjustment.type, lines);
@@ -190,6 +201,9 @@ router.patch("/stock-adjustments/:id/status", async (req, res) => {
         throw httpError(409, "The adjustment must be approved before it can be posted.");
       }
       const rawLines = Array.isArray(adjustment.lines) ? adjustment.lines : JSON.parse(adjustment.lines || "[]");
+      if (!rawLines.length || rawLines.some((line: any) => line.accountingWorkflowVersion !== 1)) {
+        throw httpError(409, "This older adjustment cannot be posted because its stock flow predates accounting controls. Create a new adjustment; no history will be changed.");
+      }
       const snapshot = await buildAdjustmentSnapshot(client, adjustment.branch, adjustment.type, rawLines);
       if (snapshot.some((line, index) =>
         line.itemId !== rawLines[index].itemId ||
@@ -284,19 +298,7 @@ router.patch("/stock-adjustments/:id/status", async (req, res) => {
   if (["Approved", "Rejected"].includes(status)) {
     return res.status(400).json({ error: "Use Approval Workflow to approve or reject this adjustment." });
   }
-  if (status !== "Draft") {
-    return res.status(400).json({ error: "Only Draft, Pending, or Posted status transitions are allowed." });
-  }
-  try {
-    const result = await pool.query(
-      "UPDATE stock_adjustments SET status='Draft' WHERE id=$1 AND status IN ('Pending','Rejected') RETURNING *",
-      [req.params.id],
-    );
-    if (!result.rows.length) return res.status(409).json({ error: "Only a pending or rejected adjustment can return to Draft." });
-    return res.json(result.rows[0]);
-  } catch (err: any) {
-    return res.status(500).json({ error: err.message });
-  }
+  return res.status(400).json({ error: "Only submission for approval and final posting are allowed here. Use Approval Workflow to return an adjustment to Draft." });
 });
 
 // ─── Stock Transfers ────────────────────────────────────────────────────────────

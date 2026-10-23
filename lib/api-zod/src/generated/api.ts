@@ -758,6 +758,12 @@ export const GetAccountClassificationsResponse = zod.record(zod.string(), zod.ar
 
 
 
+
+
+
+
+
+
 export const GetFinanceAccountMappingsResponse = zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -775,6 +781,9 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "grniClearing": zod.string().min(1).optional(),
   "inventoryAsset": zod.string().min(1).optional(),
   "costOfSales": zod.string().min(1).optional(),
+  "openingBalanceEquity": zod.string().min(1).optional(),
+  "inventoryAdjustmentGain": zod.string().min(1).optional(),
+  "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
@@ -797,12 +806,21 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "grniClearing": zod.string().min(1).optional(),
   "inventoryAsset": zod.string().min(1).optional(),
   "costOfSales": zod.string().min(1).optional(),
+  "openingBalanceEquity": zod.string().min(1).optional(),
+  "inventoryAdjustmentGain": zod.string().min(1).optional(),
+  "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
 }).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
+
+
+
+
 
 
 
@@ -864,6 +882,9 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "grniClearing": zod.string().min(1).optional(),
   "inventoryAsset": zod.string().min(1).optional(),
   "costOfSales": zod.string().min(1).optional(),
+  "openingBalanceEquity": zod.string().min(1).optional(),
+  "inventoryAdjustmentGain": zod.string().min(1).optional(),
+  "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
@@ -886,12 +907,21 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "grniClearing": zod.string().min(1).optional(),
   "inventoryAsset": zod.string().min(1).optional(),
   "costOfSales": zod.string().min(1).optional(),
+  "openingBalanceEquity": zod.string().min(1).optional(),
+  "inventoryAdjustmentGain": zod.string().min(1).optional(),
+  "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
 }).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
+
+
+
+
 
 
 
@@ -952,6 +982,9 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "grniClearing": zod.string().min(1).optional(),
   "inventoryAsset": zod.string().min(1).optional(),
   "costOfSales": zod.string().min(1).optional(),
+  "openingBalanceEquity": zod.string().min(1).optional(),
+  "inventoryAdjustmentGain": zod.string().min(1).optional(),
+  "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
@@ -974,6 +1007,9 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "grniClearing": zod.string().min(1).optional(),
   "inventoryAsset": zod.string().min(1).optional(),
   "costOfSales": zod.string().min(1).optional(),
+  "openingBalanceEquity": zod.string().min(1).optional(),
+  "inventoryAdjustmentGain": zod.string().min(1).optional(),
+  "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),

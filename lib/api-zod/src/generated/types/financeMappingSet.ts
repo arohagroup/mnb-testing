@@ -46,6 +46,12 @@ export interface FinanceMappingSet {
   inventoryAsset?: string;
   /** @minLength 1 */
   costOfSales?: string;
+  /** @minLength 1 */
+  openingBalanceEquity?: string;
+  /** @minLength 1 */
+  inventoryAdjustmentGain?: string;
+  /** @minLength 1 */
+  inventoryAdjustmentLoss?: string;
   bankAccounts?: FinanceMappingSetBankAccounts;
   paymentMethodAccounts?: FinanceMappingSetPaymentMethodAccounts;
   expenseCategoryAccounts?: FinanceMappingSetExpenseCategoryAccounts;

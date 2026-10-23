@@ -19,16 +19,15 @@ const fmtDate = (d: string) => {
   return `${day} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m)-1]} ${y}`;
 };
 
-type AdjType = "Increase" | "Decrease";
+type AdjType = "Opening Stock" | "Increase" | "Decrease";
 type AdjStatus = "Draft" | "Pending" | "Approved" | "Rejected" | "Posted";
 
-interface AdjLine { item: string; systemQty: number; actualQty: number; unit: string; unitCost: number; }
+interface AdjLine { itemId: string; item: string; systemQty: number; actualQty: number; unit: string; unitCost: number; }
 interface StockAdjustment {
   id: string; no: string; date: string; branch: string; type: AdjType;
   status: AdjStatus; lines: AdjLine[]; reason: string;
 }
 
-const BRANCHES = ["Manama Branch","Seef Branch","Riffa Branch","Muharraq Branch","Hoora Branch","Zallaq Branch","Isa Town Branch","Central Kitchen"];
 const STATUS_COLORS: Record<AdjStatus, string> = {
   Draft: "bg-slate-100 text-slate-600 border-slate-200",
   Pending: "bg-amber-100 text-amber-700 border-amber-200",
@@ -44,30 +43,45 @@ export default function StockAdjustments() {
   const [statusFilter, setStatusFilter] = useState<AdjStatus | null>(null);
   const [viewAdj, setViewAdj] = useState<StockAdjustment | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ branch: BRANCHES[0], type: "Decrease" as AdjType, date: "", reason: "", lines: [{ item: "", systemQty: 0, actualQty: 0, unit: "kg", unitCost: 0 }] });
+  const [form, setForm] = useState({ branch: "", type: "Opening Stock" as AdjType, date: "", reason: "", lines: [{ itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 }] });
 
   const { data: adjs = [], isLoading } = useQuery<StockAdjustment[]>({
     queryKey: ["stockAdjustments"],
     queryFn: () => api.stockAdjustments.list(),
   });
+  const { data: inventoryItems = [] } = useQuery<any[]>({
+    queryKey: ["inventory-adjustment-inventory"],
+    queryFn: () => api.operations.inventoryAll(),
+  });
+  const branches = Array.from(new Set(inventoryItems.map(item => String(item.location ?? "").trim()).filter(Boolean))).sort();
+  const branchItems = inventoryItems.filter(item => item.location === form.branch);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => api.stockAdjustments.create(data),
     onSuccess: (newAdj) => {
       qc.invalidateQueries({ queryKey: ["stockAdjustments"] });
       setCreateOpen(false);
-      setForm({ branch: BRANCHES[0], type: "Decrease", date: "", reason: "", lines: [{ item: "", systemQty: 0, actualQty: 0, unit: "kg", unitCost: 0 }] });
+      setForm({ branch: "", type: "Opening Stock", date: "", reason: "", lines: [{ itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 }] });
       toast({ title: "Adjustment Created", description: `${newAdj.no} saved as Draft.` });
     },
+    onError: (error: any) => toast({ title: "Could not create adjustment", description: error.message, variant: "destructive" }),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.stockAdjustments.updateStatus(id, status),
     onSuccess: (updated) => {
       qc.invalidateQueries({ queryKey: ["stockAdjustments"] });
+      qc.invalidateQueries({ queryKey: ["inv-items"] });
+      qc.invalidateQueries({ queryKey: ["inventory-adjustment-inventory"] });
       setViewAdj(prev => prev ? { ...prev, status: updated.status } : prev);
-      toast({ title: "Status Updated", description: `Adjustment is now ${updated.status}.` });
+      toast({
+        title: updated.status === "Posted" ? "Stock and Accounts Updated" : "Status Updated",
+        description: updated.status === "Posted"
+          ? `${updated.no} updated inventory and posted its balanced finance entry.`
+          : `Adjustment is now ${updated.status}.`,
+      });
     },
+    onError: (error: any) => toast({ title: "Could not update adjustment", description: error.message, variant: "destructive" }),
   });
 
   const filtered = adjs.filter(a => {
@@ -76,14 +90,20 @@ export default function StockAdjustments() {
   });
 
   const adjVariance = (adj: StockAdjustment) => adj.lines.reduce((s, l) => s + Math.abs(l.actualQty - l.systemQty) * l.unitCost, 0);
-  const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, { item: "", systemQty: 0, actualQty: 0, unit: "kg", unitCost: 0 }] }));
+  const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, { itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 }] }));
   const updateLine = (i: number, f: Partial<AdjLine>) => setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, ...f } : l) }));
 
   const handleCreate = () => {
-    if (!form.reason || form.lines.some(l => !l.item)) {
-      toast({ title: "Error", description: "Reason and all item names are required.", variant: "destructive" }); return;
+    if (!form.branch || !form.reason.trim() || form.lines.some(l => !l.itemId || !Number.isFinite(l.actualQty))) {
+      toast({ title: "Check the adjustment", description: "Choose a branch and item, enter each physical quantity, and add a reason.", variant: "destructive" }); return;
     }
-    createMutation.mutate({ branch: form.branch, type: form.type, reason: form.reason, lines: form.lines, date: form.date || undefined });
+    createMutation.mutate({
+      branch: form.branch,
+      type: form.type,
+      reason: form.reason.trim(),
+      lines: form.lines.map(line => ({ itemId: line.itemId, actualQty: line.actualQty })),
+      date: form.date || undefined,
+    });
   };
 
   return (
@@ -127,8 +147,8 @@ export default function StockAdjustments() {
                 <span className="font-semibold text-primary text-sm">{a.no}</span>
                 <span className="text-sm font-medium hidden md:block">{a.branch}</span>
                 <span className="hidden md:flex items-center gap-1 text-sm">
-                  {a.type === "Increase" ? <TrendingUp className="w-3.5 h-3.5 text-emerald-600" /> : <TrendingDown className="w-3.5 h-3.5 text-red-600" />}
-                  <span className={a.type === "Increase" ? "text-emerald-600" : "text-red-600"}>{a.type}</span>
+                  {a.type === "Decrease" ? <TrendingDown className="w-3.5 h-3.5 text-red-600" /> : <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />}
+                  <span className={a.type === "Decrease" ? "text-red-600" : "text-emerald-600"}>{a.type}</span>
                 </span>
                 <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(a.date)}</span>
                 <span className="text-sm font-bold hidden md:block">{fmtBHD(adjVariance(a))}</span>
@@ -153,7 +173,7 @@ export default function StockAdjustments() {
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-3 flex-wrap">
                 <Badge variant="outline" className={`border ${STATUS_COLORS[viewAdj.status]}`}>{viewAdj.status}</Badge>
-                <Badge variant="outline" className={viewAdj.type === "Increase" ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-red-100 text-red-700 border-red-200"}>{viewAdj.type}</Badge>
+                 <Badge variant="outline" className={viewAdj.type === "Decrease" ? "bg-red-100 text-red-700 border-red-200" : "bg-emerald-100 text-emerald-700 border-emerald-200"}>{viewAdj.type}</Badge>
                 <span className="text-sm text-muted-foreground italic">"{viewAdj.reason}"</span>
               </div>
               <Card className="rounded-xl overflow-hidden border-border/50">
@@ -180,7 +200,12 @@ export default function StockAdjustments() {
               <div className="bg-muted/30 rounded-xl p-3 text-xs space-y-1">
                 <p className="font-semibold text-foreground text-sm mb-2">Accounting Entry (on Post)</p>
                 <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 font-bold uppercase tracking-wider text-[10px]"><span>Account</span><span className="text-right">Dr</span><span className="text-right">Cr</span></div>
-                {viewAdj.type === "Increase" ? (
+                 {viewAdj.type === "Opening Stock" ? (
+                   <>
+                     <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 text-muted-foreground"><span>Inventory / Stock</span><span className="text-right">{fmtBHD(adjVariance(viewAdj))}</span><span>—</span></div>
+                     <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 text-muted-foreground"><span>Opening Balance Equity</span><span>—</span><span className="text-right">{fmtBHD(adjVariance(viewAdj))}</span></div>
+                   </>
+                 ) : viewAdj.type === "Increase" ? (
                   <>
                     <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 text-muted-foreground"><span>Inventory / Stock</span><span className="text-right">{fmtBHD(adjVariance(viewAdj))}</span><span className="text-right">—</span></div>
                     <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 text-muted-foreground"><span>Stock Adjustment Gain</span><span className="text-right">—</span><span className="text-right">{fmtBHD(adjVariance(viewAdj))}</span></div>
@@ -201,12 +226,12 @@ export default function StockAdjustments() {
                     </Button>
                   )}
                   {viewAdj.status === "Pending" && (
-                    <span className="text-sm text-muted-foreground">Awaiting a decision in Approval Workflow.</span>
+                  <span className="text-sm text-muted-foreground">Approval does not change stock yet. After approval, use Post to update stock and the ledger.</span>
                   )}
                   {viewAdj.status === "Approved" && (
                     <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
                       onClick={() => statusMutation.mutate({ id: viewAdj.id, status: "Posted" })}>
-                      Post
+                      Post to Inventory & Accounts
                     </Button>
                   )}
                 </div>
@@ -222,20 +247,25 @@ export default function StockAdjustments() {
         <DialogContent className="sm:max-w-[680px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>New Stock Adjustment</DialogTitle>
-            <DialogDescription>Enter physical count results to generate a variance adjustment.</DialogDescription>
+            <DialogDescription>Use Opening Stock for a new zero-stock item, or record a physical count increase or decrease. Stock and accounting change only after approval and Post.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Branch</Label>
-                <select value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {BRANCHES.map(b => <option key={b}>{b}</option>)}
+                <select value={form.branch} onChange={e => setForm(p => ({
+                  ...p,
+                  branch: e.target.value,
+                  lines: p.lines.map(() => ({ itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 })),
+                }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">Select branch</option>
+                  {branches.map(b => <option key={b} value={b}>{b}</option>)}
                 </select>
               </div>
               <div className="space-y-2">
                 <Label>Adjustment Type</Label>
                 <select value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value as AdjType }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option>Increase</option><option>Decrease</option>
+                  <option>Opening Stock</option><option>Increase</option><option>Decrease</option>
                 </select>
               </div>
               <div className="space-y-2">
@@ -258,11 +288,29 @@ export default function StockAdjustments() {
                 </div>
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr] gap-2 px-3 py-2 border-t border-border/50 items-center">
-                    <Input value={l.item} onChange={e => updateLine(i, { item: e.target.value })} placeholder="Item" className="rounded-lg text-sm h-8" />
-                    <Input type="number" min="0" value={l.systemQty} onChange={e => updateLine(i, { systemQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
-                    <Input type="number" min="0" value={l.actualQty} onChange={e => updateLine(i, { actualQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
-                    <Input value={l.unit} onChange={e => updateLine(i, { unit: e.target.value })} className="rounded-lg text-sm h-8" />
-                    <Input type="number" min="0" step="0.001" value={l.unitCost} onChange={e => updateLine(i, { unitCost: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
+                    <select value={l.itemId} onChange={e => {
+                      const item = branchItems.find((candidate: any) => candidate.id === e.target.value);
+                      updateLine(i, item ? {
+                        itemId: String(item.id), item: item.item,
+                        systemQty: Number(item.current_stock), actualQty: Number(item.current_stock),
+                        unit: item.unit, unitCost: Number(item.unit_cost),
+                      } : { itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 });
+                    }} className="w-full min-w-0 rounded-lg border border-input bg-background px-2 text-xs h-8">
+                      <option value="">Select item</option>
+                      {branchItems.map((item: any) => {
+                        const valid = Number.isFinite(Number(item.current_stock)) &&
+                          Number(item.current_stock) >= 0 &&
+                          Number.isFinite(Number(item.unit_cost)) &&
+                          Number(item.unit_cost) > 0;
+                        return <option key={item.id} value={item.id} disabled={!valid}>
+                          {item.item}{valid ? "" : " — quantity/cost needs correction"}
+                        </option>;
+                      })}
+                    </select>
+                    <Input type="number" min="0" value={l.systemQty} readOnly className="rounded-lg text-xs h-8" />
+                    <Input type="number" min="0" step="0.001" value={l.actualQty} onChange={e => updateLine(i, { actualQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
+                    <span className="text-xs text-muted-foreground truncate">{l.unit || "—"}</span>
+                    <span className="text-xs text-muted-foreground truncate">{l.unitCost > 0 ? fmtBHD(l.unitCost) : "Cost required"}</span>
                   </div>
                 ))}
               </Card>

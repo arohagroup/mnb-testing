@@ -273,15 +273,15 @@ const INVENTORY_CATEGORIES = [
 ];
 const INVENTORY_UNITS = ["kg", "g", "L", "mL", "pcs", "rolls", "boxes", "cans", "bags"];
 const INVENTORY_LOCATIONS = [
-  "Manama Branch", "Seef Branch", "Riffa Branch", "Muharraq Branch",
-  "Hoora Branch", "Zallaq Branch", "Isa Town Branch", "Central Kitchen",
+  "Head Office", "Central Kitchen", "Hoora", "Isa Town", "Juffair",
+  "Mohammed Noor Bukhari Restaurant", "Muharraq", "Nuwaidrat", "Riffa", "Zallaq",
 ];
 
 export function inventoryImportDefinition(existingItems: any[]): ExcelImportDefinition {
   const columns: ExcelImportColumn[] = [
     { key: "item", header: "Item", required: true },
     { key: "category", header: "Category", required: true, hint: `Choose: ${INVENTORY_CATEGORIES.join(", ")}.` },
-    { key: "currentStock", header: "Opening Stock", required: true, hint: "This value immediately sets the item's current on-hand quantity; use zero if unknown." },
+    { key: "currentStock", header: "Opening Stock", required: true, hint: "Use 0 here. Record a real opening quantity through an approved Opening Stock adjustment." },
     { key: "minStock", header: "Minimum Stock", required: true },
     { key: "unit", header: "Unit", required: true, hint: `Choose: ${INVENTORY_UNITS.join(", ")}.` },
     { key: "location", header: "Location", required: true, hint: `Choose: ${INVENTORY_LOCATIONS.join(", ")}.` },
@@ -289,7 +289,7 @@ export function inventoryImportDefinition(existingItems: any[]): ExcelImportDefi
   ];
   return {
     columns,
-    exampleRows: [{ item: "Sample Olive Oil", category: "Oils & Sauces", currentStock: 10, minStock: 2, unit: "L", location: "Central Kitchen", unitCost: 1.25 }],
+    exampleRows: [{ item: "Sample Olive Oil", category: "Oils & Sauces", currentStock: 0, minStock: 2, unit: "L", location: "Central Kitchen", unitCost: 1.25 }],
     buildCandidates: rows => {
       const seen = new Set<string>();
       return rowCandidates(rows, row => {
@@ -304,7 +304,7 @@ export function inventoryImportDefinition(existingItems: any[]): ExcelImportDefi
         const errors: string[] = [];
         if (!item) errors.push("Item name is required.");
         if (!INVENTORY_CATEGORIES.includes(category)) errors.push(`Category must be one of: ${INVENTORY_CATEGORIES.join(", ")}.`);
-        if (currentStock === null || currentStock < 0 || !Number.isInteger(currentStock)) errors.push("Opening stock must be a whole number of zero or greater.");
+        if (currentStock !== 0) errors.push("Import the item with zero stock. Use an approved Opening Stock adjustment for a starting quantity.");
         if (minStock === null || minStock < 0 || !Number.isInteger(minStock)) errors.push("Minimum stock must be a whole number of zero or greater.");
         if (!INVENTORY_UNITS.includes(unit)) errors.push(`Unit must be one of: ${INVENTORY_UNITS.join(", ")}.`);
         if (!INVENTORY_LOCATIONS.includes(location)) errors.push(`Location must be one of: ${INVENTORY_LOCATIONS.join(", ")}.`);
