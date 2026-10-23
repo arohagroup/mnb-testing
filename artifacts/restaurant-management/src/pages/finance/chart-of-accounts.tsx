@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { AccountGoodsReceiptsDialog } from "./account-goods-receipts-dialog";
+import { PosAccountingReadiness } from "./pos-accounting-readiness";
 
 const ACCOUNT_TYPES = ["Assets","Liabilities","Equity","Revenue","Cost of Goods Sold","Expenses","Other Income","Other Expenses"];
 
@@ -77,12 +78,12 @@ export default function ChartOfAccounts() {
 
   const { data: raw, isLoading, isError: accountsError } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
   const { data: classifications = {} } = useQuery({ queryKey: ["account-classifications"], queryFn: api.accounts.classifications });
-  const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const { data: branches = [], isLoading: branchesLoading, isError: branchesError } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
   const { data: mappingData, isLoading: mappingsLoading, isError: mappingsError } = useQuery({
     queryKey: ["finance-account-mappings"], queryFn: api.finance.accountMappings,
   });
   const { data: bankAccounts = [] } = useQuery({ queryKey: ["bank-accounts"], queryFn: api.finance.bankAccounts });
-  const { data: paymentMethods = [] } = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
+  const { data: paymentMethods = [], isLoading: paymentMethodsLoading, isError: paymentMethodsError } = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
   const { data: expenses = [] } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
   const { data: pettyCash = [] } = useQuery({ queryKey: ["petty-cash"], queryFn: api.pettyCash.list });
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
@@ -262,6 +263,15 @@ export default function ChartOfAccounts() {
           </Card>
         ))}
       </div>
+
+      {(mappingsError || accountsError || paymentMethodsError || branchesError) && <p role="alert" className="text-destructive">
+        POS readiness cannot be verified until the saved accounts, mappings, branches and payment methods load successfully.
+      </p>}
+      {!isLoading && !mappingsLoading && !paymentMethodsLoading && !branchesLoading &&
+        !mappingsError && !accountsError && !paymentMethodsError && !branchesError && <PosAccountingReadiness
+        branches={mappingBranches} mappings={mappingData ?? {}} accounts={accounts} methods={paymentMethods}
+        onConfigure={branch => setMappingBranch(branch)}
+      />}
 
       <Card className="rounded-2xl border p-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">

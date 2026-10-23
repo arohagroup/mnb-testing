@@ -8,3 +8,9 @@ New POS sales may create journal entries only when the immutable order snapshot 
 **Why:** The user explicitly approved new POS sales flowing into finance through itemized sales/tax data and configured mappings, with incomplete entries held for review, while preserving existing records.
 
 **How to apply:** Capture the cart, stored tax amount, and tender allocations in the posting event snapshot. Keep retry idempotent and limited to events with complete source facts. Reports may read POS source snapshots, but only Posted entries affect the accounting ledger.
+
+Operational gross sales, net posted income and accounting completeness are separate checks. Equal Trial Balance totals do not prove that every source sale has a journal.
+
+**Why:** The development snapshot contained served POS orders without linked automatic postings while the Trial Balance still tallied. The user needs source-to-ledger reconciliation, not just a balanced-total badge.
+
+**How to apply:** Show unlinked/review sales explicitly. Do not equate VAT-inclusive operational sales with net P&L revenue, or bank-statement records with posted cash/payment-account ledger entries. Preserve older records for review instead of silently backfilling.

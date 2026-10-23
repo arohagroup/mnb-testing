@@ -725,6 +725,9 @@ test("revenue and VAT reports keep legacy, back-office, POS, and purchase source
   assert.equal(revenue.body.pos_revenue, 100);
   assert.equal(revenue.body.back_office_invoice_revenue, 50);
   assert.equal(revenue.body.pos_orders.length, 1);
+  assert.equal(revenue.body.pos_posting_summary.unposted_count, 1);
+  assert.equal(revenue.body.pos_posting_summary.unposted_gross, 100);
+  assert.equal(revenue.body.pos_orders[0].finance_status, "Not linked");
   assert.deepEqual(revenue.body.by_branch, [
     { name: "Current Outlet", value: 230 },
   ]);

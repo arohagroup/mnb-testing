@@ -497,6 +497,8 @@ router.patch("/orders/:id/status", async (req, res) => {
     // Only a newly served order can post. The creation-time snapshot lets a
     // later Ready/Preparing -> Served transition post without reconstructing
     // missing cart or tender details from mutable operational data.
+    let financePosting;
+    let costPosting;
     if (status === "Served" && order.status !== "Served") {
       const pending = await client.query(
         `SELECT * FROM finance_posting_events
@@ -507,7 +509,7 @@ router.patch("/orders/:id/status", async (req, res) => {
         const rawPayload = pending.rows[0].source_payload;
         const sourcePayload = typeof rawPayload === "string" ? JSON.parse(rawPayload) : rawPayload;
         const posPosting = await buildPosOrderLines(client, sourcePayload);
-        await createFinancePostingEvent(client, {
+        financePosting = await createFinancePostingEvent(client, {
           sourceType: "pos_order",
           sourceId: order.id,
           eventType: "served",
@@ -518,17 +520,20 @@ router.patch("/orders/:id/status", async (req, res) => {
           date: sourcePayload.date ?? order.date,
           branch: sourcePayload.branch ?? order.location,
         });
-        await postPosConsumption(client, {
+        costPosting = await postPosConsumption(client, {
           id: order.id, branch: sourcePayload.branch ?? order.location, date: sourcePayload.date ?? order.date,
           items: sourcePayload.items ?? [], createdBy: req.staff?.name,
         });
         await client.query(`DELETE FROM finance_posting_events WHERE id=$1`, [pending.rows[0].id]);
+      } else {
+        financePosting = { status: "NeedsReview",
+          reason: "No complete saved checkout snapshot is available. Review this older order manually; no accounting entry was guessed." };
       }
     }
 
     await client.query("COMMIT");
     transactionOpen = false;
-    res.json(updated.rows[0]);
+    res.json({ ...updated.rows[0], financePosting, costPosting });
   } catch (error: any) {
     if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
     req.log.error({ err: error }, "Unable to update POS order status");

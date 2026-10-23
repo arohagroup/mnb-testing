@@ -11,6 +11,7 @@ export default function RevenueManagement() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["revenue-management", REVENUE_REPORT_START_DATE],
     queryFn: api.finance.revenueManagement,
+    refetchInterval: 30000,
   });
 
   const total: number      = (data as any)?.total       ?? 0;
@@ -26,18 +27,20 @@ export default function RevenueManagement() {
   );
   const backOfficeCount = Number(backOffice.count ?? backOffice.invoiceCount ?? backOfficeInvoices.length);
   const hasRevenueActivity = total > 0 || invoices.length > 0 || posOrders.length > 0 || backOfficeCount > 0;
+  const postingSummary = (data as any)?.posPostingSummary ?? (data as any)?.pos_posting_summary;
+  const unpostedCount = Number(postingSummary?.unpostedCount ?? postingSummary?.unposted_count ?? 0);
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Revenue Management</h1>
-        <p className="text-muted-foreground text-sm mt-0.5">Revenue analytics from confirmed invoices and served POS orders</p>
+        <p className="text-muted-foreground text-sm mt-0.5">Gross billed sales from confirmed invoices and served POS orders, including VAT and before subsequent credits or refunds. Profit &amp; Loss shows net posted income, not this gross total.</p>
         <p className="text-xs text-muted-foreground mt-2">Source integrity: Back-office invoices are shown as a distinct source; combined totals retain the existing source behavior and do not deduplicate records.</p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border p-5 bg-indigo-50 dark:bg-indigo-900/20">
-          <p className="text-sm text-muted-foreground">Total Revenue</p>
+          <p className="text-sm text-muted-foreground">Gross Billed Sales (incl. VAT)</p>
           <p className="text-2xl font-bold text-indigo-700 dark:text-indigo-400 mt-1">{hasRevenueActivity ? fmtBHD(total) : "—"}</p>
           <p className="text-xs text-muted-foreground mt-0.5">
             {hasRevenueActivity ? `${invoices.length} invoices · ${posOrders.length} POS orders` : "No revenue activity yet"}
@@ -57,6 +60,16 @@ export default function RevenueManagement() {
           <p className="text-2xl font-bold mt-1">{hasRevenueActivity ? byChannel.length : "—"}</p>
         </Card>
       </div>
+      {unpostedCount > 0 && <Card role="alert" className="p-5 border-amber-300 bg-amber-50 dark:bg-amber-950/30">
+        <p className="font-semibold">{unpostedCount} POS sales are not linked to a successful accounting posting</p>
+        <p className="text-sm mt-1">Their gross value is {fmtBHD(postingSummary?.unpostedGross ?? postingSummary?.unposted_gross)}.
+          They are operational sales, not proof of entries in Trial Balance, Balance Sheet or Profit &amp; Loss.
+          Check Chart of Accounts → Posting review. Older sales without complete snapshots must be reviewed manually, not automatically backfilled.</p>
+        <ul className="mt-2 text-sm space-y-1">{posOrders.filter(order =>
+          (order.financeStatus ?? order.finance_status) !== "Posted").map(order =>
+          <li key={order.id}>{order.no ?? order.orderNo} — {order.location} — {order.financeStatus ?? order.finance_status ?? "Not linked"}
+            {(order.financeReason ?? order.finance_reason) ? `: ${order.financeReason ?? order.finance_reason}` : ""}</li>)}</ul>
+      </Card>}
       <Card className="rounded-2xl border border-indigo-200 bg-indigo-50/60 dark:bg-indigo-900/20 p-5">
         <div className="flex items-center justify-between gap-4">
           <div><p className="text-sm font-semibold">Back-office invoice source</p><p className="text-xs text-muted-foreground mt-1">{backOfficeCount ? `${backOfficeCount} invoice records reported by the back-office source` : "No invoice records yet"}</p></div>

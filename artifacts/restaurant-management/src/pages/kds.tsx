@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { LOCATION_NAMES } from "@/context/location-context";
 import { motion, AnimatePresence } from "framer-motion";
+import { useToast } from "@/hooks/use-toast";
 
 const BASE = "/api";
 async function patchOrderStatus(orderId: string, status: string) {
@@ -205,6 +206,7 @@ function OrderCard({ order, onAdvance, advancing }: {
 const arrivedAtCache: Record<string, number> = {};
 
 export default function KDS() {
+  const { toast } = useToast();
   const { selectedLocation } = useLocationContext();
   const [filterLoc, setFilterLoc] = useState<string>(
     selectedLocation === "all" ? LOCATION_NAMES[0] : selectedLocation
@@ -238,9 +240,13 @@ export default function KDS() {
     mutationFn: ({ id, status }: { id: string; status: OrderStatus }) =>
       patchOrderStatus(id, status),
     onMutate: ({ id }) => setAdvancingId(id),
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
       if (variables.status === "Served") {
-        void qc.invalidateQueries({ queryKey: ["invoices", "EInvoice"] });
+        void qc.invalidateQueries();
+        if (data.financePosting?.status === "NeedsReview" || data.costPosting?.status === "NeedsReview") {
+          toast({ title: "Order served — accounting review required",
+            description: data.financePosting?.reason ?? data.costPosting?.reason });
+        }
       }
     },
     onSettled: () => {

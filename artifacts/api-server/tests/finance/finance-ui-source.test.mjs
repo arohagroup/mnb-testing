@@ -11,12 +11,19 @@ test("all finance menu pages read through the API, not static finance fixtures",
     .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
     .sort();
 
-  assert.equal(pageFiles.length, 19, "finance screen/component inventory changed; review this audit");
+  assert.equal(pageFiles.length, 21, "finance screen/component inventory changed; review this audit");
 
   for (const file of pageFiles) {
     const source = await readFile(path.join(pagesDir, file), "utf8");
-    assert.match(source, /\buseQuery(?:<[^>]+>)?\s*\(/, `${file} should load server data`);
-    assert.match(source, /\bapi\./, `${file} should use the shared API client`);
+    // Readiness is a pure projection of the saved accounts/mappings fetched by its parent.
+    if (file === "pos-accounting-readiness.tsx") {
+      const parent = await readFile(path.join(pagesDir, "chart-of-accounts.tsx"), "utf8");
+      assert.match(parent, /mappings=\{mappingData/);
+      assert.match(parent, /accounts=\{accounts\}/);
+    } else {
+      assert.match(source, /\buseQuery(?:<[^>]+>)?\s*\(/, `${file} should load server data`);
+      assert.match(source, /\bapi\./, `${file} should use the shared API client`);
+    }
     assert.doesNotMatch(
       source,
       /MOCK_(?:ACCOUNTS|JOURNAL_ENTRIES|LEDGER_ENTRIES)|@\/data\/(?:accounts|finance-data)/,

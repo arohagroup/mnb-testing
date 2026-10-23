@@ -1367,12 +1367,21 @@ router.get("/revenue-management", async (_req, res) => {
     for (const inv of invs) {
       addRevenue(num(inv.total), inv.location || "Unknown", inv.date || "", inv.order_type || inv.channel || "Dine-in");
     }
+    const { rows: posPostingEvents } = await q(
+      `SELECT source_id,status,reason FROM finance_posting_events
+       WHERE source_type=$1 AND event_type=$2`,
+      ["pos_order", "served"],
+    );
+    const posPostingById = new Map(posPostingEvents.map((event: any) => [String(event.source_id), event]));
     const normalizedPosOrders = posOrders.map((order: any) => ({
       ...order,
       no: order.order_no || order.id,
       total: num(order.amount),
       source: "POS",
+      finance_status: posPostingById.get(String(order.id))?.status ?? "Not linked",
+      finance_reason: posPostingById.get(String(order.id))?.reason ?? null,
     }));
+    const unpostedPosOrders = normalizedPosOrders.filter((order: any) => order.finance_status !== "Posted");
     const normalizedBackOfficeInvoices = backOfficeRows.map((invoice: any) => ({
       ...invoice,
       total: num(invoice.total),
@@ -1391,6 +1400,11 @@ router.get("/revenue-management", async (_req, res) => {
       pos_revenue: normalizedPosOrders.reduce((sum: number, order: any) => sum + num(order.amount), 0),
       back_office_invoice_revenue: normalizedBackOfficeInvoices.reduce((sum: number, invoice: any) => sum + num(invoice.total), 0),
       pos_orders: normalizedPosOrders,
+      pos_posting_summary: {
+        posted_count: normalizedPosOrders.length - unpostedPosOrders.length,
+        unposted_count: unpostedPosOrders.length,
+        unposted_gross: roundLedgerAmount(unpostedPosOrders.reduce((sum: number, order: any) => sum + num(order.amount), 0)),
+      },
       back_office_invoices: normalizedBackOfficeInvoices,
       source_integrity_note: "POS, legacy invoices, and back-office invoices are kept source-tagged. Cross-source overlap is not inferred or removed from combined totals.",
       by_branch:  Object.entries(byBranch).map(([name, value]) => ({ name, value })),
