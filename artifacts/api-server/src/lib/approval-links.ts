@@ -368,9 +368,6 @@ export async function decideApproval(
     if (status === "Approved" && (approval.source_type === "expense" || approval.source_type === "asset_purchase")) {
       await createApprovedSourcePosting(client, approval.source_type, approval.source_id, actor);
     }
-    if (status === "Approved" && approval.source_type === "stock_adjustment") {
-      await createApprovedStockAdjustmentPosting(client, approval.source_id, actor);
-    }
     }
     const updated = await client.query(
       `UPDATE approvals SET status=$1, comment=$2, decided_by_id=$3, decided_by=$4,
@@ -437,26 +434,4 @@ async function createApprovedSourcePosting(
       ? [{ accountId: mappings.fixedAssets, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
       : undefined,
   }, actor);
-}
-
-async function createApprovedStockAdjustmentPosting(
-  client: JournalClient,
-  sourceId: string,
-  actor: { id: string; name: string },
-) {
-  const { postInventoryMovement } = await import("./inventory-posting");
-  const source = await client.query(`SELECT * FROM stock_adjustments WHERE id=$1 FOR UPDATE`, [sourceId]);
-  const row = source.rows[0];
-  if (!row) return;
-  const lines = Array.isArray(row.lines) ? row.lines : [];
-  return postInventoryMovement(client, {
-    sourceType: "stock_adjustment", sourceId: String(row.id), eventType: "approved",
-    branch: row.branch, createdBy: actor.name,
-    lines: lines.map((line: any) => ({
-      itemName: String(line.item),
-      quantity: Number(line.actualQty) - Number(line.systemQty),
-      unit: line.unit,
-      unitCost: Number(line.unitCost) || undefined,
-    })),
-  });
 }

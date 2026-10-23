@@ -50,6 +50,9 @@ export const ACCOUNT_MAPPING_TYPES = {
   grniClearing: "Liabilities",
   inventoryAsset: "Assets",
   costOfSales: "Cost of Goods Sold",
+  openingBalanceEquity: "Equity",
+  inventoryAdjustmentGain: "Other Income",
+  inventoryAdjustmentLoss: "Other Expenses",
 } as const;
 
 export type FinanceAccountMappings = FinanceMappingConfiguration;

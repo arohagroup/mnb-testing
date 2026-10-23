@@ -34,6 +34,7 @@ const MAPPING_TYPES: Record<string, string> = {
   cashOverage:"Other Income", cashShortage:"Other Expenses",
   grniClearing:"Liabilities",
   inventoryAsset:"Assets", costOfSales:"Cost of Goods Sold",
+  openingBalanceEquity:"Equity", inventoryAdjustmentGain:"Other Income", inventoryAdjustmentLoss:"Other Expenses",
 };
 const MAPPING_LABELS: Record<string, string> = {
   accountsReceivable:"Accounts receivable", accountsPayable:"Accounts payable", cashOnHand:"Cash on hand",
@@ -43,6 +44,7 @@ const MAPPING_LABELS: Record<string, string> = {
   cashShortage:"Cash shortage",
   grniClearing:"GRNI clearing (goods received, invoice not matched)",
   inventoryAsset:"Ingredient inventory asset", costOfSales:"POS ingredient cost of sales",
+  openingBalanceEquity:"Opening stock equity", inventoryAdjustmentGain:"Stock adjustment gain", inventoryAdjustmentLoss:"Stock adjustment loss",
 };
 const PAYMENT_METHOD_FALLBACKS = [
   ["pm-1", "Cash"], ["pm-2", "Credit / Debit Card"], ["pm-3", "Benefit Pay"],
@@ -60,7 +62,7 @@ const mappingTypesFor = (field: string) => {
   if (field === "payrollExpense" || field === "operatingExpense") return ["Expenses"];
   if (field === "paymentMethodAccounts") return ["Assets", "Liabilities"];
   if (field === "purchaseCategoryAccounts") return ["Assets", "Cost of Goods Sold", "Expenses"];
-  return ["Assets"];
+  return MAPPING_TYPES[field] ? [MAPPING_TYPES[field]] : ["Assets"];
 };
 
 export default function ChartOfAccounts() {

@@ -1,9 +1,65 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
 import { submitForApproval } from "../lib/approval-links";
-import { postInventoryMovementTransactionally } from "../lib/inventory-posting";
+import { postInventoryMovement, postInventoryMovementTransactionally } from "../lib/inventory-posting";
+import { createFinancePostingEvent } from "../lib/finance-posting";
+import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import { buildStockAdjustmentJournalLines, type StockAdjustmentType } from "../lib/stock-adjustment-accounting";
 
 const router = Router();
+const stockAdjustmentTypes = new Set<StockAdjustmentType>(["Opening Stock", "Increase", "Decrease"]);
+const httpError = (statusCode: number, message: string) =>
+  Object.assign(new Error(message), { statusCode });
+
+async function buildAdjustmentSnapshot(
+  client: { query: (text: string, values?: any[]) => Promise<{ rows: any[] }> },
+  branch: string,
+  type: StockAdjustmentType,
+  rawLines: any[],
+) {
+  if (!Array.isArray(rawLines) || rawLines.length === 0) throw httpError(400, "Add at least one inventory item.");
+  const seen = new Set<string>();
+  const lines = [];
+  for (const raw of rawLines) {
+    const itemId = String(raw?.itemId ?? raw?.inventoryItemId ?? "");
+    const actualQty = Number(raw?.actualQty);
+    if (!itemId || !Number.isFinite(actualQty) || actualQty < 0) {
+      throw httpError(400, "Choose an inventory item and enter a valid physical quantity.");
+    }
+    if (seen.has(itemId)) throw httpError(400, "An item can appear only once in an adjustment.");
+    seen.add(itemId);
+    const { rows } = await client.query(
+      `SELECT id,item,current_stock,unit,location,unit_cost FROM inventory_items WHERE id=$1`,
+      [itemId],
+    );
+    const item = rows[0];
+    if (!item || item.location !== branch) throw httpError(400, "Choose an inventory item from the selected branch.");
+    const systemQty = Number(item.current_stock);
+    const unitCost = Number(item.unit_cost);
+    if (!Number.isFinite(systemQty) || systemQty < 0 || !Number.isFinite(unitCost) || unitCost <= 0) {
+      throw httpError(400, `${item.item} needs a valid stock quantity and positive unit cost before it can be adjusted.`);
+    }
+    const difference = actualQty - systemQty;
+    if (type === "Opening Stock" && (systemQty !== 0 || difference <= 0)) {
+      throw httpError(400, "Opening Stock is only for a new item with zero system stock and a positive physical count.");
+    }
+    if (type === "Increase" && difference <= 0) {
+      throw httpError(400, `${item.item}: an Increase must be greater than the current system quantity.`);
+    }
+    if (type === "Decrease" && difference >= 0) {
+      throw httpError(400, `${item.item}: a Decrease must be less than the current system quantity.`);
+    }
+    lines.push({
+      itemId: item.id,
+      item: item.item,
+      systemQty,
+      actualQty,
+      unit: item.unit,
+      unitCost,
+    });
+  }
+  return lines;
+}
 
 // ─── Inventory Posting Review Queue ──────────────────────────────────────────────
 
@@ -40,29 +96,63 @@ router.get("/stock-adjustments", async (_req, res) => {
 });
 
 router.post("/stock-adjustments", async (req, res) => {
+  if (!req.staff) return res.status(401).json({ error: "Authenticated staff session required" });
+  const { branch, type, reason, lines = [], date } = req.body;
+  if (typeof branch !== "string" || !branch.trim() ||
+      !stockAdjustmentTypes.has(type as StockAdjustmentType) ||
+      typeof reason !== "string" || !reason.trim()) {
+    return res.status(400).json({ error: "Branch, adjustment type, reason, and valid inventory lines are required." });
+  }
+  if (date !== undefined && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+    return res.status(400).json({ error: "Enter a valid adjustment date." });
+  }
+  const client = await pool.connect();
   try {
-    const { branch, type, status = "Draft", reason, lines = [], date } = req.body;
-    const countRes = await pool.query("SELECT COUNT(*) FROM stock_adjustments");
-    const no = `SA-2026-${String(parseInt(countRes.rows[0].count) + 1).padStart(3, "0")}`;
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["stock_adjustment_number"]);
+    const snapshot = await buildAdjustmentSnapshot(client, branch.trim(), type, lines);
+    const countRes = await client.query("SELECT COUNT(*) FROM stock_adjustments");
+    const no = `SA-${(date ?? new Date().toISOString().slice(0, 10)).slice(0, 4)}-${String(Number(countRes.rows[0].count) + 1).padStart(4, "0")}`;
     const adjDate = date || new Date().toISOString().split("T")[0];
-    const result = await pool.query(
-      `INSERT INTO stock_adjustments (no,date,branch,type,status,reason,lines) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [no, adjDate, branch, type, status, reason, JSON.stringify(lines)]
+    const result = await client.query(
+      `INSERT INTO stock_adjustments (no,date,branch,type,status,reason,lines) VALUES ($1,$2,$3,$4,'Draft',$5,$6) RETURNING *`,
+      [no, adjDate, branch.trim(), type, reason.trim(), JSON.stringify(snapshot)]
     );
+    await client.query("COMMIT");
     res.status(201).json(result.rows[0]);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(err.statusCode ?? 500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 
 router.patch("/stock-adjustments/:id/status", async (req, res) => {
-  try {
-    const { status } = req.body;
-    if (status === "Pending") {
+  if (!req.staff) return res.status(401).json({ error: "Authenticated staff session required" });
+  const { status } = req.body;
+  if (status === "Pending") {
+    try {
       const { rows } = await pool.query(`SELECT * FROM stock_adjustments WHERE id=$1`, [req.params.id]);
       const adjustment = rows[0];
-      if (!adjustment) return res.status(404).json({ error: "Not found" });
+      if (!adjustment) return res.status(404).json({ error: "Stock adjustment not found." });
+      if (!["Draft", "Rejected"].includes(adjustment.status)) {
+        return res.status(409).json({ error: "Only a draft or rejected adjustment can be submitted." });
+      }
       const lines = Array.isArray(adjustment.lines) ? adjustment.lines : JSON.parse(adjustment.lines || "[]");
+      const client = await pool.connect();
+      try {
+        const snapshot = await buildAdjustmentSnapshot(client, adjustment.branch, adjustment.type, lines);
+        if (snapshot.some((line, index) =>
+          line.itemId !== lines[index].itemId ||
+          Math.abs(line.systemQty - Number(lines[index].systemQty)) > 0.0005 ||
+          Math.abs(line.unitCost - Number(lines[index].unitCost)) > 0.0005
+        )) {
+          return res.status(409).json({ error: "Stock or unit cost changed after this draft was made. Create a new adjustment using the latest quantities." });
+        }
+      } finally {
+        client.release();
+      }
       const amount = lines.reduce(
         (sum: number, line: any) => sum + Math.abs(Number(line.actualQty) - Number(line.systemQty)) * Number(line.unitCost),
         0,
@@ -73,26 +163,139 @@ router.patch("/stock-adjustments/:id/status", async (req, res) => {
         sourceId: String(adjustment.id),
         sourceNo: adjustment.no,
         sourcePath: "/inventory/stock-adjustments",
-        submittedById: req.staff!.id,
-        submittedBy: req.staff!.name,
+        submittedById: req.staff.id,
+        submittedBy: req.staff.name,
         date: adjustment.date,
         amount,
         description: `${adjustment.type} adjustment for ${adjustment.branch}: ${adjustment.reason}`,
       });
       const updated = await pool.query(`SELECT * FROM stock_adjustments WHERE id=$1`, [req.params.id]);
       return res.json(updated.rows[0]);
+    } catch (err: any) {
+      return res.status(err.statusCode ?? 500).json({ error: err.message });
     }
-    if (["Approved", "Rejected"].includes(status)) {
-      return res.status(400).json({ error: "Use Approval Workflow to approve or reject this adjustment" });
+  }
+  if (status === "Posted") {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query(`SELECT * FROM stock_adjustments WHERE id=$1 FOR UPDATE`, [req.params.id]);
+      const adjustment = rows[0];
+      if (!adjustment) throw httpError(404, "Stock adjustment not found.");
+      if (adjustment.status === "Posted") {
+        await client.query("COMMIT");
+        return res.json(adjustment);
+      }
+      if (adjustment.status !== "Approved") {
+        throw httpError(409, "The adjustment must be approved before it can be posted.");
+      }
+      const rawLines = Array.isArray(adjustment.lines) ? adjustment.lines : JSON.parse(adjustment.lines || "[]");
+      const snapshot = await buildAdjustmentSnapshot(client, adjustment.branch, adjustment.type, rawLines);
+      if (snapshot.some((line, index) =>
+        line.itemId !== rawLines[index].itemId ||
+        Math.abs(line.systemQty - Number(rawLines[index].systemQty)) > 0.0005 ||
+        Math.abs(line.unitCost - Number(rawLines[index].unitCost)) > 0.0005
+      )) {
+        throw httpError(409, "Stock or unit cost changed after approval. Return this adjustment and create a new one from the latest quantities.");
+      }
+
+      const setting = await client.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);
+      let storedMappings: any;
+      try {
+        storedMappings = setting.rows[0]?.value ? JSON.parse(setting.rows[0].value) : {};
+      } catch {
+        throw httpError(409, "Finance mappings are invalid. Correct the Chart of Accounts mappings before posting.");
+      }
+      const branchMappings = storedMappings?.branchMappings?.[adjustment.branch];
+      if (!branchMappings) throw httpError(409, `Separate finance mappings are not configured for ${adjustment.branch}.`);
+      const mappings = resolveFinanceMappings(storedMappings, adjustment.branch);
+      const journal = buildStockAdjustmentJournalLines(adjustment.type, snapshot, mappings);
+      const requiredIds = [...new Set(journal.lines.map(line => line.accountId))];
+      const accountResult = await client.query(
+        `SELECT id,type,branch,status,is_group_account,parent_id FROM accounts WHERE id=ANY($1::text[]) FOR UPDATE`,
+        [requiredIds],
+      );
+      const expectedTypes: Record<string, string> = {
+        [mappings.inventoryAsset!]: "Assets",
+        ...(adjustment.type === "Opening Stock" ? { [mappings.openingBalanceEquity!]: "Equity" } : {}),
+        ...(adjustment.type === "Increase" ? { [mappings.inventoryAdjustmentGain!]: "Other Income" } : {}),
+        ...(adjustment.type === "Decrease" ? { [mappings.inventoryAdjustmentLoss!]: "Other Expenses" } : {}),
+      };
+      for (const [id, expectedType] of Object.entries(expectedTypes)) {
+        const account = accountResult.rows.find((item: any) => item.id === id);
+        if (!account || account.status !== "Active" || account.is_group_account ||
+            account.type !== expectedType || account.branch !== adjustment.branch) {
+          throw httpError(409, `The ${adjustment.branch} stock posting account is inactive, incorrectly classified, or assigned to another branch.`);
+        }
+        const children = await client.query(`SELECT 1 FROM accounts WHERE parent_id=$1 LIMIT 1`, [id]);
+        if (children.rows.length) throw httpError(409, "A stock posting account must be a leaf account.");
+      }
+
+      const existingEvent = await client.query(
+        `SELECT status FROM finance_posting_events WHERE source_type='stock_adjustment' AND source_id=$1 AND event_type='posted' FOR UPDATE`,
+        [String(adjustment.id)],
+      );
+      if (existingEvent.rows[0]?.status === "Posted") {
+        throw httpError(409, "A finance posting already exists for this adjustment. Contact an administrator to reconcile it before retrying.");
+      }
+      const movementResults = await postInventoryMovement(client, {
+        sourceType: "stock_adjustment",
+        sourceId: String(adjustment.id),
+        eventType: "posted",
+        branch: adjustment.branch,
+        createdBy: req.staff.name,
+        lines: snapshot.map(line => ({
+          itemName: line.item,
+          quantity: line.actualQty - line.systemQty,
+          unit: line.unit,
+          unitCost: line.unitCost,
+        })),
+      });
+      if (movementResults.length !== snapshot.length || movementResults.some(event => event.status !== "Posted")) {
+        throw httpError(409, "The inventory movement could not be verified. No stock or finance changes were saved.");
+      }
+      const financePosting = await createFinancePostingEvent(client, {
+        sourceType: "stock_adjustment",
+        sourceId: String(adjustment.id),
+        eventType: "posted",
+        sourcePayload: { type: adjustment.type, lines: snapshot },
+        description: `${adjustment.type} stock adjustment ${adjustment.no}`,
+        date: adjustment.date,
+        branch: adjustment.branch,
+        createdBy: req.staff.name,
+        lines: journal.lines,
+      }, { id: req.staff.id, name: req.staff.name });
+      if (financePosting.status !== "Posted") {
+        throw httpError(409, `Finance posting was not completed: ${financePosting.reason ?? "the journal requires review"}. No stock or finance changes were saved.`);
+      }
+      const updated = await client.query(
+        `UPDATE stock_adjustments SET status='Posted' WHERE id=$1 RETURNING *`,
+        [adjustment.id],
+      );
+      await client.query("COMMIT");
+      return res.json({ ...updated.rows[0], financePosting });
+    } catch (err: any) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      return res.status(err.statusCode ?? 500).json({ error: err.message });
+    } finally {
+      client.release();
     }
+  }
+  if (["Approved", "Rejected"].includes(status)) {
+    return res.status(400).json({ error: "Use Approval Workflow to approve or reject this adjustment." });
+  }
+  if (status !== "Draft") {
+    return res.status(400).json({ error: "Only Draft, Pending, or Posted status transitions are allowed." });
+  }
+  try {
     const result = await pool.query(
-      "UPDATE stock_adjustments SET status=$1 WHERE id=$2 RETURNING *",
-      [status, req.params.id]
+      "UPDATE stock_adjustments SET status='Draft' WHERE id=$1 AND status IN ('Pending','Rejected') RETURNING *",
+      [req.params.id],
     );
-    if (!result.rows.length) return res.status(404).json({ error: "Not found" });
-    res.json(result.rows[0]);
+    if (!result.rows.length) return res.status(409).json({ error: "Only a pending or rejected adjustment can return to Draft." });
+    return res.json(result.rows[0]);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: err.message });
   }
 });
 

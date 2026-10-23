@@ -591,6 +591,10 @@ router.post("/inventory-items", async (req, res) => {
     const costInput = parseInventoryNumber(unitCost, "Unit cost", 0);
     const invalid = [stockInput, minimumInput, costInput].find(value => !value.ok);
     if (invalid && !invalid.ok) { res.status(400).json({ error: invalid.error }); return; }
+    if (stockInput.ok && stockInput.value !== 0) {
+      res.status(400).json({ error: "Create the item with zero stock, then record opening stock through an approved Stock Adjustment." });
+      return;
+    }
     const { rows: cnt } = await pool.query("SELECT COUNT(*) FROM inventory_items");
     const seq = parseInt(cnt[0].count) + 1;
     const id = `INV-${String(seq).padStart(4, "0")}`;
@@ -610,9 +614,12 @@ router.post("/inventory-items", async (req, res) => {
 // ── PATCH /api/inventory-items/:id ───────────────────────────────────
 router.patch("/inventory-items/:id", async (req, res) => {
   try {
-    const { item, category, currentStock, minStock, unit, location, unitCost } = req.body;
+    const { item, category, minStock, unit, location, unitCost } = req.body;
+    if (Object.hasOwn(req.body ?? {}, "currentStock")) {
+      res.status(400).json({ error: "Current stock cannot be edited here. Use an approved Stock Adjustment so inventory and accounting stay in sync." });
+      return;
+    }
     const suppliedValues = [
-      currentStock === undefined ? undefined : parseInventoryNumber(currentStock, "Current stock"),
       minStock === undefined ? undefined : parseInventoryNumber(minStock, "Minimum stock"),
       unitCost === undefined ? undefined : parseInventoryNumber(unitCost, "Unit cost"),
     ].filter(Boolean) as ({ ok: true; value: number } | { ok: false; error: string })[];
@@ -621,9 +628,7 @@ router.patch("/inventory-items/:id", async (req, res) => {
 
     const { rows: cur } = await pool.query("SELECT * FROM inventory_items WHERE id=$1", [req.params.id]);
     if (!cur.length) return res.status(404).json({ error: "Not found" });
-    const stockInput = parseInventoryNumber(currentStock ?? cur[0].current_stock, "Current stock");
     const minimumInput = parseInventoryNumber(minStock ?? cur[0].min_stock, "Minimum stock");
-    if (!stockInput.ok) { res.status(400).json({ error: `${stockInput.error} Enter the verified physical count before saving this item.` }); return; }
     if (!minimumInput.ok) { res.status(400).json({ error: minimumInput.error }); return; }
     const costInput = unitCost === undefined ? undefined : parseInventoryNumber(unitCost, "Unit cost");
     const sets: string[] = []; const vals: any[] = []; let i = 1;
@@ -632,10 +637,9 @@ router.patch("/inventory-items/:id", async (req, res) => {
     if (unit          !== undefined) { sets.push(`unit=$${i++}`);          vals.push(unit); }
     if (location      !== undefined) { sets.push(`location=$${i++}`);      vals.push(location); }
     if (costInput?.ok)              { sets.push(`unit_cost=$${i++}`);     vals.push(costInput.value.toFixed(3)); }
-    if (currentStock  !== undefined) { sets.push(`current_stock=$${i++}`); vals.push(String(stockInput.value)); }
     if (minStock      !== undefined) { sets.push(`min_stock=$${i++}`);     vals.push(String(minimumInput.value)); }
-    // recalculate status only from validated, finite quantities
-    const cs  = stockInput.value;
+    // Current quantity is inventory-ledger controlled, not a catalog-edit field.
+    const cs  = Number(cur[0].current_stock);
     const ms  = minimumInput.value;
     const st  = cs <= 0 ? "Critical" : cs <= ms ? "Low" : "OK";
     sets.push(`status=$${i++}`); vals.push(st);
