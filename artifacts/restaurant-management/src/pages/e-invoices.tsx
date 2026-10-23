@@ -336,7 +336,21 @@ export default function EInvoices() {
       <tr><td>${escapeHtml(line.description)}</td><td>${escapeHtml(line.qty)}</td>
       <td>${escapeHtml(line.unit)}</td><td>${fmtBHD(Number(line.unitPrice))}</td>
       <td>${fmtBHD(Number(line.total ?? Number(line.qty) * Number(line.unitPrice)))}</td></tr>`).join("");
-    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(invoice.invoiceNo)} — E-Invoice</title>
+    const isPos = invoice.sourceType === "pos_order";
+    const totals = isPos
+      ? `<div><span>Items subtotal</span><span>${fmtBHD(Number(invoice.subtotal))}</span></div>
+         <div><span>Discount</span><span>−${fmtBHD(Number(invoice.discount))}</span></div>
+         <div><span>Item VAT${invoice.vatInclusive ? " (included)" : ""}</span><span>${fmtBHD(Number(invoice.itemVat))}</span></div>
+         <div><span>Service charge</span><span>${fmtBHD(Number(invoice.serviceCharge))}</span></div>
+         <div><span>Service charge VAT</span><span>${fmtBHD(Number(invoice.serviceChargeVat))}</span></div>`
+      : `<div><span>Subtotal</span><span>${fmtBHD(Number(invoice.subtotal))}</span></div>
+         <div><span>VAT</span><span>${fmtBHD(Number(invoice.vat))}</span></div>`;
+    const payments = isPos && invoice.payments?.length
+      ? `<p class="muted"><strong>Paid at POS:</strong> ${invoice.payments.map((payment: any) =>
+          `${escapeHtml(payment.methodName)} ${fmtBHD(Number(payment.amount))}`).join(" · ")}</p>`
+      : "";
+    const documentTitle = isPos ? "POS Sales Invoice / Receipt" : "E-Invoice";
+    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(invoice.invoiceNo)} — ${documentTitle}</title>
       <style>
         body{font:14px Arial,sans-serif;color:#172033;margin:40px}
         h1{margin-bottom:4px} .muted{color:#637083}.row{display:flex;justify-content:space-between;gap:24px;margin:24px 0}
@@ -345,14 +359,13 @@ export default function EInvoices() {
         .grand{font-weight:bold;border-top:2px solid #172033;padding-top:10px!important}
         @media print{body{margin:16mm}}
       </style></head><body>
-      <h1>E-Invoice</h1><div class="muted">${escapeHtml(invoice.invoiceNo)}</div>
+      <h1>${documentTitle}</h1><div class="muted">${escapeHtml(invoice.invoiceNo)}</div>
       <div class="row"><div><strong>Bill to</strong><br>${escapeHtml(invoice.customerName)}<br>${escapeHtml(invoice.branch)}</div>
-      <div><strong>Issue date</strong><br>${fmtDate(invoice.issueDate)}<br><br><strong>Due date</strong><br>${fmtDate(invoice.dueDate)}</div></div>
+      <div><strong>Issue date</strong><br>${fmtDate(invoice.issueDate)}${isPos ? "" : `<br><br><strong>Due date</strong><br>${fmtDate(invoice.dueDate)}`}</div></div>
       <table><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Unit price</th><th>Total</th></tr></thead><tbody>${items}</tbody></table>
-      <div class="totals"><div><span>Subtotal</span><span>${fmtBHD(Number(invoice.subtotal))}</span></div>
-      <div><span>VAT</span><span>${fmtBHD(Number(invoice.vat))}</span></div>
+      <div class="totals">${totals}
       <div class="grand"><span>Total</span><span>${fmtBHD(Number(invoice.total))}</span></div></div>
-      ${invoice.notes ? `<p class="muted">${escapeHtml(invoice.notes)}</p>` : ""}
+      ${payments}${invoice.notes ? `<p class="muted">${escapeHtml(invoice.notes)}</p>` : ""}
       <script>window.onload=()=>window.print()</script></body></html>`);
     printWindow.document.close();
   };
@@ -363,9 +376,10 @@ export default function EInvoices() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">E-Invoices</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create and track customer invoices. Issued invoices post through your configured finance accounts.
+            Create customer invoices and view completed POS bills in one register.
           </p>
           <p className="mt-1 text-xs text-muted-foreground">In-app electronic invoices; this screen does not submit invoices to a government portal.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Completed POS bills appear from saved sale, VAT, and payment records. Older POS sales without those details are not reconstructed, and POS accounting is not posted twice.</p>
         </div>
         <div className="flex gap-2">
           <div className="relative w-full sm:w-64">
@@ -417,10 +431,11 @@ export default function EInvoices() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-sm">
+            <table className="w-full min-w-[950px] text-sm">
               <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-5 py-3">Invoice</th><th className="px-5 py-3">Customer</th>
+                  <th className="px-5 py-3">Invoice</th><th className="px-5 py-3">Source</th>
+                  <th className="px-5 py-3">Customer</th>
                   <th className="px-5 py-3">Branch</th><th className="px-5 py-3">Issued</th>
                   <th className="px-5 py-3 text-right">VAT</th><th className="px-5 py-3 text-right">Total</th>
                   <th className="px-5 py-3 text-right">Due</th><th className="px-5 py-3">Status</th>
@@ -432,6 +447,9 @@ export default function EInvoices() {
                   return (
                     <tr key={invoice.id} className="cursor-pointer hover:bg-muted/20" onClick={() => setSelectedInvoice(invoice)}>
                       <td className="px-5 py-4 font-mono font-semibold text-primary">{invoice.invoiceNo ?? invoice.no}</td>
+                      <td className="px-5 py-4">
+                        <Badge variant="outline">{invoice.sourceType === "pos_order" ? "POS" : "Manual"}</Badge>
+                      </td>
                       <td className="px-5 py-4 font-medium">{invoice.customerName ?? invoice.customer}</td>
                       <td className="px-5 py-4 text-muted-foreground">{invoice.branch}</td>
                       <td className="px-5 py-4 text-muted-foreground">{fmtDate(invoice.issueDate)}</td>
@@ -529,6 +547,7 @@ export default function EInvoices() {
                 <DialogTitle className="flex flex-wrap items-center gap-2">
                   {selectedInvoice.invoiceNo ?? selectedInvoice.no}
                   <Badge variant="outline" className={statusClasses[invoiceStatus(selectedInvoice)] ?? ""}>{invoiceStatus(selectedInvoice)}</Badge>
+                  <Badge variant="outline">{selectedInvoice.sourceType === "pos_order" ? "POS bill" : "Manual invoice"}</Badge>
                 </DialogTitle>
                 <DialogDescription>{selectedInvoice.customerName} · {selectedInvoice.branch}</DialogDescription>
               </DialogHeader>
@@ -553,20 +572,42 @@ export default function EInvoices() {
                 </table>
               </div>
               <div className="ml-auto w-full max-w-xs space-y-1 text-sm">
-                <div className="flex justify-between"><span>Subtotal</span><span>{fmtBHD(Number(selectedInvoice.subtotal))}</span></div>
-                <div className="flex justify-between"><span>VAT</span><span>{fmtBHD(Number(selectedInvoice.vat))}</span></div>
+                {selectedInvoice.sourceType === "pos_order" ? <>
+                  <div className="flex justify-between"><span>Items subtotal</span><span>{fmtBHD(Number(selectedInvoice.subtotal))}</span></div>
+                  <div className="flex justify-between"><span>Discount</span><span>−{fmtBHD(Number(selectedInvoice.discount))}</span></div>
+                  <div className="flex justify-between"><span>Item VAT{selectedInvoice.vatInclusive ? " (included)" : ""}</span><span>{fmtBHD(Number(selectedInvoice.itemVat))}</span></div>
+                  <div className="flex justify-between"><span>Service charge</span><span>{fmtBHD(Number(selectedInvoice.serviceCharge))}</span></div>
+                  <div className="flex justify-between"><span>Service charge VAT</span><span>{fmtBHD(Number(selectedInvoice.serviceChargeVat))}</span></div>
+                </> : <>
+                  <div className="flex justify-between"><span>Subtotal</span><span>{fmtBHD(Number(selectedInvoice.subtotal))}</span></div>
+                  <div className="flex justify-between"><span>VAT</span><span>{fmtBHD(Number(selectedInvoice.vat))}</span></div>
+                </>}
                 <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Total</span><span>{fmtBHD(Number(selectedInvoice.total))}</span></div>
                 <div className="flex justify-between text-muted-foreground"><span>Amount due</span><span>{fmtBHD(Number(selectedInvoice.amountDue))}</span></div>
               </div>
+              {selectedInvoice.sourceType === "pos_order" && selectedInvoice.payments?.length > 0 &&
+                <div className="rounded-xl bg-muted/30 p-3 text-sm">
+                  <p className="font-medium">Paid at POS</p>
+                  <div className="mt-1 space-y-1">
+                    {selectedInvoice.payments.map((payment: any, index: number) => (
+                      <div key={`${payment.paymentMethodId}-${index}`} className="flex justify-between gap-3">
+                        <span>{payment.methodName}</span><span className="font-mono">{fmtBHD(Number(payment.amount))}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>}
               {selectedInvoice.notes && <p className="rounded-xl bg-muted/30 p-3 text-sm">{selectedInvoice.notes}</p>}
               {invoiceStatus(selectedInvoice) === "Draft" && <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">This is a draft. It will not change accounting reports until you issue it.</p>}
-              {selectedInvoice.financePosting?.status === "NeedsReview" && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Finance posting needs review: {selectedInvoice.financePosting.reason}</p>}
+              {selectedInvoice.financePosting?.status === "NeedsReview" && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                {selectedInvoice.sourceType === "pos_order" ? "The POS sale is recorded, but its accounting entry needs review: " : "Finance posting needs review: "}
+                {selectedInvoice.financePosting.reason}
+              </p>}
               <DialogFooter className="flex-wrap gap-2 border-t pt-4">
                 <Button variant="outline" onClick={() => printInvoice(selectedInvoice)} className="gap-2"><Download className="h-4 w-4" />Print / Save PDF</Button>
-                {invoiceStatus(selectedInvoice) === "Draft" && <Button onClick={() => issueMutation.mutate(String(selectedInvoice.id))} disabled={issueMutation.isPending} className="gap-2">
+                {selectedInvoice.sourceType !== "pos_order" && invoiceStatus(selectedInvoice) === "Draft" && <Button onClick={() => issueMutation.mutate(String(selectedInvoice.id))} disabled={issueMutation.isPending} className="gap-2">
                   {issueMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Issue invoice
                 </Button>}
-                {["Sent", "Partially Paid", "Overdue"].includes(invoiceStatus(selectedInvoice)) && Number(selectedInvoice.amountDue) > 0 && <Button onClick={() => openReceipt(selectedInvoice)} className="gap-2"><Receipt className="h-4 w-4" />Record receipt</Button>}
+                {selectedInvoice.sourceType !== "pos_order" && ["Sent", "Partially Paid", "Overdue"].includes(invoiceStatus(selectedInvoice)) && Number(selectedInvoice.amountDue) > 0 && <Button onClick={() => openReceipt(selectedInvoice)} className="gap-2"><Receipt className="h-4 w-4" />Record receipt</Button>}
                 <Button variant="outline" onClick={() => setSelectedInvoice(null)}>Close</Button>
               </DialogFooter>
             </>

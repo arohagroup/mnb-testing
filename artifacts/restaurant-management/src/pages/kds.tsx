@@ -238,6 +238,11 @@ export default function KDS() {
     mutationFn: ({ id, status }: { id: string; status: OrderStatus }) =>
       patchOrderStatus(id, status),
     onMutate: ({ id }) => setAdvancingId(id),
+    onSuccess: (_data, variables) => {
+      if (variables.status === "Served") {
+        void qc.invalidateQueries({ queryKey: ["invoices", "EInvoice"] });
+      }
+    },
     onSettled: () => {
       setAdvancingId(null);
       qc.invalidateQueries({ queryKey: ["kds-orders"] });

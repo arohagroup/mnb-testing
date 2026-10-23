@@ -26,14 +26,75 @@ test("legacy and non-supplier approvals need no supplier lookup", async () => {
   ]);
   assert.deepEqual(rows.map(row => row.supplier_name), [null, null]);
 });
+
+test("POS invoice view uses saved VAT and tender snapshots without creating a second posting", () => {
+  const record = mapPosOrderToEInvoice(
+    {
+      id: "ORD-00042",
+      order_no: "ORD-00042",
+      date: "2026-10-22",
+      location: "Central Kitchen",
+      amount: "11.000",
+      status: "Served",
+    },
+    {
+      status: "Posted",
+      source_payload: {
+        branch: "Central Kitchen",
+        amount: 11,
+        subtotal: 10,
+        discount: 0,
+        vat: 1,
+        itemVat: 1,
+        serviceCharge: 0,
+        serviceChargeVat: 0,
+        vatInclusive: false,
+        taxSnapshot: { vatRegistered: true, vatRate: 10 },
+        items: [{ name: "Rice meal", quantity: 1, unitPrice: 10, lineTotal: 10 }],
+        payments: [{ paymentMethodId: "cash", methodName: "Cash", methodType: "Cash", amount: 11 }],
+      },
+    },
+  );
+
+  assert.equal(record?.invoiceNo, "POS-ORD-00042");
+  assert.equal(record?.customerName, "POS / Walk-in customer");
+  assert.equal(record?.status, "Paid");
+  assert.equal(record?.amountDue, 0);
+  assert.equal(record?.vat, 1);
+  assert.equal(record?.financePosting.status, "Posted");
+  assert.equal(record?.items[0].description, "Rice meal");
+  assert.equal(record?.payments[0].methodName, "Cash");
+  assert.equal(record?.sourceType, "pos_order");
+});
+
+test("POS invoice view excludes sales without complete saved evidence", () => {
+  const order = {
+    id: "ORD-LEGACY",
+    order_no: "ORD-LEGACY",
+    date: "2026-10-22",
+    location: "Central Kitchen",
+    amount: 11,
+    status: "Served",
+  };
+  assert.equal(mapPosOrderToEInvoice(order, {
+    status: "NeedsReview",
+    source_payload: { amount: 11 },
+  }), null);
+  assert.equal(mapPosOrderToEInvoice({ ...order, status: "Preparing" }, {
+    status: "Posted",
+    source_payload: { amount: 11, subtotal: 10, vat: 1, taxSnapshot: {}, items: [], payments: [] },
+  }), null);
+});
 import express from "express";
 import expensesRouter from "../../src/routes/expenses";
 import financeRouter from "../../src/routes/finance";
-import { setFinanceTestQueryHandler } from "./finance-test-db";
+import invoicingRouter from "../../src/routes/invoicing";
+import { setFinanceTestQueryHandler, setInvoiceTestFixtures } from "./finance-test-db";
 import { postJournalEntry, reverseJournalLines, validateJournalLines } from "../../src/lib/approval-links";
 import { isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
 import { validateAccountMappings } from "../../src/routes/finance";
 import { resolveFinanceMappings } from "../../src/lib/finance-account-mappings";
+import { mapPosOrderToEInvoice } from "../../src/lib/pos-einvoice";
 import { getPermissionForPath } from "../../src/middlewares/authorization";
 
 type QueryLog = { sql: string; params: unknown[] };
@@ -163,6 +224,30 @@ const posFinanceEvents = [
     source_payload: { amount: 50 },
   },
 ];
+const posInvoiceRows = [{
+  id: "ORD-00042",
+  order_no: "ORD-00042",
+  date: "2026-10-22",
+  location: "Central Kitchen",
+  amount: "11.000",
+  status: "Served",
+  finance_status: "Posted",
+  finance_reason: null,
+  source_payload: {
+    branch: "Central Kitchen",
+    amount: 11,
+    subtotal: 10,
+    discount: 0,
+    vat: 1,
+    itemVat: 1,
+    serviceCharge: 0,
+    serviceChargeVat: 0,
+    vatInclusive: false,
+    taxSnapshot: { vatRegistered: true, vatRate: 10 },
+    items: [{ name: "Rice meal", quantity: 1, unitPrice: 10, lineTotal: 10 }],
+    payments: [{ paymentMethodId: "cash", methodName: "Cash", methodType: "Cash", amount: 11 }],
+  },
+}];
 let postingEventRows: any[] = posFinanceEvents;
 let accountGoodsReceiptRows: any[] = [];
 
@@ -271,6 +356,8 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
     }];
   }
   if (/FROM goods_receiving gr\b/i.test(sql)) return accountGoodsReceiptRows;
+  if (/FROM finance_posting_events\b.*source_type='invoice'/i.test(sql)) return [];
+  if (/FROM orders o\s+JOIN LATERAL/i.test(sql)) return posInvoiceRows;
   if (/FROM finance_posting_events\b/i.test(sql) && !/FROM purchase_entries pe\b/i.test(sql)) return postingEventRows;
   if (/FROM orders\b/i.test(sql)) {
     return /date\s*>=\s*\$1/i.test(sql) ? postCutoffPosOrders : posOrders;
@@ -317,6 +404,7 @@ app.use((req: any, _res, next) => {
 });
 app.use(financeRouter);
 app.use(expensesRouter);
+app.use(invoicingRouter);
 
 let server: ReturnType<typeof app.listen>;
 let origin = "";
@@ -387,6 +475,40 @@ test("all finance list and report endpoints respond from read-only database quer
   for (const query of queryLog) {
     assert.match(query.sql, /^\s*SELECT\b/i, `read endpoint issued a non-SELECT query: ${query.sql}`);
   }
+});
+
+test("E-Invoices register combines manual invoices with complete POS receipts without writing finance", async () => {
+  fixtureMode = true;
+  queryLog.length = 0;
+  setInvoiceTestFixtures([
+    {
+      id: "einv-manual-1",
+      no: "EINV-2026-001",
+      date: "2026-10-21",
+      dueDate: "2026-11-20",
+      customerName: "Catering Customer",
+      branch: "Head Office",
+      status: "Issued",
+      subtotal: 100,
+      vat: 10,
+      total: 110,
+      amountDue: 110,
+    },
+  ]);
+
+  const { response, body } = await getJson("/invoices?documentType=EInvoice");
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.map((invoice: any) => invoice.invoiceNo ?? invoice.no), [
+    "POS-ORD-00042",
+    "EINV-2026-001",
+  ]);
+  assert.equal(body[0].sourceType, "pos_order");
+  assert.equal(body[0].status, "Paid");
+  assert.equal(body[0].amountDue, 0);
+  assert.equal(body[0].vat, 1);
+  assert.equal(body[0].payments[0].methodName, "Cash");
+  assert.ok(queryLog.every(({ sql }) => /^\s*SELECT\b/i.test(sql)), "register must not write or repost POS sales");
+  fixtureMode = false;
 });
 
 test("accounting reports change when the database journal fixture changes", async () => {

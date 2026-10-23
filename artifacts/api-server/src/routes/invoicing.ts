@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { getConfiguredInvoiceVatRate, loadTaxSettings } from "../lib/tax-calculations";
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
+import { mapPosOrderToEInvoice } from "../lib/pos-einvoice";
 
 const router = Router();
 const isFinalInvoiceStatus = (status: unknown) => ["Unpaid", "Issued", "Paid", "Credited"].includes(String(status));
@@ -85,13 +86,14 @@ async function postInvoiceIssueTransactionally(row: any) {
   }
 }
 
-router.get("/invoices", async (req, res) => {
+router.get("/invoices", async (req, res): Promise<void> => {
   try {
     const invs  = await db.select().from(backOfficeInvoices).orderBy(backOfficeInvoices.date);
     const lines = await db.select().from(invoiceLines);
     const documentType = String(req.query.documentType ?? "");
     if (documentType && !["EInvoice", "BackOffice"].includes(documentType)) {
-      return res.status(400).json({ error: "Invalid invoice document type." });
+      res.status(400).json({ error: "Invalid invoice document type." });
+      return;
     }
     const visibleInvoices = documentType === "EInvoice"
       ? invs.filter(inv => inv.no.startsWith("EINV-"))
@@ -108,14 +110,42 @@ router.get("/invoices", async (req, res) => {
       String(row.source_id),
       { status: row.status, reason: row.reason },
     ]));
-    const result = visibleInvoices.map(inv => ({
+    const invoiceRecords = visibleInvoices.map(inv => ({
       ...inv,
       lines: lines.filter(l => l.invoiceId === inv.id),
       financePosting: postingByInvoice.get(String(inv.id)) ?? null,
     }));
-    return res.json(result);
+    if (documentType !== "EInvoice") {
+      res.json(invoiceRecords);
+      return;
+    }
+
+    const { rows: posRows } = await pool.query(
+      `SELECT o.id,o.order_no,o.date,o.location,o.amount,o.status,
+              f.status AS finance_status,f.reason AS finance_reason,f.source_payload
+       FROM orders o
+       JOIN LATERAL (
+         SELECT status,reason,source_payload
+         FROM finance_posting_events
+         WHERE source_type='pos_order' AND source_id=o.id::text AND event_type='served'
+         ORDER BY updated_at DESC
+         LIMIT 1
+       ) f ON TRUE
+       WHERE o.status='Served'
+       ORDER BY o.date DESC,o.id DESC`,
+    );
+    const posInvoices = posRows
+      .map((row: any) => mapPosOrderToEInvoice(row, {
+        status: row.finance_status,
+        reason: row.finance_reason,
+        source_payload: row.source_payload,
+      }))
+      .filter((invoice: any) => invoice !== null);
+
+    res.json([...invoiceRecords, ...posInvoices].sort((left: any, right: any) =>
+      String(right.issueDate ?? right.date).localeCompare(String(left.issueDate ?? left.date))));
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    res.status(500).json({ error: e.message });
   }
 });
 

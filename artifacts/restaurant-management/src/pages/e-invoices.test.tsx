@@ -89,6 +89,32 @@ describe("E-Invoices", () => {
     await waitFor(() => expect(mocks.invoicesListByType).toHaveBeenCalledWith("EInvoice"));
   });
 
+  it("shows completed POS bills as read-only paid receipts with their payment details", async () => {
+    mocks.invoicesList.mockResolvedValue([
+      sampleInvoice({
+        invoiceNo: "POS-ORD-00042",
+        no: "POS-ORD-00042",
+        sourceType: "pos_order",
+        status: "Paid",
+        amountDue: 0,
+        discount: 1,
+        itemVat: 1,
+        serviceCharge: 0,
+        serviceChargeVat: 0,
+        payments: [{ paymentMethodId: "cash", methodName: "Cash", amount: 11 }],
+        financePosting: { status: "Posted" },
+      }),
+    ]);
+    renderPage();
+
+    fireEvent.click(await screen.findByText("POS-ORD-00042"));
+    expect(await screen.findByText("POS bill")).toBeTruthy();
+    expect(screen.getByText("Paid at POS")).toBeTruthy();
+    expect(screen.getAllByText("POS").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Issue invoice" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record receipt" })).toBeNull();
+  });
+
   it("creates a draft E-Invoice with item lines and VAT-derived values", async () => {
     renderPage();
     const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });

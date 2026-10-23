@@ -8,9 +8,14 @@ let handler: QueryHandler = async () => ({
   oid: 0,
   fields: [],
 });
+let invoiceFixtures: { invoices: any[]; lines: any[] } = { invoices: [], lines: [] };
 
 export function setFinanceTestQueryHandler(next: QueryHandler) {
   handler = next;
+}
+
+export function setInvoiceTestFixtures(invoices: any[], lines: any[] = []) {
+  invoiceFixtures = { invoices, lines };
 }
 
 function normalizeQuery(query: unknown, params: unknown[] = []) {
@@ -31,18 +36,32 @@ export const pool = {
 };
 
 export const expenses = { date: "date", amount: "amount", branch: "branch" };
+export const backOfficeInvoices = { date: "date" };
+export const invoiceLines = { invoiceId: "invoiceId" };
 export const purchaseOrders = {};
 export const purchaseOrderLines = {};
 export const vendorPayments = {};
 export const db = {
   select() {
     return {
-      from() {
+      from(table: unknown) {
+        const rows = table === backOfficeInvoices
+          ? invoiceFixtures.invoices
+          : table === invoiceLines
+            ? invoiceFixtures.lines
+            : [];
         return {
+          then(resolve: (value: any[]) => unknown, reject?: (error: unknown) => unknown) {
+            return Promise.resolve(rows).then(resolve, reject);
+          },
           async orderBy() {
+            if (table === backOfficeInvoices) return invoiceFixtures.invoices;
+            if (table === invoiceLines) return invoiceFixtures.lines;
             return (await handler("SELECT * FROM expenses ORDER BY date")).rows;
           },
           async where() {
+            if (table === backOfficeInvoices) return invoiceFixtures.invoices;
+            if (table === invoiceLines) return invoiceFixtures.lines;
             return [];
           },
         };
