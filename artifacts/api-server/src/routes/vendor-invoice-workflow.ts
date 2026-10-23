@@ -36,7 +36,7 @@ router.get("/purchase-entries/grn-options", async (req, res) => {
         options.push({
           id: Number(source.id), no: match.receipt.no, vendor: match.receipt.vendor,
           branch: match.receipt.branch, accountId: match.debitAccountId,
-          remainingValue: match.remainingValue, originalValue: match.originalValue,
+          remainingValue: match.remainingValue, originalValue: match.originalValue, vatRate: match.vatRate,
           item: `Goods received — ${match.receipt.no}`,
         });
       } catch (e: any) {
