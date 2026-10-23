@@ -477,7 +477,7 @@ test("all finance list and report endpoints respond from read-only database quer
   }
 });
 
-test("E-Invoices register combines manual invoices with complete POS receipts without writing finance", async () => {
+test("E-Invoices register combines E-Invoices, Back-Office Invoices, and complete POS bills without writing finance", async () => {
   fixtureMode = true;
   queryLog.length = 0;
   setInvoiceTestFixtures([
@@ -494,6 +494,19 @@ test("E-Invoices register combines manual invoices with complete POS receipts wi
       total: 110,
       amountDue: 110,
     },
+    {
+      id: "boi-1",
+      no: "BOI-2026-001",
+      date: "2026-10-20",
+      dueDate: "2026-11-19",
+      customerName: "Corporate Catering Customer",
+      branch: "Head Office",
+      status: "Draft",
+      subtotal: 50,
+      vat: 5,
+      total: 55,
+      amountDue: 0,
+    },
   ]);
 
   const { response, body } = await getJson("/invoices?documentType=EInvoice");
@@ -501,13 +514,21 @@ test("E-Invoices register combines manual invoices with complete POS receipts wi
   assert.deepEqual(body.map((invoice: any) => invoice.invoiceNo ?? invoice.no), [
     "POS-ORD-00042",
     "EINV-2026-001",
+    "BOI-2026-001",
   ]);
   assert.equal(body[0].sourceType, "pos_order");
   assert.equal(body[0].status, "Paid");
   assert.equal(body[0].amountDue, 0);
   assert.equal(body[0].vat, 1);
   assert.equal(body[0].payments[0].methodName, "Cash");
+  assert.equal(body[1].sourceType, "manual");
+  assert.equal(body[2].sourceType, "back_office");
+  assert.equal(body[2].status, "Draft");
   assert.ok(queryLog.every(({ sql }) => /^\s*SELECT\b/i.test(sql)), "register must not write or repost POS sales");
+
+  const backOffice = await getJson("/invoices?documentType=BackOffice");
+  assert.equal(backOffice.response.status, 200);
+  assert.deepEqual(backOffice.body.map((invoice: any) => invoice.invoiceNo ?? invoice.no), ["BOI-2026-001"]);
   fixtureMode = false;
 });
 

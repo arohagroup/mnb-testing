@@ -61,14 +61,31 @@ export default function BackOfficeInvoice() {
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.invoices.updateStatus(id, status),
-    onSuccess: (_saved, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      queryClient.invalidateQueries({ queryKey: ["accounts-receivable"] });
-      queryClient.invalidateQueries({ queryKey: ["revenue-management"] });
-      queryClient.invalidateQueries({ queryKey: ["vat-reports"] });
+    onSuccess: async (saved, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["invoices"] }),
+        queryClient.invalidateQueries({ queryKey: ["accounts-receivable"] }),
+        queryClient.invalidateQueries({ queryKey: ["finance-posting-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["trial-balance"] }),
+        queryClient.invalidateQueries({ queryKey: ["balance-sheet"] }),
+        queryClient.invalidateQueries({ queryKey: ["general-ledger"] }),
+        queryClient.invalidateQueries({ queryKey: ["vat-reports"] }),
+        queryClient.invalidateQueries({ queryKey: ["pnl"] }),
+        queryClient.invalidateQueries({ queryKey: ["revenue-management"] }),
+      ]);
+      if (saved.financePosting?.status === "NeedsReview") {
+        toast({
+          title: "Invoice issued — finance review needed",
+          description: saved.financePosting.reason ?? "The invoice was issued but its accounting entry needs review.",
+          variant: "destructive",
+        });
+        return;
+      }
       toast({
         title: variables.status === "Sent" ? "Invoice Issued" : "Invoice Updated",
-        description: variables.status === "Sent" ? "The invoice is now available for receipt recording." : "Invoice status updated.",
+        description: variables.status === "Sent"
+          ? "The invoice is issued and finance reports have been refreshed."
+          : "Invoice status updated.",
       });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),

@@ -96,7 +96,7 @@ router.get("/invoices", async (req, res): Promise<void> => {
       return;
     }
     const visibleInvoices = documentType === "EInvoice"
-      ? invs.filter(inv => inv.no.startsWith("EINV-"))
+      ? invs.filter(inv => inv.no.startsWith("EINV-") || inv.no.startsWith("BOI-"))
       : documentType === "BackOffice"
         ? invs.filter(inv => !inv.no.startsWith("EINV-"))
         : invs;
@@ -112,6 +112,7 @@ router.get("/invoices", async (req, res): Promise<void> => {
     ]));
     const invoiceRecords = visibleInvoices.map(inv => ({
       ...inv,
+      sourceType: inv.no.startsWith("BOI-") ? "back_office" : "manual",
       lines: lines.filter(l => l.invoiceId === inv.id),
       financePosting: postingByInvoice.get(String(inv.id)) ?? null,
     }));

@@ -108,11 +108,44 @@ describe("E-Invoices", () => {
     renderPage();
 
     fireEvent.click(await screen.findByText("POS-ORD-00042"));
-    expect(await screen.findByText("POS bill")).toBeTruthy();
     expect(screen.getByText("Paid at POS")).toBeTruthy();
     expect(screen.getAllByText("POS").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Issue invoice" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Record receipt" })).toBeNull();
+  });
+
+  it("shows Back-Office Invoices in the shared register with issue and receipt actions", async () => {
+    mocks.invoicesList.mockResolvedValue([
+      sampleInvoice({
+        id: "boi-1",
+        invoiceNo: "BOI-2026-001",
+        sourceType: "back_office",
+        status: "Draft",
+        amountDue: 0,
+      }),
+      sampleInvoice({
+        id: "boi-2",
+        invoiceNo: "BOI-2026-002",
+        sourceType: "back_office",
+        status: "Sent",
+        amountDue: 22,
+      }),
+    ]);
+    renderPage();
+
+    expect((await screen.findAllByText("Back Office")).length).toBe(2);
+    fireEvent.click(screen.getByText("BOI-2026-001"));
+    fireEvent.click(await screen.findByRole("button", { name: "Issue invoice" }));
+    await waitFor(() => expect(mocks.invoiceUpdateStatus).toHaveBeenCalledWith("boi-1", "Sent"));
+    fireEvent.click(screen.getByText("BOI-2026-002"));
+    fireEvent.click(await screen.findByRole("button", { name: "Record receipt" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record receipt" }));
+    await waitFor(() => expect(mocks.invoiceReceiptCreate).toHaveBeenCalledWith(expect.objectContaining({
+      sourceType: "back_office",
+      invoiceId: "boi-2",
+      amount: 22,
+      paymentMethodId: "method-1",
+    })));
   });
 
   it("creates a draft E-Invoice with item lines and VAT-derived values", async () => {
@@ -154,7 +187,7 @@ describe("E-Invoices", () => {
 
     await waitFor(() => expect(mocks.invoiceUpdateStatus).toHaveBeenCalledWith("einv-test", "Sent"));
     await waitFor(() => expect(mocks.invoicesList.mock.calls.length).toBeGreaterThan(1));
-    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "E-Invoice issued" }));
+    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Invoice issued" }));
   });
 
   it("records a receipt against the outstanding amount with the selected payment method", async () => {

@@ -53,6 +53,12 @@ const statusClasses: Record<string, string> = {
   Credited: "bg-violet-100 text-violet-700 border-violet-200",
 };
 
+function invoiceSourceLabel(invoice: any) {
+  if (invoice.sourceType === "pos_order") return "POS";
+  if (invoice.sourceType === "back_office") return "Back Office";
+  return "E-Invoice";
+}
+
 function emptyForm(): InvoiceForm {
   const issueDate = today();
   return {
@@ -193,8 +199,8 @@ export default function EInvoices() {
         });
       } else {
         toast({
-          title: "E-Invoice issued",
-          description: "Accounts Receivable, sales, and VAT reports have been refreshed.",
+          title: "Invoice issued",
+          description: "Accounts Receivable, sales, VAT, and finance reports have been refreshed.",
         });
       }
     },
@@ -349,7 +355,9 @@ export default function EInvoices() {
       ? `<p class="muted"><strong>Paid at POS:</strong> ${invoice.payments.map((payment: any) =>
           `${escapeHtml(payment.methodName)} ${fmtBHD(Number(payment.amount))}`).join(" · ")}</p>`
       : "";
-    const documentTitle = isPos ? "POS Sales Invoice / Receipt" : "E-Invoice";
+    const documentTitle = isPos
+      ? "POS Sales Invoice / Receipt"
+      : invoice.sourceType === "back_office" ? "Back-Office Invoice" : "E-Invoice";
     printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(invoice.invoiceNo)} — ${documentTitle}</title>
       <style>
         body{font:14px Arial,sans-serif;color:#172033;margin:40px}
@@ -376,7 +384,7 @@ export default function EInvoices() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">E-Invoices</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create customer invoices and view completed POS bills in one register.
+            View customer E-Invoices, Back-Office Invoices, and completed POS bills in one register.
           </p>
           <p className="mt-1 text-xs text-muted-foreground">In-app electronic invoices; this screen does not submit invoices to a government portal.</p>
           <p className="mt-1 text-xs text-muted-foreground">Completed POS bills appear from saved sale, VAT, and payment records. Older POS sales without those details are not reconstructed, and POS accounting is not posted twice.</p>
@@ -447,9 +455,7 @@ export default function EInvoices() {
                   return (
                     <tr key={invoice.id} className="cursor-pointer hover:bg-muted/20" onClick={() => setSelectedInvoice(invoice)}>
                       <td className="px-5 py-4 font-mono font-semibold text-primary">{invoice.invoiceNo ?? invoice.no}</td>
-                      <td className="px-5 py-4">
-                        <Badge variant="outline">{invoice.sourceType === "pos_order" ? "POS" : "Manual"}</Badge>
-                      </td>
+                      <td className="px-5 py-4"><Badge variant="outline">{invoiceSourceLabel(invoice)}</Badge></td>
                       <td className="px-5 py-4 font-medium">{invoice.customerName ?? invoice.customer}</td>
                       <td className="px-5 py-4 text-muted-foreground">{invoice.branch}</td>
                       <td className="px-5 py-4 text-muted-foreground">{fmtDate(invoice.issueDate)}</td>
@@ -547,7 +553,7 @@ export default function EInvoices() {
                 <DialogTitle className="flex flex-wrap items-center gap-2">
                   {selectedInvoice.invoiceNo ?? selectedInvoice.no}
                   <Badge variant="outline" className={statusClasses[invoiceStatus(selectedInvoice)] ?? ""}>{invoiceStatus(selectedInvoice)}</Badge>
-                  <Badge variant="outline">{selectedInvoice.sourceType === "pos_order" ? "POS bill" : "Manual invoice"}</Badge>
+                  <Badge variant="outline">{invoiceSourceLabel(selectedInvoice)}</Badge>
                 </DialogTitle>
                 <DialogDescription>{selectedInvoice.customerName} · {selectedInvoice.branch}</DialogDescription>
               </DialogHeader>
