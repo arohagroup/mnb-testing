@@ -72,10 +72,11 @@ logical_id = "af14daf5-3707-46ce-8524-79d61921c8f2"
 [[outputs]]
 id = "YkW3ROQ1wd93xbunkf8-1"
 uri = "file://client-handover.html"
-type = "text"
+type = "html"
 title = "Restaurant Management System — Client Guide"
 description = "Full client handover document with plain-language explanations of all 14 modules, every feature, and direct links using your rms.arohagroup.com domain. Open in browser → File → Print → Save as PDF."
 logical_id = "221e00f2-85b9-4c3e-9b07-65aeed1171d2"
+content_type = "text/html"
 
 [[outputs]]
 id = "rnOcUD6xDFyY9v3e-46x-"
@@ -98,3 +99,17 @@ mtime_ms = 1787594035298
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:b4f0db3b-d0d1-495b-8481-bccc4d84e54b/0ffcde34-4d63-435a-a6ae-ba35db8ee22d/1a6e023d-7a0a-48fe-8051-9c13bcae0c0d"
 storage_version_token = "1787594042607320"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "9D7qSLwEzPS6Pa4itwgEj"
+uri = "file://reports/development-production-record-differences.csv"
+type = "table"
+title = "Development vs Production Record Differences"
+description = "Read-only comparison of record keys across the 13 tables with differing contents. Includes development-only, production-only, and same-key changed records. No production data was modified."
+logical_id = "9674020f-229d-4da1-917b-940cc07a1e0c"
+content_hash = "sha256:03fd98bb14c1927389ac4ca850926f5932b6ba7272f83b14ca10412031feccfd"
+size = 18052
+mtime_ms = 1792749482886
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/9674020f-229d-4da1-917b-940cc07a1e0c/3e4551ec-c92a-43a7-bd47-434c70f7e104"
+storage_version_token = "1792749495775423"
+content_type = "text/csv"
