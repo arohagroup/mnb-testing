@@ -113,3 +113,17 @@ mtime_ms = 1792749482886
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/9674020f-229d-4da1-917b-940cc07a1e0c/3e4551ec-c92a-43a7-bd47-434c70f7e104"
 storage_version_token = "1792749495775423"
 content_type = "text/csv"
+
+[[outputs]]
+id = "WIdYR19xiB2XuskfU_QeM"
+uri = "file://reports/development-account-classification.csv"
+type = "table"
+title = "Development-Only and Changed Accounts"
+description = "Read-only account review showing development-only account details, account-code/parent checks, linked references, and same-ID differences. No database rows were changed."
+logical_id = "5d8cd166-3d64-44b1-9833-c0a01ac72122"
+content_hash = "sha256:0fb8c8be54392a1c4b61e66def58e17de7a04ca9847c25de1ed5a069c9afe4b7"
+size = 45317
+mtime_ms = 1792750118405
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/5d8cd166-3d64-44b1-9833-c0a01ac72122/f371a040-027b-41e3-8c83-4afe2f84ab43"
+storage_version_token = "1792750299524261"
+content_type = "text/csv"
