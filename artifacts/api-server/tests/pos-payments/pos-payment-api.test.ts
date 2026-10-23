@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import express from "express";
 import operationsRouter from "../../src/routes/operations";
+import { parseInventoryNumber } from "../../src/routes/operations";
 import reportsRouter from "../../src/routes/reports";
 import { buildPosOrderLines } from "../../src/lib/finance-posting";
 import { calculatePosTax } from "../../src/lib/tax-calculations";
@@ -101,6 +102,32 @@ async function updateOrderStatus(orderId: string, status: string) {
     body: JSON.stringify({ status }),
   });
 }
+
+async function inventoryRequest(id: string | undefined, body: Record<string, unknown>) {
+  return fetch(`${baseUrl}/api/inventory-items${id ? `/${encodeURIComponent(id)}` : ""}`, {
+    method: id ? "PATCH" : "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+test("inventory inputs reject invalid quantities and costs before any write", async () => {
+  for (const value of ["NaN", "Infinity", "-Infinity", -1, true, {}, ""]) {
+    const response = await inventoryRequest(undefined, {
+      item: "Bad test value", category: "Test", currentStock: value, minStock: 0,
+      unit: "kg", location: "Hoora", unitCost: 1,
+    });
+    assert.equal(response.status, 400, `create must reject ${JSON.stringify(value)}`);
+  }
+  for (const [field, value] of [["currentStock", "NaN"], ["minStock", -1], ["unitCost", "Infinity"]] as const) {
+    const response = await inventoryRequest("INV-TEST", { [field]: value });
+    assert.equal(response.status, 400, `update must reject ${field}=${JSON.stringify(value)}`);
+  }
+  assert.deepEqual(parseInventoryNumber(undefined, "Current stock", 0), { ok: true, value: 0 });
+  assert.deepEqual(parseInventoryNumber("0.125", "Current stock"), { ok: true, value: 0.125 });
+  assert.equal(posPaymentTestState.orders.length, 0);
+  assert.equal(posPaymentTestState.rollbacks, 0);
+});
 
 test("single card tender is saved and returned as order payment detail", async () => {
   resetPosPaymentTestState(methods);
