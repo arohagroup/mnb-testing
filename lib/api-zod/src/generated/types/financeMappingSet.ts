@@ -52,6 +52,10 @@ export interface FinanceMappingSet {
   inventoryAdjustmentGain?: string;
   /** @minLength 1 */
   inventoryAdjustmentLoss?: string;
+  /** @minLength 1 */
+  interbranchReceivable?: string;
+  /** @minLength 1 */
+  interbranchPayable?: string;
   bankAccounts?: FinanceMappingSetBankAccounts;
   paymentMethodAccounts?: FinanceMappingSetPaymentMethodAccounts;
   expenseCategoryAccounts?: FinanceMappingSetExpenseCategoryAccounts;

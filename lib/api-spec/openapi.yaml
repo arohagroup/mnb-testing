@@ -17,7 +17,7 @@ tags:
   - name: payments
     description: Configured tender types and payment summaries
   - name: inventory
-    description: Inventory unit options
+    description: Inventory options and branch stock transfers
 paths:
   /purchase-orders:
     $ref: "./purchase-order-vat.yaml#/paths/~1purchase-orders"
@@ -31,6 +31,10 @@ paths:
     $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments"
   /vendor-payments/{id}:
     $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments~1{id}"
+  /stock-transfers:
+    $ref: "./restaurant-flow.yaml#/paths/~1stock-transfers"
+  /stock-transfers/{id}/status:
+    $ref: "./restaurant-flow.yaml#/paths/~1stock-transfers~1{id}~1status"
   /vendors/options:
     get:
       operationId: listSupplierOptions

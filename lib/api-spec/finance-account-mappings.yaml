@@ -57,6 +57,8 @@ components:
         openingBalanceEquity: { type: string, minLength: 1 }
         inventoryAdjustmentGain: { type: string, minLength: 1 }
         inventoryAdjustmentLoss: { type: string, minLength: 1 }
+        interbranchReceivable: { type: string, minLength: 1 }
+        interbranchPayable: { type: string, minLength: 1 }
         bankAccounts:
           type: object
           additionalProperties: { type: string, minLength: 1 }

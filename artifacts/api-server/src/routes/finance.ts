@@ -53,6 +53,8 @@ export const ACCOUNT_MAPPING_TYPES = {
   openingBalanceEquity: "Equity",
   inventoryAdjustmentGain: "Other Income",
   inventoryAdjustmentLoss: "Other Expenses",
+  interbranchReceivable: "Assets",
+  interbranchPayable: "Liabilities",
 } as const;
 
 export type FinanceAccountMappings = FinanceMappingConfiguration;

@@ -382,6 +382,64 @@ export interface PurchaseOrderDocument {
   [key: string]: unknown;
  }
 
+export interface StockTransferLineInput {
+  /** @minLength 1 */
+  itemId: string;
+  item?: string;
+  /** @exclusiveMinimum 0 */
+  qty: number;
+  unit?: string;
+}
+
+export interface StockTransferInput {
+  /** @minLength 1 */
+  from_location: string;
+  /** @minLength 1 */
+  to_location: string;
+  date?: string;
+  /** @maxLength 1000 */
+  notes?: string;
+  /** @minItems 1 */
+  lines: StockTransferLineInput[];
+}
+
+export type StockTransferStatusInputStatus = typeof StockTransferStatusInputStatus[keyof typeof StockTransferStatusInputStatus];
+
+
+export const StockTransferStatusInputStatus = {
+  In_Transit: 'In Transit',
+  Received: 'Received',
+  Cancelled: 'Cancelled',
+} as const;
+
+export interface StockTransferStatusInput {
+  status: StockTransferStatusInputStatus;
+}
+
+export type StockTransferStatus = typeof StockTransferStatus[keyof typeof StockTransferStatus];
+
+
+export const StockTransferStatus = {
+  Draft: 'Draft',
+  In_Transit: 'In Transit',
+  Received: 'Received',
+  Cancelled: 'Cancelled',
+} as const;
+
+export type StockTransferLinesItem = { [key: string]: unknown };
+
+export interface StockTransfer {
+  id: string;
+  no: string;
+  date: string;
+  from_location: string;
+  to_location: string;
+  status: StockTransferStatus;
+  notes?: string;
+  lines: StockTransferLinesItem[];
+  [key: string]: unknown;
+ }
+
 export type SupplierInvoicePaymentInputMethod = typeof SupplierInvoicePaymentInputMethod[keyof typeof SupplierInvoicePaymentInputMethod];
 
 
@@ -851,6 +909,10 @@ export interface FinanceMappingSet {
   inventoryAdjustmentGain?: string;
   /** @minLength 1 */
   inventoryAdjustmentLoss?: string;
+  /** @minLength 1 */
+  interbranchReceivable?: string;
+  /** @minLength 1 */
+  interbranchPayable?: string;
   bankAccounts?: FinanceMappingSetBankAccounts;
   paymentMethodAccounts?: FinanceMappingSetPaymentMethodAccounts;
   expenseCategoryAccounts?: FinanceMappingSetExpenseCategoryAccounts;

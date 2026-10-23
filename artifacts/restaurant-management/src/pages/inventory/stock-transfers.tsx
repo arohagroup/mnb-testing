@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, ArrowRightLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,14 +20,22 @@ const fmtDate = (d: string) => {
 };
 
 type TransferStatus = "Draft" | "In Transit" | "Received" | "Cancelled";
-interface TransferLine { item: string; qty: number; unit: string; unitCost: number; }
+interface TransferLine { itemId: string; item: string; qty: number; unit: string; unitCost: number; }
+interface InventoryRow {
+  id: string;
+  item: string;
+  location: string;
+  current_stock?: number | string;
+  currentStock?: number | string;
+  unit: string;
+  unit_cost?: number | string;
+  unitCost?: number | string;
+}
+interface BranchRow { name: string; status: string; }
 interface StockTransfer {
   id: string; no: string; date: string; fromLocation: string; toLocation: string;
   status: TransferStatus; lines: TransferLine[]; notes: string;
 }
-
-const LOCATIONS = ["Central Kitchen","Manama Branch","Seef Branch","Riffa Branch","Muharraq Branch","Hoora Branch","Zallaq Branch","Isa Town Branch"];
-const UNITS = ["kg","pcs","ltr","box","portion"];
 
 const STATUS_COLORS: Record<TransferStatus, string> = {
   Draft: "bg-slate-100 text-slate-600 border-slate-200",
@@ -36,7 +44,7 @@ const STATUS_COLORS: Record<TransferStatus, string> = {
   Cancelled: "bg-red-100 text-red-700 border-red-200",
 };
 
-const emptyLine = (): TransferLine => ({ item: "", qty: 1, unit: "kg", unitCost: 0 });
+const emptyLine = (): TransferLine => ({ item: "", itemId: "", qty: 1, unit: "", unitCost: 0 });
 
 export default function StockTransfers() {
   const { toast } = useToast();
@@ -45,30 +53,92 @@ export default function StockTransfers() {
   const [statusFilter, setStatusFilter] = useState<TransferStatus | null>(null);
   const [viewST, setViewST] = useState<StockTransfer | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ from: LOCATIONS[0], to: LOCATIONS[1], date: "", notes: "", lines: [emptyLine()] });
+  const [form, setForm] = useState({ from: "", to: "", date: "", notes: "", lines: [emptyLine()] });
 
   const { data: transfers = [], isLoading } = useQuery<StockTransfer[]>({
     queryKey: ["stockTransfers"],
     queryFn: () => api.stockTransfers.list(),
   });
 
+  const { data: branchRows = [] } = useQuery<BranchRow[]>({
+    queryKey: ["stockTransferBranches"],
+    queryFn: () => api.settings.getBranches(),
+  });
+  const locations = useMemo(
+    () => branchRows.filter(branch => branch.status === "Active").map(branch => branch.name).sort((a, b) => a.localeCompare(b)),
+    [branchRows],
+  );
+  const { data: inventoryItems = [] } = useQuery<InventoryRow[]>({
+    queryKey: ["inventoryItems", "stockTransfers"],
+    queryFn: () => api.operations.inventoryAll(),
+  });
+  useEffect(() => {
+    if (locations.length < 2) return;
+    setForm(previous => {
+      const from = locations.includes(previous.from) ? previous.from : (locations.includes("Central Kitchen") ? "Central Kitchen" : locations[0]);
+      const to = locations.includes(previous.to) && previous.to !== from
+        ? previous.to
+        : locations.find(location => location !== from) ?? "";
+      if (from === previous.from && to === previous.to) return previous;
+      return { ...previous, from, to, lines: [emptyLine()] };
+    });
+  }, [locations]);
+
+  const rowName = (row?: InventoryRow) => row?.item?.trim() ?? "";
+  const rowLocation = (row?: InventoryRow) => row?.location?.trim() ?? "";
+  const rowStock = (row?: InventoryRow) => Number(row?.current_stock ?? row?.currentStock ?? 0);
+  const rowCost = (row?: InventoryRow) => Number(row?.unit_cost ?? row?.unitCost ?? 0);
+  const transferableItems = useMemo(() => {
+    const sourceItems = inventoryItems.filter(item => rowLocation(item).toLowerCase() === form.from.toLowerCase());
+    return sourceItems.filter(source => {
+      const destinationMatches = inventoryItems.filter(item =>
+        rowLocation(item).toLowerCase() === form.to.toLowerCase() &&
+        rowName(item).toLowerCase() === rowName(source).toLowerCase(),
+      );
+      if (destinationMatches.length !== 1 || !source.id || !rowName(source)) return false;
+      const destination = destinationMatches[0];
+      const sourceCost = rowCost(source);
+      const destinationStock = rowStock(destination);
+      return Number.isFinite(rowStock(source)) && rowStock(source) > 0 &&
+        Number.isFinite(sourceCost) && sourceCost > 0 &&
+        source.unit?.trim().toLowerCase() === destination.unit?.trim().toLowerCase() &&
+        Number.isFinite(destinationStock) && destinationStock >= 0 &&
+        (destinationStock === 0 || rowCost(destination) === sourceCost);
+    });
+  }, [inventoryItems, form.from, form.to]);
+
   const createMutation = useMutation({
     mutationFn: (data: any) => api.stockTransfers.create(data),
     onSuccess: (newST) => {
       qc.invalidateQueries({ queryKey: ["stockTransfers"] });
       setCreateOpen(false);
-      setForm({ from: LOCATIONS[0], to: LOCATIONS[1], date: "", notes: "", lines: [emptyLine()] });
+      setForm(previous => ({ ...previous, date: "", notes: "", lines: [emptyLine()] }));
       toast({ title: "Transfer Created", description: `${newST.no} saved as Draft.` });
     },
+    onError: (error: any) => toast({
+      title: "Transfer not created",
+      description: error?.message ?? "Check the selected branches, stock, and item valuation.",
+      variant: "destructive",
+    }),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.stockTransfers.updateStatus(id, status),
     onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: ["stockTransfers"] });
-      setViewST(prev => prev ? { ...prev, status: updated.status } : prev);
-      toast({ title: "Status Updated", description: `Transfer is now ${updated.status}.` });
+      qc.invalidateQueries();
+      setViewST(prev => prev ? { ...prev, ...updated, status: updated.status, lines: updated.lines ?? prev.lines } : prev);
+      toast({
+        title: "Transfer Updated",
+        description: updated.status === "In Transit" || updated.status === "Received"
+          ? `Inventory and branch accounting updated for ${updated.status.toLowerCase()}.`
+          : `Transfer is now ${updated.status}.`,
+      });
     },
+    onError: (error: any) => toast({
+      title: "Transfer was not posted",
+      description: error?.message ?? "Check stock, account mappings, and item costs, then retry.",
+      variant: "destructive",
+    }),
   });
 
   const filtered = transfers.filter(t => {
@@ -76,14 +146,44 @@ export default function StockTransfers() {
     return (t.no.toLowerCase().includes(q) || t.fromLocation.toLowerCase().includes(q) || t.toLocation.toLowerCase().includes(q)) && (!statusFilter || t.status === statusFilter);
   });
 
-  const stTotal = (t: StockTransfer) => t.lines.reduce((s, l) => s + l.qty * l.unitCost, 0);
+  const stTotal = (t: StockTransfer) => t.lines.reduce((s, l) => s + Number((l as any).transferValue ?? l.qty * l.unitCost), 0);
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
   const updateLine = (i: number, f: Partial<TransferLine>) => setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, ...f } : l) }));
 
+  const changeLocation = (key: "from" | "to", value: string) => {
+    setForm(previous => ({ ...previous, [key]: value, lines: [emptyLine()] }));
+  };
+  const selectItem = (lineIndex: number, itemId: string) => {
+    const item = transferableItems.find(row => String(row.id) === itemId);
+    if (!item) {
+      updateLine(lineIndex, { itemId: "", item: "", unit: "", unitCost: 0 });
+      return;
+    }
+    const stock = rowStock(item);
+    updateLine(lineIndex, {
+      itemId: String(item.id),
+      item: rowName(item),
+      qty: Math.min(1, stock),
+      unit: item.unit,
+      unitCost: rowCost(item),
+    });
+  };
+
   const handleCreate = () => {
     if (form.from === form.to) { toast({ title: "Error", description: "From and To locations cannot be the same.", variant: "destructive" }); return; }
-    if (form.lines.some(l => !l.item)) { toast({ title: "Error", description: "All line items need a name.", variant: "destructive" }); return; }
-    createMutation.mutate({ from_location: form.from, to_location: form.to, notes: form.notes, lines: form.lines, date: form.date || undefined });
+    if (!form.lines.length || form.lines.some(l => !l.itemId || !Number.isFinite(l.qty) || l.qty <= 0)) {
+      toast({ title: "Error", description: "Select an inventory item and enter a positive quantity for every line.", variant: "destructive" }); return;
+    }
+    if (new Set(form.lines.map(line => line.itemId)).size !== form.lines.length) {
+      toast({ title: "Error", description: "Each inventory item can appear only once in a transfer.", variant: "destructive" }); return;
+    }
+    createMutation.mutate({
+      from_location: form.from,
+      to_location: form.to,
+      notes: form.notes,
+      lines: form.lines.map(line => ({ itemId: line.itemId, item: line.item, qty: line.qty, unit: line.unit })),
+      date: form.date || undefined,
+    });
   };
 
   return (
@@ -91,7 +191,7 @@ export default function StockTransfers() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Stock Transfers</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Move stock between Central Kitchen and restaurant branches</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Dispatch and receive stock between active branches</p>
         </div>
         <div className="flex gap-2">
           <div className="relative w-60">
@@ -175,6 +275,10 @@ export default function StockTransfers() {
                     onClick={() => statusMutation.mutate({ id: viewST.id, status: "In Transit" })}>
                     Dispatch (In Transit)
                   </Button>
+                  <Button size="sm" variant="outline" className="rounded-xl border-red-300 text-red-600"
+                    onClick={() => statusMutation.mutate({ id: viewST.id, status: "Cancelled" })}>
+                    Cancel Draft
+                  </Button>
                 </div>
               )}
               {viewST.status === "In Transit" && (
@@ -182,10 +286,6 @@ export default function StockTransfers() {
                   <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
                     onClick={() => statusMutation.mutate({ id: viewST.id, status: "Received" })}>
                     Mark Received
-                  </Button>
-                  <Button size="sm" variant="outline" className="rounded-xl border-red-300 text-red-600"
-                    onClick={() => statusMutation.mutate({ id: viewST.id, status: "Cancelled" })}>
-                    Cancel
                   </Button>
                 </div>
               )}
@@ -203,14 +303,14 @@ export default function StockTransfers() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>From Location</Label>
-                <select value={form.from} onChange={e => setForm(p => ({ ...p, from: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {LOCATIONS.map(l => <option key={l}>{l}</option>)}
+                <select value={form.from} onChange={e => changeLocation("from", e.target.value)} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" disabled={locations.length === 0}>
+                  {locations.map(l => <option key={l}>{l}</option>)}
                 </select>
               </div>
               <div className="space-y-2">
                 <Label>To Location</Label>
-                <select value={form.to} onChange={e => setForm(p => ({ ...p, to: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {LOCATIONS.map(l => <option key={l}>{l}</option>)}
+                <select value={form.to} onChange={e => changeLocation("to", e.target.value)} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" disabled={locations.length < 2}>
+                  {locations.filter(location => location !== form.from).map(l => <option key={l}>{l}</option>)}
                 </select>
               </div>
               <div className="space-y-2">
@@ -227,18 +327,31 @@ export default function StockTransfers() {
                 <Label>Items</Label>
                 <Button variant="outline" size="sm" onClick={addLine} className="rounded-lg text-xs h-7">+ Add Line</Button>
               </div>
+              {transferableItems.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  No transferable items found. An item must exist at both locations with matching units; the receiving item may have zero stock.
+                </p>
+              )}
               <Card className="rounded-xl overflow-hidden border-border/50">
                 <div className="grid grid-cols-[3fr_1fr_1fr_1.5fr] gap-2 px-3 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                   <span>Item</span><span>Qty</span><span>Unit</span><span>Unit Cost</span>
                 </div>
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[3fr_1fr_1fr_1.5fr] gap-2 px-3 py-2 border-t border-border/50 items-center">
-                    <Input value={l.item} onChange={e => updateLine(i, { item: e.target.value })} placeholder="Item name" className="rounded-lg text-sm h-8" />
-                    <Input type="number" min="1" value={l.qty} onChange={e => updateLine(i, { qty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
-                    <select value={l.unit} onChange={e => updateLine(i, { unit: e.target.value })} className="rounded-lg border border-input bg-background px-2 py-1 text-sm h-8">
-                      {UNITS.map(u => <option key={u}>{u}</option>)}
+                    <select value={l.itemId} onChange={e => selectItem(i, e.target.value)} className="w-full min-w-0 rounded-lg border border-input bg-background px-2 py-1 text-sm h-8">
+                      <option value="">Select item</option>
+                      {transferableItems
+                        .filter(item => item.id === l.itemId || !form.lines.some((other, index) => index !== i && other.itemId === String(item.id)))
+                        .map(item => (
+                          <option key={item.id} value={item.id}>
+                            {rowName(item)} — {rowStock(item)} {item.unit} available
+                          </option>
+                        ))}
                     </select>
-                    <Input type="number" min="0" step="0.001" value={l.unitCost} onChange={e => updateLine(i, { unitCost: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
+                    <Input type="number" min="0.001" step="0.001" max={l.itemId ? rowStock(transferableItems.find(item => String(item.id) === l.itemId)) : undefined}
+                      value={l.qty} onChange={e => updateLine(i, { qty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
+                    <span className="text-xs text-muted-foreground">{l.unit || "—"}</span>
+                    <span className="text-xs text-muted-foreground text-right">{l.unitCost > 0 ? `${fmtBHD(l.unitCost)} / ${l.unit}` : "—"}</span>
                   </div>
                 ))}
               </Card>
@@ -246,7 +359,7 @@ export default function StockTransfers() {
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreate} disabled={createMutation.isPending} className="rounded-xl">
+            <Button onClick={handleCreate} disabled={createMutation.isPending || !form.from || !form.to || transferableItems.length === 0} className="rounded-xl">
               {createMutation.isPending ? "Saving…" : "Create Transfer"}
             </Button>
           </DialogFooter>

@@ -50,6 +50,51 @@ paths:
       responses:
         "200": { description: Pending payment updated; Completed payments are immutable }
         "409": { description: "Invoice, outstanding balance or accounting setup needs review" }
+  /stock-transfers:
+    get:
+      operationId: listStockTransfers
+      tags: [inventory]
+      responses:
+        "200":
+          description: Stock transfers with valuation snapshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StockTransfer" }
+    post:
+      operationId: createStockTransfer
+      tags: [inventory]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StockTransferInput" }
+      responses:
+        "201":
+          description: Draft created; no stock or accounting balances change until dispatch
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockTransfer" }
+        "409": { description: "Branch item, unit, stock, or valuation needs review" }
+  /stock-transfers/{id}/status:
+    patch:
+      operationId: updateStockTransferStatus
+      tags: [inventory]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StockTransferStatusInput" }
+      responses:
+        "200":
+          description: Dispatch or receipt posted atomically to stock and branch accounting
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockTransfer" }
+        "409": { description: "Stock or finance mapping needs review; no partial posting is made" }
   /public/qr-menu:
     get:
       operationId: getPublicQrMenu
@@ -115,6 +160,46 @@ paths:
               schema: { $ref: "#/components/schemas/SalesRefundReceipt" }
 components:
   schemas:
+    StockTransferInput:
+      type: object
+      required: [from_location, to_location, lines]
+      properties:
+        from_location: { type: string, minLength: 1 }
+        to_location: { type: string, minLength: 1 }
+        date: { type: string, format: date }
+        notes: { type: string, maxLength: 1000 }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/StockTransferLineInput" }
+    StockTransferLineInput:
+      type: object
+      required: [itemId, qty]
+      properties:
+        itemId: { type: string, minLength: 1 }
+        item: { type: string }
+        qty: { type: number, exclusiveMinimum: 0, multipleOf: 0.001 }
+        unit: { type: string }
+    StockTransferStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: ["In Transit", Received, Cancelled] }
+    StockTransfer:
+      type: object
+      additionalProperties: true
+      required: [id, no, date, from_location, to_location, status, lines]
+      properties:
+        id: { type: string }
+        no: { type: string }
+        date: { type: string }
+        from_location: { type: string }
+        to_location: { type: string }
+        status: { type: string, enum: [Draft, "In Transit", Received, Cancelled] }
+        notes: { type: string }
+        lines:
+          type: array
+          items: { type: object, additionalProperties: true }
     SupplierInvoicePaymentInput:
       type: object
       properties:

@@ -5,6 +5,11 @@ import { postInventoryMovement, postInventoryMovementTransactionally } from "../
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { buildStockAdjustmentJournalLines, type StockAdjustmentType } from "../lib/stock-adjustment-accounting";
+import {
+  prepareStockTransferDraftLines,
+  postStockTransferDispatch,
+  postStockTransferReceipt,
+} from "../lib/stock-transfer-posting";
 
 const router = Router();
 const stockAdjustmentTypes = new Set<StockAdjustmentType>(["Opening Stock", "Increase", "Decrease"]);
@@ -312,50 +317,103 @@ router.get("/stock-transfers", async (_req, res) => {
   }
 });
 
-router.post("/stock-transfers", async (req, res) => {
+router.post("/stock-transfers", async (req, res): Promise<void> => {
+  const client = await pool.connect();
   try {
-    const { from_location, to_location, status = "Draft", notes = "", lines = [], date } = req.body;
-    const countRes = await pool.query("SELECT COUNT(*) FROM stock_transfers");
-    const no = `ST-2026-${String(parseInt(countRes.rows[0].count) + 1).padStart(3, "0")}`;
-    const txDate = date || new Date().toISOString().split("T")[0];
-    const result = await pool.query(
-      `INSERT INTO stock_transfers (no,date,from_location,to_location,status,notes,lines) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [no, txDate, from_location, to_location, status, notes, JSON.stringify(lines)]
+    await client.query("BEGIN");
+    const fromLocation = String(req.body.from_location ?? "");
+    const toLocation = String(req.body.to_location ?? "");
+    const txDate = req.body.date || new Date().toISOString().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(txDate) || new Date(`${txDate}T00:00:00.000Z`).toISOString().slice(0, 10) !== txDate) {
+      throw httpError(400, "Choose a valid transfer date.");
+    }
+    const notes = String(req.body.notes ?? "").trim();
+    if (notes.length > 1000) throw httpError(400, "Transfer notes are too long.");
+    const lines = await prepareStockTransferDraftLines(client, fromLocation, toLocation, req.body.lines);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["stock_transfer_number"]);
+    const countRes = await client.query(
+      "SELECT COUNT(*) FROM stock_transfers WHERE no LIKE $1",
+      [`ST-${txDate.slice(0, 4)}-%`],
     );
+    const no = `ST-${txDate.slice(0, 4)}-${String(Number(countRes.rows[0].count) + 1).padStart(3, "0")}`;
+    const result = await client.query(
+      `INSERT INTO stock_transfers (no,date,from_location,to_location,status,notes,lines)
+       VALUES ($1,$2,$3,$4,'Draft',$5,$6) RETURNING *`,
+      [no, txDate, fromLocation, toLocation, notes, JSON.stringify(lines)],
+    );
+    await client.query("COMMIT");
     res.status(201).json(result.rows[0]);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(err.statusCode ?? 500).json({ error: err.message });
+  } finally { client.release(); }
 });
 
-router.patch("/stock-transfers/:id/status", async (req, res) => {
+router.patch("/stock-transfers/:id/status", async (req, res): Promise<void> => {
+  const client = await pool.connect();
   try {
-    const { status } = req.body;
-    const { rows: currentRows } = await pool.query("SELECT * FROM stock_transfers WHERE id=$1", [req.params.id]);
-    if (!currentRows.length) return res.status(404).json({ error: "Not found" });
-    const result = await pool.query(
-      "UPDATE stock_transfers SET status=$1 WHERE id=$2 RETURNING *",
-      [status, req.params.id]
-    );
-    if (!result.rows.length) return res.status(404).json({ error: "Not found" });
-    const transfer = result.rows[0];
-    if (status === "Received" && currentRows[0].status !== "Received") {
-      const transferLines = Array.isArray(transfer.lines) ? transfer.lines : [];
-      await postInventoryMovementTransactionally(pool, {
-        sourceType: "stock_transfer", sourceId: String(transfer.id), eventType: "received_out",
-        branch: transfer.from_location, createdBy: "system",
-        lines: transferLines.map((line: any) => ({ itemName: String(line.item), quantity: -Number(line.qty), unit: line.unit, unitCost: Number(line.unitCost) })),
-      });
-      await postInventoryMovementTransactionally(pool, {
-        sourceType: "stock_transfer", sourceId: String(transfer.id), eventType: "received_in",
-        branch: transfer.to_location, createdBy: "system",
-        lines: transferLines.map((line: any) => ({ itemName: String(line.item), quantity: Number(line.qty), unit: line.unit, unitCost: Number(line.unitCost) })),
-      });
+    await client.query("BEGIN");
+    const { rows } = await client.query("SELECT * FROM stock_transfers WHERE id=$1 FOR UPDATE", [req.params.id]);
+    if (!rows.length) {
+      await client.query("ROLLBACK");
+      res.status(404).json({ error: "Transfer not found." });
+      return;
     }
-    res.json(transfer);
+    const transfer = rows[0];
+    const requestedStatus = String(req.body.status ?? "");
+    const actor = {
+      id: String(req.staff?.id ?? "system"),
+      name: String(req.staff?.name ?? "System"),
+    };
+    if (requestedStatus === "Cancelled" && transfer.status === "Draft") {
+      const cancelled = await client.query(
+        "UPDATE stock_transfers SET status='Cancelled' WHERE id=$1 RETURNING *",
+        [req.params.id],
+      );
+      await client.query("COMMIT");
+      res.json(cancelled.rows[0]);
+      return;
+    }
+    if (requestedStatus === "In Transit" && transfer.status === "Draft") {
+      const posting = await postStockTransferDispatch(client, transfer, actor);
+      if (!posting.posted) {
+        await client.query("COMMIT");
+        res.status(409).json({ error: posting.reason, needsReview: true });
+        return;
+      }
+      const updated = await client.query(
+        "UPDATE stock_transfers SET status='In Transit',lines=$1 WHERE id=$2 RETURNING *",
+        [JSON.stringify(posting.lines), req.params.id],
+      );
+      await client.query("COMMIT");
+      res.json(updated.rows[0]);
+      return;
+    }
+    if (requestedStatus === "Received" && transfer.status === "In Transit") {
+      const posting = await postStockTransferReceipt(client, transfer, actor);
+      if (!posting.posted) {
+        await client.query("COMMIT");
+        res.status(409).json({ error: posting.reason, needsReview: true });
+        return;
+      }
+      const received = await client.query(
+        "UPDATE stock_transfers SET status='Received' WHERE id=$1 RETURNING *",
+        [req.params.id],
+      );
+      await client.query("COMMIT");
+      res.json(received.rows[0]);
+      return;
+    }
+    if (requestedStatus === transfer.status) {
+      await client.query("COMMIT");
+      res.json(transfer);
+      return;
+    }
+    throw httpError(409, "Allowed steps are Draft → In Transit → Received. A draft may be cancelled; a dispatched transfer cannot be cancelled.");
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(err.statusCode ?? 500).json({ error: err.message });
+  } finally { client.release(); }
 });
 
 // ─── Wastage ────────────────────────────────────────────────────────────────────

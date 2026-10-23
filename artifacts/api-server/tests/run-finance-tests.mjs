@@ -87,6 +87,15 @@ try {
     cwd:repoRoot,stdio:"inherit",env:{...process.env,NODE_ENV:"production"},
   });
   if (controlsResult.status !== 0) process.exitCode = controlsResult.status ?? 1;
+  const stockTransferAccounting = path.join(tempDir,"stock-transfer-accounting.test.mjs");
+  await build({
+    entryPoints:[path.join(testsDir,"finance/stock-transfer-accounting.test.ts")],
+    outfile:stockTransferAccounting,bundle:true,platform:"node",format:"esm",logLevel:"silent",
+  });
+  const stockTransferResult = spawnSync(process.execPath,["--test",stockTransferAccounting],{
+    cwd:repoRoot,stdio:"inherit",env:{...process.env,NODE_ENV:"production"},
+  });
+  if (stockTransferResult.status !== 0) process.exitCode = stockTransferResult.status ?? 1;
   const clientBundle = path.join(tempDir,"finance-client.mjs");
   await build({
     entryPoints:[path.join(repoRoot,"artifacts/restaurant-management/src/lib/api.ts")],

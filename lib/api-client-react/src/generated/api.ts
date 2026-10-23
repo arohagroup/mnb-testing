@@ -58,6 +58,9 @@ import type {
   QrOrderRequest,
   SalesRefundInput,
   SalesRefundReceipt,
+  StockTransfer,
+  StockTransferInput,
+  StockTransferStatusInput,
   SupplierCategoryDeleteInput,
   SupplierInvoicePaymentInput,
   SupplierOptionInput,
@@ -801,6 +804,266 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateSupplierInvoicePaymentMutationOptions(options), queryClient);
+    }
+
+export const getListStockTransfersUrl = () => {
+
+
+
+
+  return `/api/stock-transfers`
+}
+
+export const listStockTransfers = async ( options?: Parameters<typeof customFetch>[1]): Promise<StockTransfer[]> => {
+
+  return customFetch<StockTransfer[]>(getListStockTransfersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStockTransfersQueryKey = () => {
+    return [
+    `/api/stock-transfers`
+    ] as const;
+    }
+
+
+export const getListStockTransfersQueryOptions = <TData = Awaited<ReturnType<typeof listStockTransfers>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStockTransfers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStockTransfersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStockTransfers>>> = ({ signal }) => listStockTransfers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStockTransfers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStockTransfersQueryResult = NonNullable<Awaited<ReturnType<typeof listStockTransfers>>>
+export type ListStockTransfersQueryError = ErrorType<unknown>
+
+
+export function useListStockTransfers<TData = Awaited<ReturnType<typeof listStockTransfers>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStockTransfers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStockTransfers>>,
+          TError,
+          Awaited<ReturnType<typeof listStockTransfers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStockTransfers<TData = Awaited<ReturnType<typeof listStockTransfers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStockTransfers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStockTransfers>>,
+          TError,
+          Awaited<ReturnType<typeof listStockTransfers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStockTransfers<TData = Awaited<ReturnType<typeof listStockTransfers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStockTransfers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListStockTransfers<TData = Awaited<ReturnType<typeof listStockTransfers>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStockTransfers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListStockTransfersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateStockTransferUrl = () => {
+
+
+
+
+  return `/api/stock-transfers`
+}
+
+export const createStockTransfer = async (stockTransferInput: StockTransferInput, options?: Parameters<typeof customFetch>[1]): Promise<StockTransfer> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<StockTransfer>(getCreateStockTransferUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stockTransferInput)
+  }
+);}
+
+
+
+
+
+export const getCreateStockTransferMutationKey = () => ['createStockTransfer'] as const;
+
+export const getCreateStockTransferMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStockTransfer>>, TError,CreateStockTransferMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createStockTransfer>>, TError,CreateStockTransferMutationVariables, TContext> => {
+
+const mutationKey = getCreateStockTransferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStockTransfer>>, CreateStockTransferMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStockTransfer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStockTransferMutationResult = NonNullable<Awaited<ReturnType<typeof createStockTransfer>>>
+    export type CreateStockTransferMutationBody = BodyType<StockTransferInput>
+    export type CreateStockTransferMutationError = ErrorType<void>
+    export type CreateStockTransferMutationVariables = {data: BodyType<StockTransferInput>}
+
+    export const useCreateStockTransfer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStockTransfer>>, TError,CreateStockTransferMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createStockTransfer>>,
+        TError,
+        CreateStockTransferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateStockTransferMutationOptions(options), queryClient);
+    }
+
+export const getUpdateStockTransferStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/stock-transfers/${id}/status`
+}
+
+export const updateStockTransferStatus = async (id: string,
+    stockTransferStatusInput: StockTransferStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<StockTransfer> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<StockTransfer>(getUpdateStockTransferStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stockTransferStatusInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateStockTransferStatusMutationKey = () => ['updateStockTransferStatus'] as const;
+
+export const getUpdateStockTransferStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStockTransferStatus>>, TError,UpdateStockTransferStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStockTransferStatus>>, TError,UpdateStockTransferStatusMutationVariables, TContext> => {
+
+const mutationKey = getUpdateStockTransferStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStockTransferStatus>>, UpdateStockTransferStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateStockTransferStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStockTransferStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updateStockTransferStatus>>>
+    export type UpdateStockTransferStatusMutationBody = BodyType<StockTransferStatusInput>
+    export type UpdateStockTransferStatusMutationError = ErrorType<void>
+    export type UpdateStockTransferStatusMutationVariables = {id: string;data: BodyType<StockTransferStatusInput>}
+
+    export const useUpdateStockTransferStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStockTransferStatus>>, TError,UpdateStockTransferStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateStockTransferStatus>>,
+        TError,
+        UpdateStockTransferStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateStockTransferStatusMutationOptions(options), queryClient);
     }
 
 export const getListSupplierOptionsUrl = () => {

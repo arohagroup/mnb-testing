@@ -35,6 +35,7 @@ const MAPPING_TYPES: Record<string, string> = {
   grniClearing:"Liabilities",
   inventoryAsset:"Assets", costOfSales:"Cost of Goods Sold",
   openingBalanceEquity:"Equity", inventoryAdjustmentGain:"Other Income", inventoryAdjustmentLoss:"Other Expenses",
+  interbranchReceivable:"Assets", interbranchPayable:"Liabilities",
 };
 const MAPPING_LABELS: Record<string, string> = {
   accountsReceivable:"Accounts receivable", accountsPayable:"Accounts payable", cashOnHand:"Cash on hand",
@@ -45,6 +46,7 @@ const MAPPING_LABELS: Record<string, string> = {
   grniClearing:"GRNI clearing (goods received, invoice not matched)",
   inventoryAsset:"Ingredient inventory asset", costOfSales:"POS ingredient cost of sales",
   openingBalanceEquity:"Opening stock equity", inventoryAdjustmentGain:"Stock adjustment gain", inventoryAdjustmentLoss:"Stock adjustment loss",
+  interbranchReceivable:"Due from branches (stock transfers)", interbranchPayable:"Due to branches (stock transfers)",
 };
 const PAYMENT_METHOD_FALLBACKS = [
   ["pm-1", "Cash"], ["pm-2", "Credit / Debit Card"], ["pm-3", "Benefit Pay"],
