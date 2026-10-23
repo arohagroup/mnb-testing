@@ -434,7 +434,7 @@ export default function EInvoices() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 pb-20 md:p-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">E-Invoices</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -443,16 +443,17 @@ export default function EInvoices() {
           <p className="mt-1 text-xs text-muted-foreground">In-app electronic invoices; this screen does not submit invoices to a government portal.</p>
           <p className="mt-1 text-xs text-muted-foreground">Completed POS bills appear from saved sale, VAT, and payment records. Older POS sales without those details are not reconstructed, and POS accounting is not posted twice.</p>
         </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
-          <div className="relative w-full sm:w-64">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_auto_auto_auto] xl:items-center">
+          <div className="relative w-full min-w-0">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search invoices…" className="rounded-xl pl-9" />
+            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search invoices…" className="h-10 rounded-xl pl-9" />
           </div>
           <ExcelBulkImport
             {...invoiceImportDefinition(customers, branches)}
             title="Upload E-Invoices"
             description="Upload Excel or CSV rows to create new draft E-Invoices."
             filename="e-invoices-sample"
+            buttonClassName="h-10 w-full justify-center xl:w-auto"
             notice="Uploaded invoices are saved as drafts only. The server calculates VAT; no accounting entry is posted until you issue an invoice. Do not upload the same invoice file twice, as it will create duplicate drafts."
             disabled={customersQuery.isLoading || customersQuery.isError || customers.length === 0 ||
               branchesQuery.isLoading || branchesQuery.isError || taxQuery.isLoading || taxQuery.isError || !taxQuery.data}
@@ -469,11 +470,11 @@ export default function EInvoices() {
             variant="outline"
             onClick={downloadFiltered}
             disabled={invoicesQuery.isLoading || dateRangeError || filtered.length === 0}
-            className="shrink-0 gap-2 rounded-xl"
+            className="h-10 w-full justify-center gap-2 rounded-xl xl:w-auto"
           >
             <Download className="h-4 w-4" />Download Excel
           </Button>
-          <Button onClick={openCreate} disabled={customersQuery.isLoading || branchesQuery.isLoading || taxQuery.isLoading} className="shrink-0 gap-2 rounded-xl">
+          <Button onClick={openCreate} disabled={customersQuery.isLoading || branchesQuery.isLoading || taxQuery.isLoading} className="h-10 w-full justify-center gap-2 rounded-xl xl:w-auto">
             <Plus className="h-4 w-4" /> New E-Invoice
           </Button>
         </div>

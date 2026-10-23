@@ -42,6 +42,7 @@ type ExcelBulkImportProps<T> = {
   description: string;
   filename: string;
   disabled?: boolean;
+  buttonClassName?: string;
   columns: ExcelImportColumn[];
   exampleRows: Record<string, string | number>[];
   notice?: string;
@@ -70,6 +71,7 @@ export function ExcelBulkImport<T>({
   description,
   filename,
   disabled = false,
+  buttonClassName,
   columns,
   exampleRows,
   notice,
@@ -223,7 +225,12 @@ export function ExcelBulkImport<T>({
 
   return (
     <>
-      <Button variant="outline" className="rounded-xl gap-2" disabled={disabled} onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        className={`rounded-xl gap-2 ${buttonClassName ?? ""}`}
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
         <FileSpreadsheet className="h-4 w-4" />
         Import Excel/CSV
       </Button>

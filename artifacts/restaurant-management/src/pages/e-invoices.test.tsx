@@ -187,7 +187,7 @@ describe("E-Invoices", () => {
     await waitFor(() => expect((uploadButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(uploadButton);
     const csv = [
-      "Import Group,Customer,Invoice Date,Due Date,Branch,Notes,Line Description,Quantity,Unit,Unit Price",
+      "Import Group,Customer,Invoice Date,Due Date,Branch,Notes,Line Description,Quantity,Unit,Unit Price (BHD)",
       "BATCH-001,ABC Customer,2026-10-21,2026-11-20,Head Office,Uploaded draft,Lunch service,2,meal,10",
     ].join("\n");
     const file = new File([csv], "e-invoices.csv", { type: "text/csv" });
@@ -195,6 +195,7 @@ describe("E-Invoices", () => {
       value: async () => new TextEncoder().encode(csv).buffer,
     });
     fireEvent.change(screen.getByTestId("input-excel-file"), { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByText("Selected: e-invoices.csv")).toBeTruthy());
 
     expect(await screen.findByText(/1 ready to import/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Import 1 record" }));
