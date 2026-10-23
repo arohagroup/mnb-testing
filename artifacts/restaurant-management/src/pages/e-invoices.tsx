@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { useToast } from "@/hooks/use-toast";
+import { useLocationContext } from "@/context/location-context";
 import { api } from "@/lib/api";
 import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
 
@@ -94,6 +95,7 @@ function escapeHtml(value: unknown) {
 export default function EInvoices() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { selectedLocation } = useLocationContext();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [issueDateFrom, setIssueDateFrom] = useState("");
@@ -314,7 +316,10 @@ export default function EInvoices() {
     }));
   };
   const openCreate = () => {
-    setForm(emptyForm());
+    const preferredBranch = selectedLocation !== "all" && branches.includes(selectedLocation)
+      ? selectedLocation
+      : "";
+    setForm({ ...emptyForm(), branch: preferredBranch });
     setCreateOpen(true);
   };
   const saveDraft = () => {

@@ -5,6 +5,7 @@ import EInvoices from "./e-invoices";
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
+  selectedLocation: "all" as string,
   xlsxWriteFile: vi.fn(),
   invoicesList: vi.fn(),
   invoicesListByType: vi.fn(),
@@ -42,6 +43,10 @@ vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: mocks.toast }),
 }));
 
+vi.mock("@/context/location-context", () => ({
+  useLocationContext: () => ({ selectedLocation: mocks.selectedLocation }),
+}));
+
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -73,6 +78,7 @@ const sampleInvoice = (overrides: Record<string, unknown> = {}) => ({
 describe("E-Invoices", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.selectedLocation = "all";
     mocks.xlsxWriteFile.mockClear();
     mocks.invoicesList.mockResolvedValue([]);
     mocks.invoicesListByType.mockImplementation((documentType: string) => {
@@ -240,6 +246,18 @@ describe("E-Invoices", () => {
     expect(payload.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(payload.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("defaults a new E-Invoice to the currently selected branch", async () => {
+    mocks.selectedLocation = "Riffa";
+    mocks.branchesList.mockResolvedValue(["Riffa", "Central Kitchen"]);
+    renderPage();
+
+    const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
+    await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(newInvoiceButton);
+
+    expect((await screen.findByLabelText("Branch *") as HTMLSelectElement).value).toBe("Riffa");
   });
 
   it("issues a draft through the status workflow and refreshes accounting reports", async () => {

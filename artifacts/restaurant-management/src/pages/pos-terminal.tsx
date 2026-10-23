@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useLocationContext, LOCATION_NAMES, type LocationName } from "@/context/location-context";
+import { LocationGuard } from "@/components/location-guard";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import {
@@ -314,7 +315,7 @@ export default function PosTerminal() {
   const FAVORITES_IDS = POS_ITEMS.filter(i => i.popular).map(i => i.id);
 
   const { data: rawDbTables = [] } = useQuery({ queryKey: ["restaurant-tables", "all"], queryFn: () => api.tables.list("all"), staleTime: 30_000 });
-  const MOCK_TABLES: MockTable[] = (rawDbTables as any[]).map((t: any, idx: number) => ({
+  const allDbTables = useMemo<MockTable[]>(() => (rawDbTables as any[]).map((t: any, idx: number) => ({
     id: idx + 1,
     dbId: t.id,
     location: t.location,
@@ -322,12 +323,15 @@ export default function PosTerminal() {
     capacity: t.capacity,
     status: (t.status === "Available" ? "available" : t.status === "Occupied" ? "occupied" : t.status === "Reserved" ? "reserved" : "available") as TableStatus,
     waiter: undefined, covers: undefined, since: t.seated ?? undefined,
-  }));
+  })), [rawDbTables]);
+  const MOCK_TABLES = useMemo(() => selectedLocation === "all"
+    ? allDbTables
+    : allDbTables.filter(table => table.location === selectedLocation), [allDbTables, selectedLocation]);
   useEffect(() => {
     if (!qrRequestId || loadedQrRequest.current === qrRequestId || !rawPosItems.length || !rawDbTables.length) return;
     const request = qrRequests.find(row => row.id === qrRequestId);
     if (!request) return;
-    const table = MOCK_TABLES.find(row => row.dbId === request.tableId && row.location === request.branch);
+    const table = allDbTables.find(row => row.dbId === request.tableId && row.location === request.branch);
     const requestedCart = request.items.map(line => ({ item: POS_ITEMS.find(item => item.id === line.itemId), qty: line.quantity }));
     if (!table || requestedCart.some(line => !line.item)) {
       setPaymentError("This QR request contains an unavailable item or table. Reject it and ask the customer to order again.");
@@ -337,7 +341,7 @@ export default function PosTerminal() {
     setSelectedTable(table);
     if ((LOCATION_NAMES as readonly string[]).includes(request.branch)) setSelectedLocation(request.branch as LocationName);
     setDiscount(0); setOrderType("dine-in"); loadedQrRequest.current = qrRequestId;
-  }, [qrRequestId, qrRequests, rawPosItems, rawDbTables]);
+  }, [qrRequestId, qrRequests, rawPosItems, rawDbTables, allDbTables]);
 
   const { data: rawOrders = [] } = useQuery({ queryKey: ["pos-orders", "all"], queryFn: () => api.orders.list("all"), staleTime: 15_000 });
   const MOCK_RUNNING_ORDERS: RunningOrder[] = (rawOrders as any[])
@@ -368,7 +372,11 @@ export default function PosTerminal() {
   const completeOrderMutation = useMutation({
     mutationFn: async () => {
       if (qrRequestId && loadedQrRequest.current !== qrRequestId) throw new Error("The QR request is unavailable or still loading. No sale was saved.");
-      const location = selectedTable?.location ?? (selectedLocation === "all" ? "Hoora" : selectedLocation);
+      const location = selectedTable?.location ?? (selectedLocation === "all" ? "" : selectedLocation);
+      if (!location) throw new Error("Select a branch before taking payment.");
+      if (selectedTable?.location && selectedLocation !== "all" && selectedTable.location !== selectedLocation) {
+        throw new Error("The selected table belongs to another branch. Choose a table at the selected branch.");
+      }
       const tableNo  = selectedTable?.name ?? "Takeaway";
       const orderAmount = checkoutTotal;
       const payments = paymentMode === "single"
@@ -420,7 +428,7 @@ export default function PosTerminal() {
           description: saved.financePosting?.reason || saved.costPosting?.reason || "Check Finance → Chart of Accounts → Posting review." });
       }
       const authoritativeAmount = Number(saved?.amount ?? saved?.total ?? checkoutTotal);
-      addRevenue(selectedLocation, authoritativeAmount);
+      addRevenue(saved?.location ?? selectedTable?.location ?? selectedLocation, authoritativeAmount);
       queryClient.invalidateQueries({ queryKey: ["pos-orders"] });
       queryClient.invalidateQueries({ queryKey: ["restaurant-tables"] });
       queryClient.invalidateQueries({ queryKey: ["orders"] });
@@ -626,6 +634,8 @@ export default function PosTerminal() {
   }, [overlay, cart]);
 
   const DISCOUNT_PRESETS = [5, 10, 15, 20, 25, 50];
+  const posBranchLabel = selectedTable?.location ?? (selectedLocation === "all" ? "Select a branch" : selectedLocation);
+  if (selectedLocation === "all" && !qrRequestId) return <LocationGuard module="POS" />;
 
   // ════════════════════════════════════════════════════════════════════════════
   return (
@@ -655,12 +665,12 @@ export default function PosTerminal() {
                 onClick={() => setShowOutletName(false)}
               >
                 <div className="text-xs font-bold leading-none">Mohammed Noor Bukhari</div>
-                <div className="text-[10px] text-gray-300 leading-none mt-0.5">Restaurant · Manama Branch</div>
+                <div className="text-[10px] text-gray-300 leading-none mt-0.5">Restaurant · {posBranchLabel}</div>
               </div>
             )}
             <div className="hidden sm:block">
               <div className="text-xs font-bold text-gray-900 leading-none">Mohammed Noor Bukhari</div>
-              <div className="text-[10px] text-gray-400 leading-none mt-0.5">Restaurant · Manama Branch</div>
+              <div className="text-[10px] text-gray-400 leading-none mt-0.5">Restaurant · {posBranchLabel}</div>
             </div>
           </div>
         </div>
@@ -2013,7 +2023,7 @@ export default function PosTerminal() {
                       <img src="/images/logo.png" alt="MN Logo" className="w-18 h-18 object-contain" />
                     </div>
                     <div className="font-bold text-gray-900 text-sm">Mohammed Noor Bukhari Restaurant</div>
-                    <div className="text-xs text-gray-400 mt-0.5">Manama Branch · Bahrain</div>
+                    <div className="text-xs text-gray-400 mt-0.5">{posBranchLabel} · Bahrain</div>
                     <div className="text-xs text-gray-400 mt-0.5">CR: 12345 · VAT: 100234567</div>
                     <div className="text-[10px] text-gray-400 mt-2">
                       {selectedTable ? `Table: ${selectedTable.name}` : "Takeaway"} · {CURRENT_WAITER}
