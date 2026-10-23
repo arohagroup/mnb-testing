@@ -14,3 +14,9 @@ Operational gross sales, net posted income and accounting completeness are separ
 **Why:** The development snapshot contained served POS orders without linked automatic postings while the Trial Balance still tallied. The user needs source-to-ledger reconciliation, not just a balanced-total badge.
 
 **How to apply:** Show unlinked/review sales explicitly. Do not equate VAT-inclusive operational sales with net P&L revenue, or bank-statement records with posted cash/payment-account ledger entries. Preserve older records for review instead of silently backfilling.
+
+Keep POS accounts separate by branch; do not make Head Office accounts shared to bypass posting restrictions.
+
+**Why:** The user explicitly chose separate branch accounts and approved adding missing zero-balance accounts in development, while preserving existing balances and history.
+
+**How to apply:** Reuse explicitly configured compatible posting accounts, use branch-specific overrides for missing POS roles, and leave uncertain corporate-credit/voucher treatment for accountant review. Development approval is not permission to change production.

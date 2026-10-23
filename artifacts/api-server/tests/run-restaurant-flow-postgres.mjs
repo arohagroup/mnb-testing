@@ -65,6 +65,14 @@ try {
     if(sql.trim()==="ROLLBACK")return client.query("ROLLBACK TO SAVEPOINT restaurant_service");
     return client.query(sql,params);
   }};
+  if (process.argv.includes("--configured-branches")) {
+    const configuredOut=path.join(tmp,"configured-pos-branches.mjs");
+    await build({entryPoints:[path.join(dir,"finance/configured-pos-branches-postgres.ts")],outfile:configuredOut,
+      bundle:true,platform:"node",format:"esm",logLevel:"silent",
+      alias:{"@workspace/db/schema":path.join(dir,"pos-payments/pos-payment-schema-test-db.ts"),
+        "@workspace/db":path.join(dir,"finance/finance-test-db.ts")},external:["express","drizzle-orm"]});
+    await(await import(pathToFileURL(configuredOut).href)).run(pinned);
+  }
   await(await import(pathToFileURL(outfile).href)).run(pinned);
   const payableOut=path.join(tmp,"supplier-payables.mjs");
   await build({entryPoints:[path.join(dir,"finance/supplier-payables-postgres.ts")],outfile:payableOut,bundle:true,platform:"node",format:"esm",logLevel:"silent",
