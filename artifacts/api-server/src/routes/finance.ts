@@ -1612,6 +1612,34 @@ router.get("/vat-reports", async (_req, res) => {
       vat_amount: num(pe.unit_price) * num(pe.quantity) * num(pe.vat) / 100,
       vat_rate: num(pe.vat), type: "input", source: "Purchase entry",
     }));
+    // Petty-cash VAT belongs in the input-VAT report only after its journal
+    // actually posted. Drafts and unresolved finance events must not be claimed.
+    const { rows: pettyCashVatRows } = await q(
+      `SELECT v.date, v.no, v.branch, v.description AS voucher_description,
+              l.description AS line_description, l.reference,
+              l.amount, l.vat_amount, l.vat_rate
+       FROM petty_cash_voucher_lines l
+       JOIN petty_cash_vouchers v ON v.id=l.voucher_id
+       JOIN finance_posting_events f
+         ON f.source_type='petty_cash'
+        AND f.source_id=v.id
+        AND f.event_type='paid'
+        AND f.status='Posted'
+       WHERE l.vat_amount > 0
+       ORDER BY v.date, v.no, l.line_no`,
+    );
+    const pettyCashInputLines = pettyCashVatRows.map((line: any) => ({
+      date: line.date,
+      reference: line.reference ? `${line.no} / ${line.reference}` : line.no,
+      party: line.branch,
+      description: `Petty cash — ${line.line_description || line.voucher_description}`,
+      net_amount: num(line.amount),
+      vat_amount: num(line.vat_amount),
+      vat_rate: num(line.vat_rate),
+      type: "input",
+      source: "Petty cash",
+    }));
+    inputLines.push(...pettyCashInputLines);
     const totalOutput = outputLines.reduce((s: number, l: any) => s + l.vat_amount, 0);
     const totalInput  = inputLines.reduce((s: number, l: any)  => s + l.vat_amount, 0);
     res.json({
