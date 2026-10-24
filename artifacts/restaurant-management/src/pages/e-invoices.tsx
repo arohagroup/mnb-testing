@@ -628,14 +628,14 @@ export default function EInvoices() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
         {selectedLocation === "all" && (
-          <div className="space-y-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <Label htmlFor="einvoice-filter-location" className="text-xs text-muted-foreground">Location</Label>
             <select
               id="einvoice-filter-location"
               data-testid="select-einvoice-location"
               value={locationFilter}
               onChange={event => setLocationFilter(event.target.value)}
-              className="h-10 min-w-44 rounded-md border border-input bg-background px-3 text-sm"
+              className="block h-10 w-60 max-w-full rounded-md border border-input bg-background px-3 text-sm"
             >
               <option value="all">All Locations</option>
               {invoiceLocations.map(location => (
