@@ -8,6 +8,8 @@
 
 export * from './accountGoodsReceiptNote';
 export * from './accountGoodsReceiptNoteLinesItem';
+export * from './balanceSheetRow';
+export * from './balanceSheetRowType';
 export * from './financeMappingConfiguration';
 export * from './financeMappingConfigurationBranchMappings';
 export * from './financeMappingSet';
@@ -16,6 +18,7 @@ export * from './financeMappingSetExpenseCategoryAccounts';
 export * from './financeMappingSetPaymentMethodAccounts';
 export * from './financeMappingSetPurchaseCategoryAccounts';
 export * from './getAccountClassifications200';
+export * from './getBalanceSheetParams';
 export * from './getPaymentTotalsParams';
 export * from './getProcurementWorkspaceParams';
 export * from './getProcurementWorkspaceView';

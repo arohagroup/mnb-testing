@@ -18,6 +18,8 @@ tags:
     description: Configured tender types and payment summaries
   - name: inventory
     description: Inventory options and branch stock transfers
+  - name: finance
+    description: Accounting reports and account operations
 paths:
   /purchase-orders:
     $ref: "./purchase-order-vat.yaml#/paths/~1purchase-orders"
@@ -25,6 +27,29 @@ paths:
     $ref: "./purchase-order-vat.yaml#/paths/~1purchase-orders~1{id}"
   /accounts-payable:
     $ref: "./restaurant-flow.yaml#/paths/~1accounts-payable"
+  /balance-sheet:
+    get:
+      operationId: getBalanceSheet
+      tags: [finance]
+      parameters:
+        - name: asOf
+          in: query
+          required: false
+          description: Return the statement balances as of this date; defaults to today's Bahrain business date.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Balance Sheet rows and the calculated unclosed Profit & Loss equity balance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BalanceSheetRow"
+        "400":
+          description: Invalid as-of date
   /vendor-payments/options:
     $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments~1options"
   /vendor-payments:
@@ -415,6 +440,24 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    BalanceSheetRow:
+      type: object
+      required: [id, name, type, statement_balance]
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [Assets, Liabilities, Equity]
+        balance:
+          type: number
+        statement_balance:
+          type: number
+      additionalProperties: true
     SupplierOptionInput:
       type: object
       required: [kind, name]

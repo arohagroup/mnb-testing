@@ -1013,25 +1013,64 @@ router.post("/year-end-close/draft", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // BALANCE SHEET
 // ══════════════════════════════════════════════════════════════════════════════
-router.get("/balance-sheet", async (_req, res) => {
+router.get("/balance-sheet", async (req, res): Promise<void> => {
   try {
+    const todayParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bahrain",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const today = `${todayParts.find(part => part.type === "year")?.value}-${todayParts.find(part => part.type === "month")?.value}-${todayParts.find(part => part.type === "day")?.value}`;
+    const asOfParam = req.query.asOf;
+    const asOf = asOfParam === undefined ? today : typeof asOfParam === "string" ? asOfParam : "";
+    const parsedAsOf = /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? new Date(`${asOf}T00:00:00.000Z`) : null;
+    if (!parsedAsOf || !Number.isFinite(parsedAsOf.getTime()) || parsedAsOf.toISOString().slice(0, 10) !== asOf) {
+      res.status(400).json({ error: "asOf must be a valid date in YYYY-MM-DD format." });
+      return;
+    }
+
     const { rows: accounts } = await q(`SELECT * FROM accounts ORDER BY code`);
+    const { rows: laterJournals } = await q(
+      `SELECT date,lines FROM journal_entries WHERE status='Posted' AND date > $1`,
+      [asOf],
+    );
+    const laterMovements = new Map<string, number>();
+    for (const journal of laterJournals) {
+      const lines: any[] = Array.isArray(journal.lines)
+        ? journal.lines
+        : journal.lines ? JSON.parse(journal.lines) : [];
+      for (const line of lines) {
+        const accountId = String(line.accountId ?? line.account_id ?? "");
+        if (!accountId) continue;
+        laterMovements.set(
+          accountId,
+          (laterMovements.get(accountId) ?? 0) + num(line.debit) - num(line.credit),
+        );
+      }
+    }
+    const signedBalanceAsOf = (account: any) =>
+      signedAccountBalance(account) - (laterMovements.get(String(account.id)) ?? 0);
     const balanceSheetTypes = new Set(["Assets", "Liabilities", "Equity"]);
     const profitLossTypes = new Set(["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"]);
     const rows = accounts
       .filter((account: any) => balanceSheetTypes.has(String(account.type)))
-      .map((account: any) => ({
-        ...account,
-        statement_balance: roundLedgerAmount(
-          account.type === "Assets"
-            ? signedAccountBalance(account)
-            : -signedAccountBalance(account),
-        ),
-      }));
+      .map((account: any) => {
+        const signedBalance = signedBalanceAsOf(account);
+        return {
+          ...account,
+          balance: roundLedgerAmount(
+            debitNormalAccountTypes.has(String(account.type)) ? signedBalance : -signedBalance,
+          ),
+          statement_balance: roundLedgerAmount(
+            account.type === "Assets" ? signedBalance : -signedBalance,
+          ),
+        };
+      });
     const unclosedPnlBalance = roundLedgerAmount(
       -accounts
         .filter((account: any) => profitLossTypes.has(String(account.type)))
-        .reduce((sum: number, account: any) => sum + signedAccountBalance(account), 0),
+        .reduce((sum: number, account: any) => sum + signedBalanceAsOf(account), 0),
     );
     rows.push({
       id: "calculated-unclosed-pnl",

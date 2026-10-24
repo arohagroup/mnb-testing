@@ -15,6 +15,12 @@ For the all-time Trial Balance, include every active posting (leaf) account even
 
 **How to apply:** Keep this inclusion rule specific to the all-time Trial Balance and preserve existing nonzero/history rows; do not infer new account classifications or modify ledger data to make accounts appear.
 
+When a Balance Sheet is requested as of an earlier date, start from each account's current signed balance and subtract the net debit-minus-credit movement from posted journals dated after that cutoff. Derive unclosed Profit & Loss from those same as-of account balances.
+
+**Why:** The accounts table stores the latest balance, but a historical Balance Sheet must show the position on its selected date without changing or backdating ledger entries.
+
+**How to apply:** Include only `Posted` journals after the cutoff in the reversal calculation; leave drafts and review events out, keep the Balance Sheet totals independent from text search, and use the same cutoff for assets, liabilities, equity, and unclosed Profit & Loss.
+
 The Balance Sheet includes the signed, unclosed Profit & Loss account balance as a separate equity line. Present each balance on its normal side without applying absolute values, so abnormal-side balances remain visible and the statement can reconcile without changing journal data.
 
 **Why:** The user approved showing unclosed Profit & Loss separately in Equity after the report omitted it and appeared out of balance; absolute values obscured abnormal debit/credit sides.

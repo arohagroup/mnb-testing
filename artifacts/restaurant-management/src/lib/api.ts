@@ -423,7 +423,7 @@ export const api = {
     },
     createYearEndCloseDraft: (data: { financialYearStart: number; branch: string; retainedEarningsAccountId: string }) =>
       request<any>("/year-end-close/draft", { method: "POST", body: JSON.stringify(data) }),
-    balanceSheet:       ()  => request<any[]>("/balance-sheet"),
+    balanceSheet:       (asOf?: string) => request<any[]>(`/balance-sheet${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ""}`),
     accountsPayable:    ()  => request<SupplierPayableReport>("/accounts-payable"),
     accountsReceivable: ()  => request<any>("/accounts-receivable"),
     revenueManagement:  ()  => request<any>("/revenue-management"),

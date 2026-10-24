@@ -146,6 +146,21 @@ export const GetSupplierPayablesResponse = zod.object({
 })
 
 
+export const GetBalanceSheetQueryParams = zod.object({
+  "asOf": zod.date().optional().describe('Return the statement balances as of this date; defaults to today\'s Bahrain business date.')
+})
+
+export const GetBalanceSheetResponseItem = zod.object({
+  "id": zod.string(),
+  "code": zod.string().optional(),
+  "name": zod.string(),
+  "type": zod.enum(['Assets', 'Liabilities', 'Equity']),
+  "balance": zod.number().optional(),
+  "statement_balance": zod.number()
+})
+export const GetBalanceSheetResponse = zod.array(GetBalanceSheetResponseItem)
+
+
 export const getSupplierPaymentOptionsResponseOneInvoicesItemIdMultipleOf = 1;
 
 

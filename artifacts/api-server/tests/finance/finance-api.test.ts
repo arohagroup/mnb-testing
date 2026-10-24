@@ -320,6 +320,7 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
     if (sql.includes("NOT LIKE 'REVERSAL:YE-CLOSE:%'")) {
       filtered = filtered.filter((journal) => !String(journal.reference_no ?? "").startsWith("REVERSAL:YE-CLOSE:"));
     }
+    if (/date\s*>\s*\$1/i.test(sql)) filtered = filtered.filter((journal) => journal.date > params[0]);
     return filtered;
   }
   if (/FROM invoices\b/i.test(sql)) {
@@ -577,6 +578,54 @@ test("accounting reports change when the database journal fixture changes", asyn
     reportJournalQueries.every(({ sql }) => /WHERE status='Posted'/i.test(sql)),
     "draft journals must not be included in posted-ledger reports",
   );
+});
+
+test("Balance Sheet returns balances as of the requested date using only posted later movements", async () => {
+  fixtureMode = true;
+  const cash = accounts.find((account) => account.id === "acct-cash-sentinel")!;
+  const sales = accounts.find((account) => account.id === "acct-sales-sentinel")!;
+  const originalCashBalance = cash.balance;
+  const originalSalesBalance = sales.balance;
+  const futureJournal = {
+    id: "je-sentinel-future",
+    no: "JV-SENTINEL-FUTURE",
+    date: "2026-10-05",
+    branch: "Sentinel Outlet",
+    status: "Posted",
+    reference_no: "REF-SENTINEL-FUTURE",
+    lines: [
+      { accountId: cash.id, debit: 50, credit: 0 },
+      { accountId: sales.id, debit: 0, credit: 50 },
+    ],
+  };
+  cash.balance = 471.75;
+  sales.balance = 471.75;
+  postedJournals.push(futureJournal);
+
+  try {
+    const historical = await getJson("/balance-sheet?asOf=2026-09-30");
+    assert.equal(historical.response.status, 200);
+    assert.equal(
+      historical.body.find((row: any) => row.id === cash.id).statement_balance,
+      421.75,
+    );
+    assert.equal(
+      historical.body.find((row: any) => row.id === "calculated-unclosed-pnl").statement_balance,
+      421.75,
+    );
+
+    const onPostingDate = await getJson("/balance-sheet?asOf=2026-10-05");
+    assert.equal(onPostingDate.body.find((row: any) => row.id === cash.id).statement_balance, 471.75);
+    assert.equal(onPostingDate.body.find((row: any) => row.id === "calculated-unclosed-pnl").statement_balance, 471.75);
+
+    const invalidDate = await getJson("/balance-sheet?asOf=2026-02-30");
+    assert.equal(invalidDate.response.status, 400);
+  } finally {
+    postedJournals.pop();
+    cash.balance = originalCashBalance;
+    sales.balance = originalSalesBalance;
+    fixtureMode = false;
+  }
 });
 
 test("Profit & Loss includes only posted activity inside the selected dates", async () => {

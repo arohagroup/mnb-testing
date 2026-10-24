@@ -1,19 +1,43 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import * as XLSX from "xlsx";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
+function getBahrainDate() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bahrain",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  return `${parts.find(part => part.type === "year")?.value}-${parts.find(part => part.type === "month")?.value}-${parts.find(part => part.type === "day")?.value}`;
+}
+
 export default function BalanceSheet() {
-  const { data: rows, isLoading, isError } = useQuery({ queryKey: ["balance-sheet"], queryFn: api.finance.balanceSheet });
+  const [asOfDate, setAsOfDate] = useState(getBahrainDate);
+  const [search, setSearch] = useState("");
+  const { data: rows, isLoading, isError } = useQuery({
+    queryKey: ["balance-sheet", asOfDate],
+    queryFn: () => api.finance.balanceSheet(asOfDate),
+  });
   const items: any[] = Array.isArray(rows) ? rows : [];
 
   const assets      = items.filter(r => r.type === "Assets");
   const liabilities = items.filter(r => r.type === "Liabilities");
   const equity      = items.filter(r => r.type === "Equity");
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const matchesSearch = (row: any) => !normalizedSearch ||
+    `${row.code ?? ""} ${row.name ?? ""}`.toLocaleLowerCase().includes(normalizedSearch);
+  const visibleAssets = assets.filter(matchesSearch);
+  const visibleLiabilities = liabilities.filter(matchesSearch);
+  const visibleEquity = equity.filter(matchesSearch);
+  const matchingCount = visibleAssets.length + visibleLiabilities.length + visibleEquity.length;
 
   const statementBalance = (r: any) => Number(r.statement_balance) || 0;
   const totalAssets      = assets.reduce((s,r)      => s + statementBalance(r), 0);
@@ -29,6 +53,7 @@ export default function BalanceSheet() {
     const worksheet = XLSX.utils.aoa_to_sheet([
       ["Balance Sheet"],
       ["Statement of financial position"],
+      ["As of date", asOfDate],
       ["Balance Check", isBalanced ? "Balanced" : "Check figures"],
       [],
       ["Section", "Account Code", "Account Name", "Balance (BHD)"],
@@ -53,7 +78,7 @@ export default function BalanceSheet() {
     worksheet["!cols"] = [{ wch: 22 }, { wch: 18 }, { wch: 48 }, { wch: 22 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Balance Sheet");
-    XLSX.writeFile(workbook, "balance-sheet.xlsx");
+    XLSX.writeFile(workbook, `balance-sheet-as-of-${asOfDate}.xlsx`);
   };
 
   const Section = ({ title, rows, total, colorClass }: { title: string; rows: any[]; total: number; colorClass: string }) => (
@@ -62,6 +87,11 @@ export default function BalanceSheet() {
         <h2 className="font-semibold">{title}</h2>
       </div>
       <div className="divide-y">
+        {rows.length === 0 && (
+          <p className="px-6 py-5 text-sm text-muted-foreground">
+            {normalizedSearch ? "No matching accounts in this section." : "No accounts in this section."}
+          </p>
+        )}
         {rows.map((r: any) => (
           <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
             <div>
@@ -84,7 +114,7 @@ export default function BalanceSheet() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Balance Sheet</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Statement of financial position</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Statement of financial position as of the selected date</p>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -104,6 +134,38 @@ export default function BalanceSheet() {
           )}
         </div>
       </div>
+
+      <Card className="rounded-2xl border p-4">
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="grid gap-1.5 text-sm">
+            <span className="font-medium">As of date</span>
+            <Input
+              aria-label="Balance sheet as-of date"
+              type="date"
+              value={asOfDate}
+              onChange={(event) => setAsOfDate(event.target.value)}
+              className="w-48"
+            />
+          </label>
+          <label className="grid min-w-[240px] flex-1 gap-1.5 text-sm">
+            <span className="font-medium">Search accounts</span>
+            <span className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label="Search Balance Sheet accounts"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by account name or code"
+                className="pl-9"
+              />
+            </span>
+          </label>
+          <p className="pb-2 text-xs text-muted-foreground">
+            {normalizedSearch ? `${matchingCount} matching account${matchingCount === 1 ? "" : "s"}; totals remain for the full statement.` : `${items.length} accounts`}
+          </p>
+        </div>
+      </Card>
 
       <div className="grid grid-cols-3 gap-4">
         <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20">
@@ -128,10 +190,10 @@ export default function BalanceSheet() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Section title="Assets" rows={assets} total={totalAssets} colorClass="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400"/>
+          <Section title="Assets" rows={visibleAssets} total={totalAssets} colorClass="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400"/>
           <div className="space-y-6">
-            <Section title="Liabilities" rows={liabilities} total={totalLiabilities} colorClass="bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400"/>
-            <Section title="Equity" rows={equity} total={totalEquity} colorClass="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400"/>
+            <Section title="Liabilities" rows={visibleLiabilities} total={totalLiabilities} colorClass="bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400"/>
+            <Section title="Equity" rows={visibleEquity} total={totalEquity} colorClass="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400"/>
           </div>
         </div>
       )}

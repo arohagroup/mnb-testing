@@ -5,6 +5,25 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type BalanceSheetRowType = typeof BalanceSheetRowType[keyof typeof BalanceSheetRowType];
+
+
+export const BalanceSheetRowType = {
+  Assets: 'Assets',
+  Liabilities: 'Liabilities',
+  Equity: 'Equity',
+} as const;
+
+export interface BalanceSheetRow {
+  id: string;
+  code?: string;
+  name: string;
+  type: BalanceSheetRowType;
+  balance?: number;
+  statement_balance: number;
+  [key: string]: unknown;
+ }
+
 export type SupplierOptionInputKind = typeof SupplierOptionInputKind[keyof typeof SupplierOptionInputKind];
 
 
@@ -965,6 +984,13 @@ export type FinanceMappingConfigurationBranchMappings = {[key: string]: FinanceM
 export type FinanceMappingConfiguration = FinanceMappingSet & {
   /** Specific branch names, never All Branches; nested branch overrides are not allowed. */
   branchMappings?: FinanceMappingConfigurationBranchMappings;
+};
+
+export type GetBalanceSheetParams = {
+/**
+ * Return the statement balances as of this date; defaults to today's Bahrain business date.
+ */
+asOf?: string;
 };
 
 export type GetSupplierPaymentOptions200BanksItem = { [key: string]: unknown };

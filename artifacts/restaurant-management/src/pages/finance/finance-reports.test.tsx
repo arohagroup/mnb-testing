@@ -364,10 +364,28 @@ describe("finance report interactions", () => {
   it("includes unclosed Profit & Loss in Equity and preserves abnormal balance signs", async () => {
     renderWithQuery(<BalanceSheet />);
 
+    expect(await screen.findByLabelText("Balance sheet as-of date")).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search Balance Sheet accounts" })).toBeTruthy();
     expect(await screen.findByText("Unclosed Profit & Loss balance")).toBeTruthy();
     expect(screen.getByText("✓ Balanced")).toBeTruthy();
     expect(screen.getByText("BHD -389721.000 = BHD -389721.000")).toBeTruthy();
     expect(screen.getByText("BHD -382971.000")).toBeTruthy();
+  });
+
+  it("filters Balance Sheet account rows without changing full-statement totals and reloads for the selected date", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<BalanceSheet />);
+
+    const search = await screen.findByRole("searchbox", { name: "Search Balance Sheet accounts" });
+    await user.type(search, "Al Salam");
+    expect(await screen.findByText("Al Salam Bank")).toBeTruthy();
+    expect(screen.queryByText("Salary Payable")).toBeNull();
+    expect(screen.getByText("1 matching account; totals remain for the full statement.")).toBeTruthy();
+    expect(screen.getByText("BHD -389721.000 = BHD -389721.000")).toBeTruthy();
+
+    const dateInput = screen.getByLabelText("Balance sheet as-of date");
+    fireEvent.change(dateInput, { target: { value: "2026-09-30" } });
+    await waitFor(() => expect(api.finance.balanceSheet).toHaveBeenLastCalledWith("2026-09-30"));
   });
 
   it("downloads Balance Sheet sections, totals, and the signed unclosed Profit & Loss line", async () => {
@@ -378,9 +396,11 @@ describe("finance report interactions", () => {
 
     await user.click(await screen.findByRole("button", { name: /Download Excel/ }));
 
-    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), "balance-sheet.xlsx");
+    const dateInput = screen.getByLabelText("Balance sheet as-of date") as HTMLInputElement;
+    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `balance-sheet-as-of-${dateInput.value}.xlsx`);
     const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
     expect(rows.some((row) => row[1] === "12047" && row[2] === "Al Salam Bank" && row[3] === -389721)).toBe(true);
+    expect(rows.some((row) => row[0] === "As of date" && row[1] === dateInput.value)).toBe(true);
     expect(rows.some((row) => row[2] === "Unclosed Profit & Loss balance" && row[3] === -382971)).toBe(true);
     expect(rows.some((row) => row[0] === "Total Assets" && row[3] === -389721)).toBe(true);
     expect(rows.some((row) => row[0] === "Difference" && row[3] === 0)).toBe(true);
