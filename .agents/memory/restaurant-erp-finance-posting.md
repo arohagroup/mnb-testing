@@ -13,6 +13,12 @@ Receipt balances are source-specific: back-office `amount_due` is already the re
 
 **How to apply:** Bind event creation to create/finalization transitions, keep review events idempotent, capture only the source fields needed to rebuild valid journal lines, preserve unresolved events for staff review, and use each invoice source's established balance semantics.
 
+For petty cash, a new expense voucher must be submitted for approval before Finance posts it. A refill is a separate balanced journal transfer: debit the outlet's mapped petty-cash asset and credit its mapped cash/bank source account. Never classify the refill as an expense or backfill existing vouchers.
+
+**Why:** The user chose Finance posting only after approval. Keeping fund transfers separate from expense vouchers preserves the right P&L treatment and an auditable approval trail.
+
+**How to apply:** Require an approved workflow record before posting a new petty-cash voucher; record completed refills through the existing journal-entry approval/posting flow, with the transfer reference and branch-specific accounts.
+
 ## Branch accounting policy
 
 Keep separate accounting accounts for each branch. Do not reclassify Head Office accounts as shared merely to unblock another branch's posting. Existing explicitly shared accounts may remain shared.

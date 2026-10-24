@@ -13,7 +13,8 @@ export type ApprovalType =
   | "Stock Adjustment"
   | "Vendor Creation"
   | "Asset Purchase"
-  | "Journal Entry";
+  | "Journal Entry"
+  | "Petty Cash Voucher";
 
 type Queryable = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -93,6 +94,7 @@ async function setSourceStatus(
     purchase_order: { Approved: "Approved", Rejected: "Cancelled", Returned: "Draft", Pending: "Pending" },
     leave_request: { Approved: "Approved", Rejected: "Rejected", Returned: "Pending", Pending: "Pending" },
     vendor: { Approved: "Active", Rejected: "Inactive", Returned: "Pending", Pending: "Pending" },
+    petty_cash_voucher: { Approved: "Approved", Rejected: "Rejected", Returned: "Returned", Pending: "Pending Approval" },
   } as const;
 
   if (sourceType === "stock_adjustment") {
@@ -125,6 +127,11 @@ async function setSourceStatus(
         actor,
         sourceId,
       ],
+    );
+  } else if (sourceType === "petty_cash_voucher") {
+    await client.query(
+      `UPDATE petty_cash_vouchers SET status=$1, updated_at=NOW() WHERE id=$2`,
+      [sourceStatus.petty_cash_voucher[status], sourceId],
     );
   } else if (sourceType === "vendor") {
     await client.query(`UPDATE vendors SET status=$1, updated_at=NOW() WHERE id=$2`, [sourceStatus.vendor[status], sourceId]);
@@ -347,6 +354,10 @@ export async function decideApproval(
       ) as Error & { statusCode?: number };
       error.statusCode = 403;
       throw error;
+    }
+    if (approval.source_type === "petty_cash_voucher" &&
+        approval.submitted_by_id && approval.submitted_by_id === actor.id) {
+      throw Object.assign(new Error("The voucher submitter cannot approve their own petty-cash voucher."), { statusCode: 403 });
     }
     if (approval.source_type === "journal_entry") {
       const source = await client.query("SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE", [approval.source_id]);

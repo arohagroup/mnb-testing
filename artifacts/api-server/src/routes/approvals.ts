@@ -89,6 +89,15 @@ router.patch("/approvals/:id/status", async (req, res) => {
        res.locals.journalId = journal.rows[0].id;
       assertJournalScope(req.staff, journal.rows[0]);
     }
+    if (approval.rows[0]?.source_type === "petty_cash_voucher") {
+      if (!canApproveJournal(req.staff)) {
+        res.status(403).json({ error: "Petty-cash voucher decisions require Accounts & Finance access" });
+        return;
+      }
+      const voucher = await q("SELECT * FROM petty_cash_vouchers WHERE id=$1", [approval.rows[0].source_id]);
+      if (!voucher.rows[0]) { res.status(404).json({ error: "Petty-cash voucher not found" }); return; }
+      assertJournalScope(req.staff, voucher.rows[0]);
+    }
     const { status, comment } = req.body;
     if (!APPROVAL_STATUSES.includes(status)) {
       res.status(400).json({ error: "Invalid approval status" }); return;
@@ -115,6 +124,10 @@ router.post("/approvals/:id/resubmit", async (req, res) => {
     const approval = rows[0];
     if (!approval) { res.status(404).json({ error: "Not found" }); return; }
     if (approval.source_type === "journal_entry") { res.status(409).json({ error: "Resubmit journals from Journal Entries after return to Draft" }); return; }
+    if (approval.source_type === "petty_cash_voucher") {
+      res.status(409).json({ error: "Petty-cash approvals are immutable. Create a corrected voucher instead of resubmitting the same details." });
+      return;
+    }
     if (!approval.source_type || !approval.source_id) {
       res.status(400).json({ error: "Legacy approval records cannot be resubmitted" }); return;
     }

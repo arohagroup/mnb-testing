@@ -1794,47 +1794,28 @@ router.get("/petty-cash", async (_req, res) => {
 
 router.post("/petty-cash", async (req, res) => {
   const b = req.body ?? {};
-  // Keep compatibility with older clients that submit a single mapped category.
   if (!Array.isArray(b.lines)) {
-    try {
-      const { rows: cnt } = await q(`SELECT COUNT(*) FROM petty_cash_vouchers`);
-      const no = `PC-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
-      const id = `pc-${Date.now()}`;
-      const { rows } = await q(
-        `INSERT INTO petty_cash_vouchers (id,no,date,category,amount,description,branch,payee,status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-        [id, no, b.date, b.category, num(b.amount), b.description, b.branch, b.payee || "", "Paid"]
-      );
-      const mappings = await readAccountMappings(b.branch);
-      const expenseAccount = mappings.expenseCategoryAccounts?.[b.category];
-      const amount = num(b.amount);
-      await createFinancePostingEventTransactionally(pool, {
-        sourceType: "petty_cash", sourceId: id, eventType: "paid",
-        sourcePayload: { category: rows[0].category, amount: rows[0].amount },
-        lines: expenseAccount && mappings.pettyCash
-          ? [{ accountId: expenseAccount, debit: amount, credit: 0 }, { accountId: mappings.pettyCash, debit: 0, credit: amount }]
-          : undefined,
-        reason: expenseAccount && mappings.pettyCash ? undefined : `Explicit category and petty cash mappings are required for ${b.category}`,
-        description: `Petty cash ${id}`, date: b.date, branch: b.branch,
-      });
-      res.status(201).json(rows[0]);
-    } catch (e: any) {
-      res.status(e.statusCode ?? 500).json({ error: e.message });
-    }
+    res.status(409).json({
+      error: "This older single-line petty-cash form can post without approval. Refresh and use the current voucher form to save a draft or submit for approval.",
+    });
     return;
   }
 
   let client: any;
   try {
-    const action = b.action === "post" ? "post" : b.action === "draft" ? "draft" : null;
+    const action = b.action === "submit" ? "submit" : b.action === "draft" ? "draft" : null;
     const branch = typeof b.branch === "string" ? b.branch.trim() : "";
     const description = typeof b.description === "string" ? b.description.trim() : "";
     const reference = typeof b.reference === "string" ? b.reference.trim() : "";
     const narration = typeof b.narration === "string" ? b.narration.trim() : "";
     const pettyCashAccountId = typeof b.pettyCashAccountId === "string" ? b.pettyCashAccountId.trim() : "";
-    if (!action) throw Object.assign(new Error("Choose Save Draft or Save & Post."), { statusCode: 400 });
+    if (!action) throw Object.assign(new Error("Choose Save Draft or Submit for Approval. Direct posting is not allowed."), { statusCode: 400 });
+    if (action === "submit" && !req.staff?.id) {
+      throw Object.assign(new Error("Sign in before submitting a petty-cash voucher for approval."), { statusCode: 401 });
+    }
     if (!isPettyCashDate(b.date)) throw Object.assign(new Error("Choose a valid voucher date."), { statusCode: 400 });
     if (!branch) throw Object.assign(new Error("Choose a branch/outlet."), { statusCode: 400 });
+    assertJournalScope(req.staff, { branch });
     if (!description || description.length > 240) throw Object.assign(new Error("Enter a voucher description (maximum 240 characters)."), { statusCode: 400 });
     if (reference.length > 100 || narration.length > 2000) throw Object.assign(new Error("Reference or narration is too long."), { statusCode: 400 });
     if ((b.currency ?? "BHD") !== "BHD") throw Object.assign(new Error("Petty cash vouchers currently support BHD only."), { statusCode: 400 });
@@ -1843,6 +1824,7 @@ router.post("/petty-cash", async (req, res) => {
       throw Object.assign(new Error("Add between 1 and 50 expense lines."), { statusCode: 400 });
     }
 
+    if (action === "submit") await ensureApprovalLinkSchema();
     client = await pool.connect();
     await client.query("BEGIN");
     const vatSettings = await readPettyCashVatRate(client);
@@ -1890,7 +1872,7 @@ router.post("/petty-cash", async (req, res) => {
     }, 0);
     const no = `PCV-${year}-${String(maxSequence + 1).padStart(4, "0")}`;
     const id = randomUUID();
-    const initialStatus = action === "draft" ? "Draft" : "NeedsReview";
+    const initialStatus = "Draft";
     const { rows: voucherRows } = await client.query(
       `INSERT INTO petty_cash_vouchers
         (id,no,date,category,amount,description,branch,payee,status,currency,reference,
@@ -1916,72 +1898,22 @@ router.post("/petty-cash", async (req, res) => {
       );
     }
 
-    let postingStatus: string | null = null;
-    let postingReason: string | null = null;
-    let journalId: string | null = null;
-    if (action === "post") {
-      const { rows: mappingRows } = await client.query(
-        "SELECT value FROM company_settings WHERE key=$1",
-        ["finance_account_mappings"],
-      );
-      const rawMappings = typeof mappingRows[0]?.value === "string"
-        ? JSON.parse(mappingRows[0].value)
-        : (mappingRows[0]?.value ?? {});
-      const mappings = resolveFinanceMappings(rawMappings, branch);
-      const vatInputAccount = totalVatMilli > 0
-        ? accountsById.get(String(mappings.vatInputControl ?? ""))
-        : undefined;
-      if (totalVatMilli > 0 &&
-          (!canUseAccount(vatInputAccount) || vatInputAccount.type !== "Assets")) {
-        postingReason = "Configure a valid, branch-compatible Input VAT control account before posting VAT-bearing petty-cash vouchers.";
-      }
-
-      const postingLines = postingReason ? undefined : [
-        ...lines.map((line: any) => ({
-          accountId: line.expenseAccountId,
-          debit: fromPettyCashMilli(line.amountMilli),
-          credit: 0,
-        })),
-        ...(totalVatMilli > 0 ? [{
-          accountId: String(mappings.vatInputControl),
-          debit: fromPettyCashMilli(totalVatMilli),
-          credit: 0,
-        }] : []),
-        { accountId: pettyCashAccountId, debit: 0, credit: fromPettyCashMilli(totalMilli) },
-      ];
-      const event = await createFinancePostingEvent(client, {
-        sourceType: "petty_cash",
-        sourceId: id,
-        eventType: "paid",
-        sourcePayload: {
-          category,
-          amount: fromPettyCashMilli(totalMilli),
-          netAmount: fromPettyCashMilli(totalNetMilli),
-          vatAmount: fromPettyCashMilli(totalVatMilli),
-          pettyCashAccountId,
-          pettyCashLines: lines.map((line: any) => ({
-            expenseAccountId: line.expenseAccountId,
-            amount: fromPettyCashMilli(line.amountMilli),
-            vatAmount: fromPettyCashMilli(line.vatMilli),
-            total: fromPettyCashMilli(line.totalMilli),
-          })),
-        },
-        lines: postingLines,
-        reason: postingReason ?? undefined,
-        description: `Petty cash voucher ${no}: ${description}`,
-        date: b.date,
-        branch,
-        createdBy: "Petty Cash",
-      });
-      postingStatus = event.status;
-      postingReason = event.reason ?? null;
-      journalId = event.journal_id ?? null;
-      const nextStatus = event.status === "Posted" ? "Posted" : "NeedsReview";
-      await client.query("UPDATE petty_cash_vouchers SET status=$1, updated_at=NOW() WHERE id=$2", [nextStatus, id]);
-      voucherRows[0].status = nextStatus;
-    }
-
     await client.query("COMMIT");
+    if (action === "submit") {
+      await submitForApproval({
+        type: "Petty Cash Voucher",
+        sourceType: "petty_cash_voucher",
+        sourceId: id,
+        sourceNo: no,
+        sourcePath: "/finance/petty-cash",
+        submittedById: req.staff!.id,
+        submittedBy: req.staff!.name,
+        date: b.date,
+        amount: fromPettyCashMilli(totalMilli),
+        description,
+      });
+      voucherRows[0].status = "Pending Approval";
+    }
     res.status(201).json({
       ...voucherRows[0],
       lines: lines.map((line: any, index: number) => ({
@@ -1997,15 +1929,48 @@ router.post("/petty-cash", async (req, res) => {
         vatAmount: fromPettyCashMilli(line.vatMilli),
         total: fromPettyCashMilli(line.totalMilli),
       })),
-      postingStatus,
-      postingReason,
-      journalId,
     });
   } catch (e: any) {
     if (client) await client.query("ROLLBACK").catch(() => undefined);
     res.status(e.statusCode ?? 500).json({ error: e.message });
   } finally {
     client?.release();
+  }
+});
+
+router.post("/petty-cash/:id/submit", async (req, res) => {
+  try {
+    if (!req.staff?.id) throw Object.assign(new Error("Sign in before submitting a petty-cash voucher for approval."), { statusCode: 401 });
+    const { rows } = await q("SELECT * FROM petty_cash_vouchers WHERE id=$1", [req.params.id]);
+    const voucher = rows[0];
+    if (!voucher) throw Object.assign(new Error("Petty-cash voucher not found."), { statusCode: 404 });
+    if (voucher.status !== "Draft") {
+      throw Object.assign(new Error("Only a draft petty-cash voucher can be submitted for approval."), { statusCode: 409 });
+    }
+    assertJournalScope(req.staff, voucher);
+    const { rows: lineRows } = await q(
+      "SELECT id FROM petty_cash_voucher_lines WHERE voucher_id=$1",
+      [voucher.id],
+    );
+    if (!lineRows.length || !voucher.petty_cash_account_id) {
+      throw Object.assign(new Error("This draft is missing its petty-cash account or expense lines."), { statusCode: 409 });
+    }
+    await submitForApproval({
+      type: "Petty Cash Voucher",
+      sourceType: "petty_cash_voucher",
+      sourceId: String(voucher.id),
+      sourceNo: String(voucher.no),
+      sourcePath: "/finance/petty-cash",
+      submittedById: req.staff!.id,
+      submittedBy: req.staff!.name,
+      date: voucher.date,
+      amount: Number(voucher.amount),
+      description: String(voucher.description ?? ""),
+    });
+    const { rows: updated } = await q("SELECT * FROM petty_cash_vouchers WHERE id=$1", [voucher.id]);
+    res.json(updated[0] ?? { ...voucher, status: "Pending Approval" });
+  } catch (e: any) {
+    res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
 
@@ -2020,8 +1985,21 @@ router.post("/petty-cash/:id/post", async (req, res) => {
     );
     const voucher = voucherRows[0];
     if (!voucher) throw Object.assign(new Error("Petty-cash voucher not found."), { statusCode: 404 });
-    if (voucher.status !== "Draft") {
-      throw Object.assign(new Error("Only a saved draft can be posted from here."), { statusCode: 409 });
+    if (!canApproveJournal(req.staff)) {
+      throw Object.assign(new Error("Posting petty-cash vouchers requires Accounts & Finance access."), { statusCode: 403 });
+    }
+    assertJournalScope(req.staff, voucher);
+    if (voucher.status !== "Approved") {
+      throw Object.assign(new Error("Finance can post a petty-cash voucher only after it is approved."), { statusCode: 409 });
+    }
+    const { rows: approvalRows } = await client.query(
+      `SELECT id FROM approvals
+       WHERE source_type='petty_cash_voucher' AND source_id=$1 AND status='Approved'
+       LIMIT 1`,
+      [voucher.id],
+    );
+    if (!approvalRows.length) {
+      throw Object.assign(new Error("No approved workflow record was found for this voucher."), { statusCode: 409 });
     }
     const { rows: savedLines } = await client.query(
       "SELECT * FROM petty_cash_voucher_lines WHERE voucher_id=$1 ORDER BY line_no",

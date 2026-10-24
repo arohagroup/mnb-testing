@@ -31,6 +31,16 @@ type VoucherForm = {
   lines: VoucherLine[];
 };
 
+type RefillForm = {
+  branch: string;
+  date: string;
+  pettyCashAccountId: string;
+  fundingAccountId: string;
+  amount: string;
+  transferReference: string;
+  description: string;
+};
+
 const today = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -55,6 +65,15 @@ const blankForm = (branch = "", vatCode: VoucherLine["vatCode"] = "NO_VAT"): Vou
   narration: "",
   lines: [makeLine(today(), vatCode)],
 });
+const blankRefillForm = (branch = ""): RefillForm => ({
+  branch,
+  date: today(),
+  pettyCashAccountId: "",
+  fundingAccountId: "",
+  amount: "",
+  transferReference: "",
+  description: "",
+});
 const accountName = (account: any) =>
   [account.code, account.name, account.branch].filter(Boolean).join(" — ");
 const isLeaf = (account: any) =>
@@ -66,8 +85,10 @@ export default function PettyCashBulk() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [createOpen, setCreateOpen] = useState(false);
+  const [refillOpen, setRefillOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"details" | "attachments">("details");
   const [form, setForm] = useState<VoucherForm>(() => blankForm());
+  const [refillForm, setRefillForm] = useState<RefillForm>(() => blankRefillForm());
 
   const { data: rawVouchers, isLoading, isError } = useQuery({
     queryKey: ["petty-cash"],
@@ -108,6 +129,10 @@ export default function PettyCashBulk() {
       ...(stored.branchMappings?.[form.branch] ?? {}),
     };
   }, [form.branch, mappings]);
+  const refillBranchMappings = useMemo(() => {
+    const stored: any = mappings ?? {};
+    return { ...stored, ...(stored.branchMappings?.[refillForm.branch] ?? {}) };
+  }, [mappings, refillForm.branch]);
 
   const availableAccounts = useMemo(
     () => accounts.filter((account: any) =>
@@ -119,6 +144,19 @@ export default function PettyCashBulk() {
     (account.id === branchMappings.pettyCash || /petty\s*cash/i.test(String(account.name ?? ""))));
   const expenseAccounts = availableAccounts.filter((account: any) =>
     account.type === "Expenses" || account.type === "Cost of Goods Sold");
+  const refillAvailableAccounts = accounts.filter((account: any) =>
+    isLeaf(account) && [refillForm.branch, "All Branches"].includes(String(account.branch)));
+  const refillPettyCashAccounts = refillAvailableAccounts.filter((account: any) =>
+    account.type === "Assets" &&
+    (account.id === refillBranchMappings.pettyCash || /petty\s*cash/i.test(String(account.name ?? ""))));
+  const mappedFundingIds = [
+    refillBranchMappings.cashOnHand,
+    ...Object.values(refillBranchMappings.bankAccounts ?? {}).flatMap((value: any) => Array.isArray(value) ? value : [value]),
+  ].filter((id: any) => typeof id === "string" && id);
+  const refillSourceAccounts = refillAvailableAccounts.filter((account: any) =>
+    account.type === "Assets" &&
+    account.id !== refillBranchMappings.pettyCash &&
+    mappedFundingIds.includes(String(account.id)));
 
   const createMutation = useMutation({
     mutationFn: api.pettyCash.create,
@@ -128,38 +166,43 @@ export default function PettyCashBulk() {
       setActiveTab("details");
       setForm(blankForm(branches[0] ?? "", hasStandardVat ? "STANDARD" : "NO_VAT"));
       if (result.status === "Draft") {
-        toast({ title: "Draft saved", description: `${result.no} is saved as a draft and has not changed stock or the ledger.` });
-      } else if (result.postingStatus === "Posted") {
-        toast({ title: "Voucher posted", description: `${result.no} was posted to Accounts & Finance.` });
+        toast({ title: "Draft saved", description: `${result.no} is saved and has not changed the ledger.` });
       } else {
-        toast({
-          title: "Voucher saved for accounting review",
-          description: result.postingReason || "The voucher was saved, but the journal was not posted. Review the finance posting event.",
-          variant: "destructive",
-        });
+        toast({ title: "Submitted for approval", description: `${result.no} is waiting for an authorized approver. Finance can post it after approval.` });
       }
     },
-    onError: (error: any) => toast({
-      title: "Could not save petty-cash voucher",
-      description: error.message,
-      variant: "destructive",
-    }),
+    onError: async (error: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["petty-cash"] });
+      toast({ title: "Could not save petty-cash voucher", description: error.message, variant: "destructive" });
+    },
   });
-  const postDraftMutation = useMutation({
-    mutationFn: api.pettyCash.postDraft,
+  const submitDraftMutation = useMutation({
+    mutationFn: api.pettyCash.submit,
     onSuccess: async (result: any) => {
       await queryClient.invalidateQueries({ queryKey: ["petty-cash"] });
+      toast({ title: "Submitted for approval", description: `${result.no} is waiting for an authorized approver.` });
+    },
+    onError: (error: any) => toast({ title: "Could not submit draft", description: error.message, variant: "destructive" }),
+  });
+  const postApprovedMutation = useMutation({
+    mutationFn: api.pettyCash.postApproved,
+    onSuccess: async (result: any) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["petty-cash"] }),
+        queryClient.invalidateQueries({ queryKey: ["journal-register"] }),
+        queryClient.invalidateQueries({ queryKey: ["general-ledger"] }),
+        queryClient.invalidateQueries({ queryKey: ["trial-balance"] }),
+        queryClient.invalidateQueries({ queryKey: ["balance-sheet"] }),
+        queryClient.invalidateQueries({ queryKey: ["pnl"] }),
+        queryClient.invalidateQueries({ queryKey: ["vat-reports"] }),
+      ]);
       if (result.postingStatus === "Posted") {
-        toast({ title: "Draft posted", description: `${result.no} was posted to Accounts & Finance.` });
+        toast({ title: "Voucher posted", description: `${result.no} is now in the ledger and reports.` });
       } else {
-        toast({
-          title: "Saved for accounting review",
-          description: result.postingReason || "The journal was not posted. Review the finance posting event.",
-          variant: "destructive",
-        });
+        toast({ title: "Posting needs review", description: result.postingReason || "Review the finance posting event before it appears in reports.", variant: "destructive" });
       }
     },
-    onError: (error: any) => toast({ title: "Could not post draft", description: error.message, variant: "destructive" }),
+    onError: (error: any) => toast({ title: "Could not post approved voucher", description: error.message, variant: "destructive" }),
   });
   const deleteDraftMutation = useMutation({
     mutationFn: api.pettyCash.delete,
@@ -168,6 +211,45 @@ export default function PettyCashBulk() {
       toast({ title: "Draft deleted", description: "The unposted draft was removed." });
     },
     onError: (error: any) => toast({ title: "Could not delete draft", description: error.message, variant: "destructive" }),
+  });
+  const refillMutation = useMutation({
+    mutationFn: async (data: RefillForm) => {
+      const amount = Number(data.amount);
+      const entry = await api.journalEntries.create({
+        date: data.date,
+        branch: data.branch,
+        voucherType: "JV",
+        referenceNo: data.transferReference.trim(),
+        description: `Petty cash refill — ${data.description.trim()}`,
+        lines: [
+          { accountId: data.pettyCashAccountId, debit: amount, credit: 0 },
+          { accountId: data.fundingAccountId, debit: 0, credit: amount },
+        ],
+      });
+      try {
+        await api.journalEntries.updateStatus(entry.id, { status: "Pending Approval" });
+      } catch (error: any) {
+        throw new Error(`Journal ${entry.no ?? entry.id} was saved as a draft but could not be submitted. Open Journal Entries and submit that draft. ${error.message}`);
+      }
+      return entry;
+    },
+    onSuccess: async (entry: any) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["journal-entries"] }),
+        queryClient.invalidateQueries({ queryKey: ["journal-register"] }),
+        queryClient.invalidateQueries({ queryKey: ["petty-cash"] }),
+      ]);
+      setRefillOpen(false);
+      setRefillForm(blankRefillForm());
+      toast({
+        title: "Refill journal submitted",
+        description: `${entry.no ?? entry.id} is awaiting approval. Finance posts it from Journal Entries after approval.`,
+      });
+    },
+    onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
+      toast({ title: "Could not submit refill journal", description: error.message, variant: "destructive" });
+    },
   });
 
   const totals = useMemo(() => form.lines.reduce((sum, line) => {
@@ -205,6 +287,34 @@ export default function PettyCashBulk() {
     setActiveTab("details");
     setCreateOpen(true);
   };
+  const openRefill = () => {
+    const branch = branches.includes(form.branch) ? form.branch : (branches[0] ?? "");
+    const stored: any = mappings ?? {};
+    const branchMapping = { ...stored, ...(stored.branchMappings?.[branch] ?? {}) };
+    setRefillForm({
+      ...blankRefillForm(branch),
+      pettyCashAccountId: String(branchMapping.pettyCash ?? ""),
+    });
+    setRefillOpen(true);
+  };
+  const submitRefill = () => {
+    const amount = Number(refillForm.amount);
+    if (!refillForm.branch || !refillForm.date || !refillForm.pettyCashAccountId ||
+        !refillForm.fundingAccountId || !refillForm.transferReference.trim() ||
+        !refillForm.description.trim() || !Number.isFinite(amount) || amount <= 0) {
+      toast({
+        title: "Complete the refill details",
+        description: "Choose the outlet and both accounts, and enter the completed transfer reference, description, and positive amount.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (Math.abs(amount * 1000 - Math.round(amount * 1000)) > 0.000001) {
+      toast({ title: "Invalid amount", description: "Refill amounts can have at most three decimal places.", variant: "destructive" });
+      return;
+    }
+    refillMutation.mutate(refillForm);
+  };
 
   const updateHeader = (key: keyof Omit<VoucherForm, "lines">, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -228,7 +338,7 @@ export default function PettyCashBulk() {
     }));
   };
 
-  const saveVoucher = (action: "draft" | "post") => {
+  const saveVoucher = (action: "draft" | "submit") => {
     if (!form.branch || !form.date || !form.description.trim() || !form.pettyCashAccountId) {
       toast({
         title: "Complete the voucher header",
@@ -280,7 +390,7 @@ export default function PettyCashBulk() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Petty Cash</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Record and post branch petty-cash vouchers.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Submit branch expenses for approval; Finance posts approved vouchers.</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative w-full sm:w-72">
@@ -293,13 +403,16 @@ export default function PettyCashBulk() {
               className="pl-9"
             />
           </div>
+          <Button variant="outline" onClick={openRefill} className="gap-2">
+            <Wallet className="h-4 w-4" /> Record Refill
+          </Button>
           <Button onClick={openNewVoucher} className="gap-2">
             <Plus className="h-4 w-4" /> New Voucher
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Card className="p-4">
           <div className="text-sm text-muted-foreground">Total vouchers</div>
           <div className="mt-1 text-2xl font-semibold">{vouchers.length}</div>
@@ -307,6 +420,10 @@ export default function PettyCashBulk() {
         <Card className="p-4">
           <div className="text-sm text-muted-foreground">Drafts</div>
           <div className="mt-1 text-2xl font-semibold">{draftCount}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-sm text-muted-foreground">Pending approval</div>
+          <div className="mt-1 text-2xl font-semibold text-blue-700">{vouchers.filter((voucher) => voucher.status === "Pending Approval").length}</div>
         </Card>
         <Card className="p-4">
           <div className="text-sm text-muted-foreground">Needs review</div>
@@ -320,7 +437,7 @@ export default function PettyCashBulk() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {["All", "Draft", "NeedsReview", "Posted", "Paid"].map((status) => (
+        {["All", "Draft", "Pending Approval", "Approved", "NeedsReview", "Posted", "Paid", "Rejected", "Returned"].map((status) => (
           <Button
             key={status}
             size="sm"
@@ -374,6 +491,10 @@ export default function PettyCashBulk() {
                         className={
                           voucher.status === "Draft" ? "bg-slate-100 text-slate-700" :
                           voucher.status === "NeedsReview" ? "bg-amber-100 text-amber-800" :
+                          voucher.status === "Pending Approval" ? "bg-blue-100 text-blue-800" :
+                          voucher.status === "Approved" ? "bg-violet-100 text-violet-800" :
+                          voucher.status === "Rejected" ? "bg-red-100 text-red-700" :
+                          voucher.status === "Returned" ? "bg-sky-100 text-sky-800" :
                           "bg-emerald-100 text-emerald-700"
                         }
                       >
@@ -385,14 +506,10 @@ export default function PettyCashBulk() {
                         <div className="flex gap-1">
                           <Button
                             size="sm"
-                            onClick={() => {
-                              if (window.confirm(`Post ${voucher.no} for ${fmtBHD(Number(voucher.amount))} to the ${voucher.branch} ledger?`)) {
-                                postDraftMutation.mutate(voucher.id);
-                              }
-                            }}
-                            disabled={postDraftMutation.isPending || deleteDraftMutation.isPending}
+                            onClick={() => submitDraftMutation.mutate(voucher.id)}
+                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending}
                           >
-                            Post
+                            Submit
                           </Button>
                           <Button
                             size="sm"
@@ -402,11 +519,23 @@ export default function PettyCashBulk() {
                                 deleteDraftMutation.mutate(voucher.id);
                               }
                             }}
-                            disabled={postDraftMutation.isPending || deleteDraftMutation.isPending}
+                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending}
                           >
                             Delete
                           </Button>
                         </div>
+                      ) : voucher.status === "Approved" ? (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            if (window.confirm(`Post approved voucher ${voucher.no} for ${fmtBHD(Number(voucher.amount))} to the ${voucher.branch} ledger?`)) {
+                              postApprovedMutation.mutate(voucher.id);
+                            }
+                          }}
+                          disabled={postApprovedMutation.isPending}
+                        >
+                          Post
+                        </Button>
                       ) : "—"}
                     </td>
                   </tr>
@@ -440,15 +569,15 @@ export default function PettyCashBulk() {
                 <Wallet className="h-5 w-5" /> Petty Cash Voucher — Bulk Entry
               </DialogTitle>
               <DialogDescription className="mt-1">
-                Save a draft without posting, or post the complete voucher to the branch ledger.
+                Save a draft or send it to an approver. Finance can post the voucher after approval.
               </DialogDescription>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
               <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
                 {createMutation.isPending ? "Saving..." : "Save Draft"}
               </Button>
-              <Button onClick={() => saveVoucher("post")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
-                {createMutation.isPending ? "Posting..." : "Save & Post"}
+              <Button onClick={() => saveVoucher("submit")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
+                {createMutation.isPending ? "Submitting..." : "Submit for Approval"}
               </Button>
               <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={createMutation.isPending}>Cancel</Button>
             </div>
@@ -617,7 +746,7 @@ export default function PettyCashBulk() {
                   </Button>
                   {totals.vat > 0 && !branchMappings.vatInputControl && (
                     <p className="text-sm text-amber-700">
-                      Input VAT control is not mapped. Save &amp; Post will save this voucher for accounting review instead of posting it.
+                      Input VAT control is not mapped. Finance must configure it before posting this VAT-bearing voucher.
                     </p>
                   )}
                 </div>
@@ -670,8 +799,87 @@ export default function PettyCashBulk() {
               <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
                 {createMutation.isPending ? "Saving..." : "Save Draft"}
               </Button>
-              <Button onClick={() => saveVoucher("post")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
-                {createMutation.isPending ? "Posting..." : "Save & Post"}
+              <Button onClick={() => saveVoucher("submit")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
+                {createMutation.isPending ? "Submitting..." : "Submit for Approval"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={refillOpen} onOpenChange={setRefillOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Wallet className="h-5 w-5" /> Record Petty Cash Refill
+            </DialogTitle>
+            <DialogDescription>
+              Record a transfer that has already happened. This creates a balanced journal: debit Petty Cash and credit the selected cash/bank account.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-refill-branch">Branch / Outlet *</Label>
+                <select
+                  id="pc-refill-branch"
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  value={refillForm.branch}
+                  onChange={(event) => {
+                    const branch = event.target.value;
+                    const stored: any = mappings ?? {};
+                    const branchMapping = { ...stored, ...(stored.branchMappings?.[branch] ?? {}) };
+                    setRefillForm((current) => ({
+                      ...current,
+                      branch,
+                      pettyCashAccountId: String(branchMapping.pettyCash ?? ""),
+                      fundingAccountId: "",
+                    }));
+                  }}
+                >
+                  <option value="">Select branch...</option>
+                  {branches.map((branch: string) => <option key={branch} value={branch}>{branch}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-refill-date">Transfer Date *</Label>
+                <Input id="pc-refill-date" type="date" value={refillForm.date} onChange={(event) => setRefillForm((current) => ({ ...current, date: event.target.value }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-refill-target">Petty Cash Account *</Label>
+                <select id="pc-refill-target" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={refillForm.pettyCashAccountId} onChange={(event) => setRefillForm((current) => ({ ...current, pettyCashAccountId: event.target.value }))}>
+                  <option value="">Select petty-cash account...</option>
+                  {refillPettyCashAccounts.map((account: any) => <option key={account.id} value={account.id}>{accountName(account)}</option>)}
+                </select>
+                {refillPettyCashAccounts.length === 0 && <p className="text-xs text-amber-700">No active petty-cash asset is mapped for this outlet.</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-refill-source">From Cash / Bank Account *</Label>
+                <select id="pc-refill-source" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={refillForm.fundingAccountId} onChange={(event) => setRefillForm((current) => ({ ...current, fundingAccountId: event.target.value }))}>
+                  <option value="">Select mapped cash/bank account...</option>
+                  {refillSourceAccounts.map((account: any) => <option key={account.id} value={account.id}>{accountName(account)}</option>)}
+                </select>
+                {refillSourceAccounts.length === 0 && <p className="text-xs text-amber-700">Map a branch cash-on-hand or bank account in Chart of Accounts before recording a refill.</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-refill-amount">Amount (BHD) *</Label>
+                <Input id="pc-refill-amount" type="number" min="0.001" step="0.001" value={refillForm.amount} onChange={(event) => setRefillForm((current) => ({ ...current, amount: event.target.value }))} placeholder="0.000" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-refill-reference">Completed Transfer Reference *</Label>
+                <Input id="pc-refill-reference" value={refillForm.transferReference} onChange={(event) => setRefillForm((current) => ({ ...current, transferReference: event.target.value }))} placeholder="Bank transaction / cash withdrawal reference" />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="pc-refill-description">Description *</Label>
+                <Input id="pc-refill-description" value={refillForm.description} onChange={(event) => setRefillForm((current) => ({ ...current, description: event.target.value }))} placeholder="e.g. Refill of Hoora petty-cash float" />
+              </div>
+            </div>
+            <div className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+              The refill is not an expense and does not affect Profit &amp; Loss. It is sent through the existing Journal Entries approval workflow; Finance posts it after approval.
+            </div>
+            <div className="flex justify-end gap-2 border-t pt-4">
+              <Button variant="outline" onClick={() => setRefillOpen(false)} disabled={refillMutation.isPending}>Cancel</Button>
+              <Button onClick={submitRefill} disabled={refillMutation.isPending || !refillSourceAccounts.length || !refillPettyCashAccounts.length}>
+                {refillMutation.isPending ? "Submitting..." : "Submit for Approval"}
               </Button>
             </div>
           </div>

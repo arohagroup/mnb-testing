@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/lib/api";
 
-type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Vendor Creation" | "Asset Purchase" | "Journal Entry";
+type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher";
 type ApprovalStatus = "Pending" | "Approved" | "Rejected" | "Returned";
 
 interface ApprovalRequest {
@@ -50,9 +50,10 @@ const TYPE_COLORS: Record<ApprovalType, string> = {
   "Vendor Creation": "bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-900/30 dark:text-teal-400",
   "Asset Purchase": "bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-900/30 dark:text-fuchsia-400",
   "Journal Entry": "bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400",
+  "Petty Cash Voucher": "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400",
 };
 
-const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Vendor Creation", "Asset Purchase", "Journal Entry"];
+const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Vendor Creation", "Asset Purchase", "Journal Entry", "Petty Cash Voucher"];
 
 export default function Approvals() {
   const { toast } = useToast();
@@ -317,7 +318,7 @@ export default function Approvals() {
                   </div>
                 </div>
               )}
-              {selected.sourcePath && (selected.status === "Returned" || selected.status === "Rejected") && (
+              {selected.sourcePath && selected.type !== "Petty Cash Voucher" && (selected.status === "Returned" || selected.status === "Rejected") && (
                 <div className="border-t border-border pt-4">
                   <Button className="w-full rounded-xl" disabled={saving} onClick={() => handleResubmit(selected)}>
                     <Undo2 className="w-4 h-4 mr-2" /> {saving ? "Resubmitting…" : "Resubmit for Approval"}
