@@ -158,8 +158,61 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SalesRefundReceipt" }
+  /invoices/{id}/dispatches:
+    post:
+      operationId: dispatchInvoiceStock
+      tags: [invoicing, inventory]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceDispatchInput" }
+      responses:
+        "201":
+          description: Stock reduced and Cost of Sales/Inventory posted atomically
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceDispatchResult" }
+        "200":
+          description: Idempotent retry returns the original dispatch
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceDispatchResult" }
+        "409": { description: "Invoice, branch stock, valuation, or accounting setup needs review" }
 components:
   schemas:
+    InvoiceDispatchInput:
+      type: object
+      required: [idempotencyKey, date, lines]
+      properties:
+        idempotencyKey: { type: string, minLength: 8, maxLength: 128 }
+        date: { type: string, format: date }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/InvoiceDispatchLineInput" }
+    InvoiceDispatchLineInput:
+      type: object
+      required: [invoiceLineId, quantity]
+      properties:
+        invoiceLineId: { type: integer, minimum: 1 }
+        quantity: { type: number, exclusiveMinimum: 0, multipleOf: 0.001 }
+    InvoiceDispatchResult:
+      type: object
+      additionalProperties: true
+      required: [id, invoiceId, branch, date, totalCost, status, lines]
+      properties:
+        id: { type: string }
+        invoiceId: { type: string }
+        branch: { type: string }
+        date: { type: string, format: date }
+        totalCost: { type: number }
+        status: { type: string, enum: [Posted] }
+        lines:
+          type: array
+          items: { type: object, additionalProperties: true }
     StockTransferInput:
       type: object
       required: [from_location, to_location, lines]

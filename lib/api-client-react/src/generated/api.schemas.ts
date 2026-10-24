@@ -382,6 +382,44 @@ export interface PurchaseOrderDocument {
   [key: string]: unknown;
  }
 
+export interface InvoiceDispatchLineInput {
+  /** @minimum 1 */
+  invoiceLineId: number;
+  /** @exclusiveMinimum 0 */
+  quantity: number;
+}
+
+export interface InvoiceDispatchInput {
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  idempotencyKey: string;
+  date: string;
+  /** @minItems 1 */
+  lines: InvoiceDispatchLineInput[];
+}
+
+export type InvoiceDispatchResultStatus = typeof InvoiceDispatchResultStatus[keyof typeof InvoiceDispatchResultStatus];
+
+
+export const InvoiceDispatchResultStatus = {
+  Posted: 'Posted',
+} as const;
+
+export type InvoiceDispatchResultLinesItem = { [key: string]: unknown };
+
+export interface InvoiceDispatchResult {
+  id: string;
+  invoiceId: string;
+  branch: string;
+  date: string;
+  totalCost: number;
+  status: InvoiceDispatchResultStatus;
+  lines: InvoiceDispatchResultLinesItem[];
+  [key: string]: unknown;
+ }
+
 export interface StockTransferLineInput {
   /** @minLength 1 */
   itemId: string;

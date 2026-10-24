@@ -10,6 +10,8 @@ export type InventoryPostingPool = InventoryPostingClient & {
 
 export type InventoryMovementLine = {
   itemName: string;
+  /** Stable item-master ID when the source document already selected an item. */
+  inventoryItemId?: string;
   /** Signed delta: positive = stock in, negative = stock out. In `unit`, not the inventory item's unit. */
   quantity: number;
   unit?: string;
@@ -84,22 +86,29 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
   }
 
   const normalizedNames = [...new Set(unresolvedLines.map(({ line }) => normalize(line.itemName)))];
+  const requestedItemIds = [...new Set(unresolvedLines
+    .map(({ line }) => String(line.inventoryItemId ?? "").trim())
+    .filter(Boolean))];
   const itemResult = request.branch
     ? await client.query(
       `SELECT * FROM inventory_items
-       WHERE lower(regexp_replace(trim(item),'[[:space:]]+',' ','g'))=ANY($1::text[])
-         AND lower(regexp_replace(trim(location),'[[:space:]]+',' ','g'))=$2
+       WHERE (id::text=ANY($1::text[])
+         OR lower(regexp_replace(trim(item),'[[:space:]]+',' ','g'))=ANY($2::text[]))
+         AND lower(regexp_replace(trim(location),'[[:space:]]+',' ','g'))=$3
        ORDER BY id FOR UPDATE`,
-      [normalizedNames, normalize(request.branch)],
+      [requestedItemIds, normalizedNames, normalize(request.branch)],
     )
     : await client.query(
       `SELECT * FROM inventory_items
-       WHERE lower(regexp_replace(trim(item),'[[:space:]]+',' ','g'))=ANY($1::text[])
+       WHERE id::text=ANY($1::text[])
+          OR lower(regexp_replace(trim(item),'[[:space:]]+',' ','g'))=ANY($2::text[])
        ORDER BY id FOR UPDATE`,
-      [normalizedNames],
+      [requestedItemIds, normalizedNames],
     );
   const itemsByName = new Map<string, any[]>();
+  const itemsById = new Map<string, any>();
   for (const item of itemResult.rows) {
+    itemsById.set(String(item.id), item);
     const name = normalize(item.item);
     const matches = itemsByName.get(name) ?? [];
     matches.push(item);
@@ -111,16 +120,25 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
   const rowsToUpsert: any[] = [];
   for (const { line, lineNo } of unresolvedLines) {
     const existing = existingByLine.get(lineNo);
-    const matches = itemsByName.get(normalize(line.itemName)) ?? [];
+    const linkedItem = line.inventoryItemId ? itemsById.get(String(line.inventoryItemId)) : undefined;
+    const matches = line.inventoryItemId
+      ? linkedItem ? [linkedItem] : []
+      : itemsByName.get(normalize(line.itemName)) ?? [];
     let reason: string | undefined;
     let item: any;
     if (matches.length !== 1) {
       reason = matches.length === 0
-        ? `No inventory item named "${line.itemName}"${request.branch ? ` at branch "${request.branch}"` : ""} exists`
+        ? line.inventoryItemId
+          ? `Linked inventory item "${line.inventoryItemId}"${request.branch ? ` at branch "${request.branch}"` : ""} does not exist`
+          : `No inventory item named "${line.itemName}"${request.branch ? ` at branch "${request.branch}"` : ""} exists`
         : `Multiple inventory items named "${line.itemName}"${request.branch ? ` at branch "${request.branch}"` : ""} exist; cannot resolve which to adjust`;
     } else {
       item = matches[0];
-      if (!Number.isFinite(line.quantity) || line.quantity === 0 || !Number.isFinite(Number(item.current_stock))) {
+      if (line.inventoryItemId && normalize(item.item) !== normalize(line.itemName)) {
+        reason = "The linked inventory item does not match the dispatch line";
+      } else if (request.branch && normalize(item.location) !== normalize(request.branch)) {
+        reason = `The linked inventory item is not at branch "${request.branch}"`;
+      } else if (!Number.isFinite(line.quantity) || line.quantity === 0 || !Number.isFinite(Number(item.current_stock))) {
         reason = "A valid stock quantity and finite nonzero movement are required";
       } else {
         const deltaInItemUnit = convertQuantity(line.quantity, line.unit, item.unit);
@@ -129,8 +147,8 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
         } else {
           const currentStock = currentStockByItem.get(String(item.id)) ?? Number(item.current_stock);
           const newStock = currentStock + deltaInItemUnit;
-          if (request.sourceType === "pos_order" && newStock < -0.0005) {
-            reason = "Insufficient ingredient stock; stock was not reduced below zero";
+          if (["pos_order", "invoice_dispatch"].includes(request.sourceType) && newStock < -0.0005) {
+            reason = "Insufficient stock; stock was not reduced below zero";
           } else {
             currentStockByItem.set(String(item.id), newStock);
             const newStatus = newStock <= 0 ? "Critical" : newStock <= Number(item.min_stock) ? "Low" : "OK";

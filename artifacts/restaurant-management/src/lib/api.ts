@@ -169,10 +169,12 @@ function mapInvoice(inv: any) {
       ...l,
       id:          l.id,
       description: l.description,
-      qty:         Number(l.qty       ?? 1),
-      unitPrice:   Number(l.unitPrice ?? 0),
-      total:       Number(l.total ?? Number(l.qty ?? 1) * Number(l.unitPrice ?? 0)),
+      inventoryItemId: l.inventoryItemId ?? l.inventory_item_id ?? null,
+      qty:         Number(l.qty       ?? l.quantity ?? 1),
+      unitPrice:   Number(l.unitPrice ?? l.unit_price ?? 0),
+      total:       Number(l.total ?? Number(l.qty ?? l.quantity ?? 1) * Number(l.unitPrice ?? l.unit_price ?? 0)),
     })),
+    dispatches: inv.dispatches ?? [],
   };
 }
 function mapPayroll(e: any) {
@@ -257,6 +259,10 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ status: status === "Sent" ? "Issued" : status }),
     }).then(mapInvoice),
+    dispatch: (id: string, data: any) => request<any>(`/invoices/${encodeURIComponent(id)}/dispatches`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   },
   invoiceReceipts: {
     create: (data: any) => request<any>("/invoice-receipts", { method: "POST", body: JSON.stringify(data) }),

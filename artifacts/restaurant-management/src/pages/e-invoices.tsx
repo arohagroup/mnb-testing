@@ -14,7 +14,13 @@ import { useLocationContext } from "@/context/location-context";
 import { api } from "@/lib/api";
 import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
 
-type InvoiceLine = { description: string; qty: number; unit: string; unitPrice: number };
+type InvoiceLine = {
+  description: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  inventoryItemId?: string;
+};
 type InvoiceForm = {
   customerId: string;
   branch: string;
@@ -71,7 +77,7 @@ function emptyForm(): InvoiceForm {
     date: issueDate,
     dueDate: datePlusDays(30),
     notes: "",
-    lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }],
+    lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0, inventoryItemId: "" }],
   };
 }
 
@@ -84,6 +90,16 @@ function invoiceStatus(invoice: any) {
   if (due > 0 && due < total) return "Partially Paid";
   if (invoice.dueDate && String(invoice.dueDate).slice(0, 10) < today()) return "Overdue";
   return "Sent";
+}
+
+function dispatchedQuantity(invoice: any, invoiceLineId: number | string) {
+  return roundMilli((invoice.dispatches ?? []).flatMap((dispatch: any) => dispatch.lines ?? [])
+    .filter((line: any) => String(line.invoiceLineId) === String(invoiceLineId))
+    .reduce((sum: number, line: any) => sum + Number(line.quantity ?? 0), 0));
+}
+
+function remainingDispatchQuantity(invoice: any, line: any) {
+  return Math.max(0, roundMilli(Number(line.qty ?? 0) - dispatchedQuantity(invoice, line.id)));
 }
 
 function escapeHtml(value: unknown) {
@@ -102,6 +118,10 @@ export default function EInvoices() {
   const [issueDateTo, setIssueDateTo] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
+  const [dispatchInvoice, setDispatchInvoice] = useState<any | null>(null);
+  const [dispatchDate, setDispatchDate] = useState(today());
+  const [dispatchKey, setDispatchKey] = useState("");
+  const [dispatchQuantities, setDispatchQuantities] = useState<Record<string, string>>({});
   const [receiptInvoice, setReceiptInvoice] = useState<any | null>(null);
   const [form, setForm] = useState<InvoiceForm>(emptyForm);
   const [receiptForm, setReceiptForm] = useState({
@@ -121,6 +141,12 @@ export default function EInvoices() {
     queryKey: ["payment-methods"],
     queryFn: api.paymentMethods.list,
   });
+  const stockScope = dispatchInvoice?.branch || form.branch;
+  const stockItemsQuery = useQuery({
+    queryKey: ["invoice-stock-items", stockScope],
+    queryFn: () => api.operations.inventory(stockScope),
+    enabled: Boolean(stockScope && (createOpen || dispatchInvoice)),
+  });
 
   const invoices = invoicesQuery.data ?? [];
   const customers = (customersQuery.data ?? []).filter((customer: any) => customer.status !== "Inactive");
@@ -130,6 +156,7 @@ export default function EInvoices() {
       branch && branch !== "All Branches" && branch !== "All Locations"),
   ])];
   const paymentMethods = (paymentMethodsQuery.data ?? []).filter((method: any) => method.enabled !== false);
+  const stockItems = stockItemsQuery.data ?? [];
   const tax = taxQuery.data?.vat;
   const vatRate = tax?.vatRegistered === true ? Number(tax.vatRate ?? 0) : 0;
   const vatInclusive = tax?.vatInclusive === true;
@@ -173,6 +200,10 @@ export default function EInvoices() {
     queryClient.invalidateQueries({ queryKey: ["vat-reports"] }),
     queryClient.invalidateQueries({ queryKey: ["pnl"] }),
     queryClient.invalidateQueries({ queryKey: ["revenue-management"] }),
+    queryClient.invalidateQueries({ queryKey: ["inventory-items"] }),
+    queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+    queryClient.invalidateQueries({ queryKey: ["inventory-transactions"] }),
+    queryClient.invalidateQueries({ queryKey: ["invoice-stock-items"] }),
   ]);
 
   const createMutation = useMutation({
@@ -234,6 +265,24 @@ export default function EInvoices() {
     onError: (error: any) => toast({
       title: "Could not record receipt",
       description: error.message ?? "Check the payment details and try again.",
+      variant: "destructive",
+    }),
+  });
+
+  const dispatchMutation = useMutation({
+    mutationFn: ({ invoiceId, ...body }: any) => api.invoices.dispatch(invoiceId, body),
+    onSuccess: async result => {
+      await refreshAccounting();
+      setDispatchInvoice(null);
+      setSelectedInvoice(null);
+      toast({
+        title: "Stock dispatched",
+        description: `${result.lines?.length ?? 0} invoice line${result.lines?.length === 1 ? "" : "s"} dispatched; branch stock and Cost of Sales/Inventory were updated.`,
+      });
+    },
+    onError: (error: any) => toast({
+      title: "Stock was not dispatched",
+      description: error.message ?? "The invoice, branch stock, valuation, or account mappings need review.",
       variant: "destructive",
     }),
   });
@@ -315,12 +364,59 @@ export default function EInvoices() {
         lineIndex === index ? { ...line, [field]: value } : line),
     }));
   };
+  const selectStockItem = (index: number, itemId: string) => {
+    const item = stockItems.find((candidate: any) => String(candidate.id) === itemId);
+    setForm(current => ({
+      ...current,
+      lines: current.lines.map((line, lineIndex) => lineIndex === index
+        ? {
+            ...line,
+            inventoryItemId: item ? String(item.id) : "",
+            ...(item ? { description: String(item.item), unit: String(item.unit ?? "unit") } : {}),
+          }
+        : line),
+    }));
+  };
   const openCreate = () => {
     const preferredBranch = selectedLocation !== "all" && branches.includes(selectedLocation)
       ? selectedLocation
       : "";
     setForm({ ...emptyForm(), branch: preferredBranch });
     setCreateOpen(true);
+  };
+  const openDispatch = (invoice: any) => {
+    const linkedLines = (invoice.items ?? []).filter((line: any) => line.inventoryItemId);
+    setDispatchInvoice(invoice);
+    setDispatchDate(today());
+    setDispatchKey(crypto.randomUUID());
+    setDispatchQuantities(Object.fromEntries(linkedLines.map((line: any) => [
+      String(line.id),
+      String(remainingDispatchQuantity(invoice, line)),
+    ])));
+  };
+  const saveDispatch = () => {
+    if (!dispatchInvoice || !dispatchKey) return;
+    const lines = (dispatchInvoice.items ?? [])
+      .filter((line: any) => line.inventoryItemId)
+      .map((line: any) => ({
+        invoiceLineId: Number(line.id),
+        quantity: Number(dispatchQuantities[String(line.id)] ?? 0),
+      }))
+      .filter((line: any) => Number.isFinite(line.quantity) && line.quantity > 0);
+    if (!lines.length) {
+      toast({
+        title: "Enter a dispatch quantity",
+        description: "Set a quantity for at least one linked stock item.",
+        variant: "destructive",
+      });
+      return;
+    }
+    dispatchMutation.mutate({
+      invoiceId: String(dispatchInvoice.id),
+      idempotencyKey: dispatchKey,
+      date: dispatchDate,
+      lines,
+    });
   };
   const saveDraft = () => {
     const customer = customers.find((item: any) => String(item.id) === form.customerId);
@@ -355,6 +451,7 @@ export default function EInvoices() {
         qty: Number(line.qty),
         unit: line.unit.trim() || "unit",
         unitPrice: Number(line.unitPrice),
+        inventoryItemId: line.inventoryItemId || null,
       })),
     });
   };
@@ -603,7 +700,19 @@ export default function EInvoices() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="einvoice-branch">Branch *</Label>
-                <select id="einvoice-branch" value={form.branch} onChange={event => setForm(current => ({ ...current, branch: event.target.value }))}
+                <select id="einvoice-branch" value={form.branch} onChange={event => {
+                  const branch = event.target.value;
+                  const hadLinks = form.lines.some(line => line.inventoryItemId);
+                  setForm(current => ({
+                    ...current,
+                    branch,
+                    lines: current.lines.map(line => ({ ...line, inventoryItemId: "" })),
+                  }));
+                  if (hadLinks) toast({
+                    title: "Stock links cleared",
+                    description: "Stock items are branch-specific. Select the correct items for the new branch.",
+                  });
+                }}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
                   <option value="">Select branch</option>
                   {branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
@@ -621,16 +730,35 @@ export default function EInvoices() {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <Label>Invoice lines *</Label>
+                <div>
+                  <Label>Invoice lines *</Label>
+                  <p className="mt-1 text-xs text-muted-foreground">Link physical goods to stock. Service and non-stock lines can stay unlinked; stock changes only when dispatched.</p>
+                </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => setForm(current => ({
-                  ...current, lines: [...current.lines, { description: "", qty: 1, unit: "unit", unitPrice: 0 }],
+                  ...current, lines: [...current.lines, { description: "", qty: 1, unit: "unit", unitPrice: 0, inventoryItemId: "" }],
                 }))}>Add line</Button>
               </div>
               {form.lines.map((line, index) => (
-                <div key={index} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(160px,2fr)_90px_100px_120px_auto] sm:items-end">
-                  <div className="space-y-1"><Label htmlFor={`einvoice-line-description-${index}`} className="text-xs">Description</Label><Input id={`einvoice-line-description-${index}`} value={line.description} onChange={event => updateLine(index, "description", event.target.value)} placeholder="Product or service" /></div>
+                <div key={index} className="grid gap-2 rounded-xl border p-3 lg:grid-cols-[minmax(150px,1.5fr)_minmax(150px,1.5fr)_80px_90px_110px_auto] lg:items-end">
+                  <div className="space-y-1">
+                    <Label htmlFor={`einvoice-line-stock-${index}`} className="text-xs">Stock item (optional)</Label>
+                    <select id={`einvoice-line-stock-${index}`} value={line.inventoryItemId ?? ""} onChange={event => selectStockItem(index, event.target.value)}
+                      disabled={!form.branch || stockItemsQuery.isLoading}
+                      className="w-full rounded-xl border border-input bg-background px-2 py-2 text-sm">
+                      <option value="">{form.branch ? "Service / non-stock" : "Select branch first"}</option>
+                      {stockItems.map((item: any) => (
+                        <option key={item.id} value={String(item.id)}>
+                          {item.item} · {Number.isFinite(Number(item.currentStock ?? item.current_stock))
+                            ? `${Number(item.currentStock ?? item.current_stock)} ${item.unit}`
+                            : `stock needs review · ${item.unit}`}
+                        </option>
+                      ))}
+                    </select>
+                    {stockItemsQuery.isError && form.branch && <p className="text-xs text-rose-700">Could not load this branch’s stock items.</p>}
+                  </div>
+                  <div className="space-y-1"><Label htmlFor={`einvoice-line-description-${index}`} className="text-xs">Description</Label><Input id={`einvoice-line-description-${index}`} value={line.description} readOnly={Boolean(line.inventoryItemId)} onChange={event => updateLine(index, "description", event.target.value)} placeholder="Product or service" /></div>
                   <div className="space-y-1"><Label htmlFor={`einvoice-line-qty-${index}`} className="text-xs">Quantity</Label><Input id={`einvoice-line-qty-${index}`} type="number" min="0.001" step="0.001" value={line.qty} onChange={event => updateLine(index, "qty", Number(event.target.value))} /></div>
-                  <div className="space-y-1"><Label htmlFor={`einvoice-line-unit-${index}`} className="text-xs">Unit</Label><Input id={`einvoice-line-unit-${index}`} value={line.unit} onChange={event => updateLine(index, "unit", event.target.value)} /></div>
+                  <div className="space-y-1"><Label htmlFor={`einvoice-line-unit-${index}`} className="text-xs">Unit</Label><Input id={`einvoice-line-unit-${index}`} value={line.unit} readOnly={Boolean(line.inventoryItemId)} onChange={event => updateLine(index, "unit", event.target.value)} /></div>
                   <div className="space-y-1"><Label htmlFor={`einvoice-line-price-${index}`} className="text-xs">Unit price (BHD)</Label><Input id={`einvoice-line-price-${index}`} type="number" min="0" step="0.001" value={line.unitPrice} onChange={event => updateLine(index, "unitPrice", Number(event.target.value))} /></div>
                   <Button type="button" variant="ghost" disabled={form.lines.length === 1} aria-label={`Remove line ${index + 1}`}
                     onClick={() => setForm(current => ({ ...current, lines: current.lines.filter((_, lineIndex) => lineIndex !== index) }))}>Remove</Button>
@@ -678,17 +806,37 @@ export default function EInvoices() {
                 ].map(([label, value]) => <div key={label} className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>)}
               </div>
               <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full min-w-[520px] text-sm">
+                <table className="w-full min-w-[600px] text-sm">
                   <thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="p-3">Item</th><th className="p-3 text-right">Qty</th><th className="p-3 text-right">Price</th><th className="p-3 text-right">Total</th></tr></thead>
                   <tbody className="divide-y">
                     {(selectedInvoice.items ?? []).map((line: any, index: number) => <tr key={line.id ?? index}>
-                      <td className="p-3">{line.description}</td><td className="p-3 text-right">{line.qty} {line.unit}</td>
+                      <td className="p-3">
+                        <p>{line.description}</p>
+                        {selectedInvoice.sourceType !== "pos_order" && <p className="mt-1 text-xs text-muted-foreground">
+                          {line.inventoryItemId
+                            ? `Stock linked · ${remainingDispatchQuantity(selectedInvoice, line).toFixed(3)} ${line.unit} remaining to dispatch`
+                            : "Not linked to stock · service/non-stock"}
+                        </p>}
+                      </td><td className="p-3 text-right">{line.qty} {line.unit}</td>
                       <td className="p-3 text-right font-mono">{fmtBHD(Number(line.unitPrice))}</td>
                       <td className="p-3 text-right font-mono">{fmtBHD(Number(line.total ?? Number(line.qty) * Number(line.unitPrice)))}</td>
                     </tr>)}
                   </tbody>
                 </table>
               </div>
+              {selectedInvoice.dispatches?.length > 0 && <div className="space-y-2 rounded-xl border p-3">
+                <p className="text-sm font-semibold">Stock dispatch history</p>
+                {selectedInvoice.dispatches.map((dispatch: any) => <div key={dispatch.id} className="rounded-lg bg-muted/30 p-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span>{fmtDate(dispatch.date)} · {dispatch.branch}</span>
+                    <span className="font-mono">{fmtBHD(Number(dispatch.totalCost))}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {dispatch.lines.map((line: any) => `${line.itemName}: ${Number(line.quantity).toFixed(3)} ${line.unit}`).join(" · ")}
+                  </p>
+                  <Badge className="mt-2" variant="outline">{dispatch.financePosting?.status ?? "Finance status unavailable"}</Badge>
+                </div>)}
+              </div>}
               <div className="ml-auto w-full max-w-xs space-y-1 text-sm">
                 {selectedInvoice.sourceType === "pos_order" ? <>
                   <div className="flex justify-between"><span>Items subtotal</span><span>{fmtBHD(Number(selectedInvoice.subtotal))}</span></div>
@@ -715,7 +863,7 @@ export default function EInvoices() {
                   </div>
                 </div>}
               {selectedInvoice.notes && <p className="rounded-xl bg-muted/30 p-3 text-sm">{selectedInvoice.notes}</p>}
-              {invoiceStatus(selectedInvoice) === "Draft" && <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">This is a draft. It will not change accounting reports until you issue it.</p>}
+              {invoiceStatus(selectedInvoice) === "Draft" && <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">This is a draft. It will not change accounting reports or stock until issued and, for linked goods, dispatched.</p>}
               {selectedInvoice.financePosting?.status === "NeedsReview" && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 {selectedInvoice.sourceType === "pos_order" ? "The POS sale is recorded, but its accounting entry needs review: " : "Finance posting needs review: "}
                 {selectedInvoice.financePosting.reason}
@@ -726,10 +874,65 @@ export default function EInvoices() {
                   {issueMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Issue invoice
                 </Button>}
                 {selectedInvoice.sourceType !== "pos_order" && ["Sent", "Partially Paid", "Overdue"].includes(invoiceStatus(selectedInvoice)) && Number(selectedInvoice.amountDue) > 0 && <Button onClick={() => openReceipt(selectedInvoice)} className="gap-2"><Receipt className="h-4 w-4" />Record receipt</Button>}
+                {selectedInvoice.sourceType !== "pos_order" &&
+                  ["Sent", "Partially Paid", "Overdue", "Paid"].includes(invoiceStatus(selectedInvoice)) &&
+                  (selectedInvoice.items ?? []).some((line: any) => line.inventoryItemId && remainingDispatchQuantity(selectedInvoice, line) > 0) &&
+                  <Button onClick={() => openDispatch(selectedInvoice)} className="gap-2"><Send className="h-4 w-4" />Dispatch stock</Button>}
                 <Button variant="outline" onClick={() => setSelectedInvoice(null)}>Close</Button>
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!dispatchInvoice} onOpenChange={open => {
+        if (!open && !dispatchMutation.isPending) setDispatchInvoice(null);
+      }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-[640px]">
+          <DialogHeader>
+            <DialogTitle>Dispatch invoice stock</DialogTitle>
+            <DialogDescription>
+              {dispatchInvoice?.invoiceNo ?? dispatchInvoice?.no} · {dispatchInvoice?.branch}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+              Dispatch reduces stock at this branch and posts the matching Cost of Sales and Inventory entry together. The invoice and payment entries are not posted again.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="invoice-dispatch-date">Dispatch date *</Label>
+              <Input id="invoice-dispatch-date" type="date" value={dispatchDate} onChange={event => setDispatchDate(event.target.value)} />
+            </div>
+            <div className="space-y-2">
+              {(dispatchInvoice?.items ?? []).filter((line: any) =>
+                line.inventoryItemId && remainingDispatchQuantity(dispatchInvoice, line) > 0,
+              ).map((line: any) => {
+                const remaining = remainingDispatchQuantity(dispatchInvoice, line);
+                const stockItem = stockItems.find((item: any) => String(item.id) === String(line.inventoryItemId));
+                const currentStock = Number(stockItem?.currentStock ?? stockItem?.current_stock);
+                return <div key={line.id} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-[1fr_150px] sm:items-center">
+                  <div>
+                    <p className="font-medium">{line.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Remaining on invoice: {remaining.toFixed(3)} {line.unit} · Available at branch: {Number.isFinite(currentStock) ? `${currentStock.toFixed(3)} ${line.unit}` : "check required"}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`dispatch-qty-${line.id}`} className="text-xs">Dispatch quantity</Label>
+                    <Input id={`dispatch-qty-${line.id}`} type="number" min="0" max={remaining} step="0.001"
+                      value={dispatchQuantities[String(line.id)] ?? ""}
+                      onChange={event => setDispatchQuantities(current => ({ ...current, [String(line.id)]: event.target.value }))} />
+                  </div>
+                </div>;
+              })}
+            </div>
+          </div>
+          <DialogFooter className="gap-2 border-t pt-4">
+            <Button variant="outline" onClick={() => setDispatchInvoice(null)} disabled={dispatchMutation.isPending}>Cancel</Button>
+            <Button onClick={saveDispatch} disabled={dispatchMutation.isPending || !dispatchDate}>
+              {dispatchMutation.isPending ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />Posting…</> : "Confirm dispatch"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -51,7 +51,7 @@ const item = (id: string, name: string, stock = "0") => ({
   id, item: name, location: "Hoora", current_stock: stock, min_stock: "1",
   unit: "kg", unit_cost: "1.200",
 });
-const request = (lines: { itemName: string; quantity: number; unit?: string; unitCost?: number }[]) => ({
+const request = (lines: { itemName: string; inventoryItemId?: string; quantity: number; unit?: string; unitCost?: number }[]) => ({
   sourceType: "stock_adjustment",
   sourceId: "adjustment-test",
   eventType: "posted",
@@ -100,4 +100,31 @@ test("does not reapply an already-posted line", async () => {
   assert.equal(client.calls.length, 2);
   assert.equal(client.updated.length, 0);
   assert.equal(client.saved.length, 0);
+});
+
+test("a stable inventory item ID resolves a duplicate-name item without ambiguity", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [item("tea-1", "Tea", "4"), item("tea-2", "Tea", "7")];
+
+  const [result] = await postInventoryMovement(client, {
+    ...request([{ itemName: "Tea", inventoryItemId: "tea-2", quantity: -2, unit: "kg", unitCost: 1.2 }]),
+    sourceType: "invoice_dispatch",
+  });
+
+  assert.equal(result.status, "Posted");
+  assert.deepEqual(client.updated, [{ id: "tea-2", current_stock: "5.000", status: "OK" }]);
+});
+
+test("invoice dispatch cannot reduce stock below zero", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [item("rice", "Rice", "1")];
+
+  const [result] = await postInventoryMovement(client, {
+    ...request([{ itemName: "Rice", inventoryItemId: "rice", quantity: -2, unit: "kg", unitCost: 1.2 }]),
+    sourceType: "invoice_dispatch",
+  });
+
+  assert.equal(result.status, "NeedsReview");
+  assert.match(result.reason, /Insufficient stock/);
+  assert.equal(client.updated.length, 0);
 });
