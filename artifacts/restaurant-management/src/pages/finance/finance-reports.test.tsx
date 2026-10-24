@@ -9,6 +9,22 @@ import TrialBalance from "./trial-balance";
 import BalanceSheet from "./balance-sheet";
 import PnL from "./pnl";
 
+const xlsxMocks = vi.hoisted(() => ({
+  aoaToSheet: vi.fn((rows: unknown[][]) => ({ rows })),
+  bookNew: vi.fn(() => ({})),
+  bookAppendSheet: vi.fn(),
+  writeFile: vi.fn(),
+}));
+
+vi.mock("xlsx", () => ({
+  utils: {
+    aoa_to_sheet: xlsxMocks.aoaToSheet,
+    book_new: xlsxMocks.bookNew,
+    book_append_sheet: xlsxMocks.bookAppendSheet,
+  },
+  writeFile: xlsxMocks.writeFile,
+}));
+
 vi.mock("@/lib/api", () => ({
   api: {
     finance: {
@@ -278,6 +294,8 @@ describe("finance report interactions", () => {
 
   it("searches trial balance accounts and opens only groups with matches", async () => {
     const user = userEvent.setup();
+    xlsxMocks.aoaToSheet.mockClear();
+    xlsxMocks.writeFile.mockClear();
     renderWithQuery(<TrialBalance />);
 
     const search = await screen.findByRole("searchbox", { name: "Search accounts" });
@@ -289,9 +307,30 @@ describe("finance report interactions", () => {
     expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
     expect(screen.getByText("1 matching account")).toBeTruthy();
 
+    await user.click(screen.getByRole("button", { name: /Download Excel/ }));
+    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), "trial-balance-2026-10.xlsx");
+    const searchExport = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
+    expect(searchExport.some((row) => row[0] === "5000")).toBe(true);
+    expect(searchExport.some((row) => row[0] === "1000")).toBe(false);
+
     await user.clear(search);
     expect(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeNull();
+  });
+
+  it("downloads all accounts and totals even when the account groups are collapsed", async () => {
+    const user = userEvent.setup();
+    xlsxMocks.aoaToSheet.mockClear();
+    xlsxMocks.writeFile.mockClear();
+    renderWithQuery(<TrialBalance />);
+
+    await user.click(await screen.findByRole("button", { name: /Download Excel/ }));
+
+    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), "trial-balance-2026-10.xlsx");
+    const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
+    expect(rows.some((row) => row[0] === "1000")).toBe(true);
+    expect(rows.some((row) => row[0] === "5000")).toBe(true);
+    expect(rows.at(-1)?.[0]).toBe("TOTAL");
   });
 
   it("shows PTD/YTD movement and lets the user choose the month without changing existing balance columns", async () => {

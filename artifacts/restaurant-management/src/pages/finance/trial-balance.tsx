@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, ExternalLink, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, ExternalLink, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import * as XLSX from "xlsx";
 
 const fmtBHD = (v: number) => v === 0 ? "—" : `${Number(v).toFixed(3)}`;
 const fmtMovement = (value: number) => {
@@ -56,6 +58,7 @@ export default function TrialBalance() {
     if (matches.length) filteredByType[type] = matches;
   }
   const visibleAccountCount = Object.values(filteredByType).reduce((count, accounts) => count + accounts.length, 0);
+  const exportAccounts = TYPE_ORDER.flatMap((type) => filteredByType[type] ?? []);
 
   const cd = (r: any) => Number(r.closingDebit  ?? r.closing_debit)  || 0;
   const cc = (r: any) => Number(r.closingCredit ?? r.closing_credit) || 0;
@@ -70,19 +73,95 @@ export default function TrialBalance() {
   const totalOpeningDebit = items.reduce((s,r) => s + od(r), 0);
   const totalOpeningCredit = items.reduce((s,r) => s + oc(r), 0);
   const isBalanced  = Math.abs(totalDebit - totalCredit) < 0.01;
+  const downloadTrialBalance = () => {
+    const exportOpeningDebit = exportAccounts.reduce((sum, row) => sum + od(row), 0);
+    const exportOpeningCredit = exportAccounts.reduce((sum, row) => sum + oc(row), 0);
+    const exportPeriodDebit = exportAccounts.reduce((sum, row) => sum + pd(row), 0);
+    const exportPeriodCredit = exportAccounts.reduce((sum, row) => sum + pc(row), 0);
+    const exportClosingDebit = exportAccounts.reduce((sum, row) => sum + cd(row), 0);
+    const exportClosingCredit = exportAccounts.reduce((sum, row) => sum + cc(row), 0);
+    const exportPtd = exportAccounts.reduce((sum, row) => sum + ptd(row), 0);
+    const exportYtd = exportAccounts.reduce((sum, row) => sum + ytd(row), 0);
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      ["Trial Balance", ""],
+      ["Report Month", reportMonth],
+      ["PTD Range", ptdRangeLabel],
+      ["YTD Range", ytdRangeLabel],
+      [],
+      [
+        "Code",
+        "Account Name",
+        "Type",
+        "Opening Debit (BHD)",
+        "Opening Credit (BHD)",
+        "Period Debit (BHD)",
+        "Period Credit (BHD)",
+        "Closing Debit (BHD)",
+        "Closing Credit (BHD)",
+        "PTD Net (BHD)",
+        "YTD Net (BHD)",
+      ],
+      ...exportAccounts.map((row) => [
+        row.code ?? "",
+        row.name ?? "",
+        row.type ?? "",
+        od(row),
+        oc(row),
+        pd(row),
+        pc(row),
+        cd(row),
+        cc(row),
+        ptd(row),
+        ytd(row),
+      ]),
+      [
+        "TOTAL",
+        "",
+        "",
+        exportOpeningDebit,
+        exportOpeningCredit,
+        exportPeriodDebit,
+        exportPeriodCredit,
+        exportClosingDebit,
+        exportClosingCredit,
+        exportPtd,
+        exportYtd,
+      ],
+    ]);
+    worksheet["!cols"] = [
+      { wch: 14 }, { wch: 34 }, { wch: 22 },
+      ...Array.from({ length: 8 }, () => ({ wch: 20 })),
+    ];
+    worksheet["!autofilter"] = { ref: `A6:K${6 + exportAccounts.length}` };
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Trial Balance");
+    XLSX.writeFile(workbook, `trial-balance-${reportMonth}.xlsx`);
+  };
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Trial Balance</h1>
           <p className="text-muted-foreground text-sm mt-0.5">The six existing balance columns are unchanged. PTD and YTD show net posted movement for the selected month and financial year.</p>
         </div>
-        {!isLoading && items.length > 0 && (
-          <div className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium ${isBalanced ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-            {isBalanced ? "✓ Balanced" : "⚠ Out of Balance"}
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={downloadTrialBalance}
+            disabled={isLoading || exportAccounts.length === 0}
+            data-testid="button-download-trial-balance"
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Download Excel
+          </Button>
+          {!isLoading && items.length > 0 && (
+            <div className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium ${isBalanced ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
+              {isBalanced ? "✓ Balanced" : "⚠ Out of Balance"}
+            </div>
+          )}
           </div>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3">
