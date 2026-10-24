@@ -262,25 +262,46 @@ describe("finance report interactions", () => {
     renderWithQuery(<TrialBalance />);
 
     const assets = await screen.findByRole("button", { name: /Assets \(2 accounts\)/ });
+    expect(assets.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeNull();
+
+    await user.click(assets);
+    expect(assets.getAttribute("aria-expanded")).toBe("true");
     const cashLink = screen.getByRole("link", { name: "Open general ledger for 1000 Cash" });
-    expect(screen.getByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeTruthy();
     expect(cashLink.getAttribute("href")).toBe("/finance/general-ledger?accountId=cash");
 
     await user.click(assets);
     expect(assets.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
+  });
 
-    await user.click(assets);
-    expect(assets.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeTruthy();
+  it("searches trial balance accounts and opens only groups with matches", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<TrialBalance />);
+
+    const search = await screen.findByRole("searchbox", { name: "Search accounts" });
+    await user.type(search, "Zero Balance Expense");
+
+    const expenses = await screen.findByRole("button", { name: /Expenses \(1 account\)/ });
+    expect(expenses.getAttribute("aria-expanded")).toBe("true");
+    expect(await screen.findByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
+    expect(screen.getByText("1 matching account")).toBeTruthy();
+
+    await user.clear(search);
+    expect(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeNull();
   });
 
   it("shows PTD/YTD movement and lets the user choose the month without changing existing balance columns", async () => {
+    const user = userEvent.setup();
     renderWithQuery(<TrialBalance />);
     const monthInput = await screen.findByLabelText("Month for PTD and YTD");
 
     expect(await screen.findByRole("columnheader", { name: "PTD" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "YTD" })).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ }));
     const cashRow = screen.getByRole("row", { name: /1000 Cash Assets/ });
     expect(within(cashRow).getByText("100.000 Dr")).toBeTruthy();
     expect(within(cashRow).getByText("200.000 Dr")).toBeTruthy();

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 
@@ -20,15 +20,16 @@ function currentReportMonth() {
 
 export default function TrialBalance() {
   const [reportMonth, setReportMonth] = useState(currentReportMonth);
+  const [accountSearch, setAccountSearch] = useState("");
   const { data: rows, isLoading, isError } = useQuery({
     queryKey: ["trial-balance", reportMonth],
     queryFn: () => api.finance.trialBalance(reportMonth),
   });
-  const [expandedTypes, setExpandedTypes] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(TYPE_ORDER.map((type) => [type, true])),
-  );
+  const [expandedTypes, setExpandedTypes] = useState<Record<string, boolean>>({});
 
   const items: any[] = Array.isArray(rows) ? rows : [];
+  const searchQuery = accountSearch.trim().toLowerCase();
+  const hasSearch = searchQuery.length > 0;
   const [selectedYear, selectedMonth] = reportMonth.split("-").map(Number);
   const selectedMonthName = new Intl.DateTimeFormat(undefined, { month: "long" })
     .format(new Date(selectedYear, selectedMonth - 1, 1));
@@ -42,6 +43,19 @@ export default function TrialBalance() {
     if (!groupedByType[r.type]) groupedByType[r.type] = [];
     groupedByType[r.type].push(r);
   }
+  const filteredByType: Record<string, any[]> = {};
+  for (const type of TYPE_ORDER) {
+    const accounts = groupedByType[type] ?? [];
+    const matches = hasSearch
+      ? accounts.filter((account) =>
+          [account.code, account.name, account.type]
+            .filter(Boolean)
+            .some((value) => String(value).toLowerCase().includes(searchQuery)),
+        )
+      : accounts;
+    if (matches.length) filteredByType[type] = matches;
+  }
+  const visibleAccountCount = Object.values(filteredByType).reduce((count, accounts) => count + accounts.length, 0);
 
   const cd = (r: any) => Number(r.closingDebit  ?? r.closing_debit)  || 0;
   const cc = (r: any) => Number(r.closingCredit ?? r.closing_credit) || 0;
@@ -103,6 +117,29 @@ export default function TrialBalance() {
         </Card>
       </div>
 
+      <div className="flex flex-col gap-3 rounded-xl border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            aria-label="Search accounts"
+            data-testid="input-trial-balance-search"
+            placeholder="Search by account code, name, or type..."
+            value={accountSearch}
+            onChange={(event) => {
+              setAccountSearch(event.target.value);
+              setExpandedTypes({});
+            }}
+            className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </div>
+        <p aria-live="polite" className="text-xs text-muted-foreground">
+          {hasSearch
+            ? `${visibleAccountCount} matching account${visibleAccountCount === 1 ? "" : "s"}`
+            : `${items.length} accounts`}
+        </p>
+      </div>
+
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading trial balance…</div>
       ) : isError && rows === undefined ? (
@@ -133,23 +170,28 @@ export default function TrialBalance() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {TYPE_ORDER.filter(t => groupedByType[t]).map(type => (
+                {TYPE_ORDER.filter((type) => filteredByType[type]).map((type) => {
+                  const isExpanded = expandedTypes[type] ?? hasSearch;
+                  return (
                   <React.Fragment key={type}>
                     <tr className="bg-muted/20">
                       <td colSpan={11} className="px-4 py-2">
                         <button
                           type="button"
                           className="flex w-full items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                          aria-expanded={expandedTypes[type] ?? true}
-                          onClick={() => setExpandedTypes((current) => ({ ...current, [type]: !(current[type] ?? true) }))}
+                          aria-expanded={isExpanded}
+                          data-testid={`button-trial-balance-group-${type.toLowerCase().replaceAll(" ", "-")}`}
+                          onClick={() => setExpandedTypes((current) => ({ ...current, [type]: !isExpanded }))}
                         >
-                          {(expandedTypes[type] ?? true) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                           <span>{type}</span>
-                          <span className="font-normal normal-case tracking-normal">({groupedByType[type].length} accounts)</span>
+                          <span className="font-normal normal-case tracking-normal">
+                            ({filteredByType[type].length} {filteredByType[type].length === 1 ? "account" : "accounts"})
+                          </span>
                         </button>
                       </td>
                     </tr>
-                    {(expandedTypes[type] ?? true) && groupedByType[type].map((r: any) => (
+                    {isExpanded && filteredByType[type].map((r: any) => (
                       <tr key={r.id} className="hover:bg-muted/10">
                         <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.code}</td>
                         <td className="px-4 py-2.5 font-medium">
@@ -173,7 +215,10 @@ export default function TrialBalance() {
                       </tr>
                     ))}
                   </React.Fragment>
-                ))}
+                );})}
+                {hasSearch && visibleAccountCount === 0 && (
+                  <tr><td colSpan={11} className="py-10 text-center text-muted-foreground">No accounts match “{accountSearch.trim()}”.</td></tr>
+                )}
               </tbody>
               <tfoot className="bg-muted/30 border-t-2 font-bold">
                 <tr>
