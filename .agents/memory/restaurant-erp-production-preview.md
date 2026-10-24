@@ -5,6 +5,8 @@ description: Operational constraints for intentionally routing the preview API t
 
 A preview connected to production Neon is write-capable: POS orders and settings changes affect live data. Never route a development-mode API to production because development startup paths seed demo records and create schema.
 
+As of 2026-10-24, the user explicitly chose to have the development preview and production share `PRODUCTION_NEON_DATABASE_URL` temporarily, with plans to connect a separate final production database later. Treat all preview writes as live production writes; do not assume the preview is isolated.
+
 **Why:** This project selects `PRODUCTION_NEON_DATABASE_URL` in production mode, while development startup enables seeders and schema initializers. Live payment schema must be applied explicitly before the production-mode API serves payment features.
 
 **How to apply:** For an intentional production-backed preview, use the development-only `USE_PRODUCTION_DATABASE` switch that runs the API with `NODE_ENV=production`, verify the Neon schema and apply any approved versioned migration before restarting, and keep the switch disabled otherwise. Do not copy the production URL into `NEON_DATABASE_URL` or `DATABASE_URL`, and do not use an unreviewed schema push against production.

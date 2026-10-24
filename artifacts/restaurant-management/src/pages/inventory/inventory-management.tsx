@@ -78,6 +78,12 @@ const EMPTY_FORM = {
   unit: UNITS[0], location: LOCATIONS[0], unitCost: "",
 };
 
+function getInventoryValue(item: InvItem): number | null {
+  const stock = parseFloat(item.current_stock);
+  const unitCost = parseFloat(item.unit_cost ?? "0");
+  return Number.isFinite(stock) && Number.isFinite(unitCost) ? stock * unitCost : null;
+}
+
 export default function InventoryManagement() {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -282,8 +288,8 @@ export default function InventoryManagement() {
   const critical = items.filter(i => i.status === "Critical").length;
   const low      = items.filter(i => i.status === "Low").length;
   const ok       = items.filter(i => i.status === "OK").length;
-  const totalVal = items.reduce((s, i) =>
-    s + parseFloat(i.current_stock) * parseFloat(i.unit_cost ?? "0"), 0);
+  const itemsNeedingValueReview = items.filter(item => getInventoryValue(item) === null).length;
+  const totalVal = items.reduce((sum, item) => sum + (getInventoryValue(item) ?? 0), 0);
 
   function openEdit(item: InvItem) {
     setEditItem(item);
@@ -412,6 +418,11 @@ export default function InventoryManagement() {
           </Card>
         ))}
       </div>
+      {itemsNeedingValueReview > 0 && (
+        <p className="text-xs text-amber-700">
+          Stock Value includes items with valid stock and unit cost. {itemsNeedingValueReview} item{itemsNeedingValueReview === 1 ? "" : "s"} need data review and are excluded from the total.
+        </p>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2 items-center">
@@ -466,17 +477,20 @@ export default function InventoryManagement() {
               ) : filtered.map(item => {
                 const cfg = STATUS_CFG[item.status] ?? STATUS_CFG.OK;
                 const Icon = cfg.icon;
-                const val = parseFloat(item.current_stock) * parseFloat(item.unit_cost ?? "0");
+                const stock = parseFloat(item.current_stock);
+                const minStock = parseFloat(item.min_stock);
+                const unitCost = parseFloat(item.unit_cost ?? "0");
+                const val = getInventoryValue(item);
                 return (
                   <tr key={item.id} className="hover:bg-muted/20 transition-colors">
                     <td className="px-4 py-3 font-medium">{item.item}</td>
                     <td className="px-4 py-3 text-muted-foreground">{item.category}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{item.location}</td>
-                    <td className="px-4 py-3 font-semibold">{item.current_stock}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{item.min_stock}</td>
+                    <td className="px-4 py-3 font-semibold">{Number.isFinite(stock) ? item.current_stock : <span className="text-amber-700" title="Stock quantity needs data review">Review</span>}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{Number.isFinite(minStock) ? item.min_stock : <span className="text-amber-700" title="Minimum stock needs data review">Review</span>}</td>
                     <td className="px-4 py-3 text-muted-foreground">{item.unit}</td>
-                    <td className="px-4 py-3">BHD {parseFloat(item.unit_cost ?? "0").toFixed(3)}</td>
-                    <td className="px-4 py-3 text-xs">BHD {val.toFixed(3)}</td>
+                    <td className="px-4 py-3">{Number.isFinite(unitCost) ? `BHD ${unitCost.toFixed(3)}` : <span className="text-amber-700" title="Unit cost needs data review">Review</span>}</td>
+                    <td className="px-4 py-3 text-xs">{val === null ? <span className="text-amber-700" title="Stock value needs data review">Review</span> : `BHD ${val.toFixed(3)}`}</td>
                     <td className="px-4 py-3">
                       <Badge variant="outline" className={`text-[10px] gap-1 ${cfg.color}`}>
                         <Icon className="h-3 w-3" /> {cfg.label}
