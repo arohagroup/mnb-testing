@@ -96,6 +96,21 @@ try {
     cwd:repoRoot,stdio:"inherit",env:{...process.env,NODE_ENV:"production"},
   });
   if (stockTransferResult.status !== 0) process.exitCode = stockTransferResult.status ?? 1;
+  const inventoryPostingTest = path.join(tempDir, "inventory-posting.test.mjs");
+  await build({
+    entryPoints: [path.join(testsDir, "finance/inventory-posting.test.ts")],
+    outfile: inventoryPostingTest,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    logLevel: "silent",
+  });
+  const inventoryPostingResult = spawnSync(process.execPath, ["--test", inventoryPostingTest], {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: { ...process.env, NODE_ENV: "production" },
+  });
+  if (inventoryPostingResult.status !== 0) process.exitCode = inventoryPostingResult.status ?? 1;
   const clientBundle = path.join(tempDir,"finance-client.mjs");
   await build({
     entryPoints:[path.join(repoRoot,"artifacts/restaurant-management/src/lib/api.ts")],

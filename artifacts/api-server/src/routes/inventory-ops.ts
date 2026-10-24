@@ -24,8 +24,7 @@ async function buildAdjustmentSnapshot(
 ) {
   if (!Array.isArray(rawLines) || rawLines.length === 0) throw httpError(400, "Add at least one inventory item.");
   const seen = new Set<string>();
-  const lines = [];
-  for (const raw of rawLines) {
+  const requestedLines = rawLines.map(raw => {
     const itemId = String(raw?.itemId ?? raw?.inventoryItemId ?? "");
     const actualQty = Number(raw?.actualQty);
     if (!itemId || !Number.isFinite(actualQty) || actualQty < 0) {
@@ -33,17 +32,33 @@ async function buildAdjustmentSnapshot(
     }
     if (seen.has(itemId)) throw httpError(400, "An item can appear only once in an adjustment.");
     seen.add(itemId);
-    const { rows } = await client.query(
-      `SELECT id,item,current_stock,unit,location,unit_cost FROM inventory_items WHERE id=$1 FOR UPDATE`,
-      [itemId],
-    );
-    const item = rows[0];
+    return { itemId, actualQty };
+  });
+  const { rows: items } = await client.query(
+    `SELECT id,item,current_stock,unit,location,unit_cost
+     FROM inventory_items WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE`,
+    [requestedLines.map(line => line.itemId)],
+  );
+  const itemsById = new Map(items.map(item => [String(item.id), item]));
+  const duplicateNames = [...new Set(items.map(item => String(item.item).trim().toLowerCase()))];
+  const sameNameRows = duplicateNames.length
+    ? await client.query(
+      `SELECT id,item FROM inventory_items
+       WHERE lower(trim(item))=ANY($1::text[]) AND lower(trim(location))=lower(trim($2))`,
+      [duplicateNames, branch],
+    )
+    : { rows: [] };
+  const sameNameIds = new Map<string, string[]>();
+  for (const row of sameNameRows.rows) {
+    const name = String(row.item).trim().toLowerCase();
+    sameNameIds.set(name, [...(sameNameIds.get(name) ?? []), String(row.id)]);
+  }
+  const lines = [];
+  for (const { itemId, actualQty } of requestedLines) {
+    const item = itemsById.get(itemId);
     if (!item || item.location !== branch) throw httpError(400, "Choose an inventory item from the selected branch.");
-    const sameName = await client.query(
-      `SELECT id FROM inventory_items WHERE lower(trim(item))=lower(trim($1)) AND lower(trim(location))=lower(trim($2))`,
-      [item.item, branch],
-    );
-    if (sameName.rows.length !== 1 || sameName.rows[0].id !== item.id) {
+    const matchingIds = sameNameIds.get(String(item.item).trim().toLowerCase()) ?? [];
+    if (matchingIds.length !== 1 || matchingIds[0] !== String(item.id)) {
       throw httpError(409, `${item.item} is not unique at ${branch}; rename the duplicate item before adjusting stock.`);
     }
     const systemQty = Number(item.current_stock);

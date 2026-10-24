@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { postInventoryMovement, type InventoryPostingClient } from "../../src/lib/inventory-posting";
+
+class FakeInventoryClient implements InventoryPostingClient {
+  calls: { sql: string; values: any[] }[] = [];
+  items: any[] = [];
+  existing: any[] = [];
+  updated: any[] = [];
+  saved: any[] = [];
+
+  async query(sql: string, values: any[] = []) {
+    this.calls.push({ sql, values });
+    const normalized = sql.trim().replace(/\s+/g, " ");
+    if (normalized.includes("pg_advisory_xact_lock")) return { rows: [] };
+    if (normalized.startsWith("SELECT * FROM inventory_transactions")) return { rows: this.existing };
+    if (normalized.startsWith("SELECT * FROM inventory_items")) return { rows: this.items };
+    if (normalized.startsWith("UPDATE inventory_items")) {
+      for (let index = 0; index < values.length; index += 3) {
+        this.updated.push({ id: values[index], current_stock: values[index + 1], status: values[index + 2] });
+      }
+      return { rows: [] };
+    }
+    if (normalized.startsWith("INSERT INTO inventory_transactions")) {
+      for (let index = 0; index < values.length; index += 14) {
+        const row = {
+          id: values[index],
+          source_type: values[index + 1],
+          source_id: values[index + 2],
+          event_type: values[index + 3],
+          line_no: values[index + 4],
+          item_name: values[index + 5],
+          branch: values[index + 6],
+          quantity: values[index + 7],
+          unit: values[index + 8],
+          unit_cost: values[index + 9],
+          inventory_item_id: values[index + 10],
+          status: values[index + 11],
+          reason: values[index + 12],
+          created_by: values[index + 13],
+        };
+        this.saved.push(row);
+      }
+      return { rows: this.saved };
+    }
+    throw new Error(`Unexpected query: ${normalized}`);
+  }
+}
+
+const item = (id: string, name: string, stock = "0") => ({
+  id, item: name, location: "Hoora", current_stock: stock, min_stock: "1",
+  unit: "kg", unit_cost: "1.200",
+});
+const request = (lines: { itemName: string; quantity: number; unit?: string; unitCost?: number }[]) => ({
+  sourceType: "stock_adjustment",
+  sourceId: "adjustment-test",
+  eventType: "posted",
+  branch: "Hoora",
+  lines,
+});
+
+test("posts a multi-line event with a fixed number of database calls and preserves cumulative stock", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [item("rice", "Rice")];
+
+  const results = await postInventoryMovement(client, request([
+    { itemName: "Rice", quantity: 2, unit: "kg", unitCost: 1.2 },
+    { itemName: "Rice", quantity: 3, unit: "kg", unitCost: 1.2 },
+  ]));
+
+  assert.deepEqual(results.map(row => row.status), ["Posted", "Posted"]);
+  assert.equal(client.calls.length, 5);
+  assert.deepEqual(client.updated, [{ id: "rice", current_stock: "5.000", status: "OK" }]);
+  assert.deepEqual(client.saved.map(row => row.line_no), [0, 1]);
+});
+
+test("sends ambiguous inventory-name matches to review without changing stock", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [item("tea-1", "Tea"), item("tea-2", "Tea")];
+
+  const [result] = await postInventoryMovement(client, request([
+    { itemName: "Tea", quantity: 1, unit: "kg", unitCost: 1.2 },
+  ]));
+
+  assert.equal(result.status, "NeedsReview");
+  assert.match(result.reason, /Multiple inventory items named "Tea"/);
+  assert.equal(client.updated.length, 0);
+});
+
+test("does not reapply an already-posted line", async () => {
+  const client = new FakeInventoryClient();
+  const alreadyPosted = { line_no: 0, status: "Posted", id: "existing-event" };
+  client.existing = [alreadyPosted];
+
+  const [result] = await postInventoryMovement(client, request([
+    { itemName: "Rice", quantity: 2, unit: "kg", unitCost: 1.2 },
+  ]));
+
+  assert.equal(result, alreadyPosted);
+  assert.equal(client.calls.length, 2);
+  assert.equal(client.updated.length, 0);
+  assert.equal(client.saved.length, 0);
+});

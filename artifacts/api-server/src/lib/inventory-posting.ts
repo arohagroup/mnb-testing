@@ -47,43 +47,6 @@ export function convertQuantity(quantity: number, fromUnit: string | undefined, 
   return (quantity * from.factor) / to.factor;
 }
 
-async function findInventoryItem(client: InventoryPostingClient, itemName: string, branch: string | undefined) {
-  if (branch) {
-    const { rows } = await client.query(
-      `SELECT * FROM inventory_items WHERE lower(trim(item))=$1 AND lower(trim(location))=$2 FOR UPDATE`,
-      [normalize(itemName), normalize(branch)],
-    );
-    return rows;
-  }
-  const { rows } = await client.query(
-    `SELECT * FROM inventory_items WHERE lower(trim(item))=$1 FOR UPDATE`,
-    [normalize(itemName)],
-  );
-  return rows;
-}
-
-async function saveReview(
-  client: InventoryPostingClient,
-  existingId: string | undefined,
-  request: InventoryMovementRequest,
-  lineNo: number,
-  line: InventoryMovementLine,
-  reason: string,
-) {
-  const id = existingId ?? randomUUID();
-  const result = await client.query(
-    `INSERT INTO inventory_transactions
-       (id,source_type,source_id,event_type,line_no,item_name,branch,quantity,unit,unit_cost,status,reason,created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'NeedsReview',$11,$12)
-     ON CONFLICT (source_type,source_id,event_type,line_no)
-     DO UPDATE SET status='NeedsReview', reason=EXCLUDED.reason, updated_at=NOW()
-     RETURNING *`,
-    [id, request.sourceType, request.sourceId, request.eventType, lineNo, line.itemName, request.branch ?? "",
-      line.quantity, line.unit ?? null, line.unitCost ?? null, reason, request.createdBy ?? "system"],
-  );
-  return result.rows[0];
-}
-
 /**
  * Posts one inventory-affecting event's lines atomically with the caller's
  * transaction. Mirrors finance-posting.ts: idempotent per (sourceType,
@@ -93,69 +56,176 @@ async function saveReview(
  * instead of guessed. The caller must already own a transaction.
  */
 export async function postInventoryMovement(client: InventoryPostingClient, request: InventoryMovementRequest) {
-  const results: any[] = [];
-  if (!request.lines.length) return results;
+  if (!request.lines.length) return [];
   await client.query(
     `SELECT pg_advisory_xact_lock(hashtext($1))`,
     [`inventory_posting:${request.sourceType}:${request.sourceId}:${request.eventType}`],
   );
-  for (const [lineNo, line] of request.lines.entries()) {
-    const existing = await client.query(
-      `SELECT * FROM inventory_transactions
-       WHERE source_type=$1 AND source_id=$2 AND event_type=$3 AND line_no=$4 FOR UPDATE`,
-      [request.sourceType, request.sourceId, request.eventType, lineNo],
-    );
-    if (existing.rows[0]?.status === "Posted") { results.push(existing.rows[0]); continue; }
+  const lineNumbers = request.lines.map((_, index) => index);
+  const existingResult = await client.query(
+    `SELECT * FROM inventory_transactions
+     WHERE source_type=$1 AND source_id=$2 AND event_type=$3 AND line_no=ANY($4::int[])
+     FOR UPDATE`,
+    [request.sourceType, request.sourceId, request.eventType, lineNumbers],
+  );
+  const existingByLine = new Map<number, any>(
+    existingResult.rows.map(row => [Number(row.line_no), row]),
+  );
+  const resultByLine = new Map<number, any>();
+  for (const [lineNo, existing] of existingByLine) {
+    if (existing.status === "Posted") resultByLine.set(lineNo, existing);
+  }
 
-    const matches = await findInventoryItem(client, line.itemName, request.branch);
+  const unresolvedLines = request.lines
+    .map((line, lineNo) => ({ line, lineNo }))
+    .filter(({ lineNo }) => existingByLine.get(lineNo)?.status !== "Posted");
+  if (!unresolvedLines.length) {
+    return request.lines.map((_, lineNo) => resultByLine.get(lineNo));
+  }
+
+  const normalizedNames = [...new Set(unresolvedLines.map(({ line }) => normalize(line.itemName)))];
+  const itemResult = request.branch
+    ? await client.query(
+      `SELECT * FROM inventory_items
+       WHERE lower(regexp_replace(trim(item),'[[:space:]]+',' ','g'))=ANY($1::text[])
+         AND lower(regexp_replace(trim(location),'[[:space:]]+',' ','g'))=$2
+       ORDER BY id FOR UPDATE`,
+      [normalizedNames, normalize(request.branch)],
+    )
+    : await client.query(
+      `SELECT * FROM inventory_items
+       WHERE lower(regexp_replace(trim(item),'[[:space:]]+',' ','g'))=ANY($1::text[])
+       ORDER BY id FOR UPDATE`,
+      [normalizedNames],
+    );
+  const itemsByName = new Map<string, any[]>();
+  for (const item of itemResult.rows) {
+    const name = normalize(item.item);
+    const matches = itemsByName.get(name) ?? [];
+    matches.push(item);
+    itemsByName.set(name, matches);
+  }
+
+  const currentStockByItem = new Map<string, number>();
+  const changedItems = new Map<string, { stock: string; status: string }>();
+  const rowsToUpsert: any[] = [];
+  for (const { line, lineNo } of unresolvedLines) {
+    const existing = existingByLine.get(lineNo);
+    const matches = itemsByName.get(normalize(line.itemName)) ?? [];
+    let reason: string | undefined;
+    let item: any;
     if (matches.length !== 1) {
-      const reason = matches.length === 0
+      reason = matches.length === 0
         ? `No inventory item named "${line.itemName}"${request.branch ? ` at branch "${request.branch}"` : ""} exists`
         : `Multiple inventory items named "${line.itemName}"${request.branch ? ` at branch "${request.branch}"` : ""} exist; cannot resolve which to adjust`;
-      results.push(await saveReview(client, existing.rows[0]?.id, request, lineNo, line, reason));
-      continue;
+    } else {
+      item = matches[0];
+      if (!Number.isFinite(line.quantity) || line.quantity === 0 || !Number.isFinite(Number(item.current_stock))) {
+        reason = "A valid stock quantity and finite nonzero movement are required";
+      } else {
+        const deltaInItemUnit = convertQuantity(line.quantity, line.unit, item.unit);
+        if (deltaInItemUnit === undefined) {
+          reason = `"${line.itemName}" unit "${line.unit}" cannot be reconciled with inventory unit "${item.unit}"`;
+        } else {
+          const currentStock = currentStockByItem.get(String(item.id)) ?? Number(item.current_stock);
+          const newStock = currentStock + deltaInItemUnit;
+          if (request.sourceType === "pos_order" && newStock < -0.0005) {
+            reason = "Insufficient ingredient stock; stock was not reduced below zero";
+          } else {
+            currentStockByItem.set(String(item.id), newStock);
+            const newStatus = newStock <= 0 ? "Critical" : newStock <= Number(item.min_stock) ? "Low" : "OK";
+            changedItems.set(String(item.id), { stock: newStock.toFixed(3), status: newStatus });
+            const valuedUnitCost = request.sourceType === "pos_order"
+              ? (item.unit_cost !== null && item.unit_cost !== "" && Number.isFinite(Number(item.unit_cost)) && Number(item.unit_cost) >= 0
+                ? Number(item.unit_cost) * deltaInItemUnit / line.quantity : null)
+              : line.unitCost ?? null;
+            rowsToUpsert.push({
+              id: existing?.id ?? randomUUID(),
+              lineNo,
+              line,
+              branch: request.branch ?? item.location,
+              unitCost: valuedUnitCost,
+              inventoryItemId: item.id,
+              status: "Posted",
+              reason: null,
+            });
+            continue;
+          }
+        }
+      }
     }
-    const item = matches[0];
-    if (!Number.isFinite(line.quantity) || line.quantity === 0 || !Number.isFinite(Number(item.current_stock))) {
-      results.push(await saveReview(client, existing.rows[0]?.id, request, lineNo, line,
-        "A valid stock quantity and finite nonzero movement are required"));
-      continue;
-    }
-    const deltaInItemUnit = convertQuantity(line.quantity, line.unit, item.unit);
-    if (deltaInItemUnit === undefined) {
-      results.push(await saveReview(client, existing.rows[0]?.id, request, lineNo, line,
-        `"${line.itemName}" unit "${line.unit}" cannot be reconciled with inventory unit "${item.unit}"`));
-      continue;
-    }
-
-    const newStock = Number(item.current_stock) + deltaInItemUnit;
-    if (request.sourceType === "pos_order" && newStock < -0.0005) {
-      results.push(await saveReview(client, existing.rows[0]?.id, request, lineNo, line, "Insufficient ingredient stock; stock was not reduced below zero"));
-      continue;
-    }
-    const valuedUnitCost = request.sourceType === "pos_order"
-      ? (item.unit_cost !== null && item.unit_cost !== "" && Number.isFinite(Number(item.unit_cost)) && Number(item.unit_cost) >= 0
-        ? Number(item.unit_cost) * deltaInItemUnit / line.quantity : null)
-      : line.unitCost ?? null;
-    const newStatus = newStock <= 0 ? "Critical" : newStock <= Number(item.min_stock) ? "Low" : "OK";
-    await client.query(`UPDATE inventory_items SET current_stock=$1, status=$2 WHERE id=$3`,
-      [newStock.toFixed(3), newStatus, item.id]);
-
-    const id = existing.rows[0]?.id ?? randomUUID();
-    const posted = await client.query(
-      `INSERT INTO inventory_transactions
-         (id,source_type,source_id,event_type,line_no,item_name,branch,quantity,unit,unit_cost,inventory_item_id,status,reason,created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Posted',NULL,$12)
-       ON CONFLICT (source_type,source_id,event_type,line_no)
-       DO UPDATE SET status='Posted', reason=NULL, inventory_item_id=EXCLUDED.inventory_item_id,
-         unit_cost=EXCLUDED.unit_cost, updated_at=NOW()
-       RETURNING *`,
-      [id, request.sourceType, request.sourceId, request.eventType, lineNo, line.itemName, request.branch ?? item.location,
-        line.quantity, line.unit ?? null, valuedUnitCost, item.id, request.createdBy ?? "system"],
-    );
-    results.push(posted.rows[0]);
+    rowsToUpsert.push({
+      id: existing?.id ?? randomUUID(),
+      lineNo,
+      line,
+      branch: request.branch ?? "",
+      unitCost: line.unitCost ?? null,
+      inventoryItemId: null,
+      status: "NeedsReview",
+      reason,
+    });
   }
-  return results;
+
+  if (changedItems.size) {
+    const updateValues: any[] = [];
+    const updateRows = [...changedItems.entries()];
+    const updateTuples = updateRows.map(([id, value], index) => {
+      const offset = index * 3;
+      updateValues.push(id, value.stock, value.status);
+      return `($${offset + 1}::text,$${offset + 2}::text,$${offset + 3}::text)`;
+    });
+    await client.query(
+      `UPDATE inventory_items AS item
+       SET current_stock=data.current_stock,status=data.status
+       FROM (VALUES ${updateTuples.join(",")}) AS data(id,current_stock,status)
+       WHERE item.id=data.id`,
+      updateValues,
+    );
+  }
+
+  const insertValues: any[] = [];
+  const insertColumns = 14;
+  const insertTuples = rowsToUpsert.map((row, index) => {
+    const offset = index * insertColumns;
+    insertValues.push(
+      row.id,
+      request.sourceType,
+      request.sourceId,
+      request.eventType,
+      row.lineNo,
+      row.line.itemName,
+      row.branch,
+      row.line.quantity,
+      row.line.unit ?? null,
+      row.unitCost,
+      row.inventoryItemId,
+      row.status,
+      row.reason,
+      request.createdBy ?? "system",
+    );
+    return `(${Array.from({ length: insertColumns }, (_, column) => `$${offset + column + 1}`).join(",")})`;
+  });
+  const postedResult = await client.query(
+    `INSERT INTO inventory_transactions
+       (id,source_type,source_id,event_type,line_no,item_name,branch,quantity,unit,unit_cost,inventory_item_id,status,reason,created_by)
+     VALUES ${insertTuples.join(",")}
+     ON CONFLICT (source_type,source_id,event_type,line_no)
+     DO UPDATE SET
+       status=EXCLUDED.status,
+       reason=EXCLUDED.reason,
+       inventory_item_id=CASE WHEN EXCLUDED.status='Posted' THEN EXCLUDED.inventory_item_id ELSE inventory_transactions.inventory_item_id END,
+       unit_cost=CASE WHEN EXCLUDED.status='Posted' THEN EXCLUDED.unit_cost ELSE inventory_transactions.unit_cost END,
+       updated_at=NOW()
+     RETURNING *`,
+    insertValues,
+  );
+  for (const row of postedResult.rows) resultByLine.set(Number(row.line_no), row);
+
+  return request.lines.map((_, lineNo) => {
+    const result = resultByLine.get(lineNo);
+    if (!result) throw new Error(`Inventory movement line ${lineNo} did not produce a result`);
+    return result;
+  });
 }
 
 export interface SoldItem { name: string; quantity: number }
