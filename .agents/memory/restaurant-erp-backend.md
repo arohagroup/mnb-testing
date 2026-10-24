@@ -47,6 +47,9 @@ Registered in `artifacts/api-server/src/routes/index.ts`.
 
 ## Key Field Mappers (api.ts)
 - `api.ts` auto-camelizes all responses via `camelize()` function
+- Finance UI components receive camelCase fields from API responses; frontend test fixtures should match that post-camelize shape to catch response-key mismatches.
+- **Why:** Mocking raw snake_case server JSON bypasses the client transformation and can hide pages rendering real balances as zero.
+- **How to apply:** Use camelCase field names in UI and tests, or explicitly support both shapes at a data boundary when raw server payloads are also consumed.
 - mapEmployee: fullName→name, empId→employeeId, jobTitle→position
 - mapPO: no→poNumber, date→issueDate, lines→items
 - mapInvoice: invoiceNumber→no, invoiceDate→issueDate, totalAmount→amount, customerName→customer

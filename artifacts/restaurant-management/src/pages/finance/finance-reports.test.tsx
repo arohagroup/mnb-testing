@@ -204,10 +204,10 @@ const trialBalanceRows = [
 ];
 
 const balanceSheetRows = [
-  { id: "asset", code: "12047", name: "Al Salam Bank", type: "Assets", statement_balance: -389721 },
-  { id: "payable", code: "13000", name: "Salary Payable", type: "Liabilities", statement_balance: -5750 },
-  { id: "capital", code: "14012", name: "Owner Current Account", type: "Equity", statement_balance: -1000 },
-  { id: "calculated-unclosed-pnl", code: "", name: "Unclosed Profit & Loss balance", type: "Equity", statement_balance: -382971 },
+  { id: "asset", code: "12047", name: "Al Salam Bank", type: "Assets", statementBalance: -389721 },
+  { id: "payable", code: "13000", name: "Salary Payable", type: "Liabilities", statementBalance: -5750 },
+  { id: "capital", code: "14012", name: "Owner Current Account", type: "Equity", statementBalance: -1000 },
+  { id: "calculated-unclosed-pnl", code: "", name: "Unclosed Profit & Loss balance", type: "Equity", statementBalance: -382971 },
 ];
 
 function renderWithQuery(ui: ReactElement) {

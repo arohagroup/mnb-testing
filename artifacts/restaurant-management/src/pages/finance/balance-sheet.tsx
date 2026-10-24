@@ -39,7 +39,7 @@ export default function BalanceSheet() {
   const visibleEquity = equity.filter(matchesSearch);
   const matchingCount = visibleAssets.length + visibleLiabilities.length + visibleEquity.length;
 
-  const statementBalance = (r: any) => Number(r.statement_balance) || 0;
+  const statementBalance = (r: any) => Number(r.statementBalance ?? r.statement_balance) || 0;
   const totalAssets      = assets.reduce((s,r)      => s + statementBalance(r), 0);
   const totalLiabilities = liabilities.reduce((s,r) => s + statementBalance(r), 0);
   const totalEquity      = equity.reduce((s,r)      => s + statementBalance(r), 0);
@@ -96,7 +96,7 @@ export default function BalanceSheet() {
           <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
             <div>
               <p className="font-medium">{r.name}</p>
-              <p className="text-xs text-muted-foreground">{r.code}{r.parent_id ? " (sub)" : ""}</p>
+              <p className="text-xs text-muted-foreground">{r.code}{(r.parentId ?? r.parent_id) ? " (sub)" : ""}</p>
             </div>
             <p className="font-semibold">{fmtBHD(statementBalance(r))}</p>
           </div>
