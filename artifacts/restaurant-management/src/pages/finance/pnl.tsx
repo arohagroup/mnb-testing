@@ -69,7 +69,14 @@ export default function PnL() {
       queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
     },
   });
-  const items: any[] = Array.isArray(rows) ? rows : [];
+  const allItems: any[] = Array.isArray(rows) ? rows : [];
+  const items = reportBranch === "All Branches"
+    ? allItems
+    : allItems.filter(row =>
+        row.branch === reportBranch ||
+        row.branch === "All Branches" ||
+        Number(row.periodAmount ?? row.period_amount) !== 0
+      );
 
   const income   = items.filter(r => INCOME_TYPES.includes(r.type));
   const expenses = items.filter(r => EXPENSE_TYPES.includes(r.type));

@@ -393,6 +393,23 @@ describe("finance report interactions", () => {
     expect(screen.getByText("Only posted entries dated in this range are included.")).toBeTruthy();
   });
 
+  it("hides zero-value accounts from other branches when a branch is selected", async () => {
+    vi.mocked(api.config.branches).mockResolvedValue(["Hoora", "Juffair"] as Awaited<ReturnType<typeof api.config.branches>>);
+    vi.mocked(api.finance.pnl).mockResolvedValue([
+      { id: "hoora-sales", code: "4001", name: "Sales Revenue — Hoora", type: "Revenue", branch: "Hoora", periodAmount: 31.028 },
+      { id: "juffair-sales", code: "4002", name: "Sales Revenue — Juffair", type: "Revenue", branch: "Juffair", periodAmount: 0 },
+    ] as Awaited<ReturnType<typeof api.finance.pnl>>);
+
+    renderWithQuery(<PnL />);
+    expect(await screen.findByText("Sales Revenue — Juffair")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("P&L branch"), { target: { value: "Hoora" } });
+    await waitFor(() => expect(api.finance.pnl).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), "Hoora"));
+
+    expect(await screen.findByText("Sales Revenue — Hoora")).toBeTruthy();
+    expect(screen.queryByText("Sales Revenue — Juffair")).toBeNull();
+  });
+
   it("searches P&L accounts without changing the report totals", async () => {
     vi.mocked(api.finance.pnl).mockResolvedValue([
       { id: "sales", code: "4000", name: "Sales Revenue", type: "Revenue", periodAmount: 100 },
