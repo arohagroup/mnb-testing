@@ -370,6 +370,22 @@ describe("finance report interactions", () => {
     expect(screen.getByText("BHD -382971.000")).toBeTruthy();
   });
 
+  it("downloads Balance Sheet sections, totals, and the signed unclosed Profit & Loss line", async () => {
+    const user = userEvent.setup();
+    xlsxMocks.aoaToSheet.mockClear();
+    xlsxMocks.writeFile.mockClear();
+    renderWithQuery(<BalanceSheet />);
+
+    await user.click(await screen.findByRole("button", { name: /Download Excel/ }));
+
+    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), "balance-sheet.xlsx");
+    const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
+    expect(rows.some((row) => row[1] === "12047" && row[2] === "Al Salam Bank" && row[3] === -389721)).toBe(true);
+    expect(rows.some((row) => row[2] === "Unclosed Profit & Loss balance" && row[3] === -382971)).toBe(true);
+    expect(rows.some((row) => row[0] === "Total Assets" && row[3] === -389721)).toBe(true);
+    expect(rows.some((row) => row[0] === "Difference" && row[3] === 0)).toBe(true);
+  });
+
   it("opens the selected account's filtered General Ledger from its URL", async () => {
     window.history.replaceState({}, "", "/finance/general-ledger?accountId=cash");
     mockLedger();
