@@ -447,8 +447,10 @@ export const api = {
   },
   // Finance — Petty Cash
   pettyCash: {
+    config:  ()           => request<{ vatRegistered: boolean; vatRate: number }>("/petty-cash/config"),
     list:   ()           => request<any[]>("/petty-cash"),
     create: (data: any)  => request<any>("/petty-cash", { method: "POST", body: JSON.stringify(data) }),
+    postDraft: (id: string) => request<any>(`/petty-cash/${encodeURIComponent(id)}/post`, { method: "POST", body: JSON.stringify({}) }),
     delete: (id: string) => request<any>(`/petty-cash/${id}`, { method: "DELETE" }),
   },
   // Finance — Fixed Assets

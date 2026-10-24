@@ -19,6 +19,13 @@ import {
   isFinancePostingEventRetryable,
   retryFinancePostingEvent,
 } from "../lib/finance-posting";
+import {
+  fromPettyCashMilli,
+  isPettyCashDate,
+  normalizePettyCashLine,
+  readPettyCashVatRate,
+  toPettyCashMilli,
+} from "../lib/petty-cash-vouchers";
 
 const router = Router();
 const REVENUE_REPORT_START_DATE = "2026-10-02";
@@ -1697,43 +1704,377 @@ router.delete("/cash-closings/:id", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // PETTY CASH
 // ══════════════════════════════════════════════════════════════════════════════
+router.get("/petty-cash/config", async (_req, res) => {
+  try {
+    const vat = await readPettyCashVatRate(pool);
+    res.json(vat);
+  } catch (e: any) {
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  }
+});
+
 router.get("/petty-cash", async (_req, res) => {
   try {
-    const { rows } = await q(`SELECT * FROM petty_cash_vouchers ORDER BY date DESC, no DESC`);
+    const { rows } = await q(`
+      SELECT v.*,
+        (SELECT COUNT(*)::int FROM petty_cash_voucher_lines l WHERE l.voucher_id=v.id) AS line_count
+      FROM petty_cash_vouchers v
+      ORDER BY v.date DESC, v.no DESC
+    `);
     res.json(rows);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 router.post("/petty-cash", async (req, res) => {
+  const b = req.body ?? {};
+  // Keep compatibility with older clients that submit a single mapped category.
+  if (!Array.isArray(b.lines)) {
+    try {
+      const { rows: cnt } = await q(`SELECT COUNT(*) FROM petty_cash_vouchers`);
+      const no = `PC-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
+      const id = `pc-${Date.now()}`;
+      const { rows } = await q(
+        `INSERT INTO petty_cash_vouchers (id,no,date,category,amount,description,branch,payee,status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+        [id, no, b.date, b.category, num(b.amount), b.description, b.branch, b.payee || "", "Paid"]
+      );
+      const mappings = await readAccountMappings(b.branch);
+      const expenseAccount = mappings.expenseCategoryAccounts?.[b.category];
+      const amount = num(b.amount);
+      await createFinancePostingEventTransactionally(pool, {
+        sourceType: "petty_cash", sourceId: id, eventType: "paid",
+        sourcePayload: { category: rows[0].category, amount: rows[0].amount },
+        lines: expenseAccount && mappings.pettyCash
+          ? [{ accountId: expenseAccount, debit: amount, credit: 0 }, { accountId: mappings.pettyCash, debit: 0, credit: amount }]
+          : undefined,
+        reason: expenseAccount && mappings.pettyCash ? undefined : `Explicit category and petty cash mappings are required for ${b.category}`,
+        description: `Petty cash ${id}`, date: b.date, branch: b.branch,
+      });
+      res.status(201).json(rows[0]);
+    } catch (e: any) {
+      res.status(e.statusCode ?? 500).json({ error: e.message });
+    }
+    return;
+  }
+
+  let client: any;
   try {
-    const b = req.body;
-    const { rows: cnt } = await q(`SELECT COUNT(*) FROM petty_cash_vouchers`);
-    const no = `PC-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
-    const id = `pc-${Date.now()}`;
-    const { rows } = await q(
-      `INSERT INTO petty_cash_vouchers (id,no,date,category,amount,description,branch,payee,status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [id, no, b.date, b.category, num(b.amount), b.description, b.branch, b.payee || "", "Paid"]
+    const action = b.action === "post" ? "post" : b.action === "draft" ? "draft" : null;
+    const branch = typeof b.branch === "string" ? b.branch.trim() : "";
+    const description = typeof b.description === "string" ? b.description.trim() : "";
+    const reference = typeof b.reference === "string" ? b.reference.trim() : "";
+    const narration = typeof b.narration === "string" ? b.narration.trim() : "";
+    const pettyCashAccountId = typeof b.pettyCashAccountId === "string" ? b.pettyCashAccountId.trim() : "";
+    if (!action) throw Object.assign(new Error("Choose Save Draft or Save & Post."), { statusCode: 400 });
+    if (!isPettyCashDate(b.date)) throw Object.assign(new Error("Choose a valid voucher date."), { statusCode: 400 });
+    if (!branch) throw Object.assign(new Error("Choose a branch/outlet."), { statusCode: 400 });
+    if (!description || description.length > 240) throw Object.assign(new Error("Enter a voucher description (maximum 240 characters)."), { statusCode: 400 });
+    if (reference.length > 100 || narration.length > 2000) throw Object.assign(new Error("Reference or narration is too long."), { statusCode: 400 });
+    if ((b.currency ?? "BHD") !== "BHD") throw Object.assign(new Error("Petty cash vouchers currently support BHD only."), { statusCode: 400 });
+    if (!pettyCashAccountId) throw Object.assign(new Error("Choose the petty-cash account."), { statusCode: 400 });
+    if (!Array.isArray(b.lines) || b.lines.length === 0 || b.lines.length > 50) {
+      throw Object.assign(new Error("Add between 1 and 50 expense lines."), { statusCode: 400 });
+    }
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const vatSettings = await readPettyCashVatRate(client);
+    const lines = b.lines.map((line: any, index: number) =>
+      normalizePettyCashLine(line, index, vatSettings.vatRate));
+    const totalNetMilli = lines.reduce((sum: number, line: any) => sum + line.amountMilli, 0);
+    const totalVatMilli = lines.reduce((sum: number, line: any) => sum + line.vatMilli, 0);
+    const totalMilli = lines.reduce((sum: number, line: any) => sum + line.totalMilli, 0);
+    if (!Number.isSafeInteger(totalMilli) || totalMilli > 999999999999) {
+      throw Object.assign(new Error("Voucher total exceeds the BHD limit."), { statusCode: 400 });
+    }
+
+    const accountResult = await client.query("SELECT * FROM accounts FOR SHARE");
+    const allAccounts = accountResult.rows;
+    const accountsById = new Map<string, any>(
+      allAccounts.map((account: any) => [String(account.id), account] as [string, any]),
     );
-     const mappings = await readAccountMappings(b.branch);
-     const expenseAccount = mappings.expenseCategoryAccounts?.[b.category];
-     const amount = num(b.amount);
-     await createFinancePostingEventTransactionally(pool, {
-       sourceType: "petty_cash", sourceId: id, eventType: "paid",
-      sourcePayload: { category: rows[0].category, amount: rows[0].amount },
-       lines: expenseAccount && mappings.pettyCash
-         ? [{ accountId: expenseAccount, debit: amount, credit: 0 }, { accountId: mappings.pettyCash, debit: 0, credit: amount }]
-         : undefined,
-       reason: expenseAccount && mappings.pettyCash ? undefined : `Explicit category and petty cash mappings are required for ${b.category}`,
-      description: `Petty cash ${id}`, date: b.date, branch: b.branch,
-     });
-    res.status(201).json(rows[0]);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+    const canUseAccount = (account: any) => account &&
+      account.status === "Active" && !isGroup(account, allAccounts) &&
+      [branch, "All Branches"].includes(String(account.branch));
+    const pettyCashAccount = accountsById.get(pettyCashAccountId);
+    if (!canUseAccount(pettyCashAccount) || pettyCashAccount.type !== "Assets" ||
+        !/petty\s*cash/i.test(String(pettyCashAccount.name ?? ""))) {
+      throw Object.assign(new Error("Choose an active, branch-compatible petty-cash asset account."), { statusCode: 400 });
+    }
+    for (const [index, line] of lines.entries()) {
+      const account = accountsById.get(line.expenseAccountId);
+      if (!canUseAccount(account) || !["Expenses", "Cost of Goods Sold"].includes(String(account.type))) {
+        throw Object.assign(new Error(`Line ${index + 1}: choose an active expense account available to ${branch}.`), { statusCode: 400 });
+      }
+    }
+
+    const expenseNames = [...new Set<string>(lines.map((line: any) =>
+      String(accountsById.get(line.expenseAccountId)?.name ?? "")))];
+    const category = expenseNames.length === 1 ? expenseNames[0] : "Multiple";
+    const year = String(b.date).slice(0, 4);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`petty_cash_voucher_no:${year}`]);
+    const existingNumbers = await client.query(
+      "SELECT no FROM petty_cash_vouchers WHERE no LIKE $1",
+      [`PCV-${year}-%`],
+    );
+    const maxSequence = existingNumbers.rows.reduce((max: number, row: any) => {
+      const match = String(row.no).match(new RegExp(`^PCV-${year}-(\\\\d+)$`));
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    const no = `PCV-${year}-${String(maxSequence + 1).padStart(4, "0")}`;
+    const id = randomUUID();
+    const initialStatus = action === "draft" ? "Draft" : "NeedsReview";
+    const { rows: voucherRows } = await client.query(
+      `INSERT INTO petty_cash_vouchers
+        (id,no,date,category,amount,description,branch,payee,status,currency,reference,
+         petty_cash_account_id,narration,net_amount,vat_amount)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'',$8,'BHD',$9,$10,$11,$12,$13)
+       RETURNING *`,
+      [
+        id, no, b.date, category, fromPettyCashMilli(totalMilli), description, branch,
+        initialStatus, reference, pettyCashAccountId, narration,
+        fromPettyCashMilli(totalNetMilli), fromPettyCashMilli(totalVatMilli),
+      ],
+    );
+    for (const [index, line] of lines.entries()) {
+      await client.query(
+        `INSERT INTO petty_cash_voucher_lines
+          (id,voucher_id,line_no,date,expense_account_id,description,reference,outlet,vat_code,vat_rate,amount,vat_amount,total)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          randomUUID(), id, index + 1, line.date, line.expenseAccountId, line.description,
+          line.reference, line.outlet, line.vatCode, line.vatRate,
+          fromPettyCashMilli(line.amountMilli), fromPettyCashMilli(line.vatMilli), fromPettyCashMilli(line.totalMilli),
+        ],
+      );
+    }
+
+    let postingStatus: string | null = null;
+    let postingReason: string | null = null;
+    let journalId: string | null = null;
+    if (action === "post") {
+      const { rows: mappingRows } = await client.query(
+        "SELECT value FROM company_settings WHERE key=$1",
+        ["finance_account_mappings"],
+      );
+      const rawMappings = typeof mappingRows[0]?.value === "string"
+        ? JSON.parse(mappingRows[0].value)
+        : (mappingRows[0]?.value ?? {});
+      const mappings = resolveFinanceMappings(rawMappings, branch);
+      const vatInputAccount = totalVatMilli > 0
+        ? accountsById.get(String(mappings.vatInputControl ?? ""))
+        : undefined;
+      if (totalVatMilli > 0 &&
+          (!canUseAccount(vatInputAccount) || vatInputAccount.type !== "Assets")) {
+        postingReason = "Configure a valid, branch-compatible Input VAT control account before posting VAT-bearing petty-cash vouchers.";
+      }
+
+      const postingLines = postingReason ? undefined : [
+        ...lines.map((line: any) => ({
+          accountId: line.expenseAccountId,
+          debit: fromPettyCashMilli(line.amountMilli),
+          credit: 0,
+        })),
+        ...(totalVatMilli > 0 ? [{
+          accountId: String(mappings.vatInputControl),
+          debit: fromPettyCashMilli(totalVatMilli),
+          credit: 0,
+        }] : []),
+        { accountId: pettyCashAccountId, debit: 0, credit: fromPettyCashMilli(totalMilli) },
+      ];
+      const event = await createFinancePostingEvent(client, {
+        sourceType: "petty_cash",
+        sourceId: id,
+        eventType: "paid",
+        sourcePayload: {
+          category,
+          amount: fromPettyCashMilli(totalMilli),
+          netAmount: fromPettyCashMilli(totalNetMilli),
+          vatAmount: fromPettyCashMilli(totalVatMilli),
+          pettyCashAccountId,
+          pettyCashLines: lines.map((line: any) => ({
+            expenseAccountId: line.expenseAccountId,
+            amount: fromPettyCashMilli(line.amountMilli),
+            vatAmount: fromPettyCashMilli(line.vatMilli),
+            total: fromPettyCashMilli(line.totalMilli),
+          })),
+        },
+        lines: postingLines,
+        reason: postingReason ?? undefined,
+        description: `Petty cash voucher ${no}: ${description}`,
+        date: b.date,
+        branch,
+        createdBy: "Petty Cash",
+      });
+      postingStatus = event.status;
+      postingReason = event.reason ?? null;
+      journalId = event.journal_id ?? null;
+      const nextStatus = event.status === "Posted" ? "Posted" : "NeedsReview";
+      await client.query("UPDATE petty_cash_vouchers SET status=$1, updated_at=NOW() WHERE id=$2", [nextStatus, id]);
+      voucherRows[0].status = nextStatus;
+    }
+
+    await client.query("COMMIT");
+    res.status(201).json({
+      ...voucherRows[0],
+      lines: lines.map((line: any, index: number) => ({
+        lineNo: index + 1,
+        date: line.date,
+        expenseAccountId: line.expenseAccountId,
+        description: line.description,
+        reference: line.reference,
+        outlet: line.outlet,
+        vatCode: line.vatCode,
+        vatRate: line.vatRate,
+        amount: fromPettyCashMilli(line.amountMilli),
+        vatAmount: fromPettyCashMilli(line.vatMilli),
+        total: fromPettyCashMilli(line.totalMilli),
+      })),
+      postingStatus,
+      postingReason,
+      journalId,
+    });
+  } catch (e: any) {
+    if (client) await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client?.release();
+  }
+});
+
+router.post("/petty-cash/:id/post", async (req, res) => {
+  let client: any;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const { rows: voucherRows } = await client.query(
+      "SELECT * FROM petty_cash_vouchers WHERE id=$1 FOR UPDATE",
+      [req.params.id],
+    );
+    const voucher = voucherRows[0];
+    if (!voucher) throw Object.assign(new Error("Petty-cash voucher not found."), { statusCode: 404 });
+    if (voucher.status !== "Draft") {
+      throw Object.assign(new Error("Only a saved draft can be posted from here."), { statusCode: 409 });
+    }
+    const { rows: savedLines } = await client.query(
+      "SELECT * FROM petty_cash_voucher_lines WHERE voucher_id=$1 ORDER BY line_no",
+      [voucher.id],
+    );
+    if (!savedLines.length || !voucher.petty_cash_account_id) {
+      throw Object.assign(new Error("This draft is missing its petty-cash account or expense lines."), { statusCode: 409 });
+    }
+    const accountResult = await client.query("SELECT * FROM accounts FOR SHARE");
+    const allAccounts = accountResult.rows;
+    const accountsById = new Map<string, any>(
+      allAccounts.map((account: any) => [String(account.id), account] as [string, any]),
+    );
+    const canUseAccount = (account: any) => account &&
+      account.status === "Active" && !isGroup(account, allAccounts) &&
+      [String(voucher.branch), "All Branches"].includes(String(account.branch));
+    const pettyCashAccount = accountsById.get(String(voucher.petty_cash_account_id));
+    if (!canUseAccount(pettyCashAccount) || pettyCashAccount.type !== "Assets" ||
+        !/petty\s*cash/i.test(String(pettyCashAccount.name ?? ""))) {
+      throw Object.assign(new Error("The selected petty-cash account is no longer active or available to this branch."), { statusCode: 409 });
+    }
+    let netMilli = 0;
+    let vatMilli = 0;
+    const postingLines: any[] = [];
+    const sourceLines: any[] = [];
+    for (const [index, line] of savedLines.entries()) {
+      const account = accountsById.get(String(line.expense_account_id));
+      if (!canUseAccount(account) || !["Expenses", "Cost of Goods Sold"].includes(String(account.type))) {
+        throw Object.assign(new Error(`Line ${index + 1}: its expense account is no longer active or available to this branch.`), { statusCode: 409 });
+      }
+      const amountMilli = Math.round(Number(line.amount) * 1000);
+      const lineVatMilli = Math.round(Number(line.vat_amount) * 1000);
+      const lineTotalMilli = Math.round(Number(line.total) * 1000);
+      if (![amountMilli, lineVatMilli, lineTotalMilli].every(Number.isSafeInteger) ||
+          amountMilli <= 0 || lineVatMilli < 0 || lineTotalMilli !== amountMilli + lineVatMilli) {
+        throw Object.assign(new Error(`Line ${index + 1}: saved amounts do not reconcile.`), { statusCode: 409 });
+      }
+      netMilli += amountMilli;
+      vatMilli += lineVatMilli;
+      postingLines.push({ accountId: String(line.expense_account_id), debit: amountMilli / 1000, credit: 0 });
+      sourceLines.push({
+        expenseAccountId: String(line.expense_account_id),
+        amount: amountMilli / 1000,
+        vatAmount: lineVatMilli / 1000,
+        total: lineTotalMilli / 1000,
+      });
+    }
+    const totalMilli = netMilli + vatMilli;
+    if (Math.round(Number(voucher.net_amount) * 1000) !== netMilli ||
+        Math.round(Number(voucher.vat_amount) * 1000) !== vatMilli ||
+        Math.round(Number(voucher.amount) * 1000) !== totalMilli) {
+      throw Object.assign(new Error("Voucher totals do not match its saved expense lines."), { statusCode: 409 });
+    }
+
+    const { rows: mappingRows } = await client.query(
+      "SELECT value FROM company_settings WHERE key=$1",
+      ["finance_account_mappings"],
+    );
+    const rawMappings = typeof mappingRows[0]?.value === "string"
+      ? JSON.parse(mappingRows[0].value)
+      : (mappingRows[0]?.value ?? {});
+    const mappings = resolveFinanceMappings(rawMappings, String(voucher.branch));
+    const vatInputAccount = vatMilli > 0
+      ? accountsById.get(String(mappings.vatInputControl ?? ""))
+      : undefined;
+    const reason = vatMilli > 0 &&
+      (!canUseAccount(vatInputAccount) || vatInputAccount.type !== "Assets")
+      ? "Configure a valid, branch-compatible Input VAT control account before posting this voucher."
+      : undefined;
+    const event = await createFinancePostingEvent(client, {
+      sourceType: "petty_cash",
+      sourceId: String(voucher.id),
+      eventType: "paid",
+      sourcePayload: {
+        category: voucher.category,
+        amount: totalMilli / 1000,
+        netAmount: netMilli / 1000,
+        vatAmount: vatMilli / 1000,
+        pettyCashAccountId: String(voucher.petty_cash_account_id),
+        pettyCashLines: sourceLines,
+      },
+      lines: reason ? undefined : [
+        ...postingLines,
+        ...(vatMilli > 0 ? [{ accountId: String(mappings.vatInputControl), debit: vatMilli / 1000, credit: 0 }] : []),
+        { accountId: String(voucher.petty_cash_account_id), debit: 0, credit: totalMilli / 1000 },
+      ],
+      reason,
+      description: `Petty cash voucher ${voucher.no}: ${voucher.description}`,
+      date: voucher.date,
+      branch: voucher.branch,
+      createdBy: "Petty Cash",
+    });
+    const nextStatus = event.status === "Posted" ? "Posted" : "NeedsReview";
+    await client.query(
+      "UPDATE petty_cash_vouchers SET status=$1, updated_at=NOW() WHERE id=$2",
+      [nextStatus, voucher.id],
+    );
+    await client.query("COMMIT");
+    res.json({
+      ...voucher,
+      status: nextStatus,
+      postingStatus: event.status,
+      postingReason: event.reason ?? null,
+      journalId: event.journal_id ?? null,
+    });
+  } catch (e: any) {
+    if (client) await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client?.release();
+  }
 });
 
 router.delete("/petty-cash/:id", async (req, res) => {
   try {
-    await q(`DELETE FROM petty_cash_vouchers WHERE id=$1`, [req.params.id]);
+    const { rows } = await q("DELETE FROM petty_cash_vouchers WHERE id=$1 AND status='Draft' RETURNING id", [req.params.id]);
+    if (!rows.length) {
+      res.status(409).json({ error: "Only unposted draft vouchers can be deleted." });
+      return;
+    }
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });

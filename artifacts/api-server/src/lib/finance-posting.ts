@@ -286,6 +286,46 @@ async function buildRetryLines(
   }
 
   if (sourceType === "petty_cash" && eventType === "paid") {
+    const detailLines = readField(payload, "pettyCashLines", "petty_cash_lines");
+    if (Array.isArray(detailLines)) {
+      const pettyCashAccountId = readField(payload, "pettyCashAccountId", "petty_cash_account_id") || mappings.pettyCash;
+      const amount = amountOf("amount");
+      const vatAmount = amountOf("vatAmount", "vat_amount");
+      const lineNetMilli = detailLines.reduce((sum: number, line: any) =>
+        sum + Math.round(Number(line?.amount) * 1000), 0);
+      const lineVatMilli = detailLines.reduce((sum: number, line: any) =>
+        sum + Math.round(Number(line?.vatAmount ?? line?.vat_amount ?? 0) * 1000), 0);
+      const validLines = detailLines.length > 0 && detailLines.every((line: any) =>
+        typeof (line?.expenseAccountId ?? line?.expense_account_id) === "string" &&
+        Number.isFinite(Number(line?.amount)) && Number(line.amount) > 0 &&
+        Number.isFinite(Number(line?.vatAmount ?? line?.vat_amount ?? 0)) &&
+        Number(line?.vatAmount ?? line?.vat_amount ?? 0) >= 0,
+      );
+      const reconciles = Number.isFinite(amount) && Number.isFinite(vatAmount) &&
+        Math.round(amount * 1000) === lineNetMilli + lineVatMilli &&
+        Math.round(vatAmount * 1000) === lineVatMilli;
+      if (!validLines || !reconciles || !pettyCashAccountId ||
+          (lineVatMilli > 0 && !mappings.vatInputControl)) {
+        return { supported: true, lines: undefined };
+      }
+      return {
+        supported: true,
+        lines: [
+          ...detailLines.map((line: any) => ({
+            accountId: line.expenseAccountId ?? line.expense_account_id,
+            debit: Number(line.amount),
+            credit: 0,
+          })),
+          ...(lineVatMilli > 0 ? [{
+            accountId: mappings.vatInputControl,
+            debit: lineVatMilli / 1000,
+            credit: 0,
+          }] : []),
+          { accountId: pettyCashAccountId, debit: 0, credit: amount },
+        ],
+      };
+    }
+
     const category = readField(payload, "category");
     const accountId = mappings.expenseCategoryAccounts?.[category];
     const amount = amountOf("amount");

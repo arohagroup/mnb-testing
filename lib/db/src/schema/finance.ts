@@ -1,4 +1,4 @@
-import { pgTable, text, numeric, timestamp, jsonb, unique, boolean, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, numeric, timestamp, jsonb, unique, boolean, primaryKey, integer } from "drizzle-orm/pg-core";
 
 export const accountClassifications = pgTable("account_classifications", {
   accountType: text("account_type").notNull(),
@@ -100,9 +100,34 @@ export const pettyCashVouchers = pgTable("petty_cash_vouchers", {
   branch:      text("branch").notNull(),
   payee:       text("payee").notNull().default(""),
   status:      text("status").notNull().default("Paid"),
+  currency:    text("currency").notNull().default("BHD"),
+  reference:   text("reference").notNull().default(""),
+  pettyCashAccountId: text("petty_cash_account_id"),
+  narration:   text("narration").notNull().default(""),
+  netAmount:   numeric("net_amount", { precision: 14, scale: 3 }).notNull().default("0"),
+  vatAmount:   numeric("vat_amount", { precision: 14, scale: 3 }).notNull().default("0"),
   createdAt:   timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const pettyCashVoucherLines = pgTable("petty_cash_voucher_lines", {
+  id: text("id").primaryKey(),
+  voucherId: text("voucher_id").notNull().references(() => pettyCashVouchers.id, { onDelete: "cascade" }),
+  lineNo: integer("line_no").notNull(),
+  date: text("date").notNull(),
+  expenseAccountId: text("expense_account_id").notNull(),
+  description: text("description").notNull(),
+  reference: text("reference").notNull().default(""),
+  outlet: text("outlet").notNull().default(""),
+  vatCode: text("vat_code").notNull(),
+  vatRate: numeric("vat_rate", { precision: 7, scale: 3 }).notNull().default("0"),
+  amount: numeric("amount", { precision: 14, scale: 3 }).notNull(),
+  vatAmount: numeric("vat_amount", { precision: 14, scale: 3 }).notNull().default("0"),
+  total: numeric("total", { precision: 14, scale: 3 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  voucherLineUnique: unique("petty_cash_voucher_lines_voucher_line_unique").on(table.voucherId, table.lineNo),
+}));
 
 export const fixedAssets = pgTable("fixed_assets", {
   id:             text("id").primaryKey(),

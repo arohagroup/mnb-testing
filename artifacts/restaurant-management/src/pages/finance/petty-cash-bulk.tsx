@@ -1,0 +1,682 @@
+import { useEffect, useMemo, useState } from "react";
+import { FileText, Plus, Search, Trash2, Wallet } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
+
+type VoucherLine = {
+  id: string;
+  date: string;
+  expenseAccountId: string;
+  description: string;
+  reference: string;
+  outlet: string;
+  vatCode: "STANDARD" | "NO_VAT";
+  amount: string;
+};
+
+type VoucherForm = {
+  branch: string;
+  date: string;
+  pettyCashAccountId: string;
+  reference: string;
+  description: string;
+  narration: string;
+  lines: VoucherLine[];
+};
+
+const today = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
+const fmtBHD = (value: number) => `BHD ${Number(value || 0).toFixed(3)}`;
+const makeLine = (date: string, vatCode: VoucherLine["vatCode"]): VoucherLine => ({
+  id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
+  date,
+  expenseAccountId: "",
+  description: "",
+  reference: "",
+  outlet: "",
+  vatCode,
+  amount: "",
+});
+const blankForm = (branch = "", vatCode: VoucherLine["vatCode"] = "NO_VAT"): VoucherForm => ({
+  branch,
+  date: today(),
+  pettyCashAccountId: "",
+  reference: "",
+  description: "",
+  narration: "",
+  lines: [makeLine(today(), vatCode)],
+});
+const accountName = (account: any) =>
+  [account.code, account.name, account.branch].filter(Boolean).join(" — ");
+const isLeaf = (account: any) =>
+  account && account.status === "Active" && !account.isGroupAccount && !account.is_group_account;
+
+export default function PettyCashBulk() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"details" | "attachments">("details");
+  const [form, setForm] = useState<VoucherForm>(() => blankForm());
+
+  const { data: rawVouchers, isLoading, isError } = useQuery({
+    queryKey: ["petty-cash"],
+    queryFn: api.pettyCash.list,
+  });
+  const { data: branches = [] } = useQuery({
+    queryKey: ["branches"],
+    queryFn: api.config.branches,
+  });
+  const { data: accounts = [] } = useQuery({
+    queryKey: ["accounts"],
+    queryFn: api.accounts.list,
+  });
+  const { data: mappings } = useQuery({
+    queryKey: ["finance-account-mappings"],
+    queryFn: api.finance.accountMappings,
+    retry: false,
+  });
+  const { data: vatConfig, isError: vatConfigError, isLoading: vatConfigLoading } = useQuery({
+    queryKey: ["petty-cash-config"],
+    queryFn: api.pettyCash.config,
+    retry: false,
+  });
+  const vouchers: any[] = Array.isArray(rawVouchers) ? rawVouchers : [];
+  const standardVatRate = vatConfig?.vatRegistered ? Number(vatConfig.vatRate) : 0;
+  const hasStandardVat = Number.isFinite(standardVatRate) && standardVatRate > 0;
+
+  useEffect(() => {
+    if (!form.branch && branches.length) {
+      setForm((current) => ({ ...current, branch: branches[0] }));
+    }
+  }, [branches, form.branch]);
+
+  const branchMappings = useMemo(() => {
+    const stored: any = mappings ?? {};
+    return {
+      ...stored,
+      ...(stored.branchMappings?.[form.branch] ?? {}),
+    };
+  }, [form.branch, mappings]);
+
+  const availableAccounts = useMemo(
+    () => accounts.filter((account: any) =>
+      isLeaf(account) && [form.branch, "All Branches"].includes(String(account.branch))),
+    [accounts, form.branch],
+  );
+  const pettyCashAccounts = availableAccounts.filter((account: any) =>
+    account.type === "Assets" &&
+    (account.id === branchMappings.pettyCash || /petty\s*cash/i.test(String(account.name ?? ""))));
+  const expenseAccounts = availableAccounts.filter((account: any) =>
+    account.type === "Expenses" || account.type === "Cost of Goods Sold");
+
+  const createMutation = useMutation({
+    mutationFn: api.pettyCash.create,
+    onSuccess: async (result: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["petty-cash"] });
+      setCreateOpen(false);
+      setActiveTab("details");
+      setForm(blankForm(branches[0] ?? "", hasStandardVat ? "STANDARD" : "NO_VAT"));
+      if (result.status === "Draft") {
+        toast({ title: "Draft saved", description: `${result.no} is saved as a draft and has not changed stock or the ledger.` });
+      } else if (result.postingStatus === "Posted") {
+        toast({ title: "Voucher posted", description: `${result.no} was posted to Accounts & Finance.` });
+      } else {
+        toast({
+          title: "Voucher saved for accounting review",
+          description: result.postingReason || "The voucher was saved, but the journal was not posted. Review the finance posting event.",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: any) => toast({
+      title: "Could not save petty-cash voucher",
+      description: error.message,
+      variant: "destructive",
+    }),
+  });
+  const postDraftMutation = useMutation({
+    mutationFn: api.pettyCash.postDraft,
+    onSuccess: async (result: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["petty-cash"] });
+      if (result.postingStatus === "Posted") {
+        toast({ title: "Draft posted", description: `${result.no} was posted to Accounts & Finance.` });
+      } else {
+        toast({
+          title: "Saved for accounting review",
+          description: result.postingReason || "The journal was not posted. Review the finance posting event.",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: any) => toast({ title: "Could not post draft", description: error.message, variant: "destructive" }),
+  });
+  const deleteDraftMutation = useMutation({
+    mutationFn: api.pettyCash.delete,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["petty-cash"] });
+      toast({ title: "Draft deleted", description: "The unposted draft was removed." });
+    },
+    onError: (error: any) => toast({ title: "Could not delete draft", description: error.message, variant: "destructive" }),
+  });
+
+  const totals = useMemo(() => form.lines.reduce((sum, line) => {
+    const amount = Number(line.amount || 0);
+    const vat = line.vatCode === "STANDARD" && hasStandardVat
+      ? Math.round((amount * standardVatRate / 100 + Number.EPSILON) * 1000) / 1000
+      : 0;
+    sum.net += Number.isFinite(amount) ? amount : 0;
+    sum.vat += vat;
+    sum.total += (Number.isFinite(amount) ? amount : 0) + vat;
+    return sum;
+  }, { net: 0, vat: 0, total: 0 }), [form.lines, hasStandardVat, standardVatRate]);
+
+  const filtered = vouchers.filter((voucher) => {
+    const query = search.trim().toLowerCase();
+    const searchable = [voucher.no, voucher.description, voucher.reference, voucher.branch]
+      .filter(Boolean).join(" ").toLowerCase();
+    return (!query || searchable.includes(query)) &&
+      (statusFilter === "All" || voucher.status === statusFilter);
+  });
+  const draftCount = vouchers.filter((voucher) => voucher.status === "Draft").length;
+  const reviewCount = vouchers.filter((voucher) => voucher.status === "NeedsReview").length;
+  const postedCount = vouchers.filter((voucher) => voucher.status === "Posted" || voucher.status === "Paid").length;
+  const totalSpent = vouchers
+    .filter((voucher) => voucher.status === "Posted" || voucher.status === "Paid")
+    .reduce((sum, voucher) => sum + Number(voucher.amount || 0), 0);
+
+  const openNewVoucher = () => {
+    const branch = branches.includes(form.branch) ? form.branch : (branches[0] ?? "");
+    const defaultPettyCashId = branchMappings.pettyCash ?? "";
+    setForm({
+      ...blankForm(branch, hasStandardVat ? "STANDARD" : "NO_VAT"),
+      pettyCashAccountId: defaultPettyCashId,
+    });
+    setActiveTab("details");
+    setCreateOpen(true);
+  };
+
+  const updateHeader = (key: keyof Omit<VoucherForm, "lines">, value: string) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+  const updateLine = (id: string, key: keyof VoucherLine, value: string) => {
+    setForm((current) => ({
+      ...current,
+      lines: current.lines.map((line) => line.id === id ? { ...line, [key]: value } : line),
+    }));
+  };
+  const addLine = () => {
+    setForm((current) => ({
+      ...current,
+      lines: [...current.lines, makeLine(current.date, hasStandardVat ? "STANDARD" : "NO_VAT")],
+    }));
+  };
+  const removeLine = (id: string) => {
+    setForm((current) => ({
+      ...current,
+      lines: current.lines.length > 1 ? current.lines.filter((line) => line.id !== id) : current.lines,
+    }));
+  };
+
+  const saveVoucher = (action: "draft" | "post") => {
+    if (!form.branch || !form.date || !form.description.trim() || !form.pettyCashAccountId) {
+      toast({
+        title: "Complete the voucher header",
+        description: "Choose a branch, date, petty-cash account, and voucher description.",
+        variant: "destructive",
+      });
+      setActiveTab("details");
+      return;
+    }
+    const incompleteLine = form.lines.find((line) =>
+      !line.date || !line.expenseAccountId || !line.description.trim() ||
+      !Number.isFinite(Number(line.amount)) || Number(line.amount) <= 0);
+    if (incompleteLine) {
+      toast({
+        title: "Complete each expense row",
+        description: "Every row needs a date, expense account, description, and positive amount.",
+        variant: "destructive",
+      });
+      setActiveTab("details");
+      return;
+    }
+    createMutation.mutate({
+      action,
+      branch: form.branch,
+      date: form.date,
+      pettyCashAccountId: form.pettyCashAccountId,
+      reference: form.reference,
+      description: form.description.trim(),
+      narration: form.narration.trim(),
+      currency: "BHD",
+      lines: form.lines.map((line) => ({
+        date: line.date,
+        expenseAccountId: line.expenseAccountId,
+        description: line.description.trim(),
+        reference: line.reference.trim(),
+        outlet: line.outlet.trim(),
+        vatCode: line.vatCode,
+        amount: Number(line.amount),
+      })),
+    });
+  };
+
+  const vatLabel = hasStandardVat
+    ? `VAT${String(standardVatRate).replace(/\.0+$/, "")}`
+    : "No VAT configured";
+
+  return (
+    <div className="mx-auto max-w-[1500px] space-y-6 p-4 pb-20 md:p-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Petty Cash</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Record and post branch petty-cash vouchers.</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label="Search petty-cash vouchers"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search vouchers..."
+              className="pl-9"
+            />
+          </div>
+          <Button onClick={openNewVoucher} className="gap-2">
+            <Plus className="h-4 w-4" /> New Voucher
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card className="p-4">
+          <div className="text-sm text-muted-foreground">Total vouchers</div>
+          <div className="mt-1 text-2xl font-semibold">{vouchers.length}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-sm text-muted-foreground">Drafts</div>
+          <div className="mt-1 text-2xl font-semibold">{draftCount}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-sm text-muted-foreground">Needs review</div>
+          <div className="mt-1 text-2xl font-semibold text-amber-700">{reviewCount}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-sm text-muted-foreground">Posted total</div>
+          <div className="mt-1 text-xl font-semibold text-emerald-700">{fmtBHD(totalSpent)}</div>
+          <div className="mt-1 text-xs text-muted-foreground">{postedCount} posted/paid vouchers</div>
+        </Card>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {["All", "Draft", "NeedsReview", "Posted", "Paid"].map((status) => (
+          <Button
+            key={status}
+            size="sm"
+            variant={statusFilter === status ? "default" : "outline"}
+            onClick={() => setStatusFilter(status)}
+            className="rounded-full"
+          >
+            {status === "NeedsReview" ? "Needs Review" : status}
+            {status === "All" ? ` (${vouchers.length})` : ""}
+          </Button>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="py-12 text-center text-muted-foreground">Loading vouchers...</div>
+      ) : isError && rawVouchers === undefined ? (
+        <Card role="alert" className="border-destructive/30 p-6 text-sm text-destructive">
+          Unable to load petty-cash vouchers. Please try again.
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-sm">
+              <thead className="border-b bg-muted/40">
+                <tr>
+                  {["Voucher No.", "Date", "Branch / Outlet", "Reference / Description", "Lines", "VAT", "Total (BHD)", "Status", "Actions"].map((heading) => (
+                    <th key={heading} className="px-4 py-3 text-left font-medium text-muted-foreground">{heading}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filtered.length === 0 ? (
+                  <tr><td colSpan={9} className="py-10 text-center text-muted-foreground">No vouchers found.</td></tr>
+                ) : filtered.map((voucher: any) => (
+                  <tr key={voucher.id} className="hover:bg-muted/20">
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{voucher.no}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{voucher.date}</td>
+                    <td className="px-4 py-3">{voucher.branch}</td>
+                    <td className="max-w-[320px] px-4 py-3">
+                      <div className="truncate font-medium">{voucher.reference || voucher.description || "—"}</div>
+                      {voucher.reference && voucher.description && (
+                        <div className="truncate text-xs text-muted-foreground">{voucher.description}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">{Number(voucher.line_count ?? 0) || "—"}</td>
+                    <td className="px-4 py-3">{fmtBHD(Number(voucher.vat_amount ?? 0))}</td>
+                    <td className="px-4 py-3 font-semibold">{fmtBHD(Number(voucher.amount))}</td>
+                    <td className="px-4 py-3">
+                      <Badge
+                        variant="outline"
+                        className={
+                          voucher.status === "Draft" ? "bg-slate-100 text-slate-700" :
+                          voucher.status === "NeedsReview" ? "bg-amber-100 text-amber-800" :
+                          "bg-emerald-100 text-emerald-700"
+                        }
+                      >
+                        {voucher.status === "NeedsReview" ? "Needs Review" : voucher.status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      {voucher.status === "Draft" ? (
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              if (window.confirm(`Post ${voucher.no} for ${fmtBHD(Number(voucher.amount))} to the ${voucher.branch} ledger?`)) {
+                                postDraftMutation.mutate(voucher.id);
+                              }
+                            }}
+                            disabled={postDraftMutation.isPending || deleteDraftMutation.isPending}
+                          >
+                            Post
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              if (window.confirm(`Delete unposted draft ${voucher.no}?`)) {
+                                deleteDraftMutation.mutate(voucher.id);
+                              }
+                            }}
+                            disabled={postDraftMutation.isPending || deleteDraftMutation.isPending}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      ) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              {filtered.length > 0 && (
+                <tfoot className="border-t bg-muted/20">
+                  <tr>
+                    <td colSpan={6} className="px-4 py-3 text-right font-semibold">Visible total</td>
+                    <td className="px-4 py-3 font-bold">
+                      {fmtBHD(filtered.reduce((sum, voucher) => sum + Number(voucher.amount || 0), 0))}
+                    </td>
+                    <td />
+                    <td />
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </Card>
+      )}
+      {isError && rawVouchers !== undefined && (
+        <p role="status" className="text-sm text-amber-700">Could not refresh vouchers; showing the last loaded data.</p>
+      )}
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[94vh] max-w-[1450px] overflow-y-auto p-0">
+          <DialogHeader className="sticky top-0 z-20 flex flex-col gap-4 border-b bg-background px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-7">
+            <div>
+              <DialogTitle className="flex items-center gap-2 text-xl">
+                <Wallet className="h-5 w-5" /> Petty Cash Voucher — Bulk Entry
+              </DialogTitle>
+              <DialogDescription className="mt-1">
+                Save a draft without posting, or post the complete voucher to the branch ledger.
+              </DialogDescription>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
+                {createMutation.isPending ? "Saving..." : "Save Draft"}
+              </Button>
+              <Button onClick={() => saveVoucher("post")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
+                {createMutation.isPending ? "Posting..." : "Save & Post"}
+              </Button>
+              <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={createMutation.isPending}>Cancel</Button>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-5 px-5 py-5 md:px-7">
+            {vatConfigError && (
+              <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                Saved VAT settings could not be loaded. Configure VAT settings before saving a petty-cash voucher.
+              </div>
+            )}
+            <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className="space-y-1.5">
+                <Label>Voucher No.</Label>
+                <Input readOnly value="Generated when saved" className="bg-muted/40" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-date">Voucher Date *</Label>
+                <Input id="pc-date" type="date" value={form.date} onChange={(event) => updateHeader("date", event.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-cash-account">Petty Cash Account *</Label>
+                <select
+                  id="pc-cash-account"
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  value={form.pettyCashAccountId}
+                  onChange={(event) => updateHeader("pettyCashAccountId", event.target.value)}
+                >
+                  <option value="">Select petty-cash account...</option>
+                  {pettyCashAccounts.map((account: any) => (
+                    <option key={account.id} value={account.id}>{accountName(account)}</option>
+                  ))}
+                </select>
+                {pettyCashAccounts.length === 0 && (
+                  <p className="text-xs text-amber-700">No active asset account is available for this branch.</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-reference">Reference</Label>
+                <Input id="pc-reference" value={form.reference} onChange={(event) => updateHeader("reference", event.target.value)} placeholder="Receipt / batch reference" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-branch">Branch / Outlet *</Label>
+                <select
+                  id="pc-branch"
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  value={form.branch}
+                  onChange={(event) => {
+                    const branch = event.target.value;
+                    const override = (mappings as any)?.branchMappings?.[branch];
+                    setForm((current) => ({
+                      ...current,
+                      branch,
+                      pettyCashAccountId: override?.pettyCash ?? (mappings as any)?.pettyCash ?? "",
+                    }));
+                  }}
+                >
+                  <option value="">Select branch...</option>
+                  {branches.map((branch: string) => <option key={branch} value={branch}>{branch}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Currency</Label>
+                <Input readOnly value="BHD — Bahraini Dinar" className="bg-muted/40" />
+              </div>
+              <div className="space-y-1.5 md:col-span-2 xl:col-span-2">
+                <Label htmlFor="pc-description">Voucher Description *</Label>
+                <Input id="pc-description" value={form.description} onChange={(event) => updateHeader("description", event.target.value)} placeholder="e.g. Weekly petty-cash expenses" />
+              </div>
+            </div>
+
+            <div className="flex gap-2 border-b">
+              <button
+                type="button"
+                onClick={() => setActiveTab("details")}
+                className={`border-b-2 px-4 py-2 text-sm font-medium ${activeTab === "details" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
+              >
+                Expense Details
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("attachments")}
+                className={`border-b-2 px-4 py-2 text-sm font-medium ${activeTab === "attachments" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
+              >
+                Attachments
+              </button>
+            </div>
+
+            {activeTab === "details" ? (
+              <div className="space-y-4">
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full min-w-[1500px] text-xs">
+                    <thead className="bg-muted/50">
+                      <tr>
+                        {["#", "Date", "Expense Account", "Description", "Reference", "Outlet / Cost Centre", "VAT Code", "Amount (BHD)", "VAT Amount", "Total (BHD)", ""].map((heading) => (
+                          <th key={heading} className="whitespace-nowrap px-2 py-3 text-left font-semibold text-muted-foreground">{heading}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {form.lines.map((line, index) => {
+                        const amount = Number(line.amount || 0);
+                        const vatAmount = line.vatCode === "STANDARD" && hasStandardVat
+                          ? Math.round((amount * standardVatRate / 100 + Number.EPSILON) * 1000) / 1000
+                          : 0;
+                        return (
+                          <tr key={line.id}>
+                            <td className="px-2 py-2 text-muted-foreground">{index + 1}</td>
+                            <td className="px-2 py-2">
+                              <Input aria-label={`Line ${index + 1} date`} type="date" value={line.date} onChange={(event) => updateLine(line.id, "date", event.target.value)} className="min-w-[140px]" />
+                            </td>
+                            <td className="px-2 py-2">
+                              <select
+                                aria-label={`Line ${index + 1} expense account`}
+                                className="h-9 min-w-[230px] rounded-md border bg-background px-2"
+                                value={line.expenseAccountId}
+                                onChange={(event) => updateLine(line.id, "expenseAccountId", event.target.value)}
+                              >
+                                <option value="">Choose expense account...</option>
+                                {expenseAccounts.map((account: any) => (
+                                  <option key={account.id} value={account.id}>{accountName(account)}</option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} description`} value={line.description} onChange={(event) => updateLine(line.id, "description", event.target.value)} placeholder="Expense description" className="min-w-[190px]" /></td>
+                            <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} reference`} value={line.reference} onChange={(event) => updateLine(line.id, "reference", event.target.value)} placeholder="Reference" className="min-w-[120px]" /></td>
+                            <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} outlet or cost centre`} value={line.outlet} onChange={(event) => updateLine(line.id, "outlet", event.target.value)} placeholder="Optional" className="min-w-[150px]" /></td>
+                            <td className="px-2 py-2">
+                              <select
+                                aria-label={`Line ${index + 1} VAT code`}
+                                className="h-9 min-w-[120px] rounded-md border bg-background px-2"
+                                value={line.vatCode}
+                                onChange={(event) => updateLine(line.id, "vatCode", event.target.value)}
+                              >
+                                {hasStandardVat && <option value="STANDARD">{vatLabel}</option>}
+                                <option value="NO_VAT">No VAT</option>
+                              </select>
+                            </td>
+                            <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} amount in BHD`} type="number" min="0.001" step="0.001" value={line.amount} onChange={(event) => updateLine(line.id, "amount", event.target.value)} placeholder="0.000" className="min-w-[130px] text-right" /></td>
+                            <td className="whitespace-nowrap px-2 py-2 text-right">{fmtBHD(vatAmount)}</td>
+                            <td className="whitespace-nowrap px-2 py-2 text-right font-semibold">{fmtBHD(amount + vatAmount)}</td>
+                            <td className="px-2 py-2">
+                              <Button aria-label={`Remove line ${index + 1}`} size="icon" variant="ghost" onClick={() => removeLine(line.id)} disabled={form.lines.length <= 1}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot className="border-t bg-muted/30">
+                      <tr>
+                        <td colSpan={7} className="px-3 py-3 text-right font-semibold">Total</td>
+                        <td className="whitespace-nowrap px-2 py-3 text-right font-semibold">{fmtBHD(totals.net)}</td>
+                        <td className="whitespace-nowrap px-2 py-3 text-right font-semibold">{fmtBHD(totals.vat)}</td>
+                        <td className="whitespace-nowrap px-2 py-3 text-right font-bold">{fmtBHD(totals.total)}</td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <Button type="button" variant="outline" onClick={addLine} className="w-fit gap-2">
+                    <Plus className="h-4 w-4" /> Add Row
+                  </Button>
+                  {totals.vat > 0 && !branchMappings.vatInputControl && (
+                    <p className="text-sm text-amber-700">
+                      Input VAT control is not mapped. Save &amp; Post will save this voucher for accounting review instead of posting it.
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pc-narration">Narration</Label>
+                    <textarea
+                      id="pc-narration"
+                      value={form.narration}
+                      onChange={(event) => updateHeader("narration", event.target.value)}
+                      placeholder="Additional notes for the voucher..."
+                      className="min-h-24 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <div className="mb-2 flex items-center gap-2 font-semibold"><FileText className="h-4 w-4" /> VAT Summary</div>
+                    <div className="grid grid-cols-3 border-b bg-muted/40 px-2 py-2 text-xs font-semibold text-muted-foreground">
+                      <span>VAT Code</span><span className="text-right">Taxable Amount</span><span className="text-right">VAT Amount</span>
+                    </div>
+                    {form.lines.filter((line) => line.vatCode === "STANDARD").length > 0 ? (
+                      <div className="grid grid-cols-3 px-2 py-2 text-sm">
+                        <span>{vatLabel}</span><span className="text-right">{fmtBHD(form.lines.filter((line) => line.vatCode === "STANDARD").reduce((sum, line) => sum + Number(line.amount || 0), 0))}</span>
+                        <span className="text-right">{fmtBHD(form.lines.filter((line) => line.vatCode === "STANDARD").reduce((sum, line) => {
+                          const amount = Number(line.amount || 0);
+                          return sum + Math.round((amount * standardVatRate / 100 + Number.EPSILON) * 1000) / 1000;
+                        }, 0))}</span>
+                      </div>
+                    ) : (
+                      <div className="px-2 py-3 text-sm text-muted-foreground">No taxable lines.</div>
+                    )}
+                    <div className="grid grid-cols-3 border-t px-2 py-2 text-sm font-semibold">
+                      <span>Total</span><span className="text-right">{fmtBHD(form.lines.filter((line) => line.vatCode === "STANDARD").reduce((sum, line) => sum + Number(line.amount || 0), 0))}</span><span className="text-right">{fmtBHD(totals.vat)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed p-8 text-center">
+                <FileText className="mx-auto h-8 w-8 text-muted-foreground" />
+                <h3 className="mt-3 font-semibold">Attachments</h3>
+                <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">
+                  Private file uploads are not enabled in this update. This keeps your current staff sign-in unchanged; the voucher details can still be saved and posted.
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 border-t pt-4">
+              <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={createMutation.isPending}>Cancel</Button>
+              <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
+                {createMutation.isPending ? "Saving..." : "Save Draft"}
+              </Button>
+              <Button onClick={() => saveVoucher("post")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
+                {createMutation.isPending ? "Posting..." : "Save & Post"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
