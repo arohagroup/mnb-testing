@@ -81,7 +81,28 @@ export default function StockAdjustments() {
           : `Adjustment is now ${updated.status}.`,
       });
     },
-    onError: (error: any) => toast({ title: "Could not update adjustment", description: error.message, variant: "destructive" }),
+    onError: async (error: any, variables) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["stockAdjustments"] }),
+        qc.invalidateQueries({ queryKey: ["inv-items"] }),
+        qc.invalidateQueries({ queryKey: ["inventory-adjustment-inventory"] }),
+      ]);
+      const latest = qc.getQueryData<StockAdjustment[]>(["stockAdjustments"])
+        ?.find(adjustment => adjustment.id === variables.id);
+      if (latest) setViewAdj(latest);
+      if (latest?.status === variables.status) {
+        toast({
+          title: variables.status === "Posted" ? "Stock and Accounts Updated" : "Status Updated",
+          description: `${latest.no} is already ${latest.status}.`,
+        });
+        return;
+      }
+      toast({
+        title: "Could not update adjustment",
+        description: latest ? `${error.message} Current status: ${latest.status}.` : error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   const filtered = adjs.filter(a => {
@@ -221,8 +242,9 @@ export default function StockAdjustments() {
                 <div className="flex gap-2 pt-1">
                   {(viewAdj.status === "Draft" || viewAdj.status === "Rejected") && (
                     <Button size="sm" variant="outline" className="rounded-xl border-blue-300 text-blue-700"
+                      disabled={statusMutation.isPending}
                       onClick={() => statusMutation.mutate({ id: viewAdj.id, status: "Pending" })}>
-                      Submit for Approval
+                      {statusMutation.isPending ? "Submitting…" : "Submit for Approval"}
                     </Button>
                   )}
                   {viewAdj.status === "Pending" && (
@@ -230,8 +252,9 @@ export default function StockAdjustments() {
                   )}
                   {viewAdj.status === "Approved" && (
                     <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
+                      disabled={statusMutation.isPending}
                       onClick={() => statusMutation.mutate({ id: viewAdj.id, status: "Posted" })}>
-                      Post to Inventory & Accounts
+                      {statusMutation.isPending ? "Posting…" : "Post to Inventory & Accounts"}
                     </Button>
                   )}
                 </div>
