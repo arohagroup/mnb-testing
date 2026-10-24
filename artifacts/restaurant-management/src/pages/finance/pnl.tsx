@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { Search } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
@@ -112,16 +113,22 @@ export default function PnL() {
       <Card className="flex flex-wrap items-end gap-4 rounded-2xl border p-4">
         <div className="space-y-1.5">
           <label htmlFor="pnl-branch" className="text-sm font-medium">Branch</label>
-          <select
+          <Select
+            value={reportBranch}
+            onValueChange={setReportBranch}
+          >
+            <SelectTrigger
             id="pnl-branch"
             aria-label="P&L branch"
-            value={reportBranch}
-            onChange={event => setReportBranch(event.target.value)}
-            className="rounded-lg border bg-background px-3 py-2 text-sm"
-          >
-            <option value="All Branches">All Branches</option>
-            {closeBranches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
-          </select>
+              className="h-9 w-[220px] rounded-lg border bg-background px-3 text-sm shadow-sm"
+            >
+              <SelectValue placeholder="Select a branch" />
+            </SelectTrigger>
+            <SelectContent align="start" className="max-h-72 w-[280px]">
+              <SelectItem value="All Branches">All Branches</SelectItem>
+              {closeBranches.map(branch => <SelectItem key={branch} value={branch}>{branch}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1.5">
           <label htmlFor="pnl-from-date" className="text-sm font-medium">From</label>

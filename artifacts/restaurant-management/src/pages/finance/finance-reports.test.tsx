@@ -260,6 +260,10 @@ function mockLedger() {
 
 describe("finance report interactions", () => {
   beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, "hasPointerCapture", { configurable: true, value: () => false });
+    Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: () => undefined });
+    Object.defineProperty(HTMLElement.prototype, "releasePointerCapture", { configurable: true, value: () => undefined });
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: () => undefined });
     mockLedger();
     vi.mocked(api.finance.trialBalance).mockResolvedValue(trialBalanceRows as Awaited<ReturnType<typeof api.finance.trialBalance>>);
     vi.mocked(api.finance.pnl).mockResolvedValue([] as Awaited<ReturnType<typeof api.finance.pnl>>);
@@ -403,7 +407,8 @@ describe("finance report interactions", () => {
     renderWithQuery(<PnL />);
     expect(await screen.findByText("Sales Revenue — Juffair")).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("P&L branch"), { target: { value: "Hoora" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "P&L branch" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Hoora" }));
     await waitFor(() => expect(api.finance.pnl).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), "Hoora"));
 
     expect(await screen.findByText("Sales Revenue — Hoora")).toBeTruthy();
