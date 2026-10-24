@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { Search } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
@@ -28,6 +30,7 @@ function lastCompletedFinancialYearStart() {
 }
 
 export default function PnL() {
+  const [accountSearch, setAccountSearch] = useState("");
   const [toDate, setToDate] = useState(bahrainToday);
   const [fromDate, setFromDate] = useState(() => `${bahrainToday().slice(0, 7)}-01`);
   const [reportBranch, setReportBranch] = useState("All Branches");
@@ -70,6 +73,11 @@ export default function PnL() {
 
   const income   = items.filter(r => INCOME_TYPES.includes(r.type));
   const expenses = items.filter(r => EXPENSE_TYPES.includes(r.type));
+  const searchTerm = accountSearch.trim().toLocaleLowerCase();
+  const matchesAccountSearch = (row: any) =>
+    !searchTerm || [row.name, row.code, row.type].some(value => String(value ?? "").toLocaleLowerCase().includes(searchTerm));
+  const visibleIncome = income.filter(matchesAccountSearch);
+  const visibleExpenses = expenses.filter(matchesAccountSearch);
 
   const amt = (r: any) => Number(r.periodAmount ?? r.period_amount) || 0;
   const totalRevenue  = income.filter(r=>r.type==="Revenue").reduce((s,r)=>s+amt(r),0);
@@ -138,6 +146,21 @@ export default function PnL() {
             }}
             className="rounded-lg border bg-background px-3 py-2 text-sm"
           />
+        </div>
+        <div className="min-w-[240px] flex-1 space-y-1.5">
+          <label htmlFor="pnl-account-search" className="text-sm font-medium">Search accounts</label>
+          <div className="relative">
+            <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="pnl-account-search"
+              aria-label="Search P&L accounts"
+              type="search"
+              value={accountSearch}
+              onChange={event => setAccountSearch(event.target.value)}
+              placeholder="Search by account name, code, or type…"
+              className="h-9 rounded-lg pl-9"
+            />
+          </div>
         </div>
         <p className="pb-2 text-xs text-muted-foreground">Only posted entries dated in this range are included.</p>
       </Card>
@@ -288,7 +311,7 @@ export default function PnL() {
               <h2 className="font-semibold text-emerald-700 dark:text-emerald-400">Income</h2>
             </div>
             <div className="divide-y">
-              {income.map((r:any) => (
+              {visibleIncome.map((r:any) => (
                 <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
                   <div>
                     <p className="font-medium">{r.name}</p>
@@ -297,6 +320,11 @@ export default function PnL() {
                   <p className="font-semibold text-emerald-700">{fmtBHD(amt(r))}</p>
                 </div>
               ))}
+              {!visibleIncome.length && (
+                <p className="px-6 py-4 text-sm text-muted-foreground">
+                  {searchTerm ? "No matching income accounts." : "No income accounts for this period."}
+                </p>
+              )}
               <div className="flex justify-between px-6 py-3 bg-emerald-50/50 font-bold text-sm">
                 <span>Total Income</span>
                 <span className="text-emerald-700">{fmtBHD(totalRevenue + totalOtherInc)}</span>
@@ -310,7 +338,7 @@ export default function PnL() {
               <h2 className="font-semibold text-red-700 dark:text-red-400">Expenses</h2>
             </div>
             <div className="divide-y">
-              {expenses.map((r:any) => (
+              {visibleExpenses.map((r:any) => (
                 <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
                   <div>
                     <p className="font-medium">{r.name}</p>
@@ -319,6 +347,11 @@ export default function PnL() {
                   <p className="font-semibold text-red-700">{fmtBHD(amt(r))}</p>
                 </div>
               ))}
+              {!visibleExpenses.length && (
+                <p className="px-6 py-4 text-sm text-muted-foreground">
+                  {searchTerm ? "No matching expense accounts." : "No expense accounts for this period."}
+                </p>
+              )}
               <div className="flex justify-between px-6 py-3 bg-red-50/50 font-bold text-sm">
                 <span>Total Expenses</span>
                 <span className="text-red-700">{fmtBHD(totalCOGS + totalOpex + totalOtherExp)}</span>

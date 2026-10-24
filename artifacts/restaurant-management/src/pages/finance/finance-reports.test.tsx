@@ -26,6 +26,21 @@ vi.mock("xlsx", () => ({
   writeFile: xlsxMocks.writeFile,
 }));
 
+vi.mock("recharts", async () => {
+  const { createElement } = await import("react");
+  const emptyChartElement = () => null;
+  return {
+    BarChart: emptyChartElement,
+    Bar: emptyChartElement,
+    XAxis: emptyChartElement,
+    YAxis: emptyChartElement,
+    Tooltip: emptyChartElement,
+    CartesianGrid: emptyChartElement,
+    Legend: emptyChartElement,
+    ResponsiveContainer: ({ children }: { children?: any }) => createElement("div", null, children),
+  };
+});
+
 vi.mock("@/lib/api", () => ({
   api: {
     finance: {
@@ -376,6 +391,25 @@ describe("finance report interactions", () => {
 
     await waitFor(() => expect(api.finance.pnl).toHaveBeenLastCalledWith("2026-01-01", "2026-01-31", "All Branches"));
     expect(screen.getByText("Only posted entries dated in this range are included.")).toBeTruthy();
+  });
+
+  it("searches P&L accounts without changing the report totals", async () => {
+    vi.mocked(api.finance.pnl).mockResolvedValue([
+      { id: "sales", code: "4000", name: "Sales Revenue", type: "Revenue", periodAmount: 100 },
+      { id: "service", code: "4010", name: "Service Charge", type: "Other Income", periodAmount: 10 },
+      { id: "food-cost", code: "5000", name: "Food Cost", type: "Cost of Goods Sold", periodAmount: 20 },
+      { id: "rent", code: "5010", name: "Rent", type: "Expenses", periodAmount: 3 },
+    ] as Awaited<ReturnType<typeof api.finance.pnl>>);
+
+    renderWithQuery(<PnL />);
+    expect(await screen.findByText("Sales Revenue")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search P&L accounts" }), { target: { value: "4010" } });
+
+    expect(screen.getByText("Service Charge")).toBeTruthy();
+    expect(screen.queryByText("Sales Revenue")).toBeNull();
+    expect(screen.queryByText("Food Cost")).toBeNull();
+    expect(screen.queryByText("Rent")).toBeNull();
+    expect(screen.getByText("BHD 100.000")).toBeTruthy();
   });
 
   it("includes unclosed Profit & Loss in Equity and preserves abnormal balance signs", async () => {
