@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Download, LoaderCircle, Plus, Receipt, Search, Send } from "lucide-react";
 import * as XLSX from "xlsx";
@@ -114,6 +114,7 @@ export default function EInvoices() {
   const { selectedLocation } = useLocationContext();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("all");
   const [issueDateFrom, setIssueDateFrom] = useState("");
   const [issueDateTo, setIssueDateTo] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -160,6 +161,14 @@ export default function EInvoices() {
   const tax = taxQuery.data?.vat;
   const vatRate = tax?.vatRegistered === true ? Number(tax.vatRate ?? 0) : 0;
   const vatInclusive = tax?.vatInclusive === true;
+  const invoiceLocations = [...new Set([
+    ...branches,
+    ...invoices.map((invoice: any) => String(invoice.branch ?? "").trim()).filter(Boolean),
+  ])].sort((a, b) => a.localeCompare(b));
+
+  useEffect(() => {
+    if (selectedLocation !== "all") setLocationFilter("all");
+  }, [selectedLocation]);
 
   const totals = useMemo(() => {
     let subtotal = 0;
@@ -288,7 +297,12 @@ export default function EInvoices() {
   });
 
   const dateRangeError = Boolean(issueDateFrom && issueDateTo && issueDateFrom > issueDateTo);
-  const dateFilteredInvoices = invoices.filter((invoice: any) => {
+  const effectiveLocationFilter = selectedLocation === "all" ? locationFilter : selectedLocation;
+  const locationFilteredInvoices = invoices.filter((invoice: any) =>
+    effectiveLocationFilter === "all" ||
+    String(invoice.branch ?? "").trim().toLocaleLowerCase() === effectiveLocationFilter.toLocaleLowerCase(),
+  );
+  const dateFilteredInvoices = locationFilteredInvoices.filter((invoice: any) => {
     const issueDate = String(invoice.issueDate ?? invoice.date ?? "").slice(0, 10);
     return (!issueDateFrom || issueDate >= issueDateFrom) &&
       (!issueDateTo || issueDate <= issueDateTo);
@@ -613,6 +627,23 @@ export default function EInvoices() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+        {selectedLocation === "all" && (
+          <div className="space-y-1">
+            <Label htmlFor="einvoice-filter-location" className="text-xs text-muted-foreground">Location</Label>
+            <select
+              id="einvoice-filter-location"
+              data-testid="select-einvoice-location"
+              value={locationFilter}
+              onChange={event => setLocationFilter(event.target.value)}
+              className="h-10 min-w-44 rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="all">All Locations</option>
+              {invoiceLocations.map(location => (
+                <option key={location} value={location}>{location}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="space-y-1">
           <Label htmlFor="einvoice-filter-from" className="text-xs text-muted-foreground">Issue date from</Label>
           <Input id="einvoice-filter-from" type="date" value={issueDateFrom} onChange={event => setIssueDateFrom(event.target.value)} className="w-44" />
@@ -634,7 +665,7 @@ export default function EInvoices() {
           Clear dates
         </Button>
         <p className="ml-auto text-xs text-muted-foreground">
-          {filtered.length} matching invoice{filtered.length === 1 ? "" : "s"} · summary totals follow the date range
+          {filtered.length} matching invoice{filtered.length === 1 ? "" : "s"} · summary totals follow the date and location filters
         </p>
       </div>
       {dateRangeError && <p role="alert" className="text-sm text-destructive">The start date must be on or before the end date.</p>}
@@ -644,7 +675,9 @@ export default function EInvoices() {
           <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Loading E-Invoices…</div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
-            {search || statusFilter || issueDateFrom || issueDateTo ? "No matching E-Invoices." : "No E-Invoices yet. Create a draft to get started."}
+            {search || statusFilter || issueDateFrom || issueDateTo || effectiveLocationFilter !== "all"
+              ? "No matching E-Invoices."
+              : "No E-Invoices yet. Create a draft to get started."}
           </div>
         ) : (
           <div className="overflow-x-auto">

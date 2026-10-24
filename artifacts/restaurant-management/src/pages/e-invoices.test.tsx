@@ -187,6 +187,40 @@ describe("E-Invoices", () => {
     });
   });
 
+  it("shows a location filter for All Locations and scopes the register and totals", async () => {
+    mocks.branchesList.mockResolvedValue(["Hoora", "Juffair", "All Branches"]);
+    mocks.invoicesList.mockResolvedValue([
+      sampleInvoice({ id: "hoora-invoice", invoiceNo: "EINV-HOORA", branch: "Hoora" }),
+      sampleInvoice({ id: "juffair-invoice", invoiceNo: "EINV-JUFFAIR", branch: "Juffair" }),
+    ]);
+    renderPage();
+
+    expect(await screen.findByText("EINV-HOORA")).toBeTruthy();
+    expect(screen.getByText("EINV-JUFFAIR")).toBeTruthy();
+    const locationSelect = screen.getByLabelText("Location");
+    fireEvent.change(locationSelect, { target: { value: "Hoora" } });
+
+    await waitFor(() => {
+      expect(screen.getByText("EINV-HOORA")).toBeTruthy();
+      expect(screen.queryByText("EINV-JUFFAIR")).toBeNull();
+    });
+    expect(screen.getByText("Total invoices").parentElement?.textContent).toContain("1");
+    expect(screen.getByText(/1 matching invoice/)).toBeTruthy();
+  });
+
+  it("uses the global branch selection and hides the local location filter", async () => {
+    mocks.selectedLocation = "Hoora";
+    mocks.invoicesList.mockResolvedValue([
+      sampleInvoice({ id: "hoora-invoice", invoiceNo: "EINV-HOORA", branch: "Hoora" }),
+      sampleInvoice({ id: "juffair-invoice", invoiceNo: "EINV-JUFFAIR", branch: "Juffair" }),
+    ]);
+    renderPage();
+
+    expect(await screen.findByText("EINV-HOORA")).toBeTruthy();
+    expect(screen.queryByText("EINV-JUFFAIR")).toBeNull();
+    expect(screen.queryByLabelText("Location")).toBeNull();
+  });
+
   it("imports CSV invoices as E-Invoice drafts without issuing them", async () => {
     renderPage();
     const uploadButton = await screen.findByRole("button", { name: "Import Excel/CSV" });
