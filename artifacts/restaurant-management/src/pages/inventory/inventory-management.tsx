@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { inventoryImportDefinition } from "@/lib/excel-import-master-data";
 import { api } from "@/lib/api";
+import { useLocationContext } from "@/context/location-context";
 import {
   createInventoryCategory,
   createInventoryUnit,
@@ -87,6 +88,7 @@ function getInventoryValue(item: InvItem): number | null {
 export default function InventoryManagement() {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { selectedLocation } = useLocationContext();
 
   const [locFilter,  setLocFilter]  = useState("all");
   const [catFilter,  setCatFilter]  = useState("all");
@@ -105,12 +107,14 @@ export default function InventoryManagement() {
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
   const [unitDeleteOpen, setUnitDeleteOpen] = useState(false);
   const [unitPendingDelete, setUnitPendingDelete] = useState<string | null>(null);
+  const effectiveLocationFilter = selectedLocation === "all" ? locFilter : selectedLocation;
+  const globalLocationLocked = selectedLocation !== "all";
 
   const { data: items = [], isLoading } = useQuery<InvItem[]>({
-    queryKey: ["inv-items", locFilter, catFilter, statFilter],
+    queryKey: ["inv-items", effectiveLocationFilter, catFilter, statFilter],
     queryFn: () => {
       const p = new URLSearchParams({ full: "1" });
-      if (locFilter  !== "all") p.set("location", locFilter);
+      if (effectiveLocationFilter !== "all") p.set("location", effectiveLocationFilter);
       if (catFilter  !== "all") p.set("category", catFilter);
       if (statFilter !== "all") p.set("status",   statFilter);
       return req(`/inventory-items?${p}`);
@@ -122,6 +126,10 @@ export default function InventoryManagement() {
     queryFn: () => api.operations.inventory("all"),
     staleTime: 30_000,
   });
+  const inventoryLocationOptions = Array.from(new Set([
+    ...((importItems as any[]).map(item => String(item.location ?? "").trim()).filter(Boolean)),
+    ...(selectedLocation === "all" ? [] : [selectedLocation]),
+  ])).sort((a, b) => a.localeCompare(b));
   const { data: savedUnitOptions = [] } = useQuery<string[]>({
     queryKey: ["inventory-units"],
     queryFn: () => listInventoryUnits(),
@@ -432,19 +440,40 @@ export default function InventoryManagement() {
             onChange={e => setSearch(e.target.value)} />
         </div>
         {[
-          { label: "All Locations", val: locFilter,  set: setLocFilter,  opts: LOCATIONS },
+          { label: "All Locations", val: effectiveLocationFilter, set: setLocFilter, opts: inventoryLocationOptions },
           { label: "All Categories", val: catFilter, set: setCatFilter,  opts: filterCategoryOptions },
           { label: "All Status",    val: statFilter, set: setStatFilter, opts: ["Critical","Low","OK"] },
         ].map(f => (
-          <Select key={f.label} value={f.val} onValueChange={f.set}>
+          <Select
+            key={f.label}
+            value={f.val}
+            onValueChange={value => {
+              if (f.label !== "All Locations" || !globalLocationLocked) f.set(value);
+            }}
+          >
             <SelectTrigger className="h-9 w-44 text-xs"><SelectValue placeholder={f.label} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-xs">{f.label}</SelectItem>
-              {f.opts.map(o => <SelectItem key={o} value={o} className="text-xs">{o}</SelectItem>)}
+              <SelectItem
+                value="all"
+                className="text-xs"
+                disabled={f.label === "All Locations" && globalLocationLocked}
+              >
+                {f.label}
+              </SelectItem>
+              {f.opts.map(o => (
+                <SelectItem
+                  key={o}
+                  value={o}
+                  className="text-xs"
+                  disabled={f.label === "All Locations" && globalLocationLocked && o !== selectedLocation}
+                >
+                  {o}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         ))}
-        {(locFilter !== "all" || catFilter !== "all" || statFilter !== "all" || search) && (
+        {((selectedLocation === "all" && locFilter !== "all") || catFilter !== "all" || statFilter !== "all" || search) && (
           <Button variant="ghost" size="sm" className="h-9 gap-1 text-xs"
             onClick={() => { setLocFilter("all"); setCatFilter("all"); setStatFilter("all"); setSearch(""); }}>
             <X className="h-3.5 w-3.5" /> Clear

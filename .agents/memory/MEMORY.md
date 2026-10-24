@@ -5,6 +5,7 @@
 - [Restaurant ERP Replit Setup](restaurant-erp-setup.md) — imported projects with artifact.toml but empty listArtifacts() need verifyAndReplaceArtifactToml to re-register; router=application ignores [[ports]].
 - [Restaurant ERP local sign-in](restaurant-erp-local-sign-in.md) — use embedded username/password sign-in with signed local sessions; do not restore the Clerk redirect without approval.
 - [Restaurant ERP outlet migration](restaurant-erp-outlet-migration.md) — preserve legacy Restaurant 1/2/3 staff assignments until an administrator explicitly maps them to named outlets.
+- [Inventory location scoping](inventory-location-scoping.md) — inventory rows follow the global outlet selection; other outlet filters are disabled while a branch is selected.
 - [Restaurant ERP PDF branding](restaurant-erp-pdf-branding.md) — staff-access PDFs use the canonical restaurant logo from the project, not the alternate red MNB mark.
 - [Dashboard API cache handling](dashboard-api-cache-handling.md) — dashboard reads bypass browser revalidation so missing query data is never silently displayed as a zero balance.
 - [Linked module approvals](linked-module-approvals.md) — approval records link to source rows; decisions and resubmissions must update source and workflow state atomically.
