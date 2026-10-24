@@ -54,6 +54,8 @@ export default function JournalEntries() {
   const [filterStatus, setFilterStatus] = useState<JournalStatus|"">("");
   const [filterType, setFilterType] = useState("");
   const [filterBranch, setFilterBranch] = useState("");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo, setFilterDateTo] = useState("");
 
   // Create/edit form
   const [formBranch, setFormBranch] = useState("Head Office");
@@ -142,8 +144,11 @@ export default function JournalEntries() {
     const matchS  = !filterStatus || e.status === filterStatus;
     const matchT  = !filterType   || e.voucher_type === filterType;
     const matchB  = !filterBranch || e.branch === filterBranch;
-    return matchQ && matchS && matchT && matchB;
-  }).sort((a,b)=>b.date.localeCompare(a.date)), [entries, search, filterStatus, filterType, filterBranch]);
+    const entryDate = String(e.date ?? "").slice(0, 10);
+    const matchDateFrom = !filterDateFrom || entryDate >= filterDateFrom;
+    const matchDateTo = !filterDateTo || entryDate <= filterDateTo;
+    return matchQ && matchS && matchT && matchB && matchDateFrom && matchDateTo;
+  }).sort((a,b)=>b.date.localeCompare(a.date)), [entries, search, filterStatus, filterType, filterBranch, filterDateFrom, filterDateTo]);
 
   // Line helpers
   const updateLine = (id:string, field:string, value:string) =>
@@ -439,7 +444,27 @@ export default function JournalEntries() {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1.5 text-xs text-muted-foreground">
+          <span>From date</span>
+          <Input
+            aria-label="Journal entries from date"
+            type="date"
+            value={filterDateFrom}
+            onChange={e=>setFilterDateFrom(e.target.value)}
+            className="w-40 rounded-xl"
+          />
+        </label>
+        <label className="grid gap-1.5 text-xs text-muted-foreground">
+          <span>To date</span>
+          <Input
+            aria-label="Journal entries to date"
+            type="date"
+            value={filterDateTo}
+            onChange={e=>setFilterDateTo(e.target.value)}
+            className="w-40 rounded-xl"
+          />
+        </label>
         <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>setFilterType(e.target.value)}>
           <option value="">All Types</option>
           {VOUCHER_TYPES.map(t=><option key={t}>{t}</option>)}
@@ -448,7 +473,7 @@ export default function JournalEntries() {
           <option value="">All Branches</option>
           {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
         </select>
-        {(filterType||filterBranch||filterStatus) && <button onClick={()=>{setFilterType("");setFilterBranch("");setFilterStatus("");}} className="text-sm text-muted-foreground underline">Clear</button>}
+        {(filterType||filterBranch||filterStatus||filterDateFrom||filterDateTo) && <button onClick={()=>{setFilterType("");setFilterBranch("");setFilterStatus("");setFilterDateFrom("");setFilterDateTo("");}} className="text-sm text-muted-foreground underline">Clear</button>}
       </div>
 
       {entriesQueryError && raw !== undefined && (

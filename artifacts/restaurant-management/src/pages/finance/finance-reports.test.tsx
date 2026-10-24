@@ -8,6 +8,7 @@ import GeneralLedger from "./general-ledger";
 import TrialBalance from "./trial-balance";
 import BalanceSheet from "./balance-sheet";
 import PnL from "./pnl";
+import JournalEntries from "./journal-entries";
 
 const xlsxMocks = vi.hoisted(() => ({
   aoaToSheet: vi.fn((rows: unknown[][]) => ({ rows })),
@@ -33,6 +34,10 @@ vi.mock("@/lib/api", () => ({
       pnl: vi.fn(),
       createYearEndCloseDraft: vi.fn(),
       balanceSheet: vi.fn(),
+      journalApprovals: vi.fn(),
+    },
+    journalEntries: {
+      list: vi.fn(),
     },
     accounts: {
       list: vi.fn(),
@@ -41,6 +46,10 @@ vi.mock("@/lib/api", () => ({
       branches: vi.fn(),
     },
   },
+}));
+
+vi.mock("@/context/auth-context", () => ({
+  useStaffAuth: () => ({ staff: { role: "Cashier", permissions: {} } }),
 }));
 
 const accounts = [
@@ -210,6 +219,12 @@ const balanceSheetRows = [
   { id: "calculated-unclosed-pnl", code: "", name: "Unclosed Profit & Loss balance", type: "Equity", statementBalance: -382971 },
 ];
 
+const journalEntryRows = [
+  { id: "je-sep", no: "JV-SEP-30", date: "2026-09-30", voucher_type: "JV", description: "September entry", reference_no: "SEP-30", branch: "Hoora", status: "Posted", created_by: "Finance Tester", lines: [{ debit: 10, credit: 10 }] },
+  { id: "je-oct-start", no: "JV-OCT-01", date: "2026-10-01", voucher_type: "JV", description: "October start", reference_no: "OCT-01", branch: "Hoora", status: "Posted", created_by: "Finance Tester", lines: [{ debit: 12, credit: 12 }] },
+  { id: "je-oct-end", no: "JV-OCT-24", date: "2026-10-24", voucher_type: "JV", description: "October end", reference_no: "OCT-24", branch: "Hoora", status: "Posted", created_by: "Finance Tester", lines: [{ debit: 15, credit: 15 }] },
+];
+
 function renderWithQuery(ui: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -234,6 +249,8 @@ describe("finance report interactions", () => {
     vi.mocked(api.finance.trialBalance).mockResolvedValue(trialBalanceRows as Awaited<ReturnType<typeof api.finance.trialBalance>>);
     vi.mocked(api.finance.pnl).mockResolvedValue([] as Awaited<ReturnType<typeof api.finance.pnl>>);
     vi.mocked(api.finance.createYearEndCloseDraft).mockResolvedValue({ no: "JV-CLOSE-001", branch: "Main" });
+    vi.mocked(api.finance.journalApprovals).mockResolvedValue([]);
+    vi.mocked(api.journalEntries.list).mockResolvedValue(journalEntryRows as Awaited<ReturnType<typeof api.journalEntries.list>>);
     vi.mocked(api.accounts.list).mockResolvedValue([
       { id: "equity-main", code: "3000", name: "Retained Earnings", type: "Equity", status: "Active", branch: "Main", isGroupAccount: false },
     ]);
@@ -418,6 +435,20 @@ describe("finance report interactions", () => {
     expect((screen.getByRole("combobox", { name: "Filter by account" }) as HTMLSelectElement).value).toBe("cash");
   });
 
+  it("clears General Ledger date filters with the other filters", async () => {
+    renderWithQuery(<GeneralLedger />);
+    const fromDate = screen.getByLabelText("From date") as HTMLInputElement;
+    const toDate = screen.getByLabelText("To date") as HTMLInputElement;
+
+    fireEvent.change(fromDate, { target: { value: "2026-09-02" } });
+    fireEvent.change(toDate, { target: { value: "2026-09-03" } });
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(fromDate.value).toBe("");
+    expect(toDate.value).toBe("");
+  });
+
   it("shows voucher metadata and every journal account line in the detail dialog", async () => {
     const user = userEvent.setup();
     renderWithQuery(<GeneralLedger />);
@@ -437,5 +468,24 @@ describe("finance report interactions", () => {
     expect(dialog.textContent).toContain("Restaurant");
     expect(dialog.textContent).toContain("Cash");
     expect(dialog.textContent).toContain("Sales");
+  });
+
+  it("filters Journal Entries by an inclusive date range and clears the dates", async () => {
+    renderWithQuery(<JournalEntries />);
+
+    expect(await screen.findByText("JV-SEP-30")).toBeTruthy();
+    expect(screen.getByText("JV-OCT-01")).toBeTruthy();
+    expect(screen.getByText("JV-OCT-24")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Journal entries from date"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("Journal entries to date"), { target: { value: "2026-10-01" } });
+
+    expect(screen.getByText("JV-OCT-01")).toBeTruthy();
+    expect(screen.queryByText("JV-SEP-30")).toBeNull();
+    expect(screen.queryByText("JV-OCT-24")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByText("JV-SEP-30")).toBeTruthy();
+    expect(screen.getByText("JV-OCT-24")).toBeTruthy();
   });
 });

@@ -78,28 +78,46 @@ export default function GeneralLedger() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-3">
-        <label className="text-xs">From date<Input aria-label="From date" type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></label>
-        <label className="text-xs">To date<Input aria-label="To date" type="date" min={dateFrom} value={dateTo} onChange={e=>setDateTo(e.target.value)} /></label>
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-          <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search voucher, reference, account, description…" className="pl-9 rounded-xl"/>
-        </div>
-        <select aria-label="Filter by voucher type" className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterVoucherType} onChange={e=>setFilterVoucherType(e.target.value)}>
-          <option value="">All Voucher Types</option>
-          <option value="JV">JV — Journal Voucher</option>
-          <option value="RV">RV — Receipt Voucher</option>
-        </select>
-        <select aria-label="Filter by account" className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterAccount} onChange={e=>setFilterAccount(e.target.value)}>
-          <option value="">All Accounts</option>
-          {accounts.map((a:any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-        </select>
-        <select aria-label="Filter by branch" className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
-          <option value="">All Branches</option>
-          {(Array.isArray(branches) ? branches : []).map((b:string) => <option key={b}>{b}</option>)}
-        </select>
-        {(search||filterAccount||filterBranch||filterVoucherType) && (
-          <button onClick={()=>{setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");}} className="text-sm text-muted-foreground underline">Clear filters</button>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid w-40 gap-1.5 text-xs font-medium text-muted-foreground">
+          <span>From date</span>
+          <Input aria-label="From date" type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-9 w-full rounded-xl"/>
+        </label>
+        <label className="grid w-40 gap-1.5 text-xs font-medium text-muted-foreground">
+          <span>To date</span>
+          <Input aria-label="To date" type="date" min={dateFrom} value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-9 w-full rounded-xl"/>
+        </label>
+        <label className="grid min-w-[220px] flex-1 gap-1.5 text-xs font-medium text-muted-foreground">
+          <span>Search</span>
+          <span className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
+            <Input aria-label="Search General Ledger" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search voucher, reference, account, description…" className="h-9 w-full rounded-xl pl-9"/>
+          </span>
+        </label>
+        <label className="grid w-[190px] gap-1.5 text-xs font-medium text-muted-foreground">
+          <span>Voucher type</span>
+          <select aria-label="Filter by voucher type" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterVoucherType} onChange={e=>setFilterVoucherType(e.target.value)}>
+            <option value="">All Voucher Types</option>
+            <option value="JV">JV — Journal Voucher</option>
+            <option value="RV">RV — Receipt Voucher</option>
+          </select>
+        </label>
+        <label className="grid w-[220px] gap-1.5 text-xs font-medium text-muted-foreground">
+          <span>Account</span>
+          <select aria-label="Filter by account" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterAccount} onChange={e=>setFilterAccount(e.target.value)}>
+            <option value="">All Accounts</option>
+            {accounts.map((a:any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+          </select>
+        </label>
+        <label className="grid w-[170px] gap-1.5 text-xs font-medium text-muted-foreground">
+          <span>Branch</span>
+          <select aria-label="Filter by branch" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
+            <option value="">All Branches</option>
+            {(Array.isArray(branches) ? branches : []).map((b:string) => <option key={b}>{b}</option>)}
+          </select>
+        </label>
+        {(search||filterAccount||filterBranch||filterVoucherType||dateFrom||dateTo) && (
+          <button onClick={()=>{setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");setDateFrom("");setDateTo("");}} className="self-end pb-2 text-sm text-muted-foreground underline">Clear filters</button>
         )}
       </div>
 
