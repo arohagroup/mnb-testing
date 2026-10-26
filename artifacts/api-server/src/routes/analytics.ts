@@ -3,6 +3,7 @@ import { pool } from "@workspace/db";
 import { GetExecutiveOverviewResponse } from "@workspace/api-zod";
 import { assignedBranch } from "../middlewares/authorization";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import { toJournalAccountingException } from "../lib/journal-integrity";
 
 const router = Router();
 const REPORT_START_DATE = "2026-10-02";
@@ -478,7 +479,7 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
     const locationParams: unknown[] = [];
     const tableWhere = location === "all" ? "" : " WHERE location=$1";
     if (location !== "all") locationParams.push(location);
-    const [todayOrderRes, tableRes, inventoryRes, approvalRes, financeReviewRes, accountRes, mappingRes] = await Promise.all([
+    const [todayOrderRes, tableRes, inventoryRes, approvalRes, financeReviewRes, journalIntegrityRes, accountRes, mappingRes] = await Promise.all([
       pool.query(
         `SELECT COUNT(*)::int AS orders FROM orders WHERE date=$1 AND status='Served'${location === "all" ? "" : " AND location=$2"}`,
         location === "all" ? [today] : [today, location],
@@ -518,6 +519,49 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
           WHERE f.status='NeedsReview'
             AND ($1='all' OR COALESCE(j.branch,f.source_payload->>'branch')=$1)
           ORDER BY f.updated_at DESC
+          LIMIT 8`,
+        [location],
+      ),
+      pool.query(
+        `WITH journal_lines AS (
+           SELECT j.id,j.no,j.date,j.branch,j.description,
+                  line.item AS line,
+                  CASE WHEN COALESCE(line.item->>'debit','0') ~ '^[0-9]+([.][0-9]{1,3})?$'
+                       THEN COALESCE(line.item->>'debit','0')::numeric END AS debit,
+                  CASE WHEN COALESCE(line.item->>'credit','0') ~ '^[0-9]+([.][0-9]{1,3})?$'
+                       THEN COALESCE(line.item->>'credit','0')::numeric END AS credit,
+                  account.id AS matched_account_id
+             FROM journal_entries j
+             LEFT JOIN LATERAL jsonb_array_elements(
+               CASE WHEN jsonb_typeof(j.lines)='array' THEN j.lines ELSE '[]'::jsonb END
+             ) AS line(item) ON TRUE
+             LEFT JOIN accounts account
+               ON account.id=COALESCE(line.item->>'accountId',line.item->>'account_id')
+            WHERE j.status='Posted'
+              AND ($1='all' OR j.branch=$1)
+         ),
+         journal_totals AS (
+           SELECT id,no,date,branch,description,
+                  COUNT(line)::int AS line_count,
+                  COUNT(*) FILTER (
+                    WHERE line IS NOT NULL
+                      AND (debit IS NULL OR credit IS NULL OR ((debit > 0) = (credit > 0)))
+                  )::int AS invalid_line_count,
+                  COUNT(*) FILTER (
+                    WHERE line IS NOT NULL AND matched_account_id IS NULL
+                  )::int AS missing_account_count,
+                  COALESCE(SUM(COALESCE(debit,0)),0)::numeric AS debit_total,
+                  COALESCE(SUM(COALESCE(credit,0)),0)::numeric AS credit_total
+             FROM journal_lines
+            GROUP BY id,no,date,branch,description
+         )
+         SELECT *,COUNT(*) OVER()::int AS total_count
+           FROM journal_totals
+          WHERE line_count < 2
+             OR invalid_line_count > 0
+             OR missing_account_count > 0
+             OR ABS(debit_total-credit_total) >= 0.001
+          ORDER BY date DESC,no DESC
           LIMIT 8`,
         [location],
       ),
@@ -639,6 +683,10 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
           sourceId: String(row.source_id ?? ""),
           reason: String(row.reason ?? ""),
         })),
+        accountingExceptionCount: Number(journalIntegrityRes.rows[0]?.total_count ?? 0),
+        accountingExceptions: journalIntegrityRes.rows
+          .map((row: any) => toJournalAccountingException(row))
+          .filter((row: any) => row !== null),
         inventoryAlerts,
       },
     };

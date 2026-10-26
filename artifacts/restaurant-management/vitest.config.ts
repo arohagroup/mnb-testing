@@ -14,7 +14,11 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["src/pages/**/*.test.tsx", "../api-server/tests/hr-rules.test.ts"],
+    include: [
+      "src/pages/**/*.test.tsx",
+      "../api-server/tests/hr-rules.test.ts",
+      "../api-server/tests/journal-integrity.test.ts",
+    ],
     setupFiles: ["src/test/setup.ts"],
   },
 });

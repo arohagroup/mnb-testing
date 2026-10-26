@@ -193,6 +193,8 @@ export const getExecutiveOverviewResponseAlertsPendingApprovalsMultipleOf = 1;
 
 export const getExecutiveOverviewResponseAlertsFinanceReviewCountMultipleOf = 1;
 
+export const getExecutiveOverviewResponseAlertsAccountingExceptionCountMultipleOf = 1;
+
 
 
 export const GetExecutiveOverviewResponse = zod.object({
@@ -266,9 +268,21 @@ export const GetExecutiveOverviewResponse = zod.object({
   "alerts": zod.object({
   "pendingApprovals": zod.number().multipleOf(getExecutiveOverviewResponseAlertsPendingApprovalsMultipleOf),
   "financeReviewCount": zod.number().multipleOf(getExecutiveOverviewResponseAlertsFinanceReviewCountMultipleOf),
+  "accountingExceptionCount": zod.number().multipleOf(getExecutiveOverviewResponseAlertsAccountingExceptionCountMultipleOf),
   "financeReviews": zod.array(zod.object({
   "sourceType": zod.string(),
   "sourceId": zod.string(),
+  "reason": zod.string()
+})),
+  "accountingExceptions": zod.array(zod.object({
+  "id": zod.string(),
+  "journalNo": zod.string(),
+  "date": zod.coerce.date(),
+  "branch": zod.string(),
+  "description": zod.string(),
+  "debitTotal": zod.number(),
+  "creditTotal": zod.number(),
+  "difference": zod.number(),
   "reason": zod.string()
 })),
   "inventoryAlerts": zod.array(zod.object({

@@ -565,13 +565,17 @@ components:
         inventoryAlertCount: { type: number, multipleOf: 1 }
     ExecutiveOverviewAlerts:
       type: object
-      required: [pendingApprovals, financeReviewCount, financeReviews, inventoryAlerts]
+      required: [pendingApprovals, financeReviewCount, financeReviews, accountingExceptionCount, accountingExceptions, inventoryAlerts]
       properties:
         pendingApprovals: { type: number, multipleOf: 1 }
         financeReviewCount: { type: number, multipleOf: 1 }
+        accountingExceptionCount: { type: number, multipleOf: 1 }
         financeReviews:
           type: array
           items: { $ref: "#/components/schemas/ExecutiveOverviewFinanceReview" }
+        accountingExceptions:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewAccountingException" }
         inventoryAlerts:
           type: array
           items: { $ref: "#/components/schemas/ExecutiveOverviewInventoryAlert" }
@@ -581,6 +585,19 @@ components:
       properties:
         sourceType: { type: string }
         sourceId: { type: string }
+        reason: { type: string }
+    ExecutiveOverviewAccountingException:
+      type: object
+      required: [id, journalNo, date, branch, description, debitTotal, creditTotal, difference, reason]
+      properties:
+        id: { type: string }
+        journalNo: { type: string }
+        date: { type: string, format: date }
+        branch: { type: string }
+        description: { type: string }
+        debitTotal: { type: number }
+        creditTotal: { type: number }
+        difference: { type: number }
         reason: { type: string }
     ExecutiveOverviewInventoryAlert:
       type: object

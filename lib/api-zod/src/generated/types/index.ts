@@ -11,6 +11,7 @@ export * from './accountGoodsReceiptNoteLinesItem';
 export * from './balanceSheetRow';
 export * from './balanceSheetRowType';
 export * from './executiveOverview';
+export * from './executiveOverviewAccountingException';
 export * from './executiveOverviewAlerts';
 export * from './executiveOverviewComparison';
 export * from './executiveOverviewFinanceReview';

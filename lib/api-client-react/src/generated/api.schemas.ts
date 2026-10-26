@@ -68,6 +68,18 @@ export interface ExecutiveOverviewFinanceReview {
   reason: string;
 }
 
+export interface ExecutiveOverviewAccountingException {
+  id: string;
+  journalNo: string;
+  date: string;
+  branch: string;
+  description: string;
+  debitTotal: number;
+  creditTotal: number;
+  difference: number;
+  reason: string;
+}
+
 export interface ExecutiveOverviewInventoryAlert {
   item: string;
   location: string;
@@ -80,7 +92,9 @@ export interface ExecutiveOverviewInventoryAlert {
 export interface ExecutiveOverviewAlerts {
   pendingApprovals: number;
   financeReviewCount: number;
+  accountingExceptionCount: number;
   financeReviews: ExecutiveOverviewFinanceReview[];
+  accountingExceptions: ExecutiveOverviewAccountingException[];
   inventoryAlerts: ExecutiveOverviewInventoryAlert[];
 }
 

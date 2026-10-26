@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+import { comparisonLabel, periodRange, priorEquivalentRange } from "@/lib/dashboard-date-ranges";
+
+describe("executive dashboard date presets", () => {
+  it("uses the calendar year and compares through the same calendar date last year", () => {
+    const current = periodRange("ytd", "2026-10-26");
+
+    expect(current).toEqual({ from: "2026-01-01", to: "2026-10-26" });
+    expect(priorEquivalentRange("ytd", current)).toEqual({ from: "2025-01-01", to: "2025-10-26" });
+    expect(comparisonLabel("ytd", false)).toBe("Same calendar dates last year");
+  });
+
+  it("clamps a leap-day comparison to the last valid day in February", () => {
+    const current = periodRange("ytd", "2024-02-29");
+    expect(priorEquivalentRange("ytd", current)).toEqual({ from: "2023-01-01", to: "2023-02-28" });
+  });
+});

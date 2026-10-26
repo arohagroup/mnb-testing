@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getGetExecutiveOverviewQueryKey, useGetExecutiveOverview } from "@workspace/api-client-react";
 import type { GetExecutiveOverviewParams } from "@workspace/api-client-react";
 import { api } from "@/lib/api";
+import { comparisonLabel, parseDate, periodRange, priorEquivalentRange, type DashboardDateRange, type DashboardPreset } from "@/lib/dashboard-date-ranges";
 import { useLocationContext } from "@/context/location-context";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,77 +13,11 @@ import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Banknote, Calend
 import "./dashboard.css";
 
 type Granularity = "day" | "week" | "month" | "year";
-type Preset = "today" | "7d" | "wtd" | "mtd" | "fytd" | "custom";
-type DateRange = { from: string; to: string };
-
-const pad = (value: number) => String(value).padStart(2, "0");
-const toIso = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const bahrainToday = () => {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone: "Asia/Bahrain",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(value => value.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-};
-const parseDate = (value: string) => {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-};
-const addDays = (value: string, amount: number) => {
-  const date = parseDate(value);
-  date.setDate(date.getDate() + amount);
-  return toIso(date);
-};
-const rangeDays = (range: DateRange) => Math.max(1, Math.round((parseDate(range.to).getTime() - parseDate(range.from).getTime()) / 86400000) + 1);
-const previousRange = (range: DateRange): DateRange => {
-  const days = rangeDays(range);
-  return { from: addDays(range.from, -days), to: addDays(range.to, -days) };
-};
+type Preset = DashboardPreset;
+type DateRange = DashboardDateRange;
 const money = (value: number | null | undefined, digits = 3) => value == null ? "Not mapped" : `BHD ${value.toLocaleString("en-BH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 const dateLabel = (value: string) => parseDate(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const safeError = (error: unknown) => error instanceof Error ? error.message : "The overview could not be loaded.";
-
-function periodRange(preset: Exclude<Preset, "custom">, today = bahrainToday()): DateRange {
-  if (preset === "today") return { from: today, to: today };
-  if (preset === "7d") return { from: addDays(today, -6), to: today };
-  const date = parseDate(today);
-  if (preset === "wtd") {
-    const daysSinceMonday = (date.getDay() + 6) % 7;
-    return { from: addDays(today, -daysSinceMonday), to: today };
-  }
-  if (preset === "mtd") return { from: `${today.slice(0, 7)}-01`, to: today };
-  const financialYear = date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
-  return { from: `${financialYear}-04-01`, to: today };
-}
-
-function priorEquivalentRange(preset: Preset, range: DateRange): DateRange {
-  if (preset === "mtd") {
-    const currentStart = parseDate(range.from);
-    const priorMonthStart = new Date(currentStart.getFullYear(), currentStart.getMonth() - 1, 1);
-    const priorMonthLength = new Date(priorMonthStart.getFullYear(), priorMonthStart.getMonth() + 1, 0).getDate();
-    const elapsedDays = Math.min(rangeDays(range), priorMonthLength);
-    return { from: toIso(priorMonthStart), to: addDays(toIso(priorMonthStart), elapsedDays - 1) };
-  }
-  if (preset === "fytd") {
-    const priorStart = `${parseDate(range.from).getFullYear() - 1}-04-01`;
-    const elapsedDays = rangeDays(range);
-    return { from: priorStart, to: addDays(priorStart, elapsedDays - 1) };
-  }
-  return previousRange(range);
-}
-
-function comparisonLabel(preset: Preset, custom: boolean): string {
-  if (custom) return "Custom comparison";
-  if (preset === "today") return "Yesterday";
-  if (preset === "7d") return "Previous 7 days";
-  if (preset === "wtd") return "Same elapsed days last week";
-  if (preset === "mtd") return "Same elapsed days prior month";
-  if (preset === "fytd") return "Same elapsed days prior financial year";
-  return "Previous equal-length period";
-}
 
 function Delta({ current, previous, inverse = false }: { current: number; previous: number; inverse?: boolean }) {
   const delta = current - previous;
@@ -174,7 +109,7 @@ export default function Dashboard() {
                </select><ChevronDown className="h-3 w-3 text-slate-400" />
              </label>
              <span className="mr-1 flex items-center gap-2 pr-2 text-xs font-semibold text-slate-500"><CalendarDays className="h-4 w-4 text-indigo-500" /> Period</span>
-             {([ ["today", "Today"], ["7d", "7 days"], ["wtd", "Week to date"], ["mtd", "Month to date"], ["fytd", "Financial year to date"] ] as const).map(([id, label]) => <button type="button" key={id} onClick={() => applyPreset(id)} data-testid={`button-period-${id}`} className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${preset === id ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"}`}>{label}</button>)}
+              {([ ["today", "Today"], ["7d", "7 days"], ["wtd", "Week to date"], ["mtd", "Month to date"], ["ytd", "Year to date"], ["fytd", "Financial year to date"] ] as const).map(([id, label]) => <button type="button" key={id} onClick={() => applyPreset(id)} data-testid={`button-period-${id}`} className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${preset === id ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"}`}>{label}</button>)}
              <button type="button" onClick={() => setPreset("custom")} data-testid="button-period-custom" className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${preset === "custom" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"}`}>Custom</button>
           </div>
            <div className="flex flex-wrap items-center gap-2.5">
@@ -261,7 +196,34 @@ export default function Dashboard() {
           </Card>
           <Card className="rounded-xl border-slate-200 bg-white p-5 shadow-sm"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-medium text-slate-500">Balance Snapshot</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-800">Financial Position</h2></div><Wallet className="h-4 w-4 text-indigo-500" /></div><div className="space-y-0">{[["Cash & Bank", data.financialPosition.cashBank], ["Accounts Receivable", data.financialPosition.accountsReceivable], ["Accounts Payable", data.financialPosition.accountsPayable], ["Inventory Value", data.financialPosition.inventoryValue]].map(([label, value], index) => <div key={String(label)} className={`flex items-center justify-between gap-3 py-2.5 ${index < 3 ? "border-b border-slate-100" : ""}`}><span className="text-xs font-medium text-slate-500">{label}</span><span className={`text-sm font-semibold tabular-nums ${value == null ? "text-amber-700" : "text-slate-800"}`}>{money(value as number | null)}</span></div>)}</div><p className="mt-2 text-[10px] leading-relaxed text-slate-400">Mapped finance balances only; missing mappings are not estimated.</p></Card>
            <Card className="overflow-hidden rounded-2xl border-[#dce5e0] bg-white shadow-sm"><div className="flex items-start justify-between border-b border-[#edf1ee] px-5 py-4"><div><p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#83928b]">Operations</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#263d34]">Inventory alerts</h2></div><Badge className="rounded-full border-0 bg-[#fff3e4] text-[#98622b] hover:bg-[#fff3e4]">{data.operations.inventoryAlertCount}</Badge></div><div className="max-h-[270px] space-y-1 overflow-auto p-2">{data.alerts.inventoryAlerts.length ? data.alerts.inventoryAlerts.slice(0, 8).map((alert, index) => <div key={`${alert.item}-${alert.location}-${index}`} data-testid={`row-inventory-alert-${index}`} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[#f7f9f7]"><div className="flex min-w-0 items-start gap-2.5"><span className={`mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${alert.status.toLowerCase().includes("critical") ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}><AlertTriangle className="h-3.5 w-3.5" /></span><div className="min-w-0"><p className="truncate text-xs font-semibold text-[#3c5148]">{alert.item}</p><p className="mt-0.5 text-[10px] text-[#87958e]">{alert.location} · {alert.currentStock} {alert.unit} / min {alert.minStock}</p></div></div><span className="shrink-0 rounded-full bg-[#f4f5f2] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#8a6b45]">{alert.status}</span></div>) : <EmptyNotice icon={Check} title="Stock is in range" detail="No inventory alerts for this selection." />}</div></Card>
-          <Card className="overflow-hidden rounded-2xl border-[#dce5e0] bg-white shadow-sm"><div className="flex items-start justify-between border-b border-[#edf1ee] px-5 py-4"><div><p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#83928b]">Finance control</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#263d34]">Needs attention</h2></div><CircleAlert className="mt-1 h-4 w-4 text-[#b67b3b]" /></div><div className="grid grid-cols-2 gap-2 p-3"><div className="rounded-xl bg-[#f7f9f7] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-[#819088]">Pending approvals</p><p className="mt-1 text-2xl font-semibold tabular-nums text-[#334a40]">{data.alerts.pendingApprovals}</p></div><div className="rounded-xl bg-[#f7f9f7] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-[#819088]">Posting reviews</p><p className="mt-1 text-2xl font-semibold tabular-nums text-[#334a40]">{data.alerts.financeReviewCount}</p></div></div><div className="max-h-[185px] space-y-1 overflow-auto px-2 pb-2">{data.alerts.financeReviews.length ? data.alerts.financeReviews.slice(0, 5).map((review, index) => <div key={`${review.sourceType}-${review.sourceId}-${index}`} data-testid={`row-finance-review-${index}`} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5"><span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#fff3e4] text-[#a46c2f]"><Clock3 className="h-3.5 w-3.5" /></span><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[#75857d]">{review.sourceType} · {review.sourceId}</p><p className="mt-0.5 text-xs leading-relaxed text-[#4d6157]">{review.reason}</p></div></div>) : <div className="px-2 pb-3"><EmptyNotice icon={Check} title="All clear" detail="No finance posting reviews are waiting." compact /></div>}</div></Card>
+          <Card className="overflow-hidden rounded-2xl border-[#dce5e0] bg-white shadow-sm">
+            <div className="flex items-start justify-between border-b border-[#edf1ee] px-5 py-4">
+              <div><p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#83928b]">Finance control</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#263d34]">Needs attention</h2></div>
+              <CircleAlert className="mt-1 h-4 w-4 text-[#b67b3b]" />
+            </div>
+            <div className="grid grid-cols-3 gap-2 p-3">
+              <div className="rounded-xl bg-[#f7f9f7] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-[#819088]">Pending approvals</p><p className="mt-1 text-2xl font-semibold tabular-nums text-[#334a40]">{data.alerts.pendingApprovals}</p></div>
+              <div className="rounded-xl bg-[#f7f9f7] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-[#819088]">Posting reviews</p><p className="mt-1 text-2xl font-semibold tabular-nums text-[#334a40]">{data.alerts.financeReviewCount}</p></div>
+              <div className="rounded-xl bg-[#fff8e8] p-3"><p className="text-[10px] font-semibold uppercase tracking-wider text-[#98622b]">Ledger issues</p><p className="mt-1 text-2xl font-semibold tabular-nums text-[#8a5a28]">{data.alerts.accountingExceptionCount}</p></div>
+            </div>
+            <div className="max-h-[245px] space-y-1 overflow-auto px-2 pb-2">
+              {data.alerts.accountingExceptions.length > 0 && <>
+                <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-wider text-[#8a5a28]">Posted journal exceptions</p>
+                {data.alerts.accountingExceptions.map((exception, index) => <div key={exception.id} data-testid={`row-accounting-exception-${index}`} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#fff3e4] text-[#a46c2f]"><AlertTriangle className="h-3.5 w-3.5" /></span>
+                  <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[#75857d]">{exception.journalNo} · {exception.branch} · {dateLabel(exception.date)}</p><p className="mt-0.5 truncate text-xs font-semibold text-[#4d6157]">{exception.description}</p><p className="mt-0.5 text-xs leading-relaxed text-[#8a5a28]">{exception.reason}</p></div>
+                </div>)}
+              </>}
+              {data.alerts.financeReviews.length > 0 && <>
+                <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-wider text-[#75857d]">Finance posting reviews</p>
+                {data.alerts.financeReviews.slice(0, 5).map((review, index) => <div key={`${review.sourceType}-${review.sourceId}-${index}`} data-testid={`row-finance-review-${index}`} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#fff3e4] text-[#a46c2f]"><Clock3 className="h-3.5 w-3.5" /></span>
+                  <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[#75857d]">{review.sourceType} · {review.sourceId}</p><p className="mt-0.5 text-xs leading-relaxed text-[#4d6157]">{review.reason}</p></div>
+                </div>)}
+              </>}
+              {data.alerts.accountingExceptions.length === 0 && data.alerts.financeReviews.length === 0 && <div className="px-2 pb-3"><EmptyNotice icon={Check} title="All clear" detail="No accounting exceptions or posting reviews are waiting." compact /></div>}
+            </div>
+          </Card>
         </section>
 
         {data.financialPosition.inventoryReviewCount > 0 && <div className="flex flex-col gap-2 rounded-xl border border-[#dce5e0] bg-[#f6f8f6] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-2.5"><Layers3 className="mt-0.5 h-4 w-4 shrink-0 text-[#6e8479]" /><p className="text-xs leading-relaxed text-[#63756c]"><span className="font-semibold text-[#44584f]">Inventory valuation review excluded.</span> {data.financialPosition.inventoryReviewCount} inventory item{data.financialPosition.inventoryReviewCount === 1 ? " is" : "s are"} awaiting review and excluded from the reported inventory value.</p></div><span className="shrink-0 text-xs font-bold text-[#6b7e74]">{money(data.financialPosition.inventoryValue)} reported</span></div>}
