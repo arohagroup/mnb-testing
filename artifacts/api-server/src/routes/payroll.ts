@@ -6,6 +6,7 @@ import { assertHrBranchAccess, hrBranchScope, httpStatus } from "../lib/hr-acces
 import { hasModulePermission, type StaffPrincipal } from "../middlewares/authorization";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { isGroup } from "../lib/accounting-rules";
+import { isHrPayrollReviewConfirmed } from "../lib/hr-payroll-rules";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -86,6 +87,7 @@ async function postPayrollApproval(
       overtime: row.overtime,
       deductions: row.deductions,
       social_insurance: row.social_insurance ?? row.socialInsurance,
+      hr_review_confirmed: true,
     },
     lines,
     reason: lines ? undefined : deductions !== 0 || social !== 0
@@ -274,6 +276,10 @@ router.patch("/payroll/:id/status", async (req, res) => {
     const status = String(req.body?.status ?? "");
     if (status !== "Approved") {
       res.status(400).json({ error: "Payroll can only be approved here. Use Record Bank Payment to mark an approved entry paid." });
+      return;
+    }
+    if (!isHrPayrollReviewConfirmed(req.body?.hrReviewConfirmed)) {
+      res.status(409).json({ error: "Confirm that the employee's shift, leave, attendance, timesheet, and fixed salary checks were reviewed before approving payroll." });
       return;
     }
     await client.query("BEGIN");

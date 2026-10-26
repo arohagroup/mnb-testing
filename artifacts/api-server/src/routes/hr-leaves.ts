@@ -3,6 +3,7 @@ import { Router } from "express";
 import { pool } from "@workspace/db";
 import { decideApproval, ensureApprovalLinkSchema, submitForApprovalInTransaction } from "../lib/approval-links";
 import { assertHrBranchAccess, hrBranchScope, httpStatus } from "../lib/hr-access";
+import { shiftOverlapsHrLeave, unpackHrShiftAssignment, validHrIsoDate } from "../lib/hr-leave-rules";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -126,8 +127,8 @@ router.post("/hr/leaves", async (req, res) => {
     const b = req.body;
     const employeeId = String(b.employeeId ?? "").trim();
     if (!employeeId || !LEAVE_TYPES.includes(b.leaveType) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(String(b.startDate)) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate)) ||
+        !validHrIsoDate(b.startDate) ||
+        !validHrIsoDate(b.endDate) ||
         new Date(`${b.endDate}T00:00:00Z`) < new Date(`${b.startDate}T00:00:00Z`)) {
       res.status(400).json({ error: "Select an employee, leave type, and valid date range." });
       return;
@@ -135,6 +136,13 @@ router.post("/hr/leaves", async (req, res) => {
     const days = Number(b.days);
     if (!Number.isInteger(days) || days < 1) {
       res.status(400).json({ error: "Leave days must be a positive whole number." });
+      return;
+    }
+    const dateSpanDays = Math.floor(
+      (Date.parse(`${b.endDate}T00:00:00.000Z`) - Date.parse(`${b.startDate}T00:00:00.000Z`)) / 86_400_000,
+    ) + 1;
+    if (days > dateSpanDays) {
+      res.status(400).json({ error: "Leave days cannot exceed the selected date range." });
       return;
     }
     const { rows: employeeRows } = await client.query(
@@ -215,6 +223,37 @@ router.post("/hr/leaves/:id/decision", async (req, res) => {
     if (approvalRows[0].submitted_by_id === req.staff!.id) {
       res.status(403).json({ error: "The employee who submitted a leave request cannot approve or reject it." });
       return;
+    }
+    if (status === "Approved") {
+      const { rows: employeeRows } = await q(
+        `SELECT id FROM employees WHERE id=$1 OR emp_id=$1 LIMIT 1`,
+        [leave.employee_id],
+      );
+      const leaveWithEmployeeId = { ...leave, employee_record_id: employeeRows[0]?.id ?? "" };
+      const { rows: shifts } = await q(
+        `SELECT id,name,start_time,end_time,assigned_employees
+         FROM shifts
+         WHERE assigned_employees IS NOT NULL`,
+      );
+      const conflicts = shifts.filter((shift: any) => shiftOverlapsHrLeave(shift, leaveWithEmployeeId))
+        .map((shift: any) => {
+          const assignment = unpackHrShiftAssignment(shift.assigned_employees);
+          return {
+            id: shift.id,
+            name: shift.name,
+            date: assignment.workDate,
+            startTime: shift.start_time,
+            endTime: shift.end_time,
+          };
+        });
+      if (conflicts.length && req.body?.confirmShiftConflict !== true) {
+        res.status(409).json({
+          error: `This leave overlaps ${conflicts.length} dated shift(s). Review the roster conflict before deciding.`,
+          requiresShiftConflictConfirmation: true,
+          conflicts,
+        });
+        return;
+      }
     }
     const comment = String(req.body?.comment ?? "").slice(0, 1000);
     const result = await decideApproval(approvalRows[0].id, status, comment, {

@@ -156,6 +156,8 @@ router.get("/hr/attendance/by-employee", async (req, res) => {
 
 // POST /api/hr/attendance — mark single attendance record
 router.post("/hr/attendance", async (req, res) => {
+  const client = await pool.connect();
+  let transactionOpen = false;
   try {
     const b = req.body;
     const employeeId = String(b.employeeId ?? "").trim();
@@ -191,8 +193,28 @@ router.post("/hr/attendance", async (req, res) => {
       res.status(400).json({ error: "Hours must be between 0 and 24." });
       return;
     }
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`,
+      [String(employee.emp_id), String(b.date)],
+    );
+    const existing = await client.query(
+      `SELECT id FROM hr_attendance
+       WHERE date=$1
+         AND (employee_id = ANY($2::text[])
+              OR (COALESCE(employee_id,'')='' AND LOWER(employee)=LOWER($3)))
+       LIMIT 1`,
+      [b.date, [String(employee.emp_id), String(employee.id)], employee.full_name],
+    );
+    if (existing.rows[0]) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(409).json({ error: "Attendance is already recorded for this employee on this date. Edit the existing record instead." });
+      return;
+    }
     const id = `att-${randomUUID()}`;
-    const { rows } = await q(
+    const { rows } = await client.query(
       `INSERT INTO hr_attendance(id,employee_id,employee,department,branch,date,check_in,check_out,total_hours,status,notes)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [id, employee.emp_id, employee.full_name, employee.department, employee.branch,
@@ -200,9 +222,16 @@ router.post("/hr/attendance", async (req, res) => {
        ["Absent", "Holiday"].includes(b.status) ? null : b.checkOut ?? null,
        hours, b.status ?? "Present", String(b.notes ?? "").slice(0, 1000)]
     );
+    await client.query("COMMIT");
+    transactionOpen = false;
     const r = rows[0];
     res.status(201).json({ id: r.id, employee: r.employee, date: r.date, status: r.status, checkIn: r.check_in, checkOut: r.check_out, totalHours: Number(r.total_hours) });
-  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
+  } catch (e: any) {
+    if (transactionOpen) await client.query("ROLLBACK");
+    res.status(httpStatus(e)).json({ error: e.message });
+  } finally {
+    client.release();
+  }
 });
 
 // PATCH /api/hr/attendance/:id

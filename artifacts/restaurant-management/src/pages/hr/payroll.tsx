@@ -337,7 +337,8 @@ export default function Payroll() {
   ).length;
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) => api.payroll.updateStatus(id, status),
+    mutationFn: ({ id, status, hrReviewConfirmed }: { id: string; status: string; hrReviewConfirmed: boolean }) =>
+      api.payroll.updateStatus(id, status, hrReviewConfirmed),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["payroll"] }),
     onError: (e: any) => toast({
       title: String(e.message ?? "").toLowerCase().includes("mapping")
@@ -392,7 +393,7 @@ export default function Payroll() {
       return;
     }
     const settled = await Promise.allSettled(readyDrafts.map(entry =>
-      statusMutation.mutateAsync({ id: entry.id, status: "Approved" }),
+      statusMutation.mutateAsync({ id: entry.id, status: "Approved", hrReviewConfirmed: true }),
     ));
     const results = settled.flatMap(result => result.status === "fulfilled" ? [result.value as any] : []);
     const failures = settled.length - results.length;
@@ -444,7 +445,11 @@ export default function Payroll() {
   const approveViewedEntry = async () => {
     if (!viewEntry || !reviewConfirmed || !hrChecksReady) return;
     try {
-      const result: any = await statusMutation.mutateAsync({ id: viewEntry.id, status: "Approved" });
+      const result: any = await statusMutation.mutateAsync({
+        id: viewEntry.id,
+        status: "Approved",
+        hrReviewConfirmed: true,
+      });
       toast({
         title: result.financePostingStatus === "Posted" ? "Payroll approved and posted" : "Payroll approved; Finance needs review",
         description: result.financePostingStatus === "Posted"

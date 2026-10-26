@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Clock, CheckCircle, XCircle, CalendarDays, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, Plus, Clock, CheckCircle, XCircle, CalendarDays, ChevronDown, ChevronUp, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
 const STATUS_STYLE: Record<string, string> = {
@@ -27,6 +28,10 @@ export default function LeaveManagement() {
   const [filter, setFilter] = useState("All");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
+  const [shiftConflictDecision, setShiftConflictDecision] = useState<{
+    id: string;
+    conflicts: Array<{ id: string; name: string; date: string; startTime: string; endTime: string }>;
+  } | null>(null);
   const [activeTab, setActiveTab] = useState<"requests" | "balances">("requests");
   const [form, setForm] = useState({
     employeeId: "", leaveType: "Annual Leave",
@@ -42,13 +47,14 @@ export default function LeaveManagement() {
     },
   });
   const { data: leaves = [], isLoading } = useQuery({
-    queryKey: ["hr-leaves", filter],
+    queryKey: ["hr-leaves", "All"],
     queryFn: async () => {
-      const response = await fetch(`/api/hr/leaves${filter !== "All" ? `?status=${filter}` : ""}`);
+      const response = await fetch("/api/hr/leaves");
       if (!response.ok) throw new Error("Unable to load leave requests.");
       return response.json();
     },
   });
+  const visibleLeaves = leaves.filter((leave: any) => filter === "All" || leave.status === filter);
 
   const { data: balances = [], isLoading: balLoading } = useQuery({
     queryKey: ["hr-leaves-balances"],
@@ -60,21 +66,38 @@ export default function LeaveManagement() {
   });
 
   const approveMut = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      fetch(`/api/hr/leaves/${encodeURIComponent(id)}/decision`, {
+    mutationFn: async ({ id, status, confirmShiftConflict = false }: {
+      id: string; status: string; confirmShiftConflict?: boolean;
+    }) => {
+      const response = await fetch(`/api/hr/leaves/${encodeURIComponent(id)}/decision`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      }).then(async response => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Unable to update leave approval.");
-        return result;
-      }),
-    onSuccess: (_, v) => {
+        body: JSON.stringify({ status, confirmShiftConflict }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const error: any = new Error(result.error || "Unable to update leave approval.");
+        error.requiresShiftConflictConfirmation = result.requiresShiftConflictConfirmation === true;
+        error.conflicts = result.conflicts ?? [];
+        error.leaveId = id;
+        throw error;
+      }
+      return result;
+    },
+    onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ["hr-leaves"] });
       qc.invalidateQueries({ queryKey: ["hr-leaves-balances"] });
-      toast({ title: `Leave ${v.status.toLowerCase()}` });
+      qc.invalidateQueries({ queryKey: ["hr-attendance"] });
+      qc.invalidateQueries({ queryKey: ["payroll"] });
+      setShiftConflictDecision(null);
+      toast({ title: `Leave ${variables.status.toLowerCase()}` });
     },
-    onError: (error: Error) => toast({ title: "Leave decision failed", description: error.message, variant: "destructive" }),
+    onError: (error: any) => {
+      if (error.requiresShiftConflictConfirmation) {
+        setShiftConflictDecision({ id: error.leaveId, conflicts: error.conflicts });
+        return;
+      }
+      toast({ title: "Leave decision failed", description: error.message, variant: "destructive" });
+    },
   });
 
   const createMut = useMutation({
@@ -93,13 +116,6 @@ export default function LeaveManagement() {
     },
     onError: (error: Error) => toast({ title: "Request not submitted", description: error.message, variant: "destructive" }),
   });
-
-  const counts = { All: leaves.length, Pending: 0, Approved: 0, Rejected: 0, Cancelled: 0 };
-  // Re-calculate based on all leaves regardless of filter — use a separate summary query
-  const allLeaves = leaves; // approximation when filter="All"
-
-  const statusCounts = { Pending: 0, Approved: 0, Rejected: 0, Cancelled: 0 };
-  if (filter === "All") allLeaves.forEach((l: any) => { if (statusCounts[l.status as keyof typeof statusCounts] !== undefined) statusCounts[l.status as keyof typeof statusCounts]++; });
 
   const summaryCards = [
     { label: "Pending",   value: leaves.filter((l: any) => l.status === "Pending").length,   icon: <Clock className="w-4 h-4 text-amber-500"/>,   bg: "bg-amber-50" },
@@ -161,7 +177,7 @@ export default function LeaveManagement() {
             <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground"/></div>
           ) : (
             <div className="space-y-2">
-              {leaves.map((l: any) => (
+              {visibleLeaves.map((l: any) => (
                 <Card key={l.id} className="overflow-hidden">
                   <div className="flex items-center px-5 py-4 gap-4 cursor-pointer hover:bg-muted/20 transition-colors"
                     onClick={() => setExpanded(expanded === l.id ? null : l.id)}>
@@ -208,7 +224,7 @@ export default function LeaveManagement() {
                   )}
                 </Card>
               ))}
-              {leaves.length === 0 && (
+              {visibleLeaves.length === 0 && (
                 <div className="text-center py-12 text-muted-foreground text-sm">No leave requests found</div>
               )}
             </div>
@@ -301,6 +317,41 @@ export default function LeaveManagement() {
           </div>
         </div>
       )}
+      <Dialog open={!!shiftConflictDecision} onOpenChange={open => !open && setShiftConflictDecision(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-600" />
+              Scheduled shifts overlap this leave
+            </DialogTitle>
+            <DialogDescription>
+              Review the roster conflicts before approving. The employee remains assigned to these shifts unless the schedule is changed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border p-3">
+            {shiftConflictDecision?.conflicts.map(conflict => (
+              <div key={conflict.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="font-medium">{conflict.name}</span>
+                <span className="shrink-0 text-muted-foreground">{conflict.date} · {conflict.startTime}–{conflict.endTime}</span>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShiftConflictDecision(null)}>Back to request</Button>
+            <Button
+              variant="destructive"
+              disabled={approveMut.isPending}
+              onClick={() => shiftConflictDecision && approveMut.mutate({
+                id: shiftConflictDecision.id,
+                status: "Approved",
+                confirmShiftConflict: true,
+              })}
+            >
+              Approve anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
