@@ -1,6 +1,7 @@
 # Agent Memory
 
 - [Restaurant ERP shared-data architecture](restaurant-erp-shared-data.md) — all pages use shared-data.ts as single source of truth; interface alias pattern used for backward compat.
+- [Executive overview UI continuity](executive-overview-ui-continuity.md) — preserve the established dashboard appearance when adding overview metrics; do not introduce a new visual theme without asking.
 - [Restaurant ERP Backend Integration](restaurant-erp-backend.md) — all 12 DB tables seeded, API routes wired, frontend pages use React Query; key field mappers in api.ts.
 - [Restaurant ERP Replit Setup](restaurant-erp-setup.md) — imported projects with artifact.toml but empty listArtifacts() need verifyAndReplaceArtifactToml to re-register; router=application ignores [[ports]].
 - [Restaurant ERP local sign-in](restaurant-erp-local-sign-in.md) — use embedded username/password sign-in with signed local sessions; do not restore the Clerk redirect without approval.
