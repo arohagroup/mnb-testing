@@ -21,6 +21,26 @@ function monthKey(period: string) {
     : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function payrollMonthBounds(month: string) {
+  if (!/^\d{4}-\d{2}$/.test(month)) return null;
+  const [year, monthNumber] = month.split("-").map(Number);
+  if (monthNumber < 1 || monthNumber > 12) return null;
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+  return { start: `${month}-01`, end: lastDay };
+}
+
+function addIsoDays(value: string, count: number) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+function isValidIsoDate(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime()) &&
+    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+}
+
 function todayIso() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -49,6 +69,11 @@ type PayrollHrSummary = {
   approvedTimesheetHours: number;
   pendingTimesheets: number;
   rejectedTimesheets: number;
+  approvedLeaveDays: number;
+  scheduledDays: number;
+  leaveExcusedDays: number;
+  missingAttendanceDays: number;
+  leaveAttendanceConflicts: number;
 };
 
 function emptyPayrollHrSummary(): PayrollHrSummary {
@@ -64,14 +89,23 @@ function emptyPayrollHrSummary(): PayrollHrSummary {
     approvedTimesheetHours: 0,
     pendingTimesheets: 0,
     rejectedTimesheets: 0,
+    approvedLeaveDays: 0,
+    scheduledDays: 0,
+    leaveExcusedDays: 0,
+    missingAttendanceDays: 0,
+    leaveAttendanceConflicts: 0,
   };
 }
 
 function payrollHrWarnings(summary: PayrollHrSummary) {
   const warnings: string[] = [];
-  if (!summary.attendanceRecords) warnings.push("No attendance recorded");
+  if (!summary.scheduledDays) warnings.push("No dated shifts scheduled; schedule-to-attendance checks are unavailable");
+  else if (summary.missingAttendanceDays) {
+    warnings.push(`${summary.missingAttendanceDays} scheduled day(s) lack Present/Late attendance and are not covered by approved leave`);
+  }
   if (summary.absentDays) warnings.push(`${summary.absentDays} absent attendance record(s)`);
   if (summary.lateDays) warnings.push(`${summary.lateDays} late attendance record(s)`);
+  if (summary.leaveAttendanceConflicts) warnings.push(`${summary.leaveAttendanceConflicts} attendance record(s) overlap approved leave`);
   if (!summary.timesheetRecords) warnings.push("No timesheets recorded");
   if (summary.pendingTimesheets) warnings.push(`${summary.pendingTimesheets} timesheet(s) not approved`);
   if (summary.rejectedTimesheets) warnings.push(`${summary.rejectedTimesheets} rejected timesheet(s)`);
@@ -108,12 +142,21 @@ export default function Payroll() {
   const employeesQuery = useQuery({ queryKey: ["employees"], queryFn: api.employees.list });
   const attendanceQuery = useQuery({ queryKey: ["hr-attendance"], queryFn: api.attendance.list });
   const timesheetsQuery = useQuery({ queryKey: ["timesheets"], queryFn: api.timesheets.list });
+  const shiftsQuery = useQuery({ queryKey: ["shifts"], queryFn: api.shifts.list });
+  const approvedLeavesQuery = useQuery({
+    queryKey: ["hr-leaves", "Approved"],
+    queryFn: () => api.hrLeaves.list("Approved"),
+  });
   const payroll = payrollQuery.data ?? [];
   const employees = employeesQuery.data ?? [];
   const attendanceRecords = attendanceQuery.data ?? [];
   const timesheetRecords = timesheetsQuery.data ?? [];
+  const shifts = shiftsQuery.data ?? [];
+  const approvedLeaves = approvedLeavesQuery.data ?? [];
   const hrChecksReady = employeesQuery.isSuccess && attendanceQuery.isSuccess && timesheetsQuery.isSuccess
-    && !employeesQuery.isError && !attendanceQuery.isError && !timesheetsQuery.isError;
+    && shiftsQuery.isSuccess && approvedLeavesQuery.isSuccess
+    && !employeesQuery.isError && !attendanceQuery.isError && !timesheetsQuery.isError
+    && !shiftsQuery.isError && !approvedLeavesQuery.isError;
   const monthOptions = useMemo(() => {
     const current = todayIso().slice(0, 7);
     return [...new Set([current, ...(payroll as PayrollEntry[]).map(e => monthKey(e.period ?? ""))])]
@@ -139,6 +182,8 @@ export default function Payroll() {
 
   const hrSummaryByEmployee = useMemo(() => {
     const summaries = new Map<string, PayrollHrSummary>();
+    const bounds = payrollMonthBounds(month);
+    if (!bounds) return summaries;
     const getSummary = (key: string) => {
       let summary = summaries.get(key);
       if (!summary) {
@@ -154,18 +199,61 @@ export default function Payroll() {
       return employeeIdentityIndex.byNameAndBranch.get(nameKey);
     };
 
+    const leaveRecordsByEmployee = new Map<string, any[]>();
+    const approvedLeaveDaysByEmployee = new Map<string, Set<string>>();
+    for (const leave of approvedLeaves as any[]) {
+      if (String(leave.status ?? "").toLowerCase() !== "approved") continue;
+      const employeeKey = recordEmployeeKey(leave);
+      const startDate = String(leave.startDate ?? leave.start_date ?? "");
+      const endDate = String(leave.endDate ?? leave.end_date ?? "");
+      if (!employeeKey || !isValidIsoDate(startDate) || !isValidIsoDate(endDate) ||
+          endDate < bounds.start || startDate > bounds.end) continue;
+      const leaveRows = leaveRecordsByEmployee.get(employeeKey) ?? [];
+      leaveRows.push({ startDate, endDate });
+      leaveRecordsByEmployee.set(employeeKey, leaveRows);
+
+      const days = approvedLeaveDaysByEmployee.get(employeeKey) ?? new Set<string>();
+      const clippedStart = startDate < bounds.start ? bounds.start : startDate;
+      const clippedEnd = endDate > bounds.end ? bounds.end : endDate;
+      for (let day = clippedStart; day <= clippedEnd; day = addIsoDays(day, 1)) days.add(day);
+      approvedLeaveDaysByEmployee.set(employeeKey, days);
+    }
+    for (const [employeeKey, days] of approvedLeaveDaysByEmployee) {
+      getSummary(employeeKey).approvedLeaveDays = days.size;
+    }
+    const isOnApprovedLeave = (employeeKey: string, date: string) =>
+      (leaveRecordsByEmployee.get(employeeKey) ?? []).some(leave =>
+        leave.startDate <= date && date <= leave.endDate,
+      );
+
+    const attendanceStatusesByEmployeeDate = new Map<string, Set<string>>();
+    const leaveConflictKeys = new Set<string>();
     for (const record of attendanceRecords as any[]) {
-      if (monthKey(String(record.date ?? "")) !== month) continue;
+      const date = String(record.date ?? "");
+      if (monthKey(date) !== month || !isValidIsoDate(date)) continue;
       const employeeKey = recordEmployeeKey(record);
       if (!employeeKey) continue;
       const summary = getSummary(employeeKey);
       summary.attendanceRecords += 1;
       summary.attendanceHours += Number(record.totalHours ?? record.total_hours ?? 0) || 0;
       const status = String(record.status ?? "").toLowerCase();
+      const dateKey = `${employeeKey}|${date}`;
+      const statuses = attendanceStatusesByEmployeeDate.get(dateKey) ?? new Set<string>();
+      statuses.add(status);
+      attendanceStatusesByEmployeeDate.set(dateKey, statuses);
+      const onApprovedLeave = isOnApprovedLeave(employeeKey, date);
+      if (onApprovedLeave && (status === "present" || status === "late")) {
+        leaveConflictKeys.add(dateKey);
+      }
+      if (onApprovedLeave && status === "absent") continue;
       if (status === "present") summary.presentDays += 1;
       else if (status === "late") summary.lateDays += 1;
       else if (status === "absent") summary.absentDays += 1;
       else if (status === "holiday") summary.holidayDays += 1;
+    }
+    for (const dateKey of leaveConflictKeys) {
+      const employeeKey = dateKey.slice(0, dateKey.indexOf("|"));
+      getSummary(employeeKey).leaveAttendanceConflicts += 1;
     }
 
     for (const record of timesheetRecords as any[]) {
@@ -184,8 +272,39 @@ export default function Payroll() {
         summary.pendingTimesheets += 1;
       }
     }
+
+    const scheduledDatesByEmployee = new Map<string, Set<string>>();
+    for (const shift of shifts as any[]) {
+      const date = String(shift.workDate ?? shift.work_date ?? "");
+      if (!isValidIsoDate(date) || monthKey(date) !== month) continue;
+      for (const assignedEmployee of Array.isArray(shift.assignedEmployees) ? shift.assignedEmployees : []) {
+        const employeeKey = recordEmployeeKey({
+          employeeId: assignedEmployee.id,
+          employee: assignedEmployee.name,
+          branch: assignedEmployee.branch ?? shift.branch,
+        });
+        if (!employeeKey) continue;
+        const dates = scheduledDatesByEmployee.get(employeeKey) ?? new Set<string>();
+        dates.add(date);
+        scheduledDatesByEmployee.set(employeeKey, dates);
+      }
+    }
+    for (const [employeeKey, dates] of scheduledDatesByEmployee) {
+      const summary = getSummary(employeeKey);
+      summary.scheduledDays = dates.size;
+      for (const date of dates) {
+        if (isOnApprovedLeave(employeeKey, date)) {
+          summary.leaveExcusedDays += 1;
+          continue;
+        }
+        const statuses = attendanceStatusesByEmployeeDate.get(`${employeeKey}|${date}`);
+        if (!statuses || ![...statuses].some(status => status === "present" || status === "late")) {
+          summary.missingAttendanceDays += 1;
+        }
+      }
+    }
     return summaries;
-  }, [attendanceRecords, employeeIdentityIndex, month, timesheetRecords]);
+  }, [attendanceRecords, approvedLeaves, employeeIdentityIndex, month, shifts, timesheetRecords]);
 
   const canonicalEmployeeKey = (value: unknown) => {
     const key = String(value ?? "").trim();
@@ -267,7 +386,7 @@ export default function Payroll() {
       toast({
         title: "HR review required",
         description: hrReviewCount
-          ? `${hrReviewCount} draft(s) have attendance or timesheet exceptions. Open each draft, review the checks, then approve it individually.`
+          ? `${hrReviewCount} draft(s) have schedule, attendance, approved-leave, or timesheet exceptions. Open each draft, review the checks, then approve it individually.`
           : "There are no draft payroll entries to approve.",
       });
       return;
@@ -399,9 +518,9 @@ export default function Payroll() {
 
       {!hrChecksReady && (
         <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {employeesQuery.isError || attendanceQuery.isError || timesheetsQuery.isError
-            ? "Attendance and timesheet checks could not be loaded. Payroll generation and approval are paused until those checks are available."
-            : "Loading employee, attendance, and timesheet checks…"}
+          {employeesQuery.isError || attendanceQuery.isError || timesheetsQuery.isError || shiftsQuery.isError || approvedLeavesQuery.isError
+            ? "Employee, shift, attendance, approved-leave, or timesheet checks could not be loaded. Payroll generation and approval are paused until all checks are available."
+            : "Loading employee, shift, attendance, approved-leave, and timesheet checks…"}
         </div>
       )}
 
@@ -445,7 +564,7 @@ export default function Payroll() {
                   const warnings = payrollHrWarnings(summary);
                   return (
                     <p className={`mt-1 text-[10px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
-                      {warnings.length ? "Review HR checks" : "HR checks recorded"} · Att {summary.attendanceRecords} · TS {summary.approvedTimesheetHours.toFixed(1)}h approved
+                      {warnings.length ? "Review HR checks" : "HR checks recorded"} · Sched {summary.scheduledDays}d · Att {summary.attendanceRecords} · TS {summary.approvedTimesheetHours.toFixed(1)}h
                     </p>
                   );
                 })()}
@@ -477,7 +596,7 @@ export default function Payroll() {
                     const warnings = payrollHrWarnings(summary);
                     return (
                       <p className={`mt-1 text-[10px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
-                        {warnings.length ? "Review HR checks" : "HR checks recorded"} · {summary.approvedTimesheetHours.toFixed(1)}h approved
+                      {warnings.length ? "Review HR checks" : "HR checks recorded"} · Sched {summary.scheduledDays}d · Leave {summary.leaveExcusedDays}d excused · TS {summary.approvedTimesheetHours.toFixed(1)}h
                       </p>
                     );
                   })()}
@@ -514,7 +633,7 @@ export default function Payroll() {
           <DialogHeader>
             <DialogTitle>Generate monthly payroll drafts</DialogTitle>
             <DialogDescription>
-              Drafts use each active employee’s current basic salary from Employee Management. Attendance and approved timesheets are review checks only.
+              Drafts use each active employee’s current basic salary from Employee Management. Scheduled shifts, approved leave, attendance, and timesheets are review checks only.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -552,9 +671,9 @@ export default function Payroll() {
           </div>
           {!hrChecksReady ? (
             <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              {employeesQuery.isError || attendanceQuery.isError || timesheetsQuery.isError
-                ? "Employee, attendance, or timesheet data failed to load. Draft generation is paused."
-                : "Loading employee, attendance, and timesheet checks…"}
+              {employeesQuery.isError || attendanceQuery.isError || timesheetsQuery.isError || shiftsQuery.isError || approvedLeavesQuery.isError
+                ? "Employee, shift, attendance, approved-leave, or timesheet data failed to load. Draft generation is paused."
+                : "Loading employee, shift, attendance, approved-leave, and timesheet checks…"}
             </p>
           ) : (
             <div className="max-h-64 overflow-y-auto rounded-xl border border-border/70">
@@ -570,7 +689,7 @@ export default function Payroll() {
                           <p className="truncate text-sm font-medium">{employee.name ?? employee.fullName}</p>
                           <p className="truncate text-xs text-muted-foreground">{key} · {employee.branch} · {employee.department ?? employee.jobTitle ?? "—"}</p>
                           <p className={`mt-0.5 text-[11px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
-                            {warnings.length ? `${warnings.length} HR check warning(s)` : "HR checks recorded"} · Attendance {summary.attendanceRecords} · Approved timesheets {summary.approvedTimesheetHours.toFixed(1)}h
+                            {warnings.length ? `${warnings.length} HR check warning(s)` : "HR checks recorded"} · Scheduled {summary.scheduledDays}d · Leave {summary.leaveExcusedDays}d excused · Attendance {summary.attendanceRecords}
                           </p>
                         </div>
                         <span className="shrink-0 text-sm font-semibold">{fmtBHD(payrollBasicSalary(employee))}</span>
@@ -626,7 +745,7 @@ export default function Payroll() {
               </div>
               <section className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold">Attendance & timesheet checks</h3>
+                  <h3 className="text-sm font-semibold">Schedule, leave, attendance & timesheet checks</h3>
                   {hrChecksReady ? (
                     <Badge variant="outline" className={payrollHrWarnings(getHrSummary(viewEntry.employeeId)).length
                       ? "border-amber-300 bg-amber-50 text-amber-800"
@@ -640,11 +759,19 @@ export default function Payroll() {
                   const warnings = payrollHrWarnings(summary);
                   return (
                     <>
-                      <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         <div className="rounded-lg bg-background px-3 py-2">
                           <p className="text-muted-foreground">Attendance this month</p>
                           <p className="mt-1 font-semibold">{summary.attendanceRecords} records · {summary.attendanceHours.toFixed(1)}h</p>
                           <p className="text-muted-foreground">Present {summary.presentDays} · Late {summary.lateDays} · Absent {summary.absentDays} · Holiday {summary.holidayDays}</p>
+                        </div>
+                        <div className="rounded-lg bg-background px-3 py-2">
+                          <p className="text-muted-foreground">Shift and approved-leave review</p>
+                          <p className="mt-1 font-semibold">{summary.scheduledDays} scheduled · {summary.leaveExcusedDays} leave-excused</p>
+                          <p className="text-muted-foreground">{summary.approvedLeaveDays} approved leave day(s) · {summary.missingAttendanceDays} scheduled day(s) needing attendance review</p>
+                          {summary.leaveAttendanceConflicts > 0 && (
+                            <p className="mt-1 text-amber-700">{summary.leaveAttendanceConflicts} attendance/leave overlap(s)</p>
+                          )}
                         </div>
                         <div className="rounded-lg bg-background px-3 py-2">
                           <p className="text-muted-foreground">Timesheets this month</p>
@@ -659,7 +786,7 @@ export default function Payroll() {
                         </div>
                       )}
                       {warnings.length === 0 && (
-                        <p className="flex items-center gap-1.5 text-xs text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> No attendance or timesheet exceptions were found in the loaded records.</p>
+                        <p className="flex items-center gap-1.5 text-xs text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> No schedule, attendance, approved-leave, or timesheet exceptions were found in the loaded records.</p>
                       )}
                     </>
                   );
@@ -667,7 +794,7 @@ export default function Payroll() {
                   <p className="text-xs text-amber-800">The HR check data could not be loaded. Approval is paused until it is available.</p>
                 )}
                 <p className="text-[11px] text-muted-foreground">
-                  Monthly basic salary stays fixed. Attendance and approved timesheets are review checks only; their hours are not added together or used for automatic deductions/overtime.
+                  Approved leave excuses a scheduled day in this review; it does not create an attendance record. Monthly basic salary stays fixed. Attendance and timesheets do not create automatic deductions or overtime.
                 </p>
               </section>
               {viewEntry.status === "Draft" && (
@@ -679,7 +806,7 @@ export default function Payroll() {
                     disabled={!hrChecksReady}
                     className="mt-1"
                   />
-                  <span>I reviewed this employee’s attendance and timesheet checks and confirm the fixed monthly salary is correct.</span>
+                  <span>I reviewed this employee’s shift, leave, attendance, and timesheet checks and confirm the fixed monthly salary is correct.</span>
                 </label>
               )}
               {viewEntry.status === "Approved" && (viewEntry as any).financePostingStatus !== "Posted" && (

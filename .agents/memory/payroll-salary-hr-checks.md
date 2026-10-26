@@ -7,4 +7,8 @@ Monthly payroll uses the employee master’s basic salary as a fixed amount. Att
 
 **Why:** The user explicitly selected fixed monthly salary with attendance and approved timesheets used as checks.
 
-**How to apply:** Surface period-specific attendance and timesheet exceptions for review before approval, while keeping the master basic-salary amount unchanged. Do not mark payroll approved until its mapped branch expense/payable journal posts; missing mappings must be corrected before retrying. Require an explicit policy before implementing any pay adjustment.
+New shifts must have an explicit work date and outlet. Keep legacy undated shifts as templates until a manager assigns a date; never infer dates for historical rows. Reject overlapping shifts for the same employee. Approved leave excuses a scheduled day during payroll attendance review, but must not create a synthetic attendance record or change fixed salary. Attendance recorded as present/late during approved leave is a review conflict.
+
+**Why:** The user selected fixed monthly salary and finance-after-approval posting. Keeping leave separate from attendance preserves the audit trail, and explicit dates prevent old roster templates from being mistaken for current schedules.
+
+**How to apply:** Surface period-specific shift, approved-leave, attendance, and timesheet exceptions before payroll approval. Keep the master basic-salary amount unchanged. Do not mark payroll approved until its mapped branch expense/payable journal posts; missing mappings must be corrected before retrying. Require an explicit policy before implementing any pay adjustment.

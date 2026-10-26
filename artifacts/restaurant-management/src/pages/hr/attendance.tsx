@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import api from "@/lib/api";
 
 const STATUS_STYLE: Record<string, string> = {
   Present: "bg-emerald-50 text-emerald-700 border border-emerald-200",
@@ -57,6 +58,14 @@ export default function AttendanceManagement() {
       return response.json();
     },
   });
+
+  const approvedLeavesQuery = useQuery({
+    queryKey: ["hr-leaves", "Approved"],
+    queryFn: () => api.hrLeaves.list("Approved"),
+  });
+  const approvedLeavesForDate = (approvedLeavesQuery.data ?? []).filter((leave: any) =>
+    leave.status === "Approved" && leave.startDate <= selectedDate && selectedDate <= leave.endDate,
+  );
 
   const { data: byEmployee = [], isLoading: empLoading } = useQuery({
     queryKey: ["hr-attendance-by-employee"],
@@ -151,6 +160,29 @@ export default function AttendanceManagement() {
               );
             })}
           </div>
+
+          {approvedLeavesQuery.isError ? (
+            <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Approved leave could not be loaded. Check the Leave Management module before finalizing attendance for this date.
+            </div>
+          ) : approvedLeavesForDate.length > 0 && (
+            <Card className="border-indigo-200 bg-indigo-50/60 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-indigo-950">Approved leave · {approvedLeavesForDate.length} employee(s)</p>
+                  <p className="mt-1 text-xs text-indigo-800">Shown separately; approval does not create an attendance record.</p>
+                </div>
+                <Badge variant="outline" className="border-indigo-300 bg-white text-indigo-800">{selectedDate}</Badge>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {approvedLeavesForDate.map((leave: any) => (
+                  <span key={leave.id} className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs text-indigo-900">
+                    {leave.employee} · {leave.leaveType} · {leave.branch}
+                  </span>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {dailyLoading ? (
             <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground"/></div>

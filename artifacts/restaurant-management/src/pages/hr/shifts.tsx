@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Plus, Clock, Users, Trash2 } from "lucide-react";
+import { Search, Plus, Clock, Users, Trash2, CalendarDays, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,7 @@ interface EmployeeRef {
   name: string;
   role: string;
   branch: string;
+  status?: string;
 }
 
 interface Shift {
@@ -28,9 +29,15 @@ interface Shift {
   name: string;
   startTime: string;
   endTime: string;
+  workDate?: string | null;
   branch?: string;
   canEdit?: boolean;
   assignedEmployees: EmployeeRef[];
+}
+
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 export default function Shifts() {
@@ -39,11 +46,14 @@ export default function Shifts() {
   const [employees, setEmployees] = useState<EmployeeRef[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [selectedDate, setSelectedDate] = useState(todayIso);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState<Shift | null>(null);
-  const [shiftForm, setShiftForm] = useState({ name: "", startTime: "09:00", endTime: "17:00", branch: "" });
+  const [shiftForm, setShiftForm] = useState({ name: "", startTime: "09:00", endTime: "17:00", branch: "", workDate: todayIso() });
   const [selectedEmployees, setSelectedEmployees] = useState<string[]>([]);
+  const [assignBranch, setAssignBranch] = useState("");
+  const [assignWorkDate, setAssignWorkDate] = useState(todayIso());
 
   useEffect(() => {
     Promise.all([api.shifts.list(), api.employees.list()])
@@ -54,25 +64,31 @@ export default function Shifts() {
           name: emp.fullName ?? emp.name,
           role: emp.jobTitle ?? emp.position ?? "",
           branch: emp.branch ?? "",
+          status: emp.status ?? "Active",
         }));
         setEmployees(mapped);
-        const branchOptions = [...new Set(mapped.map((employee: EmployeeRef) => employee.branch).filter(Boolean))];
-        if (branchOptions.length === 1) setShiftForm(current => ({ ...current, branch: branchOptions[0] }));
+        const branchOptions = [...new Set(mapped.filter((employee: EmployeeRef) => employee.status === "Active").map((employee: EmployeeRef) => employee.branch).filter(Boolean))];
+        if (branchOptions.length === 1) {
+          setShiftForm(current => ({ ...current, branch: branchOptions[0] }));
+          setAssignBranch(branchOptions[0]);
+        }
       })
       .catch(err => toast({ title: "Error loading data", description: err.message, variant: "destructive" }))
       .finally(() => setLoading(false));
   }, []);
 
-  const filtered = shifts.filter(s => s.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = shifts
+    .filter(s => (s.workDate === selectedDate || !s.workDate) && s.name.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => Number(Boolean(a.workDate)) - Number(Boolean(b.workDate)) || a.name.localeCompare(b.name));
 
   const handleCreateShift = async () => {
-    if (!shiftForm.name || !shiftForm.startTime || !shiftForm.endTime) return;
+    if (!shiftForm.name.trim() || !shiftForm.startTime || !shiftForm.endTime || !shiftForm.workDate || !shiftForm.branch) return;
     try {
       const created = await api.shifts.create(shiftForm);
       setShifts(prev => [...prev, created]);
-      setShiftForm({ name: "", startTime: "09:00", endTime: "17:00", branch: "" });
+      setShiftForm({ name: "", startTime: "09:00", endTime: "17:00", branch: shiftForm.branch, workDate: selectedDate });
       setCreateOpen(false);
-      toast({ title: "Shift Created", description: `${created.name} added successfully.` });
+      toast({ title: "Shift scheduled", description: `${created.name} added for ${created.workDate}. Assign staff to complete it.` });
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
@@ -90,6 +106,8 @@ export default function Shifts() {
 
   const openAssign = (shift: Shift) => {
     setSelectedEmployees(shift.assignedEmployees.map(e => e.id));
+    setAssignBranch(shift.branch ?? "");
+    setAssignWorkDate(shift.workDate ?? selectedDate);
     setAssignOpen(shift);
   };
 
@@ -99,10 +117,13 @@ export default function Shifts() {
     try {
       const updated = await api.shifts.update(assignOpen.id, {
         ...assignOpen,
+        branch: assignBranch,
+        workDate: assignWorkDate,
         assignedEmployees: assigned,
       });
       setShifts(prev => prev.map(s => s.id === updated.id ? updated : s));
-      toast({ title: "Employees Assigned", description: `Updated assignments for ${updated.name}.` });
+      setSelectedDate(updated.workDate ?? assignWorkDate);
+      toast({ title: "Shift schedule saved", description: `Staff and date updated for ${updated.name}.` });
       setAssignOpen(null);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -114,6 +135,8 @@ export default function Shifts() {
       prev.includes(id) ? prev.filter(eId => eId !== id) : [...prev, id]
     );
   };
+  const activeBranches = [...new Set(employees.filter(employee => employee.status === "Active").map(employee => employee.branch).filter(Boolean))].sort();
+  const inactiveSelected = employees.filter(employee => selectedEmployees.includes(employee.id) && employee.status !== "Active");
 
   if (loading) {
     return (
@@ -128,9 +151,14 @@ export default function Shifts() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Shift Management</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Define shift schedules and assign staff</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Schedule dated shifts by outlet and assign active staff</p>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CalendarDays className="h-4 w-4" />
+            <span className="sr-only">Schedule date</span>
+            <Input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} className="w-full sm:w-[160px] rounded-xl" />
+          </label>
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -140,12 +168,18 @@ export default function Shifts() {
               className="pl-9 w-full rounded-xl"
             />
           </div>
-          <Button onClick={() => setCreateOpen(true)} className="rounded-xl gap-2 bg-primary hover:bg-primary/90 flex-1 sm:flex-none">
+          <Button onClick={() => {
+            setShiftForm(current => ({ ...current, workDate: selectedDate, branch: current.branch || (activeBranches.length === 1 ? activeBranches[0] : "") }));
+            setCreateOpen(true);
+          }} className="rounded-xl gap-2 bg-primary hover:bg-primary/90 flex-1 sm:flex-none">
             <Plus className="w-4 h-4" />
             Add Shift
           </Button>
         </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Showing shifts scheduled for {selectedDate} and older undated templates. A dated shift is checked against attendance and approved leave during payroll review.
+      </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {filtered.map(shift => (
@@ -157,6 +191,13 @@ export default function Shifts() {
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1.5 font-medium">
                     <Clock className="w-4 h-4 text-primary" />
                     {shift.startTime} – {shift.endTime}
+                  </div>
+                  <div className="mt-2">
+                    {shift.workDate ? (
+                      <Badge variant="outline" className="gap-1.5"><CalendarDays className="h-3 w-3" />{shift.workDate}</Badge>
+                    ) : (
+                      <Badge variant="secondary">Undated legacy template</Badge>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -224,6 +265,10 @@ export default function Shifts() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
+              <Label>Work Date</Label>
+              <Input type="date" value={shiftForm.workDate} onChange={e => setShiftForm(p => ({ ...p, workDate: e.target.value }))} className="rounded-xl" />
+            </div>
+            <div className="space-y-2">
               <Label>Shift Name</Label>
               <Input placeholder="e.g. Weekend Morning" value={shiftForm.name} onChange={e => setShiftForm(p => ({ ...p, name: e.target.value }))} className="rounded-xl" />
             </div>
@@ -238,11 +283,11 @@ export default function Shifts() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Outlet</Label>
+                <Label>Outlet</Label>
               <select value={shiftForm.branch} onChange={e => setShiftForm(p => ({ ...p, branch: e.target.value }))}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
-                <option value="">Shared template (global access)</option>
-                {[...new Set(employees.map(employee => employee.branch).filter(Boolean))].map(branch => (
+                <option value="">Select outlet</option>
+                {activeBranches.map(branch => (
                   <option key={branch} value={branch}>{branch}</option>
                 ))}
               </select>
@@ -250,7 +295,7 @@ export default function Shifts() {
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreateShift} disabled={!shiftForm.name.trim()} className="rounded-xl bg-primary hover:bg-primary/90">Create Shift</Button>
+            <Button onClick={handleCreateShift} disabled={!shiftForm.name.trim() || !shiftForm.workDate || !shiftForm.branch} className="rounded-xl bg-primary hover:bg-primary/90">Create Shift</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -265,23 +310,41 @@ export default function Shifts() {
             <p className="text-sm text-muted-foreground mt-1 font-medium">{assignOpen?.name} ({assignOpen?.startTime} – {assignOpen?.endTime})</p>
           </div>
 
-          <div className="p-4 overflow-y-auto flex-1 space-y-2">
-            {employees.filter(emp => !assignOpen?.branch || emp.branch === assignOpen.branch).map(emp => {
+          <div className="p-4 overflow-y-auto flex-1 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Work Date</Label>
+                <Input type="date" value={assignWorkDate} onChange={e => setAssignWorkDate(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Outlet</Label>
+                <select value={assignBranch} onChange={e => {
+                  setAssignBranch(e.target.value);
+                  setSelectedEmployees(current => current.filter(id => employees.some(employee => employee.id === id && employee.branch === e.target.value)));
+                }} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">Select outlet</option>
+                  {activeBranches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+                </select>
+              </div>
+            </div>
+            {employees.filter(emp => emp.branch === assignBranch && (emp.status === "Active" || selectedEmployees.includes(emp.id))).map(emp => {
               const isChecked = selectedEmployees.includes(emp.id);
               return (
                 <div
                   key={emp.id}
                   className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${isChecked ? 'bg-primary/5 border-primary/20' : 'bg-card hover:bg-muted/50 border-border/50'}`}
-                  onClick={() => toggleEmployee(emp.id)}
+                  onClick={() => {
+                    if (emp.status === "Active" || isChecked) toggleEmployee(emp.id);
+                  }}
                 >
-                  <Checkbox checked={isChecked} onCheckedChange={() => toggleEmployee(emp.id)} className="rounded-md" />
+                  <Checkbox checked={isChecked} disabled={!isChecked && emp.status !== "Active"} onCheckedChange={() => toggleEmployee(emp.id)} className="rounded-md" />
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${isChecked ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'}`}>
                       {emp.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
                     </div>
                     <div className="flex flex-col min-w-0">
                       <span className="text-sm font-medium text-foreground truncate">{emp.name}</span>
-                      <span className="text-[10px] text-muted-foreground truncate uppercase tracking-wider">{emp.role}</span>
+                        <span className="text-[10px] text-muted-foreground truncate uppercase tracking-wider">{emp.role}{emp.status !== "Active" ? " · INACTIVE — remove before saving" : ""}</span>
                     </div>
                   </div>
                 </div>
@@ -290,10 +353,12 @@ export default function Shifts() {
           </div>
 
           <div className="p-4 border-t bg-muted/10 flex justify-between items-center shrink-0">
-            <span className="text-sm font-medium text-muted-foreground">{selectedEmployees.length} staff selected</span>
+            <span className={`text-sm font-medium ${inactiveSelected.length ? "text-amber-700" : "text-muted-foreground"}`}>
+              {inactiveSelected.length ? <><AlertTriangle className="inline h-3.5 w-3.5 mr-1" />Remove inactive staff before saving</> : `${selectedEmployees.length} staff selected`}
+            </span>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setAssignOpen(null)} className="rounded-xl">Cancel</Button>
-              <Button onClick={handleAssignSubmit} className="rounded-xl bg-primary hover:bg-primary/90">Save Assignments</Button>
+              <Button onClick={handleAssignSubmit} disabled={!assignBranch || !assignWorkDate || inactiveSelected.length > 0} className="rounded-xl bg-primary hover:bg-primary/90">Save Schedule</Button>
             </div>
           </div>
         </DialogContent>

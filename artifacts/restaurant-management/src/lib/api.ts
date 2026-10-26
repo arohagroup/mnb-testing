@@ -481,6 +481,12 @@ export const api = {
   attendance: {
     list: () => request<any[]>("/hr/attendance"),
   },
+  hrLeaves: {
+    list: (status?: string) => {
+      const query = status ? `?status=${encodeURIComponent(status)}` : "";
+      return request<any[]>(`/hr/leaves${query}`);
+    },
+  },
   // Approvals
   approvals: {
     list:         ()                                           => request<any[]>("/approvals"),
