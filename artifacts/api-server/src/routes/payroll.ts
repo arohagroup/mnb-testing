@@ -42,6 +42,16 @@ function validIsoDate(value: unknown): value is string {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function payrollPeriodKey(value: unknown): string {
+  const period = String(value ?? "").trim();
+  const isoMonth = /^(\d{4}-\d{2})/.exec(period);
+  if (isoMonth) return isoMonth[1];
+  const parsed = new Date(`${period} 1`);
+  return Number.isNaN(parsed.getTime())
+    ? period.toLowerCase()
+    : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}`;
+}
+
 function todayBahrainIso() {
   const parts = new Intl.DateTimeFormat("en", {
     timeZone: "Asia/Bahrain",
@@ -151,15 +161,17 @@ router.get("/payroll", async (req, res) => {
 });
 
 router.post("/payroll", async (req, res) => {
+  const client = await pool.connect();
+  let transactionOpen = false;
   try {
     const b = req.body ?? {};
     const employeeId = String(b.employeeId ?? "").trim();
     const period = String(b.period ?? "").trim();
-    if (!employeeId || !period) {
+    if (!employeeId || !period || period.length > 30) {
       res.status(400).json({ error: "Select an employee and payroll period." });
       return;
     }
-    const { rows: employeeRows } = await q(
+    const { rows: employeeRows } = await client.query(
       `SELECT id,emp_id,full_name,department,branch,basic_salary,status
        FROM employees WHERE id=$1 OR emp_id=$1 LIMIT 2`,
       [employeeId],
@@ -177,8 +189,27 @@ router.post("/payroll", async (req, res) => {
       deductions: numericAmount(b.deductions, "Deductions"),
       social: numericAmount(b.socialInsurance ?? b.social_insurance, "Social insurance"),
     };
+
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`,
+      [String(employee.emp_id), payrollPeriodKey(period)],
+    );
+    const existing = await client.query(
+      `SELECT period FROM payroll_entries
+       WHERE employee_id = ANY($1::text[])`,
+      [[String(employee.emp_id), String(employee.id)]],
+    );
+    if (existing.rows.some((row: any) => payrollPeriodKey(row.period) === payrollPeriodKey(period))) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(409).json({ error: "A payroll entry already exists for this employee and period." });
+      return;
+    }
+
     const id = `PR-${randomUUID()}`;
-    const { rows } = await q(
+    const { rows } = await client.query(
       `INSERT INTO payroll_entries
          (id,employee_id,name,department,branch,period,basic_salary,allowances,overtime,deductions,social_insurance,status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Draft')
@@ -186,9 +217,14 @@ router.post("/payroll", async (req, res) => {
       [id, employee.emp_id, employee.full_name, employee.department, employee.branch, period,
        values.basic, values.allowances, values.overtime, values.deductions, values.social],
     );
+    await client.query("COMMIT");
+    transactionOpen = false;
     res.status(201).json(mapPayrollRow(rows[0]));
   } catch (e: any) {
+    if (transactionOpen) await client.query("ROLLBACK");
     res.status(httpStatus(e)).json({ error: e.message });
+  } finally {
+    client.release();
   }
 });
 
@@ -259,8 +295,14 @@ router.patch("/payroll/:id/status", async (req, res) => {
       [req.params.id],
     );
     const posting = await postPayrollApproval(client, rows[0], { id: req.staff!.id, name: req.staff!.name });
+    if (posting.status !== "Posted") {
+      throw Object.assign(
+        new Error(posting.reason || "Payroll cannot be approved until its Finance posting is ready."),
+        { statusCode: 409 },
+      );
+    }
     await client.query("COMMIT");
-    res.json({ ...mapPayrollRow(rows[0]), financePostingStatus: posting.status, financePostingReason: posting.reason ?? null });
+    res.json({ ...mapPayrollRow(rows[0]), financePostingStatus: "Posted", financePostingReason: null });
   } catch (e: any) {
     await client.query("ROLLBACK");
     res.status(httpStatus(e)).json({ error: e.message });

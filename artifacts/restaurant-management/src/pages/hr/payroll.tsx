@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Search, Users, Download, CreditCard } from "lucide-react";
+import { Search, Users, Download, CreditCard, Plus, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,19 +37,83 @@ const STATUS_COLORS: Record<PayrollStatus, string> = {
   Paid:     "bg-emerald-100 text-emerald-700 border-emerald-200",
 };
 
+type PayrollHrSummary = {
+  attendanceRecords: number;
+  presentDays: number;
+  lateDays: number;
+  absentDays: number;
+  holidayDays: number;
+  attendanceHours: number;
+  timesheetRecords: number;
+  approvedTimesheets: number;
+  approvedTimesheetHours: number;
+  pendingTimesheets: number;
+  rejectedTimesheets: number;
+};
+
+function emptyPayrollHrSummary(): PayrollHrSummary {
+  return {
+    attendanceRecords: 0,
+    presentDays: 0,
+    lateDays: 0,
+    absentDays: 0,
+    holidayDays: 0,
+    attendanceHours: 0,
+    timesheetRecords: 0,
+    approvedTimesheets: 0,
+    approvedTimesheetHours: 0,
+    pendingTimesheets: 0,
+    rejectedTimesheets: 0,
+  };
+}
+
+function payrollHrWarnings(summary: PayrollHrSummary) {
+  const warnings: string[] = [];
+  if (!summary.attendanceRecords) warnings.push("No attendance recorded");
+  if (summary.absentDays) warnings.push(`${summary.absentDays} absent attendance record(s)`);
+  if (summary.lateDays) warnings.push(`${summary.lateDays} late attendance record(s)`);
+  if (!summary.timesheetRecords) warnings.push("No timesheets recorded");
+  if (summary.pendingTimesheets) warnings.push(`${summary.pendingTimesheets} timesheet(s) not approved`);
+  if (summary.rejectedTimesheets) warnings.push(`${summary.rejectedTimesheets} rejected timesheet(s)`);
+  return warnings;
+}
+
+function payrollEmployeeKey(employee: any) {
+  return String(employee?.employeeId ?? employee?.empId ?? employee?.employee_id ?? employee?.id ?? "").trim();
+}
+
+function payrollBasicSalary(employee: any) {
+  const salary = Number(employee?.basicSalary ?? employee?.basic_salary ?? 0);
+  return Number.isFinite(salary) ? salary : 0;
+}
+
 export default function Payroll() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch]       = useState("");
   const [monthSelection, setMonthSelection] = useState("");
   const [viewEntry, setViewEntry] = useState<PayrollEntry | null>(null);
+  const [reviewConfirmed, setReviewConfirmed] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PayrollStatus | null>(null);
   const [paymentEntry, setPaymentEntry] = useState<PayrollEntry | null>(null);
   const [paymentDate, setPaymentDate] = useState(todayIso);
   const [bankAccountId, setBankAccountId] = useState("");
   const [paymentReference, setPaymentReference] = useState("");
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [generateBranch, setGenerateBranch] = useState("all");
+  const [generationPending, setGenerationPending] = useState(false);
+  const [generationProgress, setGenerationProgress] = useState("");
 
-  const { data: payroll = [] } = useQuery({ queryKey: ["payroll"], queryFn: api.payroll.list });
+  const payrollQuery = useQuery({ queryKey: ["payroll"], queryFn: api.payroll.list });
+  const employeesQuery = useQuery({ queryKey: ["employees"], queryFn: api.employees.list });
+  const attendanceQuery = useQuery({ queryKey: ["hr-attendance"], queryFn: api.attendance.list });
+  const timesheetsQuery = useQuery({ queryKey: ["timesheets"], queryFn: api.timesheets.list });
+  const payroll = payrollQuery.data ?? [];
+  const employees = employeesQuery.data ?? [];
+  const attendanceRecords = attendanceQuery.data ?? [];
+  const timesheetRecords = timesheetsQuery.data ?? [];
+  const hrChecksReady = employeesQuery.isSuccess && attendanceQuery.isSuccess && timesheetsQuery.isSuccess
+    && !employeesQuery.isError && !attendanceQuery.isError && !timesheetsQuery.isError;
   const monthOptions = useMemo(() => {
     const current = todayIso().slice(0, 7);
     return [...new Set([current, ...(payroll as PayrollEntry[]).map(e => monthKey(e.period ?? ""))])]
@@ -58,10 +122,111 @@ export default function Payroll() {
   const month = monthSelection || monthOptions[0] || todayIso().slice(0, 7);
   const monthRows = (payroll as PayrollEntry[]).filter(e => monthKey(e.period ?? "") === month);
 
+  const employeeIdentityIndex = useMemo(() => {
+    const byId = new Map<string, string>();
+    const byNameAndBranch = new Map<string, string>();
+    for (const employee of employees as any[]) {
+      const canonical = payrollEmployeeKey(employee);
+      if (!canonical) continue;
+      for (const key of [employee.id, employee.employeeId, employee.empId, employee.employee_id]) {
+        if (key != null && String(key).trim()) byId.set(String(key).trim().toLowerCase(), canonical);
+      }
+      const nameKey = `${String(employee.name ?? employee.fullName ?? "").trim().toLowerCase()}|${String(employee.branch ?? "").trim().toLowerCase()}`;
+      if (nameKey !== "|") byNameAndBranch.set(nameKey, canonical);
+    }
+    return { byId, byNameAndBranch };
+  }, [employees]);
+
+  const hrSummaryByEmployee = useMemo(() => {
+    const summaries = new Map<string, PayrollHrSummary>();
+    const getSummary = (key: string) => {
+      let summary = summaries.get(key);
+      if (!summary) {
+        summary = emptyPayrollHrSummary();
+        summaries.set(key, summary);
+      }
+      return summary;
+    };
+    const recordEmployeeKey = (record: any) => {
+      const rawId = String(record.employeeId ?? record.employee_id ?? "").trim().toLowerCase();
+      if (rawId && employeeIdentityIndex.byId.has(rawId)) return employeeIdentityIndex.byId.get(rawId)!;
+      const nameKey = `${String(record.employee ?? record.name ?? "").trim().toLowerCase()}|${String(record.branch ?? "").trim().toLowerCase()}`;
+      return employeeIdentityIndex.byNameAndBranch.get(nameKey);
+    };
+
+    for (const record of attendanceRecords as any[]) {
+      if (monthKey(String(record.date ?? "")) !== month) continue;
+      const employeeKey = recordEmployeeKey(record);
+      if (!employeeKey) continue;
+      const summary = getSummary(employeeKey);
+      summary.attendanceRecords += 1;
+      summary.attendanceHours += Number(record.totalHours ?? record.total_hours ?? 0) || 0;
+      const status = String(record.status ?? "").toLowerCase();
+      if (status === "present") summary.presentDays += 1;
+      else if (status === "late") summary.lateDays += 1;
+      else if (status === "absent") summary.absentDays += 1;
+      else if (status === "holiday") summary.holidayDays += 1;
+    }
+
+    for (const record of timesheetRecords as any[]) {
+      if (monthKey(String(record.date ?? "")) !== month) continue;
+      const employeeKey = recordEmployeeKey(record);
+      if (!employeeKey) continue;
+      const summary = getSummary(employeeKey);
+      summary.timesheetRecords += 1;
+      const status = String(record.status ?? "").toLowerCase();
+      if (status === "approved") {
+        summary.approvedTimesheets += 1;
+        summary.approvedTimesheetHours += Number(record.totalHours ?? record.total_hours ?? 0) || 0;
+      } else if (status === "rejected") {
+        summary.rejectedTimesheets += 1;
+      } else {
+        summary.pendingTimesheets += 1;
+      }
+    }
+    return summaries;
+  }, [attendanceRecords, employeeIdentityIndex, month, timesheetRecords]);
+
+  const canonicalEmployeeKey = (value: unknown) => {
+    const key = String(value ?? "").trim();
+    return employeeIdentityIndex.byId.get(key.toLowerCase()) ?? key;
+  };
+  const getHrSummary = (employeeId: unknown) =>
+    hrSummaryByEmployee.get(canonicalEmployeeKey(employeeId)) ?? emptyPayrollHrSummary();
+  const getHrWarnings = (employeeId: unknown) => payrollHrWarnings(getHrSummary(employeeId));
+
+  const activeEmployees = (employees as any[]).filter(employee =>
+    String(employee.status ?? "").toLowerCase() === "active" && payrollEmployeeKey(employee),
+  );
+  const generationBranches = [...new Set(activeEmployees.map(employee => String(employee.branch ?? "").trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const selectedBranchEmployees = activeEmployees.filter(employee =>
+    generateBranch === "all" || String(employee.branch ?? "") === generateBranch,
+  );
+  const existingPayrollEmployeeKeys = new Set(monthRows.map(entry => canonicalEmployeeKey(entry.employeeId)));
+  const alreadyGeneratedCount = selectedBranchEmployees.filter(employee =>
+    existingPayrollEmployeeKeys.has(canonicalEmployeeKey(payrollEmployeeKey(employee))),
+  ).length;
+  const missingSalaryCount = selectedBranchEmployees.filter(employee =>
+    !existingPayrollEmployeeKeys.has(canonicalEmployeeKey(payrollEmployeeKey(employee))) && payrollBasicSalary(employee) <= 0,
+  ).length;
+  const generationCandidates = selectedBranchEmployees.filter(employee =>
+    !existingPayrollEmployeeKeys.has(canonicalEmployeeKey(payrollEmployeeKey(employee))) && payrollBasicSalary(employee) > 0,
+  );
+  const generationReviewCount = generationCandidates.filter(employee =>
+    getHrWarnings(payrollEmployeeKey(employee)).length > 0,
+  ).length;
+
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.payroll.updateStatus(id, status),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["payroll"] }),
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({
+      title: String(e.message ?? "").toLowerCase().includes("mapping")
+        ? "Payroll approval blocked"
+        : "Payroll approval failed",
+      description: e.message,
+      variant: "destructive",
+    }),
   });
   const paymentOptionsQuery = useQuery({
     queryKey: ["payroll-payment-options", paymentEntry?.id],
@@ -96,14 +261,82 @@ export default function Payroll() {
 
   const approveAll = async () => {
     const drafts = monthRows.filter(e => e.status === "Draft");
-    const results = await Promise.all(drafts.map(e => statusMutation.mutateAsync({ id: e.id, status: "Approved" })));
+    const readyDrafts = drafts.filter(entry => getHrWarnings(entry.employeeId).length === 0);
+    const hrReviewCount = drafts.length - readyDrafts.length;
+    if (!readyDrafts.length) {
+      toast({
+        title: "HR review required",
+        description: hrReviewCount
+          ? `${hrReviewCount} draft(s) have attendance or timesheet exceptions. Open each draft, review the checks, then approve it individually.`
+          : "There are no draft payroll entries to approve.",
+      });
+      return;
+    }
+    const settled = await Promise.allSettled(readyDrafts.map(entry =>
+      statusMutation.mutateAsync({ id: entry.id, status: "Approved" }),
+    ));
+    const results = settled.flatMap(result => result.status === "fulfilled" ? [result.value as any] : []);
+    const failures = settled.length - results.length;
     const needsReview = results.filter((entry: any) => entry.financePostingStatus !== "Posted").length;
     toast({
-      title: "Payroll approved",
+      title: "Ready payroll drafts processed",
       description: needsReview
-        ? `${results.length - needsReview} posted to Finance; ${needsReview} need account mapping review before payment.`
-        : `${results.length} entries approved and posted to Finance.`,
+        ? `${results.length - needsReview} posted to Finance; ${needsReview} need account-mapping review${hrReviewCount ? `; ${hrReviewCount} HR-check draft(s) were left for individual review` : ""}${failures ? `; ${failures} failed` : ""}.`
+        : `${results.length} entries approved${hrReviewCount ? `; ${hrReviewCount} HR-check draft(s) were left for individual review` : ""}${failures ? `; ${failures} failed` : ""}.`,
     });
+  };
+
+  const generateDraftPayroll = async () => {
+    if (!hrChecksReady || !generationCandidates.length || generationPending) return;
+    setGenerationPending(true);
+    let created = 0;
+    let skipped = 0;
+    const failures: string[] = [];
+    for (let index = 0; index < generationCandidates.length; index += 1) {
+      const employee = generationCandidates[index];
+      setGenerationProgress(`Creating draft ${index + 1} of ${generationCandidates.length}…`);
+      try {
+        await api.payroll.create({
+          employeeId: payrollEmployeeKey(employee),
+          period: month,
+          allowances: 0,
+          overtime: 0,
+          deductions: 0,
+          socialInsurance: 0,
+        });
+        created += 1;
+      } catch (error) {
+        const message = (error as Error).message || "Could not create payroll draft.";
+        if (message.toLowerCase().includes("already exists")) skipped += 1;
+        else failures.push(`${employee.name ?? employee.fullName}: ${message}`);
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: ["payroll"] });
+    setGenerationPending(false);
+    setGenerationProgress("");
+    toast({
+      title: failures.length ? "Payroll drafts partly created" : "Payroll drafts created",
+      description: `${created} created${skipped ? `, ${skipped} already existed` : ""}${failures.length ? `, ${failures.length} failed. ${failures[0]}` : ""}. All use the employee's fixed monthly basic salary; no attendance or timesheet hours were added or deducted.`,
+      variant: failures.length ? "destructive" : "default",
+    });
+    if (!failures.length) setGenerateOpen(false);
+  };
+
+  const approveViewedEntry = async () => {
+    if (!viewEntry || !reviewConfirmed || !hrChecksReady) return;
+    try {
+      const result: any = await statusMutation.mutateAsync({ id: viewEntry.id, status: "Approved" });
+      toast({
+        title: result.financePostingStatus === "Posted" ? "Payroll approved and posted" : "Payroll approved; Finance needs review",
+        description: result.financePostingStatus === "Posted"
+          ? "The fixed monthly salary was posted to the mapped payroll expense and Accounts Payable."
+          : result.financePostingReason || "Configure the branch's payroll expense and Accounts Payable mappings before payment.",
+      });
+      setViewEntry(null);
+      setReviewConfirmed(false);
+    } catch {
+      // The mutation displays its error toast.
+    }
   };
 
   const exportPayrollCsv = () => {
@@ -131,14 +364,12 @@ export default function Payroll() {
           <p className="text-muted-foreground text-sm mt-0.5">Review payroll, post approved amounts, and record payments against mapped bank accounts.</p>
         </div>
         <div className="flex gap-2 items-center">
-          <select value={month} onChange={e => setMonthSelection(e.target.value)} className="rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-            {monthOptions.map(key => <option key={key} value={key}>{(() => {
-              const [year, monthNumber] = key.split("-");
-              return new Date(Number(year), Number(monthNumber) - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
-            })()}</option>)}
-          </select>
-          <Button variant="outline" className="rounded-xl gap-2" onClick={approveAll} disabled={!monthRows.some(e => e.status === "Draft") || statusMutation.isPending}>
-            <Users className="w-4 h-4" /> Approve All
+          <Input aria-label="Payroll period" type="month" value={month} onChange={e => setMonthSelection(e.target.value)} className="w-auto min-w-[155px] rounded-xl" />
+          <Button className="rounded-xl gap-2" onClick={() => setGenerateOpen(true)} disabled={!hrChecksReady}>
+            <Plus className="w-4 h-4" /> Generate Drafts
+          </Button>
+          <Button variant="outline" className="rounded-xl gap-2" onClick={approveAll} disabled={!monthRows.some(e => e.status === "Draft") || statusMutation.isPending || !hrChecksReady}>
+            <Users className="w-4 h-4" /> Approve Ready Drafts
           </Button>
           <Button variant="outline" className="rounded-xl gap-2" onClick={exportPayrollCsv} disabled={!monthRows.length}>
             <Download className="w-4 h-4" /> Export Payroll CSV
@@ -165,6 +396,14 @@ export default function Payroll() {
           <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">{fmtBHD(totalNet)}</p>
         </Card>
       </div>
+
+      {!hrChecksReady && (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {employeesQuery.isError || attendanceQuery.isError || timesheetsQuery.isError
+            ? "Attendance and timesheet checks could not be loaded. Payroll generation and approval are paused until those checks are available."
+            : "Loading employee, attendance, and timesheet checks…"}
+        </div>
+      )}
 
       {/* Search + filter */}
       <div className="flex flex-wrap gap-3 items-center">
@@ -195,12 +434,21 @@ export default function Payroll() {
           {filtered.map(e => (
             <div
               key={e.id}
-              onClick={() => setViewEntry(e)}
+              onClick={() => { setReviewConfirmed(false); setViewEntry(e); }}
               className="hidden md:grid grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_1fr_auto] gap-3 px-5 py-3 items-center hover:bg-muted/10 transition-colors cursor-pointer"
             >
               <div>
                 <p className="text-sm font-semibold text-foreground">{e.name}</p>
                 <p className="text-xs text-muted-foreground">{e.employeeId} · {e.branch}</p>
+                {hrChecksReady && (() => {
+                  const summary = getHrSummary(e.employeeId);
+                  const warnings = payrollHrWarnings(summary);
+                  return (
+                    <p className={`mt-1 text-[10px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
+                      {warnings.length ? "Review HR checks" : "HR checks recorded"} · Att {summary.attendanceRecords} · TS {summary.approvedTimesheetHours.toFixed(1)}h approved
+                    </p>
+                  );
+                })()}
               </div>
               <span className="text-xs text-muted-foreground">{e.department}</span>
               <span className="text-sm font-mono text-right">{fmtBHD(e.basicSalary)}</span>
@@ -209,18 +457,37 @@ export default function Payroll() {
               <span className="text-sm font-mono text-right text-red-600">{e.deductions > 0 ? `(${fmtBHD(e.deductions)})` : "—"}</span>
               <span className="text-sm font-mono text-right text-amber-600">{fmtBHD(e.socialInsurance)}</span>
               <span className="text-sm font-mono text-right font-bold text-emerald-700">{fmtBHD(netPay(e))}</span>
-              <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
+              <div className="space-y-1">
+                <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
+                {e.status !== "Draft" && (e as any).financePostingStatus !== "Posted" && (
+                  <p className="max-w-[120px] text-[10px] leading-tight text-amber-700">Finance review required</p>
+                )}
+              </div>
             </div>
           ))}
           {/* Mobile */}
           {filtered.map(e => (
-            <div key={`m-${e.id}`} onClick={() => setViewEntry(e)} className="md:hidden px-4 py-3 space-y-1.5 cursor-pointer active:bg-muted/30">
+            <div key={`m-${e.id}`} onClick={() => { setReviewConfirmed(false); setViewEntry(e); }} className="md:hidden px-4 py-3 space-y-1.5 cursor-pointer active:bg-muted/30">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm font-semibold">{e.name}</p>
                   <p className="text-xs text-muted-foreground">{e.employeeId} · {e.department}</p>
+                  {hrChecksReady && (() => {
+                    const summary = getHrSummary(e.employeeId);
+                    const warnings = payrollHrWarnings(summary);
+                    return (
+                      <p className={`mt-1 text-[10px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
+                        {warnings.length ? "Review HR checks" : "HR checks recorded"} · {summary.approvedTimesheetHours.toFixed(1)}h approved
+                      </p>
+                    );
+                  })()}
                 </div>
-                <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
+                <div className="text-right">
+                  <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
+                  {e.status !== "Draft" && (e as any).financePostingStatus !== "Posted" && (
+                    <p className="mt-1 text-[10px] leading-tight text-amber-700">Finance review</p>
+                  )}
+                </div>
               </div>
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">Net Pay</span>
@@ -242,8 +509,99 @@ export default function Payroll() {
         </div>
       </Card>
 
+      <Dialog open={generateOpen} onOpenChange={open => !generationPending && setGenerateOpen(open)}>
+        <DialogContent className="sm:max-w-[760px] rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Generate monthly payroll drafts</DialogTitle>
+            <DialogDescription>
+              Drafts use each active employee’s current basic salary from Employee Management. Attendance and approved timesheets are review checks only.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-sm font-medium">
+              Payroll month
+              <Input type="month" value={month} onChange={event => setMonthSelection(event.target.value)} />
+            </label>
+            <label className="space-y-1.5 text-sm font-medium">
+              Branch / outlet
+              <select
+                value={generateBranch}
+                onChange={event => setGenerateBranch(event.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
+              >
+                <option value="all">All accessible branches</option>
+                {generationBranches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "New drafts", value: generationCandidates.length },
+              { label: "Already generated", value: alreadyGeneratedCount },
+              { label: "Missing salary", value: missingSalaryCount },
+              { label: "Need HR review", value: generationReviewCount },
+            ].map(item => (
+              <div key={item.label} className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
+                <p className="text-[11px] text-muted-foreground">{item.label}</p>
+                <p className="text-lg font-semibold">{item.value}</p>
+              </div>
+            ))}
+          </div>
+          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+            Salary is not reduced for absences and attendance hours are not converted into overtime. Review any flagged HR records before approving the payroll draft.
+          </div>
+          {!hrChecksReady ? (
+            <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              {employeesQuery.isError || attendanceQuery.isError || timesheetsQuery.isError
+                ? "Employee, attendance, or timesheet data failed to load. Draft generation is paused."
+                : "Loading employee, attendance, and timesheet checks…"}
+            </p>
+          ) : (
+            <div className="max-h-64 overflow-y-auto rounded-xl border border-border/70">
+              {generationCandidates.length ? (
+                <div className="divide-y divide-border/60">
+                  {generationCandidates.map(employee => {
+                    const key = payrollEmployeeKey(employee);
+                    const summary = getHrSummary(key);
+                    const warnings = payrollHrWarnings(summary);
+                    return (
+                      <div key={key} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">{employee.name ?? employee.fullName}</p>
+                          <p className="truncate text-xs text-muted-foreground">{key} · {employee.branch} · {employee.department ?? employee.jobTitle ?? "—"}</p>
+                          <p className={`mt-0.5 text-[11px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
+                            {warnings.length ? `${warnings.length} HR check warning(s)` : "HR checks recorded"} · Attendance {summary.attendanceRecords} · Approved timesheets {summary.approvedTimesheetHours.toFixed(1)}h
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm font-semibold">{fmtBHD(payrollBasicSalary(employee))}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  No employees need a new payroll draft for this branch and month. Existing drafts are not duplicated; employees without a basic salary are excluded.
+                </p>
+              )}
+            </div>
+          )}
+          {generationPending && <p role="status" className="text-sm text-muted-foreground">{generationProgress}</p>}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setGenerateOpen(false)} disabled={generationPending}>Cancel</Button>
+            <Button onClick={generateDraftPayroll} disabled={!hrChecksReady || !generationCandidates.length || generationPending}>
+              {generationPending ? "Creating drafts…" : `Create ${generationCandidates.length} Draft${generationCandidates.length === 1 ? "" : "s"}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Detail dialog */}
-      <Dialog open={!!viewEntry} onOpenChange={v => !v && setViewEntry(null)}>
+      <Dialog open={!!viewEntry} onOpenChange={open => {
+        if (!open) {
+          setViewEntry(null);
+          setReviewConfirmed(false);
+        }
+      }}>
         <DialogContent className="sm:max-w-[500px] rounded-2xl">
           {viewEntry && (
             <>
@@ -266,8 +624,80 @@ export default function Payroll() {
                   </div>
                 ))}
               </div>
+              <section className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold">Attendance & timesheet checks</h3>
+                  {hrChecksReady ? (
+                    <Badge variant="outline" className={payrollHrWarnings(getHrSummary(viewEntry.employeeId)).length
+                      ? "border-amber-300 bg-amber-50 text-amber-800"
+                      : "border-emerald-300 bg-emerald-50 text-emerald-800"}>
+                      {payrollHrWarnings(getHrSummary(viewEntry.employeeId)).length ? "Review" : "Recorded"}
+                    </Badge>
+                  ) : <Badge variant="outline">Unavailable</Badge>}
+                </div>
+                {hrChecksReady ? (() => {
+                  const summary = getHrSummary(viewEntry.employeeId);
+                  const warnings = payrollHrWarnings(summary);
+                  return (
+                    <>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-lg bg-background px-3 py-2">
+                          <p className="text-muted-foreground">Attendance this month</p>
+                          <p className="mt-1 font-semibold">{summary.attendanceRecords} records · {summary.attendanceHours.toFixed(1)}h</p>
+                          <p className="text-muted-foreground">Present {summary.presentDays} · Late {summary.lateDays} · Absent {summary.absentDays} · Holiday {summary.holidayDays}</p>
+                        </div>
+                        <div className="rounded-lg bg-background px-3 py-2">
+                          <p className="text-muted-foreground">Timesheets this month</p>
+                          <p className="mt-1 font-semibold">{summary.approvedTimesheets} approved · {summary.approvedTimesheetHours.toFixed(1)}h</p>
+                          <p className="text-muted-foreground">Not approved {summary.pendingTimesheets} · Rejected {summary.rejectedTimesheets}</p>
+                        </div>
+                      </div>
+                      {warnings.length > 0 && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                          <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="h-3.5 w-3.5" /> Review before approving</p>
+                          <ul className="mt-1 list-disc pl-5">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+                        </div>
+                      )}
+                      {warnings.length === 0 && (
+                        <p className="flex items-center gap-1.5 text-xs text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> No attendance or timesheet exceptions were found in the loaded records.</p>
+                      )}
+                    </>
+                  );
+                })() : (
+                  <p className="text-xs text-amber-800">The HR check data could not be loaded. Approval is paused until it is available.</p>
+                )}
+                <p className="text-[11px] text-muted-foreground">
+                  Monthly basic salary stays fixed. Attendance and approved timesheets are review checks only; their hours are not added together or used for automatic deductions/overtime.
+                </p>
+              </section>
+              {viewEntry.status === "Draft" && (
+                <label className="flex items-start gap-2 rounded-xl border border-border px-3 py-3 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reviewConfirmed}
+                    onChange={event => setReviewConfirmed(event.target.checked)}
+                    disabled={!hrChecksReady}
+                    className="mt-1"
+                  />
+                  <span>I reviewed this employee’s attendance and timesheet checks and confirm the fixed monthly salary is correct.</span>
+                </label>
+              )}
+              {viewEntry.status === "Approved" && (viewEntry as any).financePostingStatus !== "Posted" && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Approved, but Finance posting needs review: {(viewEntry as any).financePostingReason || "Check this branch’s payroll expense and Accounts Payable mappings."}
+                </p>
+              )}
               <DialogFooter className="gap-2 border-t pt-4">
                 <Button variant="outline" onClick={() => setViewEntry(null)} className="rounded-xl">Close</Button>
+                {viewEntry.status === "Draft" && (
+                  <Button
+                    onClick={approveViewedEntry}
+                    disabled={!reviewConfirmed || !hrChecksReady || statusMutation.isPending}
+                    className="rounded-xl"
+                  >
+                    {statusMutation.isPending ? "Approving…" : "Approve Payroll"}
+                  </Button>
+                )}
                 {viewEntry.status === "Approved" && (
                   <Button onClick={() => {
                     setPaymentDate(todayIso());

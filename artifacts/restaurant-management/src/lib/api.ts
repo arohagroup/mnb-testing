@@ -477,6 +477,10 @@ export const api = {
     create:       (data: any)                  => request<any>("/timesheets", { method: "POST", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/timesheets/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
   },
+  // Attendance
+  attendance: {
+    list: () => request<any[]>("/hr/attendance"),
+  },
   // Approvals
   approvals: {
     list:         ()                                           => request<any[]>("/approvals"),

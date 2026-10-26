@@ -13,6 +13,7 @@
 - [Per-page module access](per-page-module-access.md) — explicit sidebar page grants use exact routes; permission-group summaries may use route prefixes.
 - [Production preview and cleanup safety](restaurant-erp-production-preview.md) — preserve POS/menu data, disable non-POS demo seeding, and keep pre-cleanup orders out of reports.
 - [Finance posting policy](restaurant-erp-finance-posting.md) — post only new finalized activity; keep ambiguous mappings/data in review and never backfill history.
+- [Payroll salary and HR checks](payroll-salary-hr-checks.md) — monthly pay uses fixed master salary; attendance and approved timesheets are checks, never automatic deductions or overtime.
 - [Branch stock transfer accounting](stock-transfer-accounting.md) — post sending and receiving legs separately with branch-specific accounts; preserve stock/ledger value and never backfill old transfers.
 - [Finance ledger balance semantics](restaurant-erp-ledger-balances.md) — opening = current normal-side balance less posted movement; use a period cutoff if report dates are added.
 - [Neon TLS compatibility](neon-tls-compatibility.md) — pg warns that `sslmode=require` changes semantics in a future major; preserve hostname verification explicitly.
