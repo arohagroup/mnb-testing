@@ -9,4 +9,6 @@
 export type ExecutiveOverviewToday = {
   revenue: number;
   orders: number;
+  previousRevenue: number;
+  previousOrders: number;
 };

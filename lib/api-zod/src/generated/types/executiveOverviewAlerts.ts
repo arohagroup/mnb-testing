@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ExecutiveOverviewAccountingException } from './executiveOverviewAccountingException';
+import type { ExecutiveOverviewApproval } from './executiveOverviewApproval';
 import type { ExecutiveOverviewFinanceReview } from './executiveOverviewFinanceReview';
 import type { ExecutiveOverviewInventoryAlert } from './executiveOverviewInventoryAlert';
 
@@ -13,6 +14,7 @@ export interface ExecutiveOverviewAlerts {
   pendingApprovals: number;
   financeReviewCount: number;
   accountingExceptionCount: number;
+  pendingApprovalItems: ExecutiveOverviewApproval[];
   financeReviews: ExecutiveOverviewFinanceReview[];
   accountingExceptions: ExecutiveOverviewAccountingException[];
   inventoryAlerts: ExecutiveOverviewInventoryAlert[];

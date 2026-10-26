@@ -10,4 +10,10 @@ export interface ExecutiveOverviewLocation {
   name: string;
   revenue: number;
   profit: number;
+  grossProfit: number;
+  orders: number;
+  previousRevenue: number;
+  previousProfit: number;
+  previousGrossProfit: number;
+  previousOrders: number;
 }

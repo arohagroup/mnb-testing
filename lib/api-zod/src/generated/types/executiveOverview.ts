@@ -21,6 +21,8 @@ export interface ExecutiveOverview {
   range: ExecutiveOverviewRange;
   comparison: ExecutiveOverviewComparison;
   today: ExecutiveOverviewToday;
+  periodOrders: number;
+  dataNotes: string[];
   summary: ExecutiveOverviewProfitSummary;
   trend: ExecutiveOverviewTrendPoint[];
   locationPerformance: ExecutiveOverviewLocation[];

@@ -16,4 +16,5 @@ export interface ExecutiveOverviewFinancialPosition {
   inventoryValue: number;
   mappingWarnings: string[];
   inventoryReviewCount: number;
+  asOf: Date;
 }

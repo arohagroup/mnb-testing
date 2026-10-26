@@ -479,7 +479,7 @@ components:
   schemas:
     ExecutiveOverview:
       type: object
-      required: [businessDate, location, range, comparison, today, summary, trend, locationPerformance, financialPosition, operations, alerts]
+      required: [businessDate, location, range, comparison, today, summary, periodOrders, trend, locationPerformance, financialPosition, operations, alerts, dataNotes]
       properties:
         businessDate: { type: string, format: date }
         location: { type: string }
@@ -487,10 +487,14 @@ components:
         comparison: { $ref: "#/components/schemas/ExecutiveOverviewComparison" }
         today:
           type: object
-          required: [revenue, orders]
+          required: [revenue, orders, previousRevenue, previousOrders]
           properties:
             revenue: { type: number }
             orders: { type: number, multipleOf: 1 }
+            previousRevenue: { type: number }
+            previousOrders: { type: number, multipleOf: 1 }
+        periodOrders: { type: number, multipleOf: 1 }
+        dataNotes: { type: array, items: { type: string } }
         summary:
           $ref: "#/components/schemas/ExecutiveOverviewProfitSummary"
         trend:
@@ -513,10 +517,14 @@ components:
         to: { type: string, format: date }
     ExecutiveOverviewComparison:
       type: object
-      required: [range, summary]
+      required: [range, summary, orders, trend]
       properties:
         range: { $ref: "#/components/schemas/ExecutiveOverviewRange" }
         summary: { $ref: "#/components/schemas/ExecutiveOverviewProfitSummary" }
+        orders: { type: number, multipleOf: 1 }
+        trend:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewTrendPoint" }
     ExecutiveOverviewProfitSummary:
       type: object
       required: [revenue, cogs, grossProfit, operatingExpenses, otherIncome, otherExpenses, netProfit]
@@ -538,14 +546,20 @@ components:
             label: { type: string }
     ExecutiveOverviewLocation:
       type: object
-      required: [name, revenue, profit]
+      required: [name, revenue, profit, grossProfit, orders, previousRevenue, previousProfit, previousGrossProfit, previousOrders]
       properties:
         name: { type: string }
         revenue: { type: number }
         profit: { type: number }
+        grossProfit: { type: number }
+        orders: { type: number, multipleOf: 1 }
+        previousRevenue: { type: number }
+        previousProfit: { type: number }
+        previousGrossProfit: { type: number }
+        previousOrders: { type: number, multipleOf: 1 }
     ExecutiveOverviewFinancialPosition:
       type: object
-      required: [cashBank, accountsReceivable, accountsPayable, inventoryValue, mappingWarnings, inventoryReviewCount]
+      required: [cashBank, accountsReceivable, accountsPayable, inventoryValue, mappingWarnings, inventoryReviewCount, asOf]
       properties:
         cashBank: { type: ["number", "null"] }
         accountsReceivable: { type: ["number", "null"] }
@@ -553,9 +567,10 @@ components:
         inventoryValue: { type: number }
         mappingWarnings: { type: array, items: { type: string } }
         inventoryReviewCount: { type: number, multipleOf: 1 }
+        asOf: { type: string, format: date }
     ExecutiveOverviewOperations:
       type: object
-      required: [activeTables, occupiedTables, reservedTables, availableTables, totalTables, inventoryAlertCount]
+      required: [activeTables, occupiedTables, reservedTables, availableTables, totalTables, inventoryAlertCount, tables]
       properties:
         activeTables: { type: number, multipleOf: 1 }
         occupiedTables: { type: number, multipleOf: 1 }
@@ -563,13 +578,29 @@ components:
         availableTables: { type: number, multipleOf: 1 }
         totalTables: { type: number, multipleOf: 1 }
         inventoryAlertCount: { type: number, multipleOf: 1 }
+        tables:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewTable" }
+    ExecutiveOverviewTable:
+      type: object
+      required: [id, number, zone, location, capacity, status]
+      properties:
+        id: { type: string }
+        number: { type: string }
+        zone: { type: string }
+        location: { type: string }
+        capacity: { type: number, multipleOf: 1 }
+        status: { type: string }
     ExecutiveOverviewAlerts:
       type: object
-      required: [pendingApprovals, financeReviewCount, financeReviews, accountingExceptionCount, accountingExceptions, inventoryAlerts]
+      required: [pendingApprovals, pendingApprovalItems, financeReviewCount, financeReviews, accountingExceptionCount, accountingExceptions, inventoryAlerts]
       properties:
         pendingApprovals: { type: number, multipleOf: 1 }
         financeReviewCount: { type: number, multipleOf: 1 }
         accountingExceptionCount: { type: number, multipleOf: 1 }
+        pendingApprovalItems:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewApproval" }
         financeReviews:
           type: array
           items: { $ref: "#/components/schemas/ExecutiveOverviewFinanceReview" }
@@ -581,11 +612,20 @@ components:
           items: { $ref: "#/components/schemas/ExecutiveOverviewInventoryAlert" }
     ExecutiveOverviewFinanceReview:
       type: object
-      required: [sourceType, sourceId, reason]
+      required: [sourceType, sourceId, reason, branch]
       properties:
         sourceType: { type: string }
         sourceId: { type: string }
         reason: { type: string }
+        branch: { type: string }
+    ExecutiveOverviewApproval:
+      type: object
+      required: [id, reference, description, branch]
+      properties:
+        id: { type: string }
+        reference: { type: string }
+        description: { type: string }
+        branch: { type: string }
     ExecutiveOverviewAccountingException:
       type: object
       required: [id, journalNo, date, branch, description, debitTotal, creditTotal, difference, reason]

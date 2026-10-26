@@ -8,6 +8,8 @@
 export type ExecutiveOverviewToday = {
   revenue: number;
   orders: number;
+  previousRevenue: number;
+  previousOrders: number;
 };
 
 export interface ExecutiveOverviewRange {
@@ -25,20 +27,28 @@ export interface ExecutiveOverviewProfitSummary {
   netProfit: number;
 }
 
-export interface ExecutiveOverviewComparison {
-  range: ExecutiveOverviewRange;
-  summary: ExecutiveOverviewProfitSummary;
-}
-
 export type ExecutiveOverviewTrendPoint = ExecutiveOverviewProfitSummary & {
   key: string;
   label: string;
 };
 
+export interface ExecutiveOverviewComparison {
+  range: ExecutiveOverviewRange;
+  summary: ExecutiveOverviewProfitSummary;
+  orders: number;
+  trend: ExecutiveOverviewTrendPoint[];
+}
+
 export interface ExecutiveOverviewLocation {
   name: string;
   revenue: number;
   profit: number;
+  grossProfit: number;
+  orders: number;
+  previousRevenue: number;
+  previousProfit: number;
+  previousGrossProfit: number;
+  previousOrders: number;
 }
 
 export interface ExecutiveOverviewFinancialPosition {
@@ -51,6 +61,16 @@ export interface ExecutiveOverviewFinancialPosition {
   inventoryValue: number;
   mappingWarnings: string[];
   inventoryReviewCount: number;
+  asOf: string;
+}
+
+export interface ExecutiveOverviewTable {
+  id: string;
+  number: string;
+  zone: string;
+  location: string;
+  capacity: number;
+  status: string;
 }
 
 export interface ExecutiveOverviewOperations {
@@ -60,12 +80,21 @@ export interface ExecutiveOverviewOperations {
   availableTables: number;
   totalTables: number;
   inventoryAlertCount: number;
+  tables: ExecutiveOverviewTable[];
+}
+
+export interface ExecutiveOverviewApproval {
+  id: string;
+  reference: string;
+  description: string;
+  branch: string;
 }
 
 export interface ExecutiveOverviewFinanceReview {
   sourceType: string;
   sourceId: string;
   reason: string;
+  branch: string;
 }
 
 export interface ExecutiveOverviewAccountingException {
@@ -93,6 +122,7 @@ export interface ExecutiveOverviewAlerts {
   pendingApprovals: number;
   financeReviewCount: number;
   accountingExceptionCount: number;
+  pendingApprovalItems: ExecutiveOverviewApproval[];
   financeReviews: ExecutiveOverviewFinanceReview[];
   accountingExceptions: ExecutiveOverviewAccountingException[];
   inventoryAlerts: ExecutiveOverviewInventoryAlert[];
@@ -104,6 +134,8 @@ export interface ExecutiveOverview {
   range: ExecutiveOverviewRange;
   comparison: ExecutiveOverviewComparison;
   today: ExecutiveOverviewToday;
+  periodOrders: number;
+  dataNotes: string[];
   summary: ExecutiveOverviewProfitSummary;
   trend: ExecutiveOverviewTrendPoint[];
   locationPerformance: ExecutiveOverviewLocation[];

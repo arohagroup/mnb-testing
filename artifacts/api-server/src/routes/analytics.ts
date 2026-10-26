@@ -1,15 +1,16 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
 import { GetExecutiveOverviewResponse } from "@workspace/api-zod";
-import { assignedBranch } from "../middlewares/authorization";
+import { assignedBranch, isGlobalStaff } from "../middlewares/authorization";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { toJournalAccountingException } from "../lib/journal-integrity";
+import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
+import { buildLocationPerformance, buildOverviewTrend, summarizePnl, validOverviewRange } from "../lib/executive-overview-metrics";
 
 const router = Router();
 const REPORT_START_DATE = "2026-10-02";
 const SALES_ANALYTICS_START_DATE = "2026-07-26";
 const PNL_TYPES = ["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"];
-const CREDIT_NORMAL_TYPES = new Set(["Revenue", "Other Income"]);
 const round3 = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
 const finiteNumber = (value: unknown) => {
   if (value === null || value === undefined || String(value).trim() === "") return null;
@@ -33,57 +34,10 @@ function isValidBusinessDate(value: unknown): value is string {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function emptyProfitSummary() {
-  return { revenue: 0, cogs: 0, grossProfit: 0, operatingExpenses: 0, otherIncome: 0, otherExpenses: 0, netProfit: 0 };
-}
-
-function finishProfitSummary(raw: ReturnType<typeof emptyProfitSummary>) {
-  return {
-    revenue: round3(raw.revenue),
-    cogs: round3(raw.cogs),
-    grossProfit: round3(raw.revenue - raw.cogs),
-    operatingExpenses: round3(raw.operatingExpenses),
-    otherIncome: round3(raw.otherIncome),
-    otherExpenses: round3(raw.otherExpenses),
-    netProfit: round3(raw.revenue - raw.cogs - raw.operatingExpenses + raw.otherIncome - raw.otherExpenses),
-  };
-}
-
-function addPnlMovement(summary: ReturnType<typeof emptyProfitSummary>, type: string, movement: number) {
-  const amount = CREDIT_NORMAL_TYPES.has(type) ? -movement : movement;
-  if (type === "Revenue") summary.revenue += amount;
-  else if (type === "Cost of Goods Sold") summary.cogs += amount;
-  else if (type === "Expenses") summary.operatingExpenses += amount;
-  else if (type === "Other Income") summary.otherIncome += amount;
-  else if (type === "Other Expenses") summary.otherExpenses += amount;
-}
-
-function bucketForDate(date: string, granularity: string) {
-  const value = new Date(`${date}T00:00:00.000Z`);
-  if (granularity === "year") return { key: date.slice(0, 4), label: date.slice(0, 4) };
-  if (granularity === "month") return { key: date.slice(0, 7), label: new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" }).format(value) };
-  if (granularity === "week") {
-    const monday = new Date(value);
-    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-    const key = monday.toISOString().slice(0, 10);
-    return { key, label: `Week of ${key}` };
-  }
-  return { key: date, label: new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(value) };
-}
-
-function nextBucketStart(key: string, granularity: string) {
-  const date = new Date(`${key}${granularity === "month" ? "-01" : granularity === "year" ? "-01-01" : ""}T00:00:00.000Z`);
-  if (granularity === "year") date.setUTCFullYear(date.getUTCFullYear() + 1);
-  else if (granularity === "month") date.setUTCMonth(date.getUTCMonth() + 1);
-  else if (granularity === "week") date.setUTCDate(date.getUTCDate() + 7);
-  else date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
-}
-
-async function readPostedPnlRows(from: string, to: string, location: string) {
+async function readPostedPnlRows(from: string, to: string, locations: string[] | null) {
   const params: unknown[] = [from, to, PNL_TYPES];
-  const branchFilter = location === "all" ? "" : ` AND j.branch=$4`;
-  if (branchFilter) params.push(location);
+  const branchFilter = locations === null ? "" : ` AND j.branch=ANY($4::text[])`;
+  if (branchFilter) params.push(locations);
   const { rows } = await pool.query(
     `SELECT j.date, j.branch, a.type,
             SUM(COALESCE(NULLIF(line->>'debit','')::numeric,0) -
@@ -405,6 +359,12 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
   try {
     const requestedLocation = typeof req.query.location === "string" ? req.query.location : "all";
     const location = assignedBranch(req) ?? requestedLocation;
+    const permitted = req.staff && !isGlobalStaff(req.staff) ? req.staff.outlets : null;
+    if (permitted && requestedLocation !== "all" && !permitted.includes(requestedLocation)) {
+      res.status(403).json({ error: "You can only view assigned locations." });
+      return;
+    }
+    const scope = location === "all" ? permitted : [location];
     const from = req.query.from;
     const to = req.query.to;
     const compareFrom = req.query.compareFrom;
@@ -412,9 +372,9 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
     const granularity = typeof req.query.granularity === "string" ? req.query.granularity : "day";
 
     if (![from, to, compareFrom, compareTo].every(isValidBusinessDate)
-      || (from as string) > (to as string)
-      || (compareFrom as string) > (compareTo as string)) {
-      res.status(400).json({ error: "Valid current and comparison date ranges are required." });
+      || !validOverviewRange(from as string, to as string)
+      || !validOverviewRange(compareFrom as string, compareTo as string)) {
+      res.status(400).json({ error: "Valid current and comparison date ranges of up to ten years are required." });
       return;
     }
     if (!["day", "week", "month", "year"].includes(granularity)) {
@@ -423,84 +383,54 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
     }
 
     const businessDate = bahrainBusinessDate();
-    const [periodRows, comparisonRows, todayRows] = await Promise.all([
-      readPostedPnlRows(from as string, to as string, location),
-      readPostedPnlRows(compareFrom as string, compareTo as string, location),
-      readPostedPnlRows(businessDate, businessDate, location),
+    const priorDay = new Date(`${businessDate}T00:00:00.000Z`);
+    priorDay.setUTCDate(priorDay.getUTCDate() - 1);
+    const yesterday = priorDay.toISOString().slice(0, 10);
+    const [periodRows, comparisonRows, todayRows, yesterdayRows] = await Promise.all([
+      readPostedPnlRows(from as string, to as string, scope),
+      readPostedPnlRows(compareFrom as string, compareTo as string, scope),
+      readPostedPnlRows(businessDate, businessDate, scope),
+      readPostedPnlRows(yesterday, yesterday, scope),
     ]);
 
-    const summarize = (rows: typeof periodRows) => {
-      const raw = emptyProfitSummary();
-      for (const row of rows) addPnlMovement(raw, row.type, Number(row.movement) || 0);
-      return finishProfitSummary(raw);
-    };
-    const periodSummary = summarize(periodRows);
-    const comparisonSummary = summarize(comparisonRows);
-    const todaySummary = summarize(todayRows);
-
-    const trendBuckets = new Map<string, ReturnType<typeof emptyProfitSummary>>();
-    for (const row of periodRows) {
-      const { key } = bucketForDate(String(row.date).slice(0, 10), granularity);
-      const bucket = trendBuckets.get(key) ?? emptyProfitSummary();
-      addPnlMovement(bucket, row.type, Number(row.movement) || 0);
-      trendBuckets.set(key, bucket);
-    }
-    const rangeStart = new Date(`${from as string}T00:00:00.000Z`);
-    if (granularity === "week") rangeStart.setUTCDate(rangeStart.getUTCDate() - ((rangeStart.getUTCDay() + 6) % 7));
-    if (granularity === "month") rangeStart.setUTCDate(1);
-    if (granularity === "year") { rangeStart.setUTCMonth(0, 1); }
-    const rangeEnd = new Date(`${to as string}T00:00:00.000Z`);
-    const trend = [];
-    for (let cursor = rangeStart; cursor <= rangeEnd; ) {
-      const dateKey = cursor.toISOString().slice(0, 10);
-      const bucketInfo = bucketForDate(dateKey, granularity);
-      trend.push({
-        key: bucketInfo.key,
-        label: bucketInfo.label,
-        ...finishProfitSummary(trendBuckets.get(bucketInfo.key) ?? emptyProfitSummary()),
-      });
-      cursor = new Date(`${nextBucketStart(bucketInfo.key, granularity)}T00:00:00.000Z`);
-    }
-
-    const locationBuckets = new Map<string, ReturnType<typeof emptyProfitSummary>>();
-    for (const row of periodRows) {
-      const name = String(row.branch ?? "");
-      const bucket = locationBuckets.get(name) ?? emptyProfitSummary();
-      addPnlMovement(bucket, row.type, Number(row.movement) || 0);
-      locationBuckets.set(name, bucket);
-    }
-    const locationPerformance = [...locationBuckets.entries()]
-      .map(([name, raw]) => {
-        const summary = finishProfitSummary(raw);
-        return { name, revenue: summary.revenue, profit: summary.netProfit };
-      })
-      .sort((a, b) => b.revenue - a.revenue);
+    const periodSummary = summarizePnl(periodRows);
+    const comparisonSummary = summarizePnl(comparisonRows);
+    const todaySummary = summarizePnl(todayRows);
+    const yesterdaySummary = summarizePnl(yesterdayRows);
+    const trend = buildOverviewTrend(periodRows, from as string, to as string, granularity);
+    const comparisonTrend = buildOverviewTrend(comparisonRows, compareFrom as string, compareTo as string, granularity);
 
     const today = businessDate;
     const locationParams: unknown[] = [];
-    const tableWhere = location === "all" ? "" : " WHERE location=$1";
-    if (location !== "all") locationParams.push(location);
-    const [todayOrderRes, tableRes, inventoryRes, approvalRes, financeReviewRes, journalIntegrityRes, accountRes, mappingRes] = await Promise.all([
+    const tableWhere = scope === null ? "" : " WHERE location=ANY($1::text[])";
+    if (scope !== null) locationParams.push(scope);
+    const [orderRes, tableRes, inventoryRes, approvalRes, financeReviewRes, journalIntegrityRes, accountRes, mappingRes, branchRes] = await Promise.all([
       pool.query(
-        `SELECT COUNT(*)::int AS orders FROM orders WHERE date=$1 AND status='Served'${location === "all" ? "" : " AND location=$2"}`,
-        location === "all" ? [today] : [today, location],
+        `SELECT location,
+                COUNT(*) FILTER (WHERE date=$1)::int AS today_orders,
+                COUNT(*) FILTER (WHERE date=$2)::int AS yesterday_orders,
+                COUNT(*) FILTER (WHERE date BETWEEN $3 AND $4)::int AS orders,
+                COUNT(*) FILTER (WHERE date BETWEEN $5 AND $6)::int AS previous_orders
+           FROM orders WHERE status='Served' AND date >= $7
+             AND ($8::text[] IS NULL OR location=ANY($8::text[]))
+          GROUP BY location`,
+        [today, yesterday, from, to, compareFrom, compareTo, REPORT_START_DATE, scope],
       ),
       pool.query(
-        `SELECT COUNT(*)::int AS total,
-                COUNT(*) FILTER (WHERE status='Occupied')::int AS occupied,
-                COUNT(*) FILTER (WHERE status='Reserved')::int AS reserved,
-                COUNT(*) FILTER (WHERE status='Available')::int AS available
-           FROM restaurant_tables${tableWhere}`,
+        `SELECT id,number,zone,location,capacity,status
+           FROM restaurant_tables${tableWhere} ORDER BY location,zone,number`,
         locationParams,
       ),
       pool.query(
         `SELECT item,location,status,current_stock,min_stock,unit,unit_cost
-           FROM inventory_items${location === "all" ? "" : " WHERE location=$1"}
+           FROM inventory_items${scope === null ? "" : " WHERE location=ANY($1::text[])"}
           ORDER BY CASE WHEN status='Critical' THEN 0 ELSE 1 END, item`,
-        location === "all" ? [] : [location],
+        scope === null ? [] : [scope],
       ),
       pool.query(
-        `SELECT COUNT(DISTINCT a.id)::int AS count
+        `WITH pending AS (
+          SELECT DISTINCT a.id,COALESCE(a.source_no,a.id) AS reference,a.description,a.created_at,
+                 COALESCE(j.branch,pc.branch,f.source_payload->>'branch','Not specified') AS branch
            FROM approvals a
            LEFT JOIN journal_entries j
              ON a.source_type='journal_entry' AND a.source_id=j.id
@@ -509,19 +439,22 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
            LEFT JOIN finance_posting_events f
              ON a.source_type=f.source_type AND a.source_id=f.source_id
           WHERE a.status='Pending'
-            AND ($1='all' OR COALESCE(j.branch,pc.branch,f.source_payload->>'branch')=$1)`,
-        [location],
+             AND ($1::text[] IS NULL OR COALESCE(j.branch,pc.branch,f.source_payload->>'branch')=ANY($1::text[]))
+         )
+         SELECT *,COUNT(*) OVER()::int AS total_count FROM pending ORDER BY created_at DESC LIMIT 8`,
+        [scope],
       ),
       pool.query(
         `SELECT f.source_type,f.source_id,COALESCE(f.reason,'Needs finance review') AS reason,
+                 COALESCE(j.branch,f.source_payload->>'branch','Not specified') AS branch,
                 COUNT(*) OVER()::int AS total_count
            FROM finance_posting_events f
            LEFT JOIN journal_entries j ON j.id=f.journal_id
           WHERE f.status='NeedsReview'
-            AND ($1='all' OR COALESCE(j.branch,f.source_payload->>'branch')=$1)
+             AND ($1::text[] IS NULL OR COALESCE(j.branch,f.source_payload->>'branch')=ANY($1::text[]))
           ORDER BY f.updated_at DESC
           LIMIT 8`,
-        [location],
+        [scope],
       ),
       pool.query(
         `WITH journal_lines AS (
@@ -539,7 +472,7 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
              LEFT JOIN accounts account
                ON account.id=COALESCE(line.item->>'accountId',line.item->>'account_id')
             WHERE j.status='Posted'
-              AND ($1='all' OR j.branch=$1)
+               AND ($1::text[] IS NULL OR j.branch=ANY($1::text[]))
          ),
          journal_totals AS (
            SELECT id,no,date,branch,description,
@@ -564,11 +497,35 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
              OR ABS(debit_total-credit_total) >= 0.001
           ORDER BY date DESC,no DESC
           LIMIT 8`,
-        [location],
+        [scope],
       ),
-      pool.query(`SELECT id,branch,balance FROM accounts`),
+      pool.query(
+        `WITH later AS (
+           SELECT COALESCE(line->>'accountId',line->>'account_id') AS account_id,
+                  SUM(COALESCE(NULLIF(line->>'debit','')::numeric,0) -
+                      COALESCE(NULLIF(line->>'credit','')::numeric,0)) AS movement
+             FROM journal_entries j
+             CROSS JOIN LATERAL jsonb_array_elements(
+               CASE WHEN jsonb_typeof(j.lines)='array' THEN j.lines ELSE '[]'::jsonb END
+             ) AS line
+            WHERE j.status='Posted' AND j.date > $1
+            GROUP BY COALESCE(line->>'accountId',line->>'account_id')
+         )
+         SELECT a.id,a.branch,
+                (a.balance - COALESCE(l.movement,0) *
+                  CASE WHEN a.type IN ('Liabilities','Equity','Revenue','Other Income') THEN -1 ELSE 1 END)::float AS balance
+           FROM accounts a LEFT JOIN later l ON l.account_id=a.id`,
+        [businessDate],
+      ),
       pool.query(`SELECT value FROM company_settings WHERE key='finance_account_mappings' LIMIT 1`),
+      pool.query(BRANCH_LOCATION_NAMES_SQL),
     ]);
+    const locationPerformance = buildLocationPerformance(
+      scope ?? branchRes.rows.map((row: any) => String(row.name)),
+      periodRows, comparisonRows, orderRes.rows,
+    );
+    const orderTotal = (field: "orders" | "previous_orders" | "today_orders" | "yesterday_orders") =>
+      orderRes.rows.reduce((total: number, row: any) => total + Number(row[field] ?? 0), 0);
 
     const inventoryAlerts = inventoryRes.rows
       .filter((item: any) => ["Critical", "Low"].includes(String(item.status)))
@@ -601,19 +558,20 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
       mappingConfig = {};
     }
     const accountById = new Map(accountRes.rows.map((account: any) => [String(account.id), account]));
-    const branchNames = location === "all"
+    const branchNames = scope === null
       ? [...new Set([
           "Head Office",
           ...accountRes.rows.map((account: any) => String(account.branch ?? "")).filter(Boolean),
           ...Object.keys(mappingConfig.branchMappings ?? {}),
         ])]
-      : [location];
+      : scope;
     const positionIds = {
       cashBank: new Set<string>(),
       accountsReceivable: new Set<string>(),
       accountsPayable: new Set<string>(),
     };
     const mappingWarnings: string[] = [];
+    const unavailableAreas = new Set<keyof typeof positionIds>();
     for (const branch of branchNames) {
       let mapping: any = {};
       try {
@@ -624,7 +582,10 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
       const addMapped = (area: keyof typeof positionIds, accountId: unknown) => {
         if (typeof accountId === "string" && accountId) {
           positionIds[area].add(accountId);
-          if (!accountById.has(accountId)) mappingWarnings.push(`${branch}: mapped ${area === "cashBank" ? "cash/bank" : area === "accountsReceivable" ? "receivables" : "payables"} account was not found`);
+          if (!accountById.has(accountId) || finiteNumber(accountById.get(accountId)?.balance) === null) {
+            unavailableAreas.add(area);
+            mappingWarnings.push(`${branch}: mapped ${area === "cashBank" ? "cash/bank" : area === "accountsReceivable" ? "receivables" : "payables"} account was not found or has no valid balance`);
+          }
         }
       };
       addMapped("cashBank", mapping.cashOnHand);
@@ -632,12 +593,19 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
       for (const accountId of Object.values(mapping.bankAccounts ?? {})) addMapped("cashBank", accountId);
       addMapped("accountsReceivable", mapping.accountsReceivable);
       addMapped("accountsPayable", mapping.accountsPayable);
-      if (!mapping.cashOnHand && !Object.keys(mapping.bankAccounts ?? {}).length && !mapping.pettyCash) mappingWarnings.push(`${branch}: cash/bank accounts are not mapped`);
-      if (!mapping.accountsReceivable) mappingWarnings.push(`${branch}: receivables account is not mapped`);
-      if (!mapping.accountsPayable) mappingWarnings.push(`${branch}: payables account is not mapped`);
+      if (!mapping.cashOnHand && !Object.keys(mapping.bankAccounts ?? {}).length && !mapping.pettyCash) {
+        unavailableAreas.add("cashBank"); mappingWarnings.push(`${branch}: cash/bank accounts are not mapped`);
+      }
+      if (!mapping.accountsReceivable) {
+        unavailableAreas.add("accountsReceivable"); mappingWarnings.push(`${branch}: receivables account is not mapped`);
+      }
+      if (!mapping.accountsPayable) {
+        unavailableAreas.add("accountsPayable"); mappingWarnings.push(`${branch}: payables account is not mapped`);
+      }
     }
-    const sumMapped = (ids: Set<string>) => {
-      if (!ids.size) return null;
+    const sumMapped = (area: keyof typeof positionIds) => {
+      const ids = positionIds[area];
+      if (!ids.size || unavailableAreas.has(area)) return null;
       return round3([...ids].reduce((total, id) => {
         const account = accountById.get(id) as any;
         if (!account) return total;
@@ -645,25 +613,26 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
       }, 0));
     };
     const financialPosition = {
-      cashBank: sumMapped(positionIds.cashBank),
-      accountsReceivable: sumMapped(positionIds.accountsReceivable),
-      accountsPayable: sumMapped(positionIds.accountsPayable),
+      cashBank: sumMapped("cashBank"),
+      accountsReceivable: sumMapped("accountsReceivable"),
+      accountsPayable: sumMapped("accountsPayable"),
+      asOf: businessDate,
       inventoryValue,
       mappingWarnings: [...new Set(mappingWarnings)].slice(0, 12),
       inventoryReviewCount,
     };
-    const tableStats = tableRes.rows[0] ?? {};
-    const totalTables = Number(tableStats.total ?? 0);
-    const occupiedTables = Number(tableStats.occupied ?? 0);
-    const reservedTables = Number(tableStats.reserved ?? 0);
-    const availableTables = Number(tableStats.available ?? 0);
+    const totalTables = tableRes.rows.length;
+    const occupiedTables = tableRes.rows.filter((row: any) => row.status === "Occupied").length;
+    const reservedTables = tableRes.rows.filter((row: any) => row.status === "Reserved").length;
+    const availableTables = tableRes.rows.filter((row: any) => row.status === "Available").length;
 
     const response = {
       businessDate,
       location,
       range: { from, to },
-      comparison: { range: { from: compareFrom, to: compareTo }, summary: comparisonSummary },
-      today: { revenue: todaySummary.revenue, orders: Number(todayOrderRes.rows[0]?.orders ?? 0) },
+      comparison: { range: { from: compareFrom, to: compareTo }, summary: comparisonSummary, orders: orderTotal("previous_orders"), trend: comparisonTrend },
+      today: { revenue: todaySummary.revenue, orders: orderTotal("today_orders"), previousRevenue: yesterdaySummary.revenue, previousOrders: orderTotal("yesterday_orders") },
+      periodOrders: orderTotal("orders"),
       summary: periodSummary,
       trend,
       locationPerformance,
@@ -675,14 +644,19 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
         availableTables,
         totalTables,
         inventoryAlertCount: inventoryRes.rows.filter((item: any) => ["Critical", "Low"].includes(String(item.status))).length,
+        tables: tableRes.rows,
       },
       alerts: {
-        pendingApprovals: Number(approvalRes.rows[0]?.count ?? 0),
+        pendingApprovals: Number(approvalRes.rows[0]?.total_count ?? 0),
+        pendingApprovalItems: approvalRes.rows.map((row: any) => ({
+          id: String(row.id), reference: String(row.reference), description: String(row.description ?? ""), branch: String(row.branch),
+        })),
         financeReviewCount: Number(financeReviewRes.rows[0]?.total_count ?? 0),
         financeReviews: financeReviewRes.rows.map((row: any) => ({
           sourceType: String(row.source_type ?? ""),
           sourceId: String(row.source_id ?? ""),
           reason: String(row.reason ?? ""),
+          branch: String(row.branch ?? "Not specified"),
         })),
         accountingExceptionCount: Number(journalIntegrityRes.rows[0]?.total_count ?? 0),
         accountingExceptions: journalIntegrityRes.rows
@@ -690,6 +664,12 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
           .filter((row: any) => row !== null),
         inventoryAlerts,
       },
+      dataNotes: [
+        "Revenue and profitability use posted journal movements, excluding year-end closing entries; revenue is not cash collections.",
+        `Order counts include served POS orders from ${REPORT_START_DATE}; older sales shown on Sales Reports are not included here.`,
+        "Financial position, inventory valuation, alerts and table status are current live snapshots, not historical period balances.",
+        ...(journalIntegrityRes.rows.length ? ["Posted accounting exceptions exist. Review the attention panel before relying on financial totals."] : []),
+      ],
     };
     GetExecutiveOverviewResponse.parse(response);
     res.json(response);

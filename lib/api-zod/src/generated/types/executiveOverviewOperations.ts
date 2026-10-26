@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ExecutiveOverviewTable } from './executiveOverviewTable';
 
 export interface ExecutiveOverviewOperations {
   activeTables: number;
@@ -13,4 +14,5 @@ export interface ExecutiveOverviewOperations {
   availableTables: number;
   totalTables: number;
   inventoryAlertCount: number;
+  tables: ExecutiveOverviewTable[];
 }

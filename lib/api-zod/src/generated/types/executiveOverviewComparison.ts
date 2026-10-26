@@ -7,8 +7,11 @@
  */
 import type { ExecutiveOverviewProfitSummary } from './executiveOverviewProfitSummary';
 import type { ExecutiveOverviewRange } from './executiveOverviewRange';
+import type { ExecutiveOverviewTrendPoint } from './executiveOverviewTrendPoint';
 
 export interface ExecutiveOverviewComparison {
   range: ExecutiveOverviewRange;
   summary: ExecutiveOverviewProfitSummary;
+  orders: number;
+  trend: ExecutiveOverviewTrendPoint[];
 }
