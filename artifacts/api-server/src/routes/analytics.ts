@@ -7,6 +7,7 @@ import { toJournalAccountingException } from "../lib/journal-integrity";
 
 const router = Router();
 const REPORT_START_DATE = "2026-10-02";
+const SALES_ANALYTICS_START_DATE = "2026-07-26";
 const PNL_TYPES = ["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"];
 const CREDIT_NORMAL_TYPES = new Set(["Revenue", "Other Income"]);
 const round3 = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
@@ -118,7 +119,7 @@ router.get("/analytics/sales", async (_req, res) => {
           COUNT(DISTINCT location)::int                AS location_count
         FROM orders
         WHERE date >= $1
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
       // Revenue by day of week
       pool.query(`
         SELECT
@@ -132,7 +133,7 @@ router.get("/analytics/sales", async (_req, res) => {
           WHEN 'Mon' THEN 1 WHEN 'Tue' THEN 2 WHEN 'Wed' THEN 3
           WHEN 'Thu' THEN 4 WHEN 'Fri' THEN 5 WHEN 'Sat' THEN 6 WHEN 'Sun' THEN 7
         END
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
       // Revenue by location
       pool.query(`
         SELECT
@@ -144,7 +145,7 @@ router.get("/analytics/sales", async (_req, res) => {
         WHERE date >= $1
         GROUP BY location
         ORDER BY revenue DESC
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
       // Top selling items (from order_items)
       pool.query(`
         SELECT
@@ -158,7 +159,7 @@ router.get("/analytics/sales", async (_req, res) => {
         GROUP BY oi.item_name
         ORDER BY total_qty DESC
         LIMIT 10
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
       // Orders by status
       pool.query(`
         SELECT status, COUNT(*)::int AS count, SUM(amount)::float AS revenue
@@ -166,7 +167,7 @@ router.get("/analytics/sales", async (_req, res) => {
         WHERE date >= $1
         GROUP BY status
         ORDER BY count DESC
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
       // Revenue by channel (from product_mix_data)
       pool.query(`
         SELECT
@@ -207,14 +208,14 @@ router.get("/analytics/revenue", async (_req, res) => {
           WHEN 'Mon' THEN 1 WHEN 'Tue' THEN 2 WHEN 'Wed' THEN 3
           WHEN 'Thu' THEN 4 WHEN 'Fri' THEN 5 WHEN 'Sat' THEN 6 WHEN 'Sun' THEN 7
         END
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
       // Revenue by location
       pool.query(`
         SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
         FROM orders
         WHERE date >= $1
         GROUP BY location ORDER BY revenue DESC
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
       // Revenue by category (from product_mix_data)
       pool.query(`
         SELECT
@@ -245,7 +246,7 @@ router.get("/analytics/revenue", async (_req, res) => {
         WHERE date >= $1
         GROUP BY DATE_TRUNC('month', date::date)
         ORDER BY DATE_TRUNC('month', date::date)
-      `, [REPORT_START_DATE]),
+      `, [SALES_ANALYTICS_START_DATE]),
     ]);
 
     res.json({
