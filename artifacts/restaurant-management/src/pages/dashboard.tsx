@@ -88,15 +88,26 @@ function Delta({ current, previous, inverse = false }: { current: number; previo
   const delta = current - previous;
   const pct = previous === 0 ? (current === 0 ? 0 : null) : (delta / Math.abs(previous)) * 100;
   const positive = inverse ? delta < 0 : delta > 0;
-  const Icon = delta < 0 ? ArrowDownRight : ArrowUpRight;
-  return <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${delta === 0 ? "text-slate-500" : positive ? "text-emerald-700" : "text-rose-700"}`}><Icon className="h-3.5 w-3.5" />{pct == null ? "New" : `${Math.abs(pct).toFixed(1)}%`}</span>;
+  const Icon = delta === 0 ? null : delta < 0 ? ArrowDownRight : ArrowUpRight;
+  const tone = delta === 0 ? "bg-slate-100 text-slate-600" : positive ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700";
+  return <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${tone}`}>{Icon && <Icon className="h-3 w-3" />}{pct == null ? "New" : `${Math.abs(pct).toFixed(1)}%`}</span>;
 }
 
 function MetricCard({ label, value, previous, accent, note, icon: Icon, inverse = false }: { label: string; value: number; previous?: number; accent: string; note?: string; icon: typeof Activity; inverse?: boolean }) {
-  return <Card className="exec-metric relative overflow-hidden rounded-2xl border p-5 sm:p-6">
-    <div className={`absolute right-0 top-0 h-24 w-24 rounded-bl-[3rem] opacity-[0.09] ${accent}`} />
-    <div className="relative flex items-start justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{label}</p><p className="mt-3 text-[25px] font-semibold tracking-tight text-slate-900 tabular-nums sm:text-[30px]">{money(value)}</p></div><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accent} bg-opacity-10`}><Icon className="h-[18px] w-[18px]" /></span></div>
-    <div className="relative mt-4 flex min-h-5 items-center justify-between gap-2 border-t border-slate-100 pt-3">{previous !== undefined ? <><span className="text-xs text-slate-500">vs {money(previous)}</span><Delta current={value} previous={previous} inverse={inverse} /></> : <span className="text-xs text-slate-500">{note ?? "Posted accounting performance"}</span>}</div>
+  return <Card className="exec-metric group rounded-xl border p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-sm font-semibold text-slate-600">{label}</p>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105" style={{ color: accent, backgroundColor: `${accent}14` }}>
+        <Icon className="h-[17px] w-[17px]" />
+      </span>
+    </div>
+    <p className="mt-3 text-[25px] font-bold leading-tight tracking-tight text-slate-900 tabular-nums sm:text-[28px]">{money(value)}</p>
+    <div className="mt-4 flex min-h-8 items-center justify-between gap-2 border-t border-slate-100 pt-3">
+      {previous !== undefined ? <>
+        <span className="min-w-0 truncate text-[11px] text-slate-500">vs {money(previous)}</span>
+        <Delta current={value} previous={previous} inverse={inverse} />
+      </> : <span className="text-[11px] text-slate-500">{note ?? "Posted accounting performance"}</span>}
+    </div>
   </Card>;
 }
 
@@ -234,10 +245,10 @@ export default function Dashboard() {
         </section>
 
         <section className="exec-enter grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Profit and loss summary">
-          <MetricCard label="Revenue" value={currentSummary?.revenue ?? 0} previous={priorSummary?.revenue} accent="text-[#6c63ff] bg-[#6c63ff]" icon={Banknote} />
-          <MetricCard label="Gross Profit" value={currentSummary?.grossProfit ?? 0} previous={priorSummary?.grossProfit} accent="text-[#3182ce] bg-[#3182ce]" icon={Activity} />
-          <MetricCard label="Operating Expenses" value={currentSummary?.operatingExpenses ?? 0} previous={priorSummary?.operatingExpenses} accent="text-[#ef6262] bg-[#ef6262]" icon={Layers3} inverse />
-          <MetricCard label="Net Profit" value={currentSummary?.netProfit ?? 0} previous={priorSummary?.netProfit} accent="text-[#14866d] bg-[#14866d]" icon={Wallet} />
+          <MetricCard label="Revenue" value={currentSummary?.revenue ?? 0} previous={priorSummary?.revenue} accent="#6c63ff" icon={Banknote} />
+          <MetricCard label="Gross Profit" value={currentSummary?.grossProfit ?? 0} previous={priorSummary?.grossProfit} accent="#3182ce" icon={Activity} />
+          <MetricCard label="Operating Expenses" value={currentSummary?.operatingExpenses ?? 0} previous={priorSummary?.operatingExpenses} accent="#ef6262" icon={Layers3} inverse />
+          <MetricCard label="Net Profit" value={currentSummary?.netProfit ?? 0} previous={priorSummary?.netProfit} accent="#14866d" icon={Wallet} />
         </section>
 
         <section className="exec-enter grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
