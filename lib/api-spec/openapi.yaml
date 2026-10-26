@@ -50,6 +50,43 @@ paths:
                   $ref: "#/components/schemas/BalanceSheetRow"
         "400":
           description: Invalid as-of date
+  /analytics/executive-overview:
+    get:
+      operationId: getExecutiveOverview
+      tags: [finance]
+      parameters:
+        - name: location
+          in: query
+          required: false
+          schema: { type: string, default: all }
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: compareFrom
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: compareTo
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: granularity
+          in: query
+          required: false
+          schema: { type: string, enum: [day, week, month, year], default: day }
+      responses:
+        "200":
+          description: Executive dashboard aggregates from posted finance entries and operational records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExecutiveOverview" }
+        "400":
+          description: Invalid date range or chart granularity
   /vendor-payments/options:
     $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments~1options"
   /vendor-payments:
@@ -440,6 +477,121 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    ExecutiveOverview:
+      type: object
+      required: [businessDate, location, range, comparison, today, summary, trend, locationPerformance, financialPosition, operations, alerts]
+      properties:
+        businessDate: { type: string, format: date }
+        location: { type: string }
+        range: { $ref: "#/components/schemas/ExecutiveOverviewRange" }
+        comparison: { $ref: "#/components/schemas/ExecutiveOverviewComparison" }
+        today:
+          type: object
+          required: [revenue, orders]
+          properties:
+            revenue: { type: number }
+            orders: { type: number, multipleOf: 1 }
+        summary:
+          $ref: "#/components/schemas/ExecutiveOverviewProfitSummary"
+        trend:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewTrendPoint" }
+        locationPerformance:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewLocation" }
+        financialPosition:
+          $ref: "#/components/schemas/ExecutiveOverviewFinancialPosition"
+        operations:
+          $ref: "#/components/schemas/ExecutiveOverviewOperations"
+        alerts:
+          $ref: "#/components/schemas/ExecutiveOverviewAlerts"
+    ExecutiveOverviewRange:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+    ExecutiveOverviewComparison:
+      type: object
+      required: [range, summary]
+      properties:
+        range: { $ref: "#/components/schemas/ExecutiveOverviewRange" }
+        summary: { $ref: "#/components/schemas/ExecutiveOverviewProfitSummary" }
+    ExecutiveOverviewProfitSummary:
+      type: object
+      required: [revenue, cogs, grossProfit, operatingExpenses, otherIncome, otherExpenses, netProfit]
+      properties:
+        revenue: { type: number }
+        cogs: { type: number }
+        grossProfit: { type: number }
+        operatingExpenses: { type: number }
+        otherIncome: { type: number }
+        otherExpenses: { type: number }
+        netProfit: { type: number }
+    ExecutiveOverviewTrendPoint:
+      allOf:
+        - $ref: "#/components/schemas/ExecutiveOverviewProfitSummary"
+        - type: object
+          required: [key, label]
+          properties:
+            key: { type: string }
+            label: { type: string }
+    ExecutiveOverviewLocation:
+      type: object
+      required: [name, revenue, profit]
+      properties:
+        name: { type: string }
+        revenue: { type: number }
+        profit: { type: number }
+    ExecutiveOverviewFinancialPosition:
+      type: object
+      required: [cashBank, accountsReceivable, accountsPayable, inventoryValue, mappingWarnings, inventoryReviewCount]
+      properties:
+        cashBank: { type: ["number", "null"] }
+        accountsReceivable: { type: ["number", "null"] }
+        accountsPayable: { type: ["number", "null"] }
+        inventoryValue: { type: number }
+        mappingWarnings: { type: array, items: { type: string } }
+        inventoryReviewCount: { type: number, multipleOf: 1 }
+    ExecutiveOverviewOperations:
+      type: object
+      required: [activeTables, occupiedTables, reservedTables, availableTables, totalTables, inventoryAlertCount]
+      properties:
+        activeTables: { type: number, multipleOf: 1 }
+        occupiedTables: { type: number, multipleOf: 1 }
+        reservedTables: { type: number, multipleOf: 1 }
+        availableTables: { type: number, multipleOf: 1 }
+        totalTables: { type: number, multipleOf: 1 }
+        inventoryAlertCount: { type: number, multipleOf: 1 }
+    ExecutiveOverviewAlerts:
+      type: object
+      required: [pendingApprovals, financeReviewCount, financeReviews, inventoryAlerts]
+      properties:
+        pendingApprovals: { type: number, multipleOf: 1 }
+        financeReviewCount: { type: number, multipleOf: 1 }
+        financeReviews:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewFinanceReview" }
+        inventoryAlerts:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewInventoryAlert" }
+    ExecutiveOverviewFinanceReview:
+      type: object
+      required: [sourceType, sourceId, reason]
+      properties:
+        sourceType: { type: string }
+        sourceId: { type: string }
+        reason: { type: string }
+    ExecutiveOverviewInventoryAlert:
+      type: object
+      required: [item, location, status, currentStock, minStock, unit]
+      properties:
+        item: { type: string }
+        location: { type: string }
+        status: { type: string }
+        currentStock: { type: string }
+        minStock: { type: string }
+        unit: { type: string }
     BalanceSheetRow:
       type: object
       required: [id, name, type, statement_balance]

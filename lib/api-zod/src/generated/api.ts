@@ -161,6 +161,128 @@ export const GetBalanceSheetResponseItem = zod.object({
 export const GetBalanceSheetResponse = zod.array(GetBalanceSheetResponseItem)
 
 
+export const getExecutiveOverviewQueryLocationDefault = `all`;
+export const getExecutiveOverviewQueryGranularityDefault = `day`;
+
+export const GetExecutiveOverviewQueryParams = zod.object({
+  "location": zod.coerce.string().default(getExecutiveOverviewQueryLocationDefault),
+  "from": zod.date(),
+  "to": zod.date(),
+  "compareFrom": zod.date(),
+  "compareTo": zod.date(),
+  "granularity": zod.enum(['day', 'week', 'month', 'year']).default(getExecutiveOverviewQueryGranularityDefault)
+})
+
+export const getExecutiveOverviewResponseTodayOrdersMultipleOf = 1;
+
+export const getExecutiveOverviewResponseFinancialPositionInventoryReviewCountMultipleOf = 1;
+
+export const getExecutiveOverviewResponseOperationsActiveTablesMultipleOf = 1;
+
+export const getExecutiveOverviewResponseOperationsOccupiedTablesMultipleOf = 1;
+
+export const getExecutiveOverviewResponseOperationsReservedTablesMultipleOf = 1;
+
+export const getExecutiveOverviewResponseOperationsAvailableTablesMultipleOf = 1;
+
+export const getExecutiveOverviewResponseOperationsTotalTablesMultipleOf = 1;
+
+export const getExecutiveOverviewResponseOperationsInventoryAlertCountMultipleOf = 1;
+
+export const getExecutiveOverviewResponseAlertsPendingApprovalsMultipleOf = 1;
+
+export const getExecutiveOverviewResponseAlertsFinanceReviewCountMultipleOf = 1;
+
+
+
+export const GetExecutiveOverviewResponse = zod.object({
+  "businessDate": zod.coerce.date(),
+  "location": zod.string(),
+  "range": zod.object({
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date()
+}),
+  "comparison": zod.object({
+  "range": zod.object({
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date()
+}),
+  "summary": zod.object({
+  "revenue": zod.number(),
+  "cogs": zod.number(),
+  "grossProfit": zod.number(),
+  "operatingExpenses": zod.number(),
+  "otherIncome": zod.number(),
+  "otherExpenses": zod.number(),
+  "netProfit": zod.number()
+})
+}),
+  "today": zod.object({
+  "revenue": zod.number(),
+  "orders": zod.number().multipleOf(getExecutiveOverviewResponseTodayOrdersMultipleOf)
+}),
+  "summary": zod.object({
+  "revenue": zod.number(),
+  "cogs": zod.number(),
+  "grossProfit": zod.number(),
+  "operatingExpenses": zod.number(),
+  "otherIncome": zod.number(),
+  "otherExpenses": zod.number(),
+  "netProfit": zod.number()
+}),
+  "trend": zod.array(zod.object({
+  "revenue": zod.number(),
+  "cogs": zod.number(),
+  "grossProfit": zod.number(),
+  "operatingExpenses": zod.number(),
+  "otherIncome": zod.number(),
+  "otherExpenses": zod.number(),
+  "netProfit": zod.number()
+}).and(zod.object({
+  "key": zod.string(),
+  "label": zod.string()
+}))),
+  "locationPerformance": zod.array(zod.object({
+  "name": zod.string(),
+  "revenue": zod.number(),
+  "profit": zod.number()
+})),
+  "financialPosition": zod.object({
+  "cashBank": zod.number().nullable(),
+  "accountsReceivable": zod.number().nullable(),
+  "accountsPayable": zod.number().nullable(),
+  "inventoryValue": zod.number(),
+  "mappingWarnings": zod.array(zod.string()),
+  "inventoryReviewCount": zod.number().multipleOf(getExecutiveOverviewResponseFinancialPositionInventoryReviewCountMultipleOf)
+}),
+  "operations": zod.object({
+  "activeTables": zod.number().multipleOf(getExecutiveOverviewResponseOperationsActiveTablesMultipleOf),
+  "occupiedTables": zod.number().multipleOf(getExecutiveOverviewResponseOperationsOccupiedTablesMultipleOf),
+  "reservedTables": zod.number().multipleOf(getExecutiveOverviewResponseOperationsReservedTablesMultipleOf),
+  "availableTables": zod.number().multipleOf(getExecutiveOverviewResponseOperationsAvailableTablesMultipleOf),
+  "totalTables": zod.number().multipleOf(getExecutiveOverviewResponseOperationsTotalTablesMultipleOf),
+  "inventoryAlertCount": zod.number().multipleOf(getExecutiveOverviewResponseOperationsInventoryAlertCountMultipleOf)
+}),
+  "alerts": zod.object({
+  "pendingApprovals": zod.number().multipleOf(getExecutiveOverviewResponseAlertsPendingApprovalsMultipleOf),
+  "financeReviewCount": zod.number().multipleOf(getExecutiveOverviewResponseAlertsFinanceReviewCountMultipleOf),
+  "financeReviews": zod.array(zod.object({
+  "sourceType": zod.string(),
+  "sourceId": zod.string(),
+  "reason": zod.string()
+})),
+  "inventoryAlerts": zod.array(zod.object({
+  "item": zod.string(),
+  "location": zod.string(),
+  "status": zod.string(),
+  "currentStock": zod.string(),
+  "minStock": zod.string(),
+  "unit": zod.string()
+}))
+})
+})
+
+
 export const getSupplierPaymentOptionsResponseOneInvoicesItemIdMultipleOf = 1;
 
 

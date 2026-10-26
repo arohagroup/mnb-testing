@@ -27,9 +27,11 @@ import type {
 import type {
   AccountGoodsReceiptNote,
   BalanceSheetRow,
+  ExecutiveOverview,
   FinanceMappingConfiguration,
   GetAccountClassifications200,
   GetBalanceSheetParams,
+  GetExecutiveOverviewParams,
   GetPaymentTotalsParams,
   GetProcurementWorkspaceParams,
   GetPublicQrMenuParams,
@@ -638,6 +640,108 @@ export function useGetBalanceSheet<TData = Awaited<ReturnType<typeof getBalanceS
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetBalanceSheetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetExecutiveOverviewUrl = (params: GetExecutiveOverviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/analytics/executive-overview?${stringifiedParams}` : `/api/analytics/executive-overview`
+}
+
+export const getExecutiveOverview = async (params: GetExecutiveOverviewParams, options?: Parameters<typeof customFetch>[1]): Promise<ExecutiveOverview> => {
+
+  return customFetch<ExecutiveOverview>(getGetExecutiveOverviewUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetExecutiveOverviewQueryKey = (params?: GetExecutiveOverviewParams,) => {
+    return [
+    `/api/analytics/executive-overview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetExecutiveOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getExecutiveOverview>>, TError = ErrorType<void>>(params: GetExecutiveOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExecutiveOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetExecutiveOverviewQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getExecutiveOverview>>> = ({ signal }) => getExecutiveOverview(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getExecutiveOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetExecutiveOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getExecutiveOverview>>>
+export type GetExecutiveOverviewQueryError = ErrorType<void>
+
+
+export function useGetExecutiveOverview<TData = Awaited<ReturnType<typeof getExecutiveOverview>>, TError = ErrorType<void>>(
+ params: GetExecutiveOverviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExecutiveOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getExecutiveOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getExecutiveOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetExecutiveOverview<TData = Awaited<ReturnType<typeof getExecutiveOverview>>, TError = ErrorType<void>>(
+ params: GetExecutiveOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExecutiveOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getExecutiveOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getExecutiveOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetExecutiveOverview<TData = Awaited<ReturnType<typeof getExecutiveOverview>>, TError = ErrorType<void>>(
+ params: GetExecutiveOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExecutiveOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetExecutiveOverview<TData = Awaited<ReturnType<typeof getExecutiveOverview>>, TError = ErrorType<void>>(
+ params: GetExecutiveOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExecutiveOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetExecutiveOverviewQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -5,6 +5,99 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type ExecutiveOverviewToday = {
+  revenue: number;
+  orders: number;
+};
+
+export interface ExecutiveOverviewRange {
+  from: string;
+  to: string;
+}
+
+export interface ExecutiveOverviewProfitSummary {
+  revenue: number;
+  cogs: number;
+  grossProfit: number;
+  operatingExpenses: number;
+  otherIncome: number;
+  otherExpenses: number;
+  netProfit: number;
+}
+
+export interface ExecutiveOverviewComparison {
+  range: ExecutiveOverviewRange;
+  summary: ExecutiveOverviewProfitSummary;
+}
+
+export type ExecutiveOverviewTrendPoint = ExecutiveOverviewProfitSummary & {
+  key: string;
+  label: string;
+};
+
+export interface ExecutiveOverviewLocation {
+  name: string;
+  revenue: number;
+  profit: number;
+}
+
+export interface ExecutiveOverviewFinancialPosition {
+  /** @nullable */
+  cashBank: number | null;
+  /** @nullable */
+  accountsReceivable: number | null;
+  /** @nullable */
+  accountsPayable: number | null;
+  inventoryValue: number;
+  mappingWarnings: string[];
+  inventoryReviewCount: number;
+}
+
+export interface ExecutiveOverviewOperations {
+  activeTables: number;
+  occupiedTables: number;
+  reservedTables: number;
+  availableTables: number;
+  totalTables: number;
+  inventoryAlertCount: number;
+}
+
+export interface ExecutiveOverviewFinanceReview {
+  sourceType: string;
+  sourceId: string;
+  reason: string;
+}
+
+export interface ExecutiveOverviewInventoryAlert {
+  item: string;
+  location: string;
+  status: string;
+  currentStock: string;
+  minStock: string;
+  unit: string;
+}
+
+export interface ExecutiveOverviewAlerts {
+  pendingApprovals: number;
+  financeReviewCount: number;
+  financeReviews: ExecutiveOverviewFinanceReview[];
+  inventoryAlerts: ExecutiveOverviewInventoryAlert[];
+}
+
+export interface ExecutiveOverview {
+  businessDate: string;
+  location: string;
+  range: ExecutiveOverviewRange;
+  comparison: ExecutiveOverviewComparison;
+  today: ExecutiveOverviewToday;
+  summary: ExecutiveOverviewProfitSummary;
+  trend: ExecutiveOverviewTrendPoint[];
+  locationPerformance: ExecutiveOverviewLocation[];
+  financialPosition: ExecutiveOverviewFinancialPosition;
+  operations: ExecutiveOverviewOperations;
+  alerts: ExecutiveOverviewAlerts;
+}
+
 export type BalanceSheetRowType = typeof BalanceSheetRowType[keyof typeof BalanceSheetRowType];
 
 
@@ -992,6 +1085,25 @@ export type GetBalanceSheetParams = {
  */
 asOf?: string;
 };
+
+export type GetExecutiveOverviewParams = {
+location?: string;
+from: string;
+to: string;
+compareFrom: string;
+compareTo: string;
+granularity?: GetExecutiveOverviewGranularity;
+};
+
+export type GetExecutiveOverviewGranularity = typeof GetExecutiveOverviewGranularity[keyof typeof GetExecutiveOverviewGranularity];
+
+
+export const GetExecutiveOverviewGranularity = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+} as const;
 
 export type GetSupplierPaymentOptions200BanksItem = { [key: string]: unknown };
 

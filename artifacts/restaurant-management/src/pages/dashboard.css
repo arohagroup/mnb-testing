@@ -1,0 +1,42 @@
+.exec-dashboard {
+  background:
+    radial-gradient(ellipse at 83% 0%, rgba(207, 225, 214, 0.34), transparent 34rem),
+    #f3f6f3;
+  color: #263d34;
+}
+
+.exec-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+}
+
+.exec-metric {
+  border-color: #dce5e0;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 10px rgba(31, 65, 50, 0.035);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.exec-metric:hover {
+  transform: translateY(-2px);
+  border-color: #c8d9d0;
+  box-shadow: 0 10px 24px rgba(31, 65, 50, 0.08);
+}
+
+.exec-enter {
+  animation: exec-arrive 420ms both ease-out;
+}
+
+.exec-enter:nth-of-type(2) { animation-delay: 35ms; }
+.exec-enter:nth-of-type(3) { animation-delay: 70ms; }
+.exec-enter:nth-of-type(4) { animation-delay: 105ms; }
+
+@keyframes exec-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exec-enter { animation: none; }
+  .exec-metric { transition: none; }
+}
