@@ -29,43 +29,69 @@ export default function LeaveManagement() {
   const [showNew, setShowNew] = useState(false);
   const [activeTab, setActiveTab] = useState<"requests" | "balances">("requests");
   const [form, setForm] = useState({
-    employee: "", department: "", branch: "", leaveType: "Annual Leave",
+    employeeId: "", leaveType: "Annual Leave",
     startDate: "", endDate: "", days: "1", reason: "",
   });
 
+  const { data: employees = [] } = useQuery({
+    queryKey: ["employees"],
+    queryFn: async () => {
+      const response = await fetch("/api/employees");
+      if (!response.ok) throw new Error("Unable to load employees.");
+      return response.json();
+    },
+  });
   const { data: leaves = [], isLoading } = useQuery({
     queryKey: ["hr-leaves", filter],
-    queryFn: () => fetch(`/api/hr/leaves${filter !== "All" ? `?status=${filter}` : ""}`).then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch(`/api/hr/leaves${filter !== "All" ? `?status=${filter}` : ""}`);
+      if (!response.ok) throw new Error("Unable to load leave requests.");
+      return response.json();
+    },
   });
 
   const { data: balances = [], isLoading: balLoading } = useQuery({
     queryKey: ["hr-leaves-balances"],
-    queryFn: () => fetch("/api/hr/leaves/balances").then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch("/api/hr/leaves/balances");
+      if (!response.ok) throw new Error("Unable to load leave balances.");
+      return response.json();
+    },
   });
 
   const approveMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
-      fetch(`/api/hr/leaves/${id}/status`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, approvedBy: "Manager" }),
-      }).then(r => r.json()),
+      fetch(`/api/hr/leaves/${encodeURIComponent(id)}/decision`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      }).then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to update leave approval.");
+        return result;
+      }),
     onSuccess: (_, v) => {
       qc.invalidateQueries({ queryKey: ["hr-leaves"] });
       qc.invalidateQueries({ queryKey: ["hr-leaves-balances"] });
-      toast({ title: `Leave ${v.status}` });
+      toast({ title: `Leave ${v.status.toLowerCase()}` });
     },
+    onError: (error: Error) => toast({ title: "Leave decision failed", description: error.message, variant: "destructive" }),
   });
 
   const createMut = useMutation({
     mutationFn: (body: any) => fetch("/api/hr/leaves", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    }).then(r => r.json()),
+    }).then(async response => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to submit leave request.");
+      return result;
+    }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-leaves"] });
       setShowNew(false);
-      setForm({ employee: "", department: "", branch: "", leaveType: "Annual Leave", startDate: "", endDate: "", days: "1", reason: "" });
+      setForm({ employeeId: "", leaveType: "Annual Leave", startDate: "", endDate: "", days: "1", reason: "" });
       toast({ title: "Leave request submitted" });
     },
+    onError: (error: Error) => toast({ title: "Request not submitted", description: error.message, variant: "destructive" }),
   });
 
   const counts = { All: leaves.length, Pending: 0, Approved: 0, Rejected: 0, Cancelled: 0 };
@@ -154,7 +180,14 @@ export default function LeaveManagement() {
                       </div>
                     </div>
                     <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${STATUS_STYLE[l.status] ?? ""}`}>{l.status}</span>
-                    {l.status === "Pending" && <span className="text-xs text-muted-foreground">Awaiting workflow</span>}
+                    {l.status === "Pending" && (
+                      <div className="flex items-center gap-2" onClick={event => event.stopPropagation()}>
+                        <Button size="sm" variant="outline" disabled={approveMut.isPending}
+                          onClick={() => approveMut.mutate({ id: l.id, status: "Approved" })}>Approve</Button>
+                        <Button size="sm" variant="outline" disabled={approveMut.isPending}
+                          onClick={() => approveMut.mutate({ id: l.id, status: "Rejected" })}>Reject</Button>
+                      </div>
+                    )}
                     {expanded === l.id ? <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0"/> : <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0"/>}
                   </div>
                   {expanded === l.id && (
@@ -190,8 +223,9 @@ export default function LeaveManagement() {
           ) : (
             <div className="space-y-4">
               {balances.map((b: any) => (
-                <Card key={b.employee} className="p-5">
-                  <h3 className="font-semibold mb-3">{b.employee}</h3>
+                <Card key={`${b.employee}-${b.branch}`} className="p-5">
+                  <h3 className="font-semibold mb-1">{b.employee}</h3>
+                  <p className="text-xs text-muted-foreground mb-3">{b.branch}</p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {b.balances.filter((bl: any) => bl.entitlement > 0 && bl.type !== "Unpaid Leave").map((bl: any) => (
                       <div key={bl.type} className="rounded-lg border border-border/50 p-3">
@@ -220,13 +254,22 @@ export default function LeaveManagement() {
           <div className="bg-background rounded-2xl shadow-xl p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <h2 className="text-lg font-bold mb-4">New Leave Request</h2>
             <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Employee</label>
+                <select value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))}
+                  className="mt-1 w-full border border-border rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary">
+                  <option value="">Select an active employee</option>
+                  {employees.filter((employee: any) => employee.status === "Active").map((employee: any) => (
+                    <option key={employee.id} value={employee.empId || employee.id}>
+                      {employee.fullName} · {employee.branch}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {[
-                { label: "Employee Name", key: "employee", type: "text" },
-                { label: "Department",    key: "department", type: "text" },
-                { label: "Branch",        key: "branch", type: "text" },
-                { label: "Start Date",    key: "startDate", type: "date" },
-                { label: "End Date",      key: "endDate", type: "date" },
-                { label: "Days",          key: "days", type: "number" },
+                { label: "Start Date", key: "startDate", type: "date" },
+                { label: "End Date", key: "endDate", type: "date" },
+                { label: "Days", key: "days", type: "number" },
               ].map(f => (
                 <div key={f.key}>
                   <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{f.label}</label>
@@ -250,7 +293,7 @@ export default function LeaveManagement() {
             </div>
             <div className="flex gap-2 mt-5">
               <Button variant="outline" className="flex-1" onClick={() => setShowNew(false)}>Cancel</Button>
-              <Button className="flex-1" disabled={!form.employee || !form.startDate || createMut.isPending}
+              <Button className="flex-1" disabled={!form.employeeId || !form.startDate || !form.endDate || createMut.isPending}
                 onClick={() => createMut.mutate({ ...form, days: parseInt(form.days) || 1 })}>
                 {createMut.isPending ? <Loader2 className="w-4 h-4 animate-spin"/> : "Submit Request"}
               </Button>

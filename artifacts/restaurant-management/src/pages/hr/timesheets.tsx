@@ -21,9 +21,11 @@ type TimesheetStatus = "Draft" | "Submitted" | "Approved" | "Rejected";
 
 interface Timesheet {
   id: string;
+  employeeId?: string;
   employee: string;
   role: string;
   department: string;
+  branch?: string;
   date: string;
   project: string;
   description: string;
@@ -40,12 +42,10 @@ const STATUS_COLORS: Record<TimesheetStatus, string> = {
   Draft: "bg-muted text-muted-foreground border-border",
 };
 
-const ALL_STATUSES: TimesheetStatus[] = ["Approved", "Submitted", "Draft", "Rejected"];
-const DEPARTMENTS = ["Front of House", "Kitchen", "Management", "Delivery", "Other"];
-
 export default function Timesheets() {
   const { toast } = useToast();
   const [entries, setEntries] = useState<Timesheet[]>([]);
+  const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -53,12 +53,15 @@ export default function Timesheets() {
   const [statusFilter, setStatusFilter] = useState<TimesheetStatus | null>(null);
 
   const [form, setForm] = useState({
-    employee: "", role: "", department: "Front of House", date: "", project: "", description: "", startTime: "09:00", endTime: "17:00"
+    employeeId: "", date: "", project: "", description: "", startTime: "09:00", endTime: "17:00"
   });
 
   useEffect(() => {
-    api.timesheets.list()
-      .then(data => setEntries(data))
+    Promise.all([api.timesheets.list(), api.employees.list()])
+      .then(([data, employeeRows]) => {
+        setEntries(data);
+        setEmployees(employeeRows.filter((employee: any) => employee.status === "Active"));
+      })
       .catch(err => toast({ title: "Error loading timesheets", description: err.message, variant: "destructive" }))
       .finally(() => setLoading(false));
   }, []);
@@ -92,20 +95,31 @@ export default function Timesheets() {
   }, [entries]);
 
   const weeklyChartData = useMemo(() => {
-    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    return days.map(name => ({ name, hours: Math.round(entries.reduce((s, e) => s + e.totalHours, 0) / 7) }));
+    const monday = new Date();
+    monday.setHours(12, 0, 0, 0);
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    const totals = Array(7).fill(0);
+    entries.forEach(entry => {
+      const date = new Date(entry.date);
+      if (Number.isNaN(date.getTime())) return;
+      const dayIndex = Math.floor((new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() -
+        new Date(monday.getFullYear(), monday.getMonth(), monday.getDate()).getTime()) / 86400000);
+      if (dayIndex >= 0 && dayIndex < 7) totals[dayIndex] += Number(entry.totalHours || 0);
+    });
+    return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, index) => ({
+      name, hours: Math.round(totals[index] * 100) / 100,
+    }));
   }, [entries]);
 
   const handleCreate = async () => {
-    if (!form.employee.trim() || !form.date || !form.startTime || !form.endTime) return;
-    const fmtDate = new Date(form.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    if (!form.employeeId || !form.date || !form.startTime || !form.endTime) return;
     const totalHours = calcHours(form.startTime, form.endTime);
     try {
       const created = await api.timesheets.create({
-        ...form, date: fmtDate, totalHours,
+        ...form, totalHours,
       });
       setEntries(prev => [created, ...prev]);
-      setForm({ employee: "", role: "", department: "Front of House", date: "", project: "", description: "", startTime: "09:00", endTime: "17:00" });
+      setForm({ employeeId: "", date: "", project: "", description: "", startTime: "09:00", endTime: "17:00" });
       setCreateOpen(false);
       toast({ title: "Timesheet Submitted", description: `Entry for ${created.employee} has been saved.` });
     } catch (err: any) {
@@ -221,7 +235,7 @@ export default function Timesheets() {
         <TabsContent value="reports" className="m-0 space-y-4 focus-visible:outline-none">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card className="rounded-2xl p-6 border-border/50">
-              <h3 className="font-bold mb-6 text-lg">Weekly Hours Estimate</h3>
+              <h3 className="font-bold mb-6 text-lg">Logged Hours — Current Week</h3>
               <div className="h-[250px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weeklyChartData}>
@@ -287,16 +301,20 @@ export default function Timesheets() {
               <div className="border-t border-border pt-4 space-y-2">
                 <Label className="text-sm font-semibold">Change Status</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  {ALL_STATUSES.map(s => (
+                  {(selected.status === "Draft" ? ["Submitted"] :
+                    selected.status === "Submitted" ? ["Approved", "Rejected"] :
+                    selected.status === "Rejected" ? ["Submitted"] : []).map(s => (
                     <button
                       key={s}
-                      onClick={() => handleStatusChange(selected, s)}
-                      className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${selected.status === s ? `${STATUS_COLORS[s]} border-current scale-[1.02]` : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
+                      onClick={() => handleStatusChange(selected, s as TimesheetStatus)}
+                      className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all border-border text-muted-foreground hover:border-primary/40 hover:text-foreground`}
                     >
-                      {selected.status === s && <div className="w-1.5 h-1.5 rounded-full bg-current" />}
                       {s}
                     </button>
                   ))}
+                  {selected.status === "Approved" && (
+                    <p className="col-span-2 text-xs text-muted-foreground">Approved timesheets are locked to preserve the payroll audit trail.</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -313,20 +331,16 @@ export default function Timesheets() {
           <DialogHeader><DialogTitle>Log Hours</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label>Employee Name</Label>
-              <Input placeholder="e.g. Ahmed Al-Farsi" value={form.employee} onChange={e => setForm(p => ({ ...p, employee: e.target.value }))} className="rounded-xl" />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Role</Label>
-                <Input placeholder="e.g. Waitstaff" value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))} className="rounded-xl" />
-              </div>
-              <div className="space-y-2">
-                <Label>Department</Label>
-                <select value={form.department} onChange={e => setForm(p => ({ ...p, department: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </div>
+              <Label>Employee</Label>
+              <select value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                <option value="">Select an active employee</option>
+                {employees.map((employee: any) => (
+                  <option key={employee.id} value={employee.empId || employee.employeeId || employee.id}>
+                    {employee.fullName || employee.name} · {employee.branch}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="space-y-2">
               <Label>Date</Label>
@@ -357,7 +371,7 @@ export default function Timesheets() {
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreate} className="rounded-xl bg-primary hover:bg-primary/90">Submit Timesheet</Button>
+            <Button onClick={handleCreate} disabled={!form.employeeId || !form.date} className="rounded-xl bg-primary hover:bg-primary/90">Submit Timesheet</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

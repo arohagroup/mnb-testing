@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Search, Users, Download, Eye } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Search, Users, Download, CreditCard } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,9 +12,24 @@ import { useToast } from "@/hooks/use-toast";
 import { netPay, fmtBHD, type PayrollEntry, type PayrollStatus } from "@/data/shared-data";
 import { api } from "@/lib/api";
 
-const DEPARTMENTS = ["Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
-const BRANCHES    = ["Head Office", "Hoora", "Juffair", "Riffa", "Muharraq", "Zallaq", "Isa Town"];
-const MONTHS      = ["July 2026", "June 2026", "May 2026", "April 2026"];
+function monthKey(period: string) {
+  const trimmed = period.trim();
+  if (/^\d{4}-\d{2}/.test(trimmed)) return trimmed.slice(0, 7);
+  const parsed = new Date(`${trimmed} 1`);
+  return Number.isNaN(parsed.getTime())
+    ? trimmed.toLowerCase()
+    : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function csvCell(value: unknown) {
+  const text = String(value ?? "");
+  return `"${text.replaceAll('"', '""')}"`;
+}
 
 const STATUS_COLORS: Record<PayrollStatus, string> = {
   Draft:    "bg-slate-100 text-slate-600 border-slate-200",
@@ -26,37 +41,86 @@ export default function Payroll() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch]       = useState("");
-  const [month, setMonth]         = useState(MONTHS[0]);
+  const [monthSelection, setMonthSelection] = useState("");
   const [viewEntry, setViewEntry] = useState<PayrollEntry | null>(null);
   const [statusFilter, setStatusFilter] = useState<PayrollStatus | null>(null);
+  const [paymentEntry, setPaymentEntry] = useState<PayrollEntry | null>(null);
+  const [paymentDate, setPaymentDate] = useState(todayIso);
+  const [bankAccountId, setBankAccountId] = useState("");
+  const [paymentReference, setPaymentReference] = useState("");
 
   const { data: payroll = [] } = useQuery({ queryKey: ["payroll"], queryFn: api.payroll.list });
+  const monthOptions = useMemo(() => {
+    const current = todayIso().slice(0, 7);
+    return [...new Set([current, ...(payroll as PayrollEntry[]).map(e => monthKey(e.period ?? ""))])]
+      .sort((a, b) => b.localeCompare(a));
+  }, [payroll]);
+  const month = monthSelection || monthOptions[0] || todayIso().slice(0, 7);
+  const monthRows = (payroll as PayrollEntry[]).filter(e => monthKey(e.period ?? "") === month);
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.payroll.updateStatus(id, status),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["payroll"] }),
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
+  const paymentOptionsQuery = useQuery({
+    queryKey: ["payroll-payment-options", paymentEntry?.id],
+    queryFn: () => api.payroll.paymentOptions(paymentEntry!.id),
+    enabled: !!paymentEntry,
+  });
+  const paymentMutation = useMutation({
+    mutationFn: () => api.payroll.recordPayment(paymentEntry!.id, {
+      bankAccountId, paymentDate, reference: paymentReference,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      queryClient.invalidateQueries({ queryKey: ["general-ledger"] });
+      queryClient.invalidateQueries({ queryKey: ["finance-account-mappings"] });
+      setPaymentEntry(null);
+      setBankAccountId("");
+      setPaymentReference("");
+      toast({ title: "Payment journal posted", description: "Payroll is marked paid and the mapped bank account is credited. No bank transfer was sent." });
+    },
+    onError: (e: any) => toast({ title: "Payment not recorded", description: e.message, variant: "destructive" }),
+  });
 
-  const filtered = (payroll as PayrollEntry[]).filter(e => {
+  const filtered = monthRows.filter(e => {
     const q = search.toLowerCase();
     const matchQ = e.name.toLowerCase().includes(q) || (e.employeeId ?? "").toLowerCase().includes(q) || e.department.toLowerCase().includes(q);
     return matchQ && (!statusFilter || e.status === statusFilter);
   });
 
-  const totalGross = (payroll as PayrollEntry[]).reduce((s, e) => s + Number(e.basicSalary) + Number(e.allowances) + Number(e.overtime), 0);
-  const totalDeductions = (payroll as PayrollEntry[]).reduce((s, e) => s + Number(e.deductions) + Number(e.socialInsurance), 0);
-  const totalNet   = (payroll as PayrollEntry[]).reduce((s, e) => s + netPay(e), 0);
+  const totalGross = monthRows.reduce((s, e) => s + Number(e.basicSalary) + Number(e.allowances) + Number(e.overtime), 0);
+  const totalDeductions = monthRows.reduce((s, e) => s + Number(e.deductions) + Number(e.socialInsurance), 0);
+  const totalNet   = monthRows.reduce((s, e) => s + netPay(e), 0);
 
   const approveAll = async () => {
-    const drafts = (payroll as PayrollEntry[]).filter(e => e.status === "Draft");
-    await Promise.all(drafts.map(e => statusMutation.mutateAsync({ id: e.id, status: "Approved" })));
-    toast({ title: "Payroll Approved", description: "All draft entries have been approved." });
+    const drafts = monthRows.filter(e => e.status === "Draft");
+    const results = await Promise.all(drafts.map(e => statusMutation.mutateAsync({ id: e.id, status: "Approved" })));
+    const needsReview = results.filter((entry: any) => entry.financePostingStatus !== "Posted").length;
+    toast({
+      title: "Payroll approved",
+      description: needsReview
+        ? `${results.length - needsReview} posted to Finance; ${needsReview} need account mapping review before payment.`
+        : `${results.length} entries approved and posted to Finance.`,
+    });
   };
 
-  const processPayment = (id: string) => {
-    statusMutation.mutate({ id, status: "Paid" });
-    toast({ title: "Payment Processed", description: "WPS transfer initiated." });
+  const exportPayrollCsv = () => {
+    const rows = [
+      ["Employee ID", "Employee", "Department", "Branch", "Period", "Basic Salary (BHD)", "Allowances (BHD)", "Overtime (BHD)", "Deductions (BHD)", "Social Insurance (BHD)", "Net Pay (BHD)", "Status"],
+      ...monthRows.map(e => [
+        e.employeeId, e.name, e.department, e.branch, e.period,
+        e.basicSalary, e.allowances, e.overtime, e.deductions, e.socialInsurance, netPay(e), e.status,
+      ]),
+    ];
+    const csv = rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `payroll-${month}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -64,14 +128,21 @@ export default function Payroll() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Payroll</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Staff salary processing & WPS compliance</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Review payroll, post approved amounts, and record payments against mapped bank accounts.</p>
         </div>
         <div className="flex gap-2 items-center">
-          <select value={month} onChange={e => setMonth(e.target.value)} className="rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-            {MONTHS.map(m => <option key={m}>{m}</option>)}
+          <select value={month} onChange={e => setMonthSelection(e.target.value)} className="rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+            {monthOptions.map(key => <option key={key} value={key}>{(() => {
+              const [year, monthNumber] = key.split("-");
+              return new Date(Number(year), Number(monthNumber) - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+            })()}</option>)}
           </select>
-          <Button variant="outline" className="rounded-xl gap-2" onClick={approveAll}><Users className="w-4 h-4" /> Approve All</Button>
-          <Button variant="outline" className="rounded-xl gap-2"><Download className="w-4 h-4" /> Export WPS</Button>
+          <Button variant="outline" className="rounded-xl gap-2" onClick={approveAll} disabled={!monthRows.some(e => e.status === "Draft") || statusMutation.isPending}>
+            <Users className="w-4 h-4" /> Approve All
+          </Button>
+          <Button variant="outline" className="rounded-xl gap-2" onClick={exportPayrollCsv} disabled={!monthRows.length}>
+            <Download className="w-4 h-4" /> Export Payroll CSV
+          </Button>
         </div>
       </div>
 
@@ -79,7 +150,7 @@ export default function Payroll() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border p-5 bg-muted/30">
           <p className="text-sm text-muted-foreground">Total Employees</p>
-          <p className="text-2xl font-bold mt-1">{payroll.length}</p>
+          <p className="text-2xl font-bold mt-1">{monthRows.length}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20 border-blue-200/60">
           <p className="text-sm text-muted-foreground">Gross Payroll</p>
@@ -107,7 +178,7 @@ export default function Payroll() {
             onClick={() => setStatusFilter(s)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${statusFilter === s ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}
           >
-            {s ?? "All"} ({s ? payroll.filter(e => e.status === s).length : payroll.length})
+            {s ?? "All"} ({s ? monthRows.filter(e => e.status === s).length : monthRows.length})
           </button>
         ))}
       </div>
@@ -178,7 +249,7 @@ export default function Payroll() {
             <>
               <DialogHeader>
                 <DialogTitle>{viewEntry.name}</DialogTitle>
-                <DialogDescription>{viewEntry.employeeId} · {viewEntry.department} · {month}</DialogDescription>
+                <DialogDescription>{viewEntry.employeeId} · {viewEntry.department} · {viewEntry.branch} · {viewEntry.period}</DialogDescription>
               </DialogHeader>
               <div className="grid grid-cols-2 gap-3 text-sm py-2">
                 {[
@@ -198,10 +269,78 @@ export default function Payroll() {
               <DialogFooter className="gap-2 border-t pt-4">
                 <Button variant="outline" onClick={() => setViewEntry(null)} className="rounded-xl">Close</Button>
                 {viewEntry.status === "Approved" && (
-                  <Button onClick={() => { processPayment(viewEntry.id); setViewEntry(null); }} className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">
-                    Process WPS Payment
+                  <Button onClick={() => {
+                    setPaymentDate(todayIso());
+                    setPaymentEntry(viewEntry);
+                    setViewEntry(null);
+                  }} className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">
+                    <CreditCard className="w-4 h-4 mr-2" /> Record Bank Payment
                   </Button>
                 )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!paymentEntry} onOpenChange={open => !open && setPaymentEntry(null)}>
+        <DialogContent className="sm:max-w-[520px] rounded-2xl">
+          {paymentEntry && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Record payroll payment</DialogTitle>
+                <DialogDescription>
+                  {paymentEntry.name} · {paymentEntry.branch} · {paymentEntry.period}
+                  <br />This posts a journal entry; it does not send money or initiate a bank/WPS transfer.
+                </DialogDescription>
+              </DialogHeader>
+              {paymentOptionsQuery.isLoading ? (
+                <p className="py-4 text-sm text-muted-foreground">Loading mapped bank accounts…</p>
+              ) : paymentOptionsQuery.isError ? (
+                <p role="alert" className="py-4 text-sm text-destructive">
+                  {(paymentOptionsQuery.error as Error).message}
+                </p>
+              ) : (
+                <div className="space-y-4 py-2">
+                  <div className="rounded-xl bg-muted/30 p-3 text-sm">
+                    <span className="text-muted-foreground">Net payment</span>
+                    <strong className="float-right">{fmtBHD(paymentOptionsQuery.data?.amount ?? netPay(paymentEntry))}</strong>
+                  </div>
+                  <label className="block space-y-1.5 text-sm font-medium">
+                    Bank account
+                    <select
+                      className="w-full rounded-xl border border-input bg-background px-3 py-2.5"
+                      value={bankAccountId}
+                      onChange={event => setBankAccountId(event.target.value)}
+                    >
+                      <option value="">Select a mapped bank account</option>
+                      {paymentOptionsQuery.data?.banks.map((bank: any) => (
+                        <option key={bank.id} value={bank.id}>{bank.code} — {bank.name}{bank.bankName ? ` (${bank.bankName})` : ""}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1.5 text-sm font-medium">
+                    Payment date
+                    <Input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} />
+                  </label>
+                  <label className="block space-y-1.5 text-sm font-medium">
+                    Reference (optional)
+                    <Input value={paymentReference} onChange={event => setPaymentReference(event.target.value)} maxLength={120} placeholder="Bank or internal reference" />
+                  </label>
+                  {!paymentOptionsQuery.data?.banks.length && (
+                    <p className="text-sm text-amber-700">No bank account is mapped for this outlet. Configure the branch mapping in Chart of Accounts first.</p>
+                  )}
+                </div>
+              )}
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setPaymentEntry(null)}>Cancel</Button>
+                <Button
+                  onClick={() => paymentMutation.mutate()}
+                  disabled={!bankAccountId || !paymentDate || !paymentOptionsQuery.data?.banks.length || paymentMutation.isPending}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  {paymentMutation.isPending ? "Posting…" : "Post Payment Journal"}
+                </Button>
               </DialogFooter>
             </>
           )}

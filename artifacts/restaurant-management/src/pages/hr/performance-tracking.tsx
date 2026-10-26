@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, Star, ChevronDown, ChevronUp, Target, TrendingUp, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -48,39 +48,68 @@ export default function PerformanceTracking() {
   const [showNew, setShowNew] = useState(false);
   const [activeTab, setActiveTab] = useState<"reviews" | "overview">("reviews");
   const [form, setForm] = useState({
-    employee: "", department: "", branch: "", period: "Q2 2026", reviewer: "",
+    employeeId: "", period: "Q2 2026",
     punctuality: 3, quality: 3, teamwork: 3, customerService: 3, productivity: 3,
     kpiScore: 75, strengths: "", areasToImprove: "", goals: "",
   });
 
+  const { data: employees = [] } = useQuery({
+    queryKey: ["employees"],
+    queryFn: async () => {
+      const response = await fetch("/api/employees");
+      if (!response.ok) throw new Error("Unable to load employees.");
+      return response.json();
+    },
+  });
   const { data: reviews = [], isLoading } = useQuery({
     queryKey: ["hr-performance", period],
-    queryFn: () => fetch(`/api/hr/performance?period=${encodeURIComponent(period)}`).then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch(`/api/hr/performance?period=${encodeURIComponent(period)}`);
+      if (!response.ok) throw new Error("Unable to load performance reviews.");
+      return response.json();
+    },
   });
 
   const { data: periods = [] } = useQuery({
     queryKey: ["hr-performance-periods"],
-    queryFn: () => fetch("/api/hr/performance/periods").then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch("/api/hr/performance/periods");
+      if (!response.ok) throw new Error("Unable to load review periods.");
+      return response.json();
+    },
   });
+  useEffect(() => {
+    if (periods.length && !periods.includes(period)) setPeriod(periods[0]);
+  }, [periods, period]);
 
   const statusMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       fetch(`/api/hr/performance/${id}/status`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
-      }).then(r => r.json()),
+      }).then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to update review status.");
+        return result;
+      }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["hr-performance"] }); toast({ title: "Status updated" }); },
+    onError: (error: Error) => toast({ title: "Status not updated", description: error.message, variant: "destructive" }),
   });
 
   const createMut = useMutation({
     mutationFn: (body: any) => fetch("/api/hr/performance", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    }).then(r => r.json()),
+    }).then(async response => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to create performance review.");
+      return result;
+    }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-performance"] });
       setShowNew(false);
       toast({ title: "Performance review created" });
     },
+    onError: (error: Error) => toast({ title: "Review not created", description: error.message, variant: "destructive" }),
   });
 
   // Overview chart data
@@ -304,12 +333,20 @@ export default function PerformanceTracking() {
           <div className="bg-background rounded-2xl shadow-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <h2 className="text-lg font-bold mb-4">New Performance Review</h2>
             <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Employee</label>
+                <select value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))}
+                  className="mt-1 w-full border border-border rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary">
+                  <option value="">Select an active employee</option>
+                  {employees.filter((employee: any) => employee.status === "Active").map((employee: any) => (
+                    <option key={employee.id} value={employee.empId || employee.id}>
+                      {employee.fullName} · {employee.branch}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {[
-                { label:"Employee", key:"employee", type:"text" },
-                { label:"Department", key:"department", type:"text" },
-                { label:"Branch", key:"branch", type:"text" },
                 { label:"Period (e.g. Q3 2026)", key:"period", type:"text" },
-                { label:"Reviewer", key:"reviewer", type:"text" },
               ].map(f => (
                 <div key={f.key}>
                   <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{f.label}</label>
@@ -352,7 +389,7 @@ export default function PerformanceTracking() {
             </div>
             <div className="flex gap-2 mt-5">
               <Button variant="outline" className="flex-1" onClick={() => setShowNew(false)}>Cancel</Button>
-              <Button className="flex-1" disabled={!form.employee || createMut.isPending}
+              <Button className="flex-1" disabled={!form.employeeId || createMut.isPending}
                 onClick={() => createMut.mutate(form)}>
                 {createMut.isPending ? <Loader2 className="w-4 h-4 animate-spin"/> : "Create Review"}
               </Button>

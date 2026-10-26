@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { pool } from "@workspace/db";
-import { submitForApproval } from "../lib/approval-links";
+import { decideApproval, ensureApprovalLinkSchema, submitForApprovalInTransaction } from "../lib/approval-links";
+import { assertHrBranchAccess, hrBranchScope, httpStatus } from "../lib/hr-access";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -67,6 +69,8 @@ router.get("/hr/leaves", async (req, res) => {
   try {
     const { status, employee, type } = req.query as Record<string, string>;
     const clauses: string[] = []; const params: any[] = [];
+    const scope = hrBranchScope(req.staff!, req.query.branch as string | undefined);
+    if (scope) { params.push(scope); clauses.push(`branch = ANY($${params.length}::text[])`); }
     if (status)   { params.push(status);          clauses.push(`status=$${params.length}`); }
     if (employee) { params.push(`%${employee}%`); clauses.push(`employee ILIKE $${params.length}`); }
     if (type)     { params.push(type);            clauses.push(`leave_type=$${params.length}`); }
@@ -78,27 +82,33 @@ router.get("/hr/leaves", async (req, res) => {
       startDate: r.start_date, endDate: r.end_date, days: r.days,
       reason: r.reason, status: r.status, approvedBy: r.approved_by, notes: r.notes,
     })));
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // GET /api/hr/leaves/balances — compute leave balance per employee
-router.get("/hr/leaves/balances", async (_req, res) => {
+router.get("/hr/leaves/balances", async (req, res) => {
   try {
+    const scope = hrBranchScope(req.staff!, req.query.branch as string | undefined);
+    const params = scope ? [scope] : [];
+    const where = scope ? "AND branch = ANY($1::text[])" : "";
     const { rows } = await q(`
-      SELECT employee, leave_type, SUM(days)::int AS used
+      SELECT employee, branch, leave_type, SUM(days)::int AS used
       FROM hr_leaves
       WHERE status = 'Approved'
-      GROUP BY employee, leave_type
-      ORDER BY employee, leave_type
-    `);
+      ${where}
+      GROUP BY employee, branch, leave_type
+      ORDER BY employee, branch, leave_type
+    `, params);
     // Group by employee
-    const map: Record<string, Record<string, number>> = {};
+    const map: Record<string, { employee: string; branch: string; used: Record<string, number> }> = {};
     rows.forEach((r: any) => {
-      if (!map[r.employee]) map[r.employee] = {};
-      map[r.employee][r.leave_type] = r.used;
+      const key = `${r.employee}::${r.branch}`;
+      if (!map[key]) map[key] = { employee: r.employee, branch: r.branch, used: {} };
+      map[key].used[r.leave_type] = r.used;
     });
-    const result = Object.entries(map).map(([employee, used]) => ({
+    const result = Object.values(map).map(({ employee, branch, used }) => ({
       employee,
+      branch,
       balances: LEAVE_TYPES.map(type => ({
         type, entitlement: ENTITLEMENTS[type] ?? 0,
         used: used[type] ?? 0,
@@ -106,22 +116,49 @@ router.get("/hr/leaves/balances", async (_req, res) => {
       })),
     }));
     res.json(result);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // POST /api/hr/leaves
 router.post("/hr/leaves", async (req, res) => {
+  const client = await pool.connect();
   try {
     const b = req.body;
-    const id = `lv-${Date.now()}`;
-    const { rows } = await q(
+    const employeeId = String(b.employeeId ?? "").trim();
+    if (!employeeId || !LEAVE_TYPES.includes(b.leaveType) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(b.startDate)) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate)) ||
+        new Date(`${b.endDate}T00:00:00Z`) < new Date(`${b.startDate}T00:00:00Z`)) {
+      res.status(400).json({ error: "Select an employee, leave type, and valid date range." });
+      return;
+    }
+    const days = Number(b.days);
+    if (!Number.isInteger(days) || days < 1) {
+      res.status(400).json({ error: "Leave days must be a positive whole number." });
+      return;
+    }
+    const { rows: employeeRows } = await client.query(
+      `SELECT id,emp_id,full_name,department,branch,status
+       FROM employees WHERE id=$1 OR emp_id=$1 LIMIT 2`,
+      [employeeId],
+    );
+    if (employeeRows.length !== 1 || employeeRows[0].status !== "Active") {
+      res.status(400).json({ error: "Select one active employee from Employee Management." });
+      return;
+    }
+    const employee = employeeRows[0];
+    assertHrBranchAccess(req.staff!, employee.branch);
+    const id = `lv-${randomUUID()}`;
+    await ensureApprovalLinkSchema();
+    await client.query("BEGIN");
+    const { rows } = await client.query(
       `INSERT INTO hr_leaves(id,employee,employee_id,department,branch,leave_type,start_date,end_date,days,reason,status)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Pending') RETURNING *`,
-      [id, b.employee, b.employeeId ?? "", b.department ?? "", b.branch ?? "",
-       b.leaveType, b.startDate, b.endDate, b.days ?? 1, b.reason ?? ""]
+      [id, employee.full_name, employee.emp_id, employee.department, employee.branch,
+       b.leaveType, b.startDate, b.endDate, days, String(b.reason ?? "").slice(0, 1000)]
     );
     const r = rows[0];
-    await submitForApproval({
+    await submitForApprovalInTransaction(client, {
       type: "Leave Request",
       sourceType: "leave_request",
       sourceId: r.id,
@@ -133,27 +170,59 @@ router.post("/hr/leaves", async (req, res) => {
       amount: null,
       description: `${r.leave_type} (${r.days} day${Number(r.days) === 1 ? "" : "s"}) for ${r.employee}: ${r.reason || "No reason provided"}`,
     });
+    await client.query("COMMIT");
     res.status(201).json({ id: r.id, employee: r.employee, leaveType: r.leave_type, status: r.status, days: r.days });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    await client.query("ROLLBACK");
+    res.status(httpStatus(e)).json({ error: e.message });
+  } finally {
+    client.release();
+  }
 });
 
 // PATCH /api/hr/leaves/:id/status
 router.patch("/hr/leaves/:id/status", async (req, res) => {
   try {
-    const { status, approvedBy, notes } = req.body;
-    const allowed = ["Approved", "Rejected", "Cancelled", "Pending"];
-    if (!allowed.includes(status)) return res.status(400).json({ error: "Invalid status" });
-    if (["Approved", "Rejected"].includes(status)) {
-      return res.status(400).json({ error: "Use Approval Workflow to approve or reject this leave request" });
+    const { rows } = await q(`SELECT * FROM hr_leaves WHERE id=$1`, [req.params.id]);
+    if (!rows[0]) {
+      res.status(404).json({ error: "Not found" });
+      return;
     }
-    const { rows } = await q(
-      `UPDATE hr_leaves SET status=$1, approved_by=$2, notes=$3, updated_at=NOW() WHERE id=$4 RETURNING *`,
-      [status, approvedBy ?? "", notes ?? "", req.params.id]
+    assertHrBranchAccess(req.staff!, rows[0].branch);
+    res.status(400).json({ error: "Leave status must be changed through its linked approval workflow." });
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
+});
+
+router.post("/hr/leaves/:id/decision", async (req, res) => {
+  try {
+    const status = req.body?.status;
+    if (status !== "Approved" && status !== "Rejected") {
+      res.status(400).json({ error: "Choose Approved or Rejected." });
+      return;
+    }
+    const { rows: leaveRows } = await q(`SELECT * FROM hr_leaves WHERE id=$1`, [req.params.id]);
+    const leave = leaveRows[0];
+    if (!leave) { res.status(404).json({ error: "Leave request not found." }); return; }
+    assertHrBranchAccess(req.staff!, leave.branch);
+    const { rows: approvalRows } = await q(
+      `SELECT id,submitted_by_id FROM approvals WHERE source_type='leave_request' AND source_id=$1`,
+      [leave.id],
     );
-    if (!rows[0]) return res.status(404).json({ error: "Not found" });
-    const r = rows[0];
-    res.json({ id: r.id, employee: r.employee, status: r.status, approvedBy: r.approved_by });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+    if (!approvalRows[0]) {
+      res.status(409).json({ error: "This leave request has no linked approval record." });
+      return;
+    }
+    if (approvalRows[0].submitted_by_id === req.staff!.id) {
+      res.status(403).json({ error: "The employee who submitted a leave request cannot approve or reject it." });
+      return;
+    }
+    const comment = String(req.body?.comment ?? "").slice(0, 1000);
+    const result = await decideApproval(approvalRows[0].id, status, comment, {
+      id: req.staff!.id,
+      name: req.staff!.name,
+    });
+    res.json({ id: leave.id, status: result.status, approvedBy: result.decided_by });
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 export default router;

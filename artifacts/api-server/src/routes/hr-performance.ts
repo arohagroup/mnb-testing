@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
+import { assertHrBranchAccess, hrBranchScope, httpStatus } from "../lib/hr-access";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -67,6 +69,8 @@ router.get("/hr/performance", async (req, res) => {
   try {
     const { period, employee, department, status } = req.query as Record<string, string>;
     const clauses: string[] = []; const params: any[] = [];
+    const scope = hrBranchScope(req.staff!, req.query.branch as string | undefined);
+    if (scope) { params.push(scope); clauses.push(`branch = ANY($${params.length}::text[])`); }
     if (period)     { params.push(period);          clauses.push(`period=$${params.length}`); }
     if (employee)   { params.push(`%${employee}%`); clauses.push(`employee ILIKE $${params.length}`); }
     if (department) { params.push(department);      clauses.push(`department=$${params.length}`); }
@@ -81,36 +85,66 @@ router.get("/hr/performance", async (req, res) => {
       overallRating: Number(r.overall_rating), kpiScore: r.kpi_score,
       strengths: r.strengths, areasToImprove: r.areas_to_improve, goals: r.goals, status: r.status,
     })));
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // GET /api/hr/performance/periods
-router.get("/hr/performance/periods", async (_req, res) => {
+router.get("/hr/performance/periods", async (req, res) => {
   try {
-    const { rows } = await q(`SELECT DISTINCT period FROM hr_performance ORDER BY period DESC`);
+    const scope = hrBranchScope(req.staff!, req.query.branch as string | undefined);
+    const { rows } = await q(
+      `SELECT DISTINCT period FROM hr_performance ${scope ? "WHERE branch = ANY($1::text[])" : ""} ORDER BY period DESC`,
+      scope ? [scope] : [],
+    );
     res.json(rows.map(r => r.period));
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // POST /api/hr/performance
 router.post("/hr/performance", async (req, res) => {
   try {
     const b = req.body;
-    const id = `pr-${Date.now()}`;
+    const employeeId = String(b.employeeId ?? "").trim();
+    if (!employeeId || !String(b.period ?? "").trim()) {
+      res.status(400).json({ error: "Select an employee and review period." });
+      return;
+    }
+    const { rows: employeeRows } = await q(
+      `SELECT id,emp_id,full_name,department,branch,status
+       FROM employees WHERE id=$1 OR emp_id=$1 LIMIT 2`,
+      [employeeId],
+    );
+    if (employeeRows.length !== 1 || employeeRows[0].status !== "Active") {
+      res.status(400).json({ error: "Select one active employee from Employee Management." });
+      return;
+    }
+    const employee = employeeRows[0];
+    assertHrBranchAccess(req.staff!, employee.branch);
+    const scores = [b.punctuality, b.quality, b.teamwork, b.customerService, b.productivity]
+      .map((value: unknown) => Number(value ?? 3));
+    if (scores.some(value => !Number.isInteger(value) || value < 1 || value > 5)) {
+      res.status(400).json({ error: "Each performance score must be a whole number from 1 to 5." });
+      return;
+    }
+    const kpiScore = Number(b.kpiScore ?? 70);
+    if (!Number.isInteger(kpiScore) || kpiScore < 0 || kpiScore > 100) {
+      res.status(400).json({ error: "KPI score must be between 0 and 100." });
+      return;
+    }
+    const id = `pr-${randomUUID()}`;
     const overall = parseFloat((
-      ((b.punctuality ?? 3) + (b.quality ?? 3) + (b.teamwork ?? 3) + (b.customerService ?? 3) + (b.productivity ?? 3)) / 5
+      scores.reduce((sum: number, score: number) => sum + score, 0) / scores.length
     ).toFixed(1));
     const { rows } = await q(
       `INSERT INTO hr_performance(id,employee,employee_id,department,branch,period,reviewer,punctuality,quality,teamwork,customer_service,productivity,overall_rating,kpi_score,strengths,areas_to_improve,goals,status)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'Draft') RETURNING *`,
-      [id, b.employee, b.employeeId ?? "", b.department ?? "", b.branch ?? "", b.period,
-       b.reviewer ?? "", b.punctuality ?? 3, b.quality ?? 3, b.teamwork ?? 3,
-       b.customerService ?? 3, b.productivity ?? 3, overall, b.kpiScore ?? 70,
-       b.strengths ?? "", b.areasToImprove ?? "", b.goals ?? ""]
+      [id, employee.full_name, employee.emp_id, employee.department, employee.branch, b.period,
+       req.staff!.name, scores[0], scores[1], scores[2], scores[3], scores[4], overall, kpiScore,
+       String(b.strengths ?? "").slice(0, 2000), String(b.areasToImprove ?? "").slice(0, 2000), String(b.goals ?? "").slice(0, 2000)]
     );
     const r = rows[0];
     res.status(201).json({ id: r.id, employee: r.employee, period: r.period, overallRating: Number(r.overall_rating), status: r.status });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // PATCH /api/hr/performance/:id/status
@@ -118,14 +152,31 @@ router.patch("/hr/performance/:id/status", async (req, res) => {
   try {
     const { status } = req.body;
     const allowed = ["Draft", "Submitted", "Reviewed"];
-    if (!allowed.includes(status)) return res.status(400).json({ error: "Invalid status" });
+    if (!allowed.includes(status)) {
+      res.status(400).json({ error: "Invalid status" });
+      return;
+    }
+    const { rows: currentRows } = await q(`SELECT * FROM hr_performance WHERE id=$1`, [req.params.id]);
+    if (!currentRows[0]) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    assertHrBranchAccess(req.staff!, currentRows[0].branch);
+    const transitions: Record<string, string[]> = { Draft: ["Submitted"], Submitted: ["Reviewed"] };
+    if (!transitions[currentRows[0].status]?.includes(status)) {
+      res.status(409).json({ error: `Cannot change review from ${currentRows[0].status} to ${status}.` });
+      return;
+    }
     const { rows } = await q(
       `UPDATE hr_performance SET status=$1, updated_at=NOW() WHERE id=$2 RETURNING *`,
       [status, req.params.id]
     );
-    if (!rows[0]) return res.status(404).json({ error: "Not found" });
+    if (!rows[0]) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
     res.json({ id: rows[0].id, status: rows[0].status });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 export default router;

@@ -140,7 +140,7 @@ function permissionForPath(path: string): PermissionKey | null | undefined {
   )?.[1];
 }
 
-function hasModulePermission(staff: StaffPrincipal | undefined, permission: PermissionKey): boolean {
+export function hasModulePermission(staff: StaffPrincipal | undefined, permission: PermissionKey): boolean {
   if (!staff) return false;
   if (staff.role === "Super Admin") return true;
   if (staff.moduleAccess === null) return Boolean(staff.permissions[permission]);
@@ -151,7 +151,7 @@ function hasModulePermission(staff: StaffPrincipal | undefined, permission: Perm
   );
 }
 
-function isGlobalStaff(staff: StaffPrincipal): boolean {
+export function isGlobalStaff(staff: StaffPrincipal): boolean {
   return staff.branch === "All Branches" || staff.outlets.length === RESTAURANT_OUTLETS.length;
 }
 

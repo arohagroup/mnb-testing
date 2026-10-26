@@ -20,6 +20,7 @@ interface EmployeeRef {
   id: string;
   name: string;
   role: string;
+  branch: string;
 }
 
 interface Shift {
@@ -27,6 +28,8 @@ interface Shift {
   name: string;
   startTime: string;
   endTime: string;
+  branch?: string;
+  canEdit?: boolean;
   assignedEmployees: EmployeeRef[];
 }
 
@@ -39,14 +42,22 @@ export default function Shifts() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState<Shift | null>(null);
-  const [shiftForm, setShiftForm] = useState({ name: "", startTime: "09:00", endTime: "17:00" });
+  const [shiftForm, setShiftForm] = useState({ name: "", startTime: "09:00", endTime: "17:00", branch: "" });
   const [selectedEmployees, setSelectedEmployees] = useState<string[]>([]);
 
   useEffect(() => {
     Promise.all([api.shifts.list(), api.employees.list()])
       .then(([s, e]) => {
         setShifts(s);
-        setEmployees(e.map((emp: any) => ({ id: emp.id, name: emp.name, role: emp.position ?? emp.jobTitle ?? "" })));
+        const mapped = e.map((emp: any) => ({
+          id: emp.id,
+          name: emp.fullName ?? emp.name,
+          role: emp.jobTitle ?? emp.position ?? "",
+          branch: emp.branch ?? "",
+        }));
+        setEmployees(mapped);
+        const branchOptions = [...new Set(mapped.map((employee: EmployeeRef) => employee.branch).filter(Boolean))];
+        if (branchOptions.length === 1) setShiftForm(current => ({ ...current, branch: branchOptions[0] }));
       })
       .catch(err => toast({ title: "Error loading data", description: err.message, variant: "destructive" }))
       .finally(() => setLoading(false));
@@ -59,7 +70,7 @@ export default function Shifts() {
     try {
       const created = await api.shifts.create(shiftForm);
       setShifts(prev => [...prev, created]);
-      setShiftForm({ name: "", startTime: "09:00", endTime: "17:00" });
+      setShiftForm({ name: "", startTime: "09:00", endTime: "17:00", branch: "" });
       setCreateOpen(false);
       toast({ title: "Shift Created", description: `${created.name} added successfully.` });
     } catch (err: any) {
@@ -156,6 +167,7 @@ export default function Shifts() {
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                    disabled={!shift.canEdit}
                     onClick={() => handleDeleteShift(shift.id)}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -166,8 +178,10 @@ export default function Shifts() {
 
             <div className="p-5 flex-1 flex flex-col">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Assigned Staff</span>
-                <Button variant="ghost" size="sm" className="h-8 px-2 text-xs rounded-lg text-primary hover:bg-primary/10" onClick={() => openAssign(shift)}>
+                <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  Assigned Staff{shift.branch ? ` · ${shift.branch}` : ""}
+                </span>
+                <Button variant="ghost" size="sm" disabled={!shift.canEdit} className="h-8 px-2 text-xs rounded-lg text-primary hover:bg-primary/10" onClick={() => openAssign(shift)}>
                   <Users className="w-3.5 h-3.5 mr-1.5" /> Manage
                 </Button>
               </div>
@@ -223,10 +237,20 @@ export default function Shifts() {
                 <Input type="time" value={shiftForm.endTime} onChange={e => setShiftForm(p => ({ ...p, endTime: e.target.value }))} className="rounded-xl" />
               </div>
             </div>
+            <div className="space-y-2">
+              <Label>Outlet</Label>
+              <select value={shiftForm.branch} onChange={e => setShiftForm(p => ({ ...p, branch: e.target.value }))}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                <option value="">Shared template (global access)</option>
+                {[...new Set(employees.map(employee => employee.branch).filter(Boolean))].map(branch => (
+                  <option key={branch} value={branch}>{branch}</option>
+                ))}
+              </select>
+            </div>
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreateShift} className="rounded-xl bg-primary hover:bg-primary/90">Create Shift</Button>
+            <Button onClick={handleCreateShift} disabled={!shiftForm.name.trim()} className="rounded-xl bg-primary hover:bg-primary/90">Create Shift</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -242,7 +266,7 @@ export default function Shifts() {
           </div>
 
           <div className="p-4 overflow-y-auto flex-1 space-y-2">
-            {employees.map(emp => {
+            {employees.filter(emp => !assignOpen?.branch || emp.branch === assignOpen.branch).map(emp => {
               const isChecked = selectedEmployees.includes(emp.id);
               return (
                 <div

@@ -307,6 +307,7 @@ export interface PayrollEntry {
   name: string;
   department: string;
   branch: string;
+  period?: string;
   basicSalary: number;
   allowances: number;
   overtime: number;

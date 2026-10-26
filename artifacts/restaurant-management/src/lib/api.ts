@@ -273,6 +273,9 @@ export const api = {
     create:       (data: any)                  => request<any>("/payroll", { method: "POST", body: JSON.stringify(data) }).then(mapPayroll),
     update:       (id: string, data: any)      => request<any>(`/payroll/${id}`, { method: "PUT", body: JSON.stringify(data) }).then(mapPayroll),
     updateStatus: (id: string, status: string) => request<any>(`/payroll/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }).then(mapPayroll),
+    paymentOptions: (id: string)              => request<{ banks: any[]; amount: number; period: string; branch: string }>(`/payroll/${encodeURIComponent(id)}/payment-options`),
+    recordPayment: (id: string, data: { bankAccountId: string; paymentDate: string; reference?: string }) =>
+      request<any>(`/payroll/${encodeURIComponent(id)}/payment`, { method: "POST", body: JSON.stringify(data) }).then(mapPayroll),
   },
   // Operations (dashboard data)
   operations: {

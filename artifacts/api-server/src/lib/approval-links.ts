@@ -255,71 +255,77 @@ export function reverseJournalLines(lines: any[]) {
   return lines.map((line) => ({ ...line, debit: line.credit, credit: line.debit }));
 }
 
+export async function submitForApprovalInTransaction(
+  client: { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> },
+  input: ApprovalSubmission,
+) {
+  if (input.sourceType === "journal_entry") {
+    const found = await client.query("SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE", [input.sourceId]);
+    const journal = found.rows[0];
+    if (!journal || !["Draft", "Returned"].includes(journal.status)) {
+      throw Object.assign(new Error("Only draft journals can be submitted"), { statusCode: 409 });
+    }
+    const accounts = await client.query("SELECT * FROM accounts");
+    const validation = validateJournalLines(journal.lines, accounts.rows);
+    if (!validation.ok) throw Object.assign(new Error(validation.error), { statusCode: 400 });
+    input.amount = validation.debitTotal;
+    input.description = journal.description;
+  }
+
+  const existing = await client.query(
+    `SELECT * FROM approvals WHERE source_type=$1 AND source_id=$2 FOR UPDATE`,
+    [input.sourceType, input.sourceId],
+  );
+  let row: any;
+  if (existing.rows[0]) {
+    if (existing.rows[0].status === "Pending") return existing.rows[0];
+    const updated = await client.query(
+      `UPDATE approvals SET
+         type=$1, source_no=$2, source_path=$3, submitted_by_id=$4, submitted_by=$5,
+         date=$6, amount=$7, description=$8, status='Pending', comment='',
+         decided_by_id=NULL, decided_by=NULL, decided_at=NULL, updated_at=NOW()
+       WHERE source_type=$9 AND source_id=$10
+       RETURNING *`,
+      [
+        input.type, input.sourceNo, input.sourcePath, input.submittedById, input.submittedBy,
+        input.date ?? new Date().toISOString().slice(0, 10), input.amount ?? null, input.description,
+        input.sourceType, input.sourceId,
+      ],
+    );
+    row = updated.rows[0];
+  } else {
+    const created = await client.query(
+      `INSERT INTO approvals (
+         id,type,submitted_by,date,amount,description,status,source_type,source_id,source_no,
+         source_path,submitted_by_id
+       ) VALUES ($1,$2,$3,$4,$5,$6,'Pending',$7,$8,$9,$10,$11)
+       RETURNING *`,
+      [
+        `APR-${randomUUID()}`,
+        input.type,
+        input.submittedBy,
+        input.date ?? new Date().toISOString().slice(0, 10),
+        input.amount ?? null,
+        input.description,
+        input.sourceType,
+        input.sourceId,
+        input.sourceNo,
+        input.sourcePath,
+        input.submittedById,
+      ],
+    );
+    row = created.rows[0];
+  }
+  await setSourceStatus(client, input.sourceType, input.sourceId, "Pending", input.submittedBy, "");
+  return row;
+}
+
 export async function submitForApproval(input: ApprovalSubmission) {
   await ensureApprovalLinkSchema();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    if (input.sourceType === "journal_entry") {
-      const found = await client.query("SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE", [input.sourceId]);
-      const journal = found.rows[0];
-      if (!journal || !["Draft", "Returned"].includes(journal.status)) {
-        throw Object.assign(new Error("Only draft journals can be submitted"), { statusCode: 409 });
-      }
-      const accounts = await client.query("SELECT * FROM accounts");
-      const validation = validateJournalLines(journal.lines, accounts.rows);
-      if (!validation.ok) throw Object.assign(new Error(validation.error), { statusCode: 400 });
-      input.amount = validation.debitTotal;
-      input.description = journal.description;
-    }
-    const existing = await client.query(
-      `SELECT * FROM approvals WHERE source_type=$1 AND source_id=$2 FOR UPDATE`,
-      [input.sourceType, input.sourceId],
-    );
-    let row: any;
-    if (existing.rows[0]) {
-      if (existing.rows[0].status === "Pending") {
-        await client.query("COMMIT");
-        return existing.rows[0];
-      }
-      const updated = await client.query(
-        `UPDATE approvals SET
-           type=$1, source_no=$2, source_path=$3, submitted_by_id=$4, submitted_by=$5,
-           date=$6, amount=$7, description=$8, status='Pending', comment='',
-           decided_by_id=NULL, decided_by=NULL, decided_at=NULL, updated_at=NOW()
-         WHERE source_type=$9 AND source_id=$10
-         RETURNING *`,
-        [
-          input.type, input.sourceNo, input.sourcePath, input.submittedById, input.submittedBy,
-          input.date ?? new Date().toISOString().slice(0, 10), input.amount ?? null, input.description,
-          input.sourceType, input.sourceId,
-        ],
-      );
-      row = updated.rows[0];
-    } else {
-      const created = await client.query(
-        `INSERT INTO approvals (
-           id,type,submitted_by,date,amount,description,status,source_type,source_id,source_no,
-           source_path,submitted_by_id
-         ) VALUES ($1,$2,$3,$4,$5,$6,'Pending',$7,$8,$9,$10,$11)
-         RETURNING *`,
-        [
-          `APR-${randomUUID()}`,
-          input.type,
-          input.submittedBy,
-          input.date ?? new Date().toISOString().slice(0, 10),
-          input.amount ?? null,
-          input.description,
-          input.sourceType,
-          input.sourceId,
-          input.sourceNo,
-          input.sourcePath,
-          input.submittedById,
-        ],
-      );
-      row = created.rows[0];
-    }
-    await setSourceStatus(client, input.sourceType, input.sourceId, "Pending", input.submittedBy, "");
+    const row = await submitForApprovalInTransaction(client, input);
     await client.query("COMMIT");
     return row;
   } catch (error) {

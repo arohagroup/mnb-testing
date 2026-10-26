@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
+import { assertHrBranchAccess, hrBranchScope, httpStatus } from "../lib/hr-access";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -87,6 +89,8 @@ router.get("/hr/attendance", async (req, res) => {
     const { date, employee, branch, department, status } = req.query as Record<string, string>;
     const clauses: string[] = [];
     const params: any[] = [];
+    const scope = hrBranchScope(req.staff!, branch);
+    if (scope) { params.push(scope); clauses.push(`branch = ANY($${params.length}::text[])`); }
     if (date)       { params.push(date);       clauses.push(`date=$${params.length}`); }
     if (employee)   { params.push(`%${employee}%`); clauses.push(`employee ILIKE $${params.length}`); }
     if (branch)     { params.push(branch);     clauses.push(`branch=$${params.length}`); }
@@ -99,19 +103,23 @@ router.get("/hr/attendance", async (req, res) => {
       branch: r.branch, date: r.date, checkIn: r.check_in, checkOut: r.check_out,
       totalHours: Number(r.total_hours), status: r.status, notes: r.notes,
     })));
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // GET /api/hr/attendance/summary
-router.get("/hr/attendance/summary", async (_req, res) => {
+router.get("/hr/attendance/summary", async (req, res) => {
   try {
+    const scope = hrBranchScope(req.staff!, req.query.branch as string | undefined);
+    const params = scope ? [scope] : [];
+    const where = scope ? "WHERE branch = ANY($1::text[])" : "";
     const { rows } = await q(`
       SELECT
         status,
         COUNT(*)::int AS count
       FROM hr_attendance
+      ${where}
       GROUP BY status
-    `);
+    `, params);
     const total = rows.reduce((s, r) => s + r.count, 0);
     const map: Record<string, number> = {};
     rows.forEach(r => { map[r.status] = r.count; });
@@ -120,12 +128,15 @@ router.get("/hr/attendance/summary", async (_req, res) => {
       absent: map.Absent ?? 0, holiday: map.Holiday ?? 0,
       attendanceRate: total > 0 ? Math.round(((map.Present ?? 0) + (map.Late ?? 0)) / total * 100) : 0,
     });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // GET /api/hr/attendance/by-employee — aggregate per employee
-router.get("/hr/attendance/by-employee", async (_req, res) => {
+router.get("/hr/attendance/by-employee", async (req, res) => {
   try {
+    const scope = hrBranchScope(req.staff!, req.query.branch as string | undefined);
+    const params = scope ? [scope] : [];
+    const where = scope ? "WHERE branch = ANY($1::text[])" : "";
     const { rows } = await q(`
       SELECT
         employee, department, branch,
@@ -135,46 +146,107 @@ router.get("/hr/attendance/by-employee", async (_req, res) => {
         COUNT(*) FILTER (WHERE status='Absent')::int                             AS absent,
         ROUND(AVG(total_hours) FILTER (WHERE status IN ('Present','Late')), 2)::float AS avg_hours
       FROM hr_attendance
+      ${where}
       GROUP BY employee, department, branch
       ORDER BY employee
-    `);
+    `, params);
     res.json(rows);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // POST /api/hr/attendance — mark single attendance record
 router.post("/hr/attendance", async (req, res) => {
   try {
     const b = req.body;
-    const id = `att-${Date.now()}`;
+    const employeeId = String(b.employeeId ?? "").trim();
+    if (!employeeId || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.date)) ||
+        !["Present", "Late", "Absent", "Holiday"].includes(b.status ?? "Present")) {
+      res.status(400).json({ error: "Select an employee, date, and valid attendance status." });
+      return;
+    }
+    const { rows: employeeRows } = await q(
+      `SELECT id,emp_id,full_name,department,branch,status
+       FROM employees WHERE id=$1 OR emp_id=$1 LIMIT 2`,
+      [employeeId],
+    );
+    if (employeeRows.length !== 1 || employeeRows[0].status !== "Active") {
+      res.status(400).json({ error: "Select one active employee from Employee Management." });
+      return;
+    }
+    const employee = employeeRows[0];
+    assertHrBranchAccess(req.staff!, employee.branch);
+    const parseTime = (value: unknown) => {
+      if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
+      const [hour, minute] = value.split(":").map(Number);
+      return hour < 24 && minute < 60 ? hour * 60 + minute : null;
+    };
+    const checkInMinutes = parseTime(b.checkIn);
+    const checkOutMinutes = parseTime(b.checkOut);
+    const calculatedHours = ["Absent", "Holiday"].includes(b.status) ? 0
+      : checkInMinutes !== null && checkOutMinutes !== null
+        ? ((checkOutMinutes - checkInMinutes + 1440) % 1440) / 60
+        : 0;
+    const hours = Number(b.totalHours ?? calculatedHours);
+    if (!Number.isFinite(hours) || hours < 0 || hours > 24) {
+      res.status(400).json({ error: "Hours must be between 0 and 24." });
+      return;
+    }
+    const id = `att-${randomUUID()}`;
     const { rows } = await q(
       `INSERT INTO hr_attendance(id,employee_id,employee,department,branch,date,check_in,check_out,total_hours,status,notes)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [id, b.employeeId ?? "", b.employee, b.department ?? "", b.branch ?? "",
-       b.date, b.checkIn ?? null, b.checkOut ?? null, b.totalHours ?? 0, b.status ?? "Present", b.notes ?? ""]
+      [id, employee.emp_id, employee.full_name, employee.department, employee.branch,
+       b.date, ["Absent", "Holiday"].includes(b.status) ? null : b.checkIn ?? null,
+       ["Absent", "Holiday"].includes(b.status) ? null : b.checkOut ?? null,
+       hours, b.status ?? "Present", String(b.notes ?? "").slice(0, 1000)]
     );
     const r = rows[0];
     res.status(201).json({ id: r.id, employee: r.employee, date: r.date, status: r.status, checkIn: r.check_in, checkOut: r.check_out, totalHours: Number(r.total_hours) });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 // PATCH /api/hr/attendance/:id
 router.patch("/hr/attendance/:id", async (req, res) => {
   try {
     const b = req.body;
+    const { rows: currentRows } = await q(`SELECT * FROM hr_attendance WHERE id=$1`, [req.params.id]);
+    if (!currentRows[0]) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    assertHrBranchAccess(req.staff!, currentRows[0].branch);
     const sets: string[] = []; const vals: any[] = []; let i = 1;
-    if (b.status    !== undefined) { sets.push(`status=$${i++}`);      vals.push(b.status); }
+    if (b.status    !== undefined) {
+      if (!["Present", "Late", "Absent", "Holiday"].includes(b.status)) {
+        res.status(400).json({ error: "Invalid attendance status" });
+        return;
+      }
+      sets.push(`status=$${i++}`); vals.push(b.status);
+    }
     if (b.checkIn   !== undefined) { sets.push(`check_in=$${i++}`);    vals.push(b.checkIn); }
     if (b.checkOut  !== undefined) { sets.push(`check_out=$${i++}`);   vals.push(b.checkOut); }
-    if (b.totalHours!== undefined) { sets.push(`total_hours=$${i++}`); vals.push(b.totalHours); }
+    if (b.totalHours!== undefined) {
+      const hours = Number(b.totalHours);
+      if (!Number.isFinite(hours) || hours < 0 || hours > 24) {
+        res.status(400).json({ error: "Hours must be between 0 and 24." });
+        return;
+      }
+      sets.push(`total_hours=$${i++}`); vals.push(hours);
+    }
     if (b.notes     !== undefined) { sets.push(`notes=$${i++}`);       vals.push(b.notes); }
-    if (!sets.length) return res.status(400).json({ error: "Nothing to update" });
+    if (!sets.length) {
+      res.status(400).json({ error: "Nothing to update" });
+      return;
+    }
     vals.push(req.params.id);
     const { rows } = await q(`UPDATE hr_attendance SET ${sets.join(",")} WHERE id=$${i} RETURNING *`, vals);
-    if (!rows[0]) return res.status(404).json({ error: "Not found" });
+    if (!rows[0]) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
     const r = rows[0];
     res.json({ id: r.id, employee: r.employee, date: r.date, status: r.status, checkIn: r.check_in, checkOut: r.check_out, totalHours: Number(r.total_hours) });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(httpStatus(e)).json({ error: e.message }); }
 });
 
 export default router;

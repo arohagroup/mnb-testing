@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, UserCheck, UserX, Clock, CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -13,44 +13,75 @@ const STATUS_STYLE: Record<string, string> = {
   Holiday: "bg-blue-50 text-blue-700 border border-blue-200",
 };
 
-const DATES_IN_RANGE = Array.from({ length: 14 }, (_, i) => {
-  const d = new Date("2026-08-11");
-  d.setDate(d.getDate() - 13 + i);
-  return d.toISOString().slice(0, 10);
-});
+function localIsoDate(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 export default function AttendanceManagement() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [selectedDate, setSelectedDate] = useState("2026-08-11");
+  const datesInRange = useMemo(() => Array.from({ length: 14 }, (_, i) => {
+    const date = new Date();
+    date.setHours(12, 0, 0, 0);
+    date.setDate(date.getDate() - 13 + i);
+    return localIsoDate(date);
+  }), []);
+  const [selectedDate, setSelectedDate] = useState(() => localIsoDate(new Date()));
   const [activeTab, setActiveTab] = useState<"daily" | "summary">("daily");
   const [showMark, setShowMark] = useState(false);
-  const [form, setForm] = useState({ employee: "", department: "", branch: "", checkIn: "08:00", checkOut: "17:00", status: "Present", notes: "" });
+  const [form, setForm] = useState({ employeeId: "", checkIn: "08:00", checkOut: "17:00", status: "Present", notes: "" });
+
+  const { data: employees = [] } = useQuery({
+    queryKey: ["employees"],
+    queryFn: async () => {
+      const response = await fetch("/api/employees");
+      if (!response.ok) throw new Error("Unable to load employees.");
+      return response.json();
+    },
+  });
 
   const { data: summary, isLoading: sumLoading } = useQuery({
     queryKey: ["hr-attendance-summary"],
-    queryFn: () => fetch("/api/hr/attendance/summary").then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch("/api/hr/attendance/summary");
+      if (!response.ok) throw new Error("Unable to load attendance summary.");
+      return response.json();
+    },
   });
 
   const { data: daily = [], isLoading: dailyLoading } = useQuery({
     queryKey: ["hr-attendance", selectedDate],
-    queryFn: () => fetch(`/api/hr/attendance?date=${selectedDate}`).then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch(`/api/hr/attendance?date=${selectedDate}`);
+      if (!response.ok) throw new Error("Unable to load attendance.");
+      return response.json();
+    },
   });
 
   const { data: byEmployee = [], isLoading: empLoading } = useQuery({
     queryKey: ["hr-attendance-by-employee"],
-    queryFn: () => fetch("/api/hr/attendance/by-employee").then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch("/api/hr/attendance/by-employee");
+      if (!response.ok) throw new Error("Unable to load employee attendance summary.");
+      return response.json();
+    },
   });
 
   const markMut = useMutation({
-    mutationFn: (body: any) => fetch("/api/hr/attendance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => r.json()),
+    mutationFn: async (body: any) => {
+      const response = await fetch("/api/hr/attendance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to mark attendance.");
+      return result;
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-attendance"] });
       qc.invalidateQueries({ queryKey: ["hr-attendance-summary"] });
       setShowMark(false);
-      setForm({ employee: "", department: "", branch: "", checkIn: "08:00", checkOut: "17:00", status: "Present", notes: "" });
+       setForm({ employeeId: "", checkIn: "08:00", checkOut: "17:00", status: "Present", notes: "" });
       toast({ title: "Attendance marked" });
     },
+    onError: (error: Error) => toast({ title: "Attendance not saved", description: error.message, variant: "destructive" }),
   });
 
   const totalEmployees = byEmployee.length;
@@ -105,7 +136,7 @@ export default function AttendanceManagement() {
         <>
           {/* Date selector */}
           <div className="flex items-center gap-2 flex-wrap">
-            {DATES_IN_RANGE.map(d => {
+            {datesInRange.map(d => {
               const dow = new Date(d).toLocaleDateString("en-US", { weekday: "short" });
               const dom = new Date(d).getDate();
               const isFri = new Date(d).getDay() === 5;
@@ -178,7 +209,7 @@ export default function AttendanceManagement() {
                       const rate = r.total_days > 0 ? Math.round((r.present + r.late) / r.total_days * 100) : 0;
                       const rateColor = rate >= 90 ? "text-emerald-600" : rate >= 75 ? "text-amber-600" : "text-red-600";
                       return (
-                        <tr key={r.employee} className="border-t border-border/30 hover:bg-muted/20">
+                    <tr key={`${r.employee}-${r.branch}`} className="border-t border-border/30 hover:bg-muted/20">
                           <td className="px-4 py-3 font-medium">{r.employee}</td>
                           <td className="px-4 py-3 text-muted-foreground">{r.department}</td>
                           <td className="px-4 py-3 text-muted-foreground text-xs">{r.branch}</td>
@@ -206,10 +237,19 @@ export default function AttendanceManagement() {
           <div className="bg-background rounded-2xl shadow-xl p-6 w-full max-w-md mx-4" onClick={e => e.stopPropagation()}>
             <h2 className="text-lg font-bold mb-4">Mark Attendance</h2>
             <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Employee</label>
+                <select value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))}
+                  className="mt-1 w-full border border-border rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary">
+                  <option value="">Select an active employee</option>
+                  {employees.filter((employee: any) => employee.status === "Active").map((employee: any) => (
+                    <option key={employee.id} value={employee.empId || employee.id}>
+                      {employee.fullName} · {employee.branch}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {[
-                { label: "Employee Name", key: "employee", type: "text" },
-                { label: "Department", key: "department", type: "text" },
-                { label: "Branch", key: "branch", type: "text" },
                 { label: "Check In", key: "checkIn", type: "time" },
                 { label: "Check Out", key: "checkOut", type: "time" },
               ].map(f => (
@@ -230,7 +270,7 @@ export default function AttendanceManagement() {
             </div>
             <div className="flex gap-2 mt-5">
               <Button variant="outline" className="flex-1" onClick={() => setShowMark(false)}>Cancel</Button>
-              <Button className="flex-1" disabled={!form.employee || markMut.isPending}
+              <Button className="flex-1" disabled={!form.employeeId || markMut.isPending}
                 onClick={() => markMut.mutate({ ...form, date: selectedDate })}>
                 {markMut.isPending ? <Loader2 className="w-4 h-4 animate-spin"/> : "Save"}
               </Button>
