@@ -11,7 +11,7 @@
 - [Dashboard API cache handling](dashboard-api-cache-handling.md) — dashboard reads bypass browser revalidation so missing query data is never silently displayed as a zero balance.
 - [Linked module approvals](linked-module-approvals.md) — approval records link to source rows; decisions and resubmissions must update source and workflow state atomically.
 - [Per-page module access](per-page-module-access.md) — explicit sidebar page grants use exact routes; permission-group summaries may use route prefixes.
-- [Production preview and cleanup safety](restaurant-erp-production-preview.md) — preserve POS/menu data, disable non-POS demo seeding, and keep pre-cleanup orders out of reports.
+- [Production preview and cleanup safety](restaurant-erp-production-preview.md) — use isolated development data for synthetic POS sales; preserve live balances and historical reporting cutoffs.
 - [Finance posting policy](restaurant-erp-finance-posting.md) — post only new finalized activity; keep ambiguous mappings/data in review and never backfill history.
 - [Payroll salary and HR checks](payroll-salary-hr-checks.md) — fixed master salary; dated shifts, approved leave, attendance, and timesheets inform review without automatic pay changes.
 - [Branch stock transfer accounting](stock-transfer-accounting.md) — post sending and receiving legs separately with branch-specific accounts; preserve stock/ledger value and never backfill old transfers.

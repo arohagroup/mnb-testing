@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "if [ \"${USE_PRODUCTION_DATABASE:-false}\" = \"true\" ]; then export NODE_ENV=production; else export NODE_ENV=development; fi && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
+    "seed:demo-sales": "test \"${USE_PRODUCTION_DATABASE:-false}\" = \"false\" || { echo 'Refusing to seed while USE_PRODUCTION_DATABASE=true.' >&2; exit 1; }; pnpm run build && USE_PRODUCTION_DATABASE=false NODE_ENV=development node dist/seed-demo-sales.mjs",
     "test:finance": "node ./tests/run-finance-tests.mjs",
     "test:pos-payments": "node ./tests/run-pos-payment-tests.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
