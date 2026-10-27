@@ -120,9 +120,10 @@ export const MOCK_DATA = {
   ]
 };
 
-import type { LocationName } from "@/context/location-context";
+// Historical mock records retain their original location label. They are not
+// evidence that the legacy restaurant name is the newly confirmed Budaiya branch.
 
-export const LOCATION_STATS: Record<LocationName, typeof MOCK_DATA['stats']> = {
+export const LOCATION_STATS: Record<string, typeof MOCK_DATA['stats']> = {
   'Hoora': { revenue: 737, totalOrders: 52, activeTables: 12, occupiedTables: 8, availableTables: 4, inventoryAlerts: 1 },
   'Isa Town':         { revenue: 557, totalOrders: 37, activeTables: 8,  occupiedTables: 5, availableTables: 3, inventoryAlerts: 1 },
   'Juffair':   { revenue: 614, totalOrders: 42, activeTables: 10, occupiedTables: 7, availableTables: 3, inventoryAlerts: 2 },
@@ -133,7 +134,7 @@ export const LOCATION_STATS: Record<LocationName, typeof MOCK_DATA['stats']> = {
   'Mohammed Noor Bukhari Restaurant': { revenue: 397, totalOrders: 26, activeTables: 6, occupiedTables: 3, availableTables: 3, inventoryAlerts: 1 },
 };
 
-export const LOCATION_TRENDS: Record<LocationName, { name: string; revenue: number }[]> = {
+export const LOCATION_TRENDS: Record<string, { name: string; revenue: number }[]> = {
   'Hoora': [{ name:'Mon',revenue:550 },{ name:'Tue',revenue:480 },{ name:'Wed',revenue:710 },{ name:'Thu',revenue:660 },{ name:'Fri',revenue:890 },{ name:'Sat',revenue:1200 },{ name:'Sun',revenue:737 }],
   'Isa Town':         [{ name:'Mon',revenue:420 },{ name:'Tue',revenue:360 },{ name:'Wed',revenue:540 },{ name:'Thu',revenue:510 },{ name:'Fri',revenue:670 },{ name:'Sat',revenue:900 },{ name:'Sun',revenue:557 }],
   'Juffair':   [{ name:'Mon',revenue:460 },{ name:'Tue',revenue:390 },{ name:'Wed',revenue:590 },{ name:'Thu',revenue:560 },{ name:'Fri',revenue:740 },{ name:'Sat',revenue:990 },{ name:'Sun',revenue:614 }],
@@ -144,7 +145,7 @@ export const LOCATION_TRENDS: Record<LocationName, { name: string; revenue: numb
   'Mohammed Noor Bukhari Restaurant': [{ name:'Mon',revenue:300 },{ name:'Tue',revenue:260 },{ name:'Wed',revenue:380 },{ name:'Thu',revenue:360 },{ name:'Fri',revenue:480 },{ name:'Sat',revenue:640 },{ name:'Sun',revenue:397 }],
 };
 
-export const LOCATION_ORDERS: Record<LocationName, typeof MOCK_DATA['recentOrders']> = {
+export const LOCATION_ORDERS: Record<string, typeof MOCK_DATA['recentOrders']> = {
   'Hoora': [
     { id:'ORD-101', restaurant:'Hoora', table:'T-04', amount:220.0, status:'Served' },
     { id:'ORD-102', restaurant:'Hoora', table:'T-07', amount:68.0,  status:'Preparing' },
@@ -187,7 +188,7 @@ export const LOCATION_ORDERS: Record<LocationName, typeof MOCK_DATA['recentOrder
   ],
 };
 
-export const LOCATION_INVENTORY: Record<LocationName, typeof MOCK_DATA['inventoryAlerts']> = {
+export const LOCATION_INVENTORY: Record<string, typeof MOCK_DATA['inventoryAlerts']> = {
   'Hoora': [{ item:'Wagyu Beef', status:'Critical', color:'red' }, { item:'Sparkling Water', status:'Low', color:'orange' }],
   'Isa Town':         [{ item:'Rice Stock', status:'Low', color:'orange' }],
   'Juffair':   [{ item:'Cooking Oil', status:'Critical', color:'red' }, { item:'Fresh Herbs', status:'Low', color:'orange' }],
@@ -198,7 +199,7 @@ export const LOCATION_INVENTORY: Record<LocationName, typeof MOCK_DATA['inventor
   'Mohammed Noor Bukhari Restaurant': [{ item:'Arabic Coffee', status:'Low', color:'orange' }],
 };
 
-export const LOCATION_TABLES: Record<LocationName, typeof MOCK_DATA['tables']> = {
+export const LOCATION_TABLES: Record<string, typeof MOCK_DATA['tables']> = {
   'Hoora': [
     { id:'T-01', number:'01', zone:'Main Hall',  capacity:4, status:'Occupied',  bill:45.5,  seated:'45m' },
     { id:'T-02', number:'02', zone:'Main Hall',  capacity:2, status:'Available' },

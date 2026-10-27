@@ -360,12 +360,16 @@ router.put("/admin/users/:id", async (req, res) => {
     if (!name || !username) return res.status(400).json({ error:"Name and username are required." });
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(username)) return res.status(400).json({ error:"Username may use lowercase letters, numbers, dots, underscores, and hyphens." });
     if (password && (password.length < 8 || password.length > 128)) return res.status(400).json({ error:"Password must be between 8 and 128 characters." });
+    const existing = await q(`SELECT outlet_access FROM admin_users WHERE id=$1`, [req.params.id]);
+    if (!existing.rows[0]) return res.status(404).json({ error: "User not found" });
+    const existingOutlets: string[] = Array.isArray(existing.rows[0].outlet_access) ? existing.rows[0].outlet_access : [];
     const outletAccess = Array.isArray(b.outletAccess)
-      ? b.outletAccess.filter((outlet: unknown): outlet is string => typeof outlet === "string" && RESTAURANT_OUTLETS.includes(outlet as any))
+      ? b.outletAccess.filter((outlet: unknown): outlet is string =>
+          typeof outlet === "string" && (RESTAURANT_OUTLETS.includes(outlet as any) || existingOutlets.includes(outlet)))
       : null;
     const branch = outletAccess === null
       ? (b.branch || "All Branches")
-      : outletAccess.length === RESTAURANT_OUTLETS.length
+      : RESTAURANT_OUTLETS.every(outlet => outletAccess.includes(outlet))
         ? "All Branches"
         : outletAccess.length === 1
           ? outletAccess[0]

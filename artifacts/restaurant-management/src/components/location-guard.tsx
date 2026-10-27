@@ -9,7 +9,7 @@ const LOCATION_DESC: Record<typeof LOCATION_NAMES[number], string> = {
   'Zallaq':  'BBQ & Grill · 8 Tables',
   'Riffa':    'Rooftop · 8 Tables',
   'Nuwaidrat':   'Fast Casual · 6 Tables',
-  'Mohammed Noor Bukhari Restaurant': 'Heritage · 6 Tables',
+  'Budaiya': 'Tables shown when configured',
 };
 
 interface Props {

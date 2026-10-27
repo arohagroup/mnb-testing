@@ -118,6 +118,13 @@ try {
   delay = 0;
   assert.equal(await evaluate(`document.querySelectorAll(".overview-kpi").length`), 5, "Five KPI cards");
   assert.ok(await evaluate(`document.querySelectorAll(".recharts-surface").length>=4`), "Charts render");
+  assert.deepEqual(
+    await evaluate(`[...document.querySelector('[data-testid="select-dashboard-location"]').options].map(option=>option.textContent)`),
+    ["All locations", "Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"],
+    "Restaurant selector contains only the eight confirmed branches",
+  );
+  assert.ok(await evaluate(`document.querySelectorAll('[data-testid="table-location-performance"] tbody tr').length<=8`), "Only confirmed branches are ranked");
+  assert.ok(await evaluate(`document.body.innerText.includes("historical or support locations")`), "Other posted locations are disclosed, not silently reclassified");
   await evaluate(`(()=>{const e=document.querySelector('[data-testid="select-dashboard-location"]');e.value="Hoora";e.dispatchEvent(new Event("change",{bubbles:true}));})()`);
   await wait(`window.__lastOverview?.data.location==="Hoora" && document.querySelector("footer")?.innerText.includes("Hoora")`, "location refresh");
   assert.equal(await evaluate(`document.querySelector('[data-testid="grid-floor-tables"]').children.length`), await evaluate("window.__lastOverview.data.operations.totalTables"), "Table occupancy grid consumes actual rows");

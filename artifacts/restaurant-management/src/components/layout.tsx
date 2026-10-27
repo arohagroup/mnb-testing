@@ -35,8 +35,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useLocationContext, LOCATION_NAMES, LOCATION_COLORS } from "@/context/location-context";
 import { useToast } from "@/hooks/use-toast";
 import { type PermissionKey, useStaffAuth } from "@/context/auth-context";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
 import { DemoDatasetNotice } from "@/components/demo-dataset-notice";
 
 interface LayoutProps {
@@ -345,11 +343,6 @@ export function AppLayout({ children }: LayoutProps) {
   const { theme, setTheme } = useTheme();
   const { selectedLocation, setSelectedLocation } = useLocationContext();
   const { staff, can, canPath, logout } = useStaffAuth();
-  const { data: configuredBranches = [], isError: branchListError } = useQuery({
-    queryKey: ["layout-configured-branches", staff?.id],
-    queryFn: () => api.settings.getBranches(),
-    enabled: Boolean(staff && can("settings")),
-  });
   const { toast } = useToast();
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -389,8 +382,8 @@ export function AppLayout({ children }: LayoutProps) {
     item.requiresLocation && selectedLocation === "all";
 
   const canChooseAnyLocation = !staff || staff.branch === "All Branches" || staff.outlets.length === LOCATION_NAMES.length;
-  const availableLocations = canChooseAnyLocation && can("settings")
-    ? configuredBranches.filter(branch => branch.status === "Active").map(branch => branch.name as typeof selectedLocation)
+  const availableLocations = canChooseAnyLocation
+    ? [...LOCATION_NAMES]
     : staff?.outlets ?? [];
   const locationLabel = selectedLocation === "all" ? "All Locations" : selectedLocation;
   const isSuperAdmin = staff?.role === "Super Admin";
@@ -510,7 +503,6 @@ export function AppLayout({ children }: LayoutProps) {
 
             {locationOpen && (
               <div className="absolute top-full left-0 right-0 mt-1 bg-[hsl(var(--sidebar))] border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden py-1">
-                {branchListError && can("settings") && <p className="px-3 py-2 text-xs text-amber-300">Location list unavailable. Please reload.</p>}
                 {canChooseAnyLocation && <button
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm transition-colors hover:bg-white/10 ${
                     selectedLocation === "all" ? "text-white bg-white/10" : "text-white/60"

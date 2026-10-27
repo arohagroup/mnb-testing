@@ -138,7 +138,7 @@ const PERIOD_TOTALS: Record<Period, { value: string; label: string; change: stri
 // ─── Location data per period ──────────────────────────────────────────────────
 const locationNames = [
   "Hoora", "Muharraq", "Juffair", "Isa Town",
-  "Zallaq", "Riffa", "Nuwaidrat", "Mohammed Noor Bukhari Restaurant",
+  "Zallaq", "Riffa", "Nuwaidrat", "Budaiya",
 ];
 
 type LocationPeriod = "today" | "yesterday" | "7days" | "monthly" | "yearly";

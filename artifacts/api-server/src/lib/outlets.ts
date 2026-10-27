@@ -6,7 +6,7 @@ export const RESTAURANT_OUTLETS = [
   "Zallaq",
   "Riffa",
   "Nuwaidrat",
-  "Mohammed Noor Bukhari Restaurant",
+  "Budaiya",
 ] as const;
 
 export type RestaurantOutlet = (typeof RESTAURANT_OUTLETS)[number];
@@ -23,6 +23,9 @@ const OUTLET_RECORD_ALIASES: Record<string, readonly string[]> = {
   Zallaq: ["Zallaq"],
   Riffa: ["Riffa", "Riffa Views"],
   Nuwaidrat: ["Nuwaidrat"],
+  Budaiya: ["Budaiya"],
+  // Existing staff assignments and historical records keep their original label;
+  // it is not known to be an alias of Budaiya.
   "Mohammed Noor Bukhari Restaurant": ["Mohammed Noor Bukhari Restaurant"],
 };
 

@@ -80,7 +80,7 @@ const roleDefaultModuleAccess = (role: string, roles: any[]) => {
 
 const outletLabel = (user: any) => {
   if (Array.isArray(user.outletAccess)) {
-    if (user.outletAccess.length === OUTLETS.length) return "All 8 outlets";
+    if (OUTLETS.every(outlet => user.outletAccess.includes(outlet))) return "All 8 outlets";
     if (user.outletAccess.length > 0) return user.outletAccess.join(", ");
     return "No outlet access";
   }

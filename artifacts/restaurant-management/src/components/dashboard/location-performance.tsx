@@ -3,6 +3,7 @@ import { Bar, BarChart, Cell, CartesianGrid, LabelList, ReferenceLine, Responsiv
 import type { ExecutiveOverview, ExecutiveOverviewLocation } from "@workspace/api-client-react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LOCATION_NAMES } from "@/context/location-context";
 import { change, count, money, signedMoney } from "@/lib/dashboard-metrics";
 import { ChangeChip, EmptyState, Panel, Segmented, compactNumber, tooltipStyle } from "./shared";
 
@@ -16,17 +17,20 @@ export function LocationPerformance({ rows, compareLabel }: { rows: ExecutiveOve
   const [metric, setMetric] = useState<Key>("revenue");
   const [selected, setSelected] = useState<string | null>(null);
   const label = KEYS.find(k => k[0] === metric)![1];
-  const sorted = [...rows].sort((a, b) => b[metric] - a[metric] || a.name.localeCompare(b.name));
+  const canonical = new Set<string>(LOCATION_NAMES);
+  const otherRows = rows.filter(row => !canonical.has(row.name));
+  const sorted = rows.filter(row => canonical.has(row.name))
+    .sort((a, b) => b[metric] - a[metric] || a.name.localeCompare(b.name));
   const hasNegative = sorted.some(r => r[metric] < 0);
   const total = sorted.reduce((s, r) => s + r[metric], 0);
   const share = (r: ExecutiveOverviewLocation) => !hasNegative && total > 0 ? `${((r[metric] / total) * 100).toFixed(1)}%` : null;
-  const sel = selected ? rows.find(r => r.name === selected) ?? null : null;
+  const sel = selected ? sorted.find(r => r.name === selected) ?? null : null;
   const high = sorted[0], low = sorted[sorted.length - 1];
   const allZero = sorted.every(r => r.revenue === 0 && r.orders === 0 && r.profit === 0 && r.grossProfit === 0);
 
-  return <Panel title="Location Performance" subtitle="All configured locations · selected period vs comparison"
+  return <Panel title="Location Performance" subtitle="Eight restaurant branches · selected period vs comparison"
     action={<RankingSwitch label="Location metric" value={metric} onChange={setMetric} testId="button-location-metric" options={KEYS} />}>
-    {!sorted.length ? <EmptyState title="No locations configured" detail="No branch data returned for this selection." /> : <>
+    {!sorted.length ? <EmptyState title="No restaurant branches for this selection" detail="No current branch data returned for this selection." /> : <>
       {allZero && <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">No posted activity for any location in this period.</p>}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div style={{ height: Math.max(220, sorted.length * 42 + 30) }} data-testid="chart-location-bars">
@@ -69,5 +73,9 @@ export function LocationPerformance({ rows, compareLabel }: { rows: ExecutiveOve
         </table>
       </div>
     </>}
+    {otherRows.length > 0 && <p role="note" className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+      {otherRows.length} historical or support location{otherRows.length === 1 ? "" : "s"} are not ranked as restaurants.
+      Their {label.toLowerCase()} total is {fmt(metric, otherRows.reduce((sum, row) => sum + row[metric], 0))}; they remain included in all-location totals.
+    </p>}
   </Panel>;
 }

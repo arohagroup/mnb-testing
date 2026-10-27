@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { getGetExecutiveOverviewQueryKey, useGetExecutiveOverview } from "@workspace/api-client-react";
 import type { GetExecutiveOverviewParams } from "@workspace/api-client-react";
 import { AlertTriangle, CircleAlert, Info } from "lucide-react";
-import { api } from "@/lib/api";
 import { comparisonLabel, periodRange, priorEquivalentRange, type DashboardDateRange, type DashboardPreset } from "@/lib/dashboard-date-ranges";
 import { dateLabel, previousYearRange, validRange, type CompareMode } from "@/lib/dashboard-metrics";
-import { useLocationContext } from "@/context/location-context";
+import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 import { Button } from "@/components/ui/button";
 import { DashboardFilters, type Granularity } from "@/components/dashboard/filters";
 import { KpiRow } from "@/components/dashboard/kpi-row";
@@ -29,7 +27,7 @@ export default function Dashboard() {
   const [mode, setMode] = useState<CompareMode>("previous");
   const [customCompare, setCustomCompare] = useState<DashboardDateRange>(() => priorEquivalentRange("7d", periodRange("7d")));
   const [location, setLocation] = useState<string>(selectedLocation);
-  const { data: branches = [] } = useQuery({ queryKey: ["config-branches"], queryFn: api.config.branches, staleTime: 300000 });
+  const branches = [...LOCATION_NAMES];
   useEffect(() => { setLocation(selectedLocation); }, [selectedLocation]);
 
   const currentValid = validRange(range);

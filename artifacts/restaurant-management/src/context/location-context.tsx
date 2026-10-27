@@ -2,7 +2,7 @@ import { createContext, useContext, useState } from "react";
 
 export const LOCATION_NAMES = [
   'Hoora', 'Muharraq', 'Juffair', 'Isa Town',
-  'Zallaq', 'Riffa', 'Nuwaidrat', 'Mohammed Noor Bukhari Restaurant',
+  'Zallaq', 'Riffa', 'Nuwaidrat', 'Budaiya',
 ] as const;
 
 export type LocationName = (typeof LOCATION_NAMES)[number];
@@ -16,7 +16,7 @@ export const LOCATION_COLORS: Record<LocationName, string> = {
   'Zallaq':  'bg-amber-500',
   'Riffa':    'bg-pink-500',
   'Nuwaidrat':   'bg-teal-500',
-  'Mohammed Noor Bukhari Restaurant': 'bg-rose-500',
+  'Budaiya': 'bg-rose-500',
 };
 
 interface LocationContextValue {
