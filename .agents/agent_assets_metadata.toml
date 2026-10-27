@@ -127,3 +127,17 @@ mtime_ms = 1792750118405
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/5d8cd166-3d64-44b1-9833-c0a01ac72122/f371a040-027b-41e3-8c83-4afe2f84ab43"
 storage_version_token = "1792750299524261"
 content_type = "text/csv"
+
+[[outputs]]
+id = "nU1ozVR7V7VAjLWpqb_tZ"
+uri = "file://generated-artifacts/demo-reset/demo-validation-report.html"
+type = "html"
+title = "RMS Demo Dataset Validation Report"
+description = "Verified backup, reset and preservation details, transaction counts, monthly results, accounting reconciliations and verification limits. Development DEMO data only."
+logical_id = "70ded3d7-a7c9-4483-a8dc-05db8f6e8144"
+content_hash = "sha256:47ae64ec193c9e0fdbda71c13f901670f6fd0b61bd41e44ada109ff3eff0067f"
+size = 24915
+mtime_ms = 1793083343417
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/70ded3d7-a7c9-4483-a8dc-05db8f6e8144/78b40cac-1bfd-4b9a-a19c-1b9348bf9d88"
+storage_version_token = "1793083398328620"
+content_type = "text/html"

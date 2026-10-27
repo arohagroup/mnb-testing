@@ -10,6 +10,7 @@ export * from './accountGoodsReceiptNote';
 export * from './accountGoodsReceiptNoteLinesItem';
 export * from './balanceSheetRow';
 export * from './balanceSheetRowType';
+export * from './demoDatasetStatus';
 export * from './executiveOverview';
 export * from './executiveOverviewAccountingException';
 export * from './executiveOverviewAlerts';

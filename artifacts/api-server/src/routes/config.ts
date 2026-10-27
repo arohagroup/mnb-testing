@@ -1,8 +1,27 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
+import { GetDemoDatasetStatusResponse } from "@workspace/api-zod";
 
 const router = Router();
+
+// Available to authenticated staff without exposing company or finance settings.
+router.get("/config/demo-dataset", async (_req, res) => {
+  try {
+    const { rows } = await pool.query("SELECT value FROM company_settings WHERE key=$1", ["demo_dataset"]);
+    if (!rows[0]) {
+      res.json(GetDemoDatasetStatusResponse.parse({ isDemo: false, label: null, from: null, to: null }));
+      return;
+    }
+    const marker = JSON.parse(rows[0].value);
+    if (marker.label !== "DEMO DATA — NOT REAL BUSINESS PERFORMANCE") throw new Error("Invalid dataset label");
+    res.json(GetDemoDatasetStatusResponse.parse({
+      isDemo: true, label: marker.label, from: marker.from, to: marker.to,
+    }));
+  } catch {
+    res.status(500).json({ error: "Dataset identification could not be loaded." });
+  }
+});
 
 // Returns all branch/location names from restaurant_tables + Central Kitchen
 router.get("/branches", async (_req, res) => {

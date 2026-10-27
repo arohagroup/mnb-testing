@@ -28,7 +28,7 @@ import {
 } from "../lib/petty-cash-vouchers";
 
 const router = Router();
-const REVENUE_REPORT_START_DATE = "2026-10-02";
+import { reportingStartDate } from "../lib/reporting-start-date";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -1384,6 +1384,7 @@ router.delete("/cashier-adjustments/:id", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 router.get("/revenue-management", async (_req, res) => {
   try {
+    const REVENUE_REPORT_START_DATE = await reportingStartDate(pool);
     const { rows: invs } = await q(
       `SELECT * FROM invoices
        WHERE status NOT IN ('Cancelled','Draft') AND date >= $1

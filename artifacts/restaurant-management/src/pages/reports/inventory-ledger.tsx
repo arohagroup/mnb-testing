@@ -26,25 +26,13 @@ export default function InventoryLedger() {
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
-  // Fetch ALL inventory items (pass a specific location to get all, not just alerts)
-  const { data: items = [], isLoading } = useQuery({
+  // Request the full register, including configured locations and healthy stock.
+  const { data: items = [], isLoading, isError } = useQuery({
     queryKey: ["inventory-ledger"],
-    queryFn: async () => {
-      // Fetch all locations to get complete inventory
-      const locs = ["Manama Branch","Seef Branch","Riffa Branch","Muharraq Branch","Hoora Branch","Zallaq Branch","Isa Town Branch","Central Kitchen"];
-      const results = await Promise.all(locs.map(l => api.operations.inventory(l)));
-      // Deduplicate by item name + location
-      const seen = new Set<string>();
-      const all: any[] = [];
-      for (const arr of results) {
-        for (const row of arr) {
-          const key = `${row.item}::${row.location}`;
-          if (!seen.has(key)) { seen.add(key); all.push(row); }
-        }
-      }
-      return all;
-    },
+    queryFn: () => api.operations.inventoryAll(),
   });
+
+  if (isError) return <div role="alert" className="p-8 text-destructive">Inventory Ledger could not be loaded. No stock totals are available. Please reload.</div>;
 
   const categories = [...new Set(items.map((i: any) => i.category).filter(Boolean))];
 

@@ -27,6 +27,7 @@ import type {
 import type {
   AccountGoodsReceiptNote,
   BalanceSheetRow,
+  DemoDatasetStatus,
   ExecutiveOverview,
   FinanceMappingConfiguration,
   GetAccountClassifications200,
@@ -99,6 +100,107 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetDemoDatasetStatusUrl = () => {
+
+
+
+
+  return `/api/config/demo-dataset`
+}
+
+/**
+ * @summary Read the dataset identification label without company configuration
+ */
+export const getDemoDatasetStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<DemoDatasetStatus> => {
+
+  return customFetch<DemoDatasetStatus>(getGetDemoDatasetStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDemoDatasetStatusQueryKey = () => {
+    return [
+    `/api/config/demo-dataset`
+    ] as const;
+    }
+
+
+export const getGetDemoDatasetStatusQueryOptions = <TData = Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDemoDatasetStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDemoDatasetStatus>>> = ({ signal }) => getDemoDatasetStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDemoDatasetStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getDemoDatasetStatus>>>
+export type GetDemoDatasetStatusQueryError = ErrorType<unknown>
+
+
+export function useGetDemoDatasetStatus<TData = Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDemoDatasetStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getDemoDatasetStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDemoDatasetStatus<TData = Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDemoDatasetStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getDemoDatasetStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDemoDatasetStatus<TData = Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Read the dataset identification label without company configuration
+ */
+
+export function useGetDemoDatasetStatus<TData = Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDemoDatasetStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDemoDatasetStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListPurchaseOrdersUrl = () => {
 

@@ -21,6 +21,18 @@ tags:
   - name: finance
     description: Accounting reports and account operations
 paths:
+  /config/demo-dataset:
+    get:
+      operationId: getDemoDatasetStatus
+      tags: [health]
+      summary: Read the dataset identification label without company configuration
+      responses:
+        "200":
+          description: Explicit demo identification, or an unmarked dataset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoDatasetStatus"
   /purchase-orders:
     $ref: "./purchase-order-vat.yaml#/paths/~1purchase-orders"
   /purchase-orders/{id}:
@@ -477,6 +489,18 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    DemoDatasetStatus:
+      type: object
+      required: [isDemo, label, from, to]
+      properties:
+        isDemo:
+          type: boolean
+        label:
+          type: [string, "null"]
+        from:
+          type: [string, "null"]
+        to:
+          type: [string, "null"]
     ExecutiveOverview:
       type: object
       required: [businessDate, location, range, comparison, today, summary, periodOrders, trend, locationPerformance, financialPosition, operations, alerts, dataNotes]

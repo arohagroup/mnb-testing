@@ -8,6 +8,17 @@
 import * as zod from 'zod';
 
 
+/**
+ * @summary Read the dataset identification label without company configuration
+ */
+export const GetDemoDatasetStatusResponse = zod.object({
+  "isDemo": zod.boolean(),
+  "label": zod.string().nullable(),
+  "from": zod.string().nullable(),
+  "to": zod.string().nullable()
+})
+
+
 export const ListPurchaseOrdersResponseItem = zod.object({
   "id": zod.string(),
   "no": zod.string(),

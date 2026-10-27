@@ -5,6 +5,16 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface DemoDatasetStatus {
+  isDemo: boolean;
+  /** @nullable */
+  label: string | null;
+  /** @nullable */
+  from: string | null;
+  /** @nullable */
+  to: string | null;
+}
+
 export type ExecutiveOverviewToday = {
   revenue: number;
   orders: number;

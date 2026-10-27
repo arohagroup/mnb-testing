@@ -8,7 +8,7 @@ import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
 import { buildLocationPerformance, buildOverviewTrend, summarizePnl, validOverviewRange } from "../lib/executive-overview-metrics";
 
 const router = Router();
-const REPORT_START_DATE = "2026-10-02";
+import { reportingStartDate } from "../lib/reporting-start-date";
 const SALES_ANALYTICS_START_DATE = "2026-07-26";
 const PNL_TYPES = ["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"];
 const round3 = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
@@ -216,6 +216,7 @@ router.get("/analytics/revenue", async (_req, res) => {
 // ── GET /api/analytics/performance ────────────────────────────────────
 router.get("/analytics/performance", async (_req, res) => {
   try {
+    const REPORT_START_DATE = await reportingStartDate(pool);
     const [locRes, tableRes, topItemByLocRes] = await Promise.all([
       // Per-location order stats
       pool.query(`
@@ -357,6 +358,7 @@ router.get("/analytics/inventory", async (_req, res) => {
 // ── GET /api/analytics/executive-overview ─────────────────────────────
 router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
   try {
+    const REPORT_START_DATE = await reportingStartDate(pool);
     const requestedLocation = typeof req.query.location === "string" ? req.query.location : "all";
     const location = assignedBranch(req) ?? requestedLocation;
     const permitted = req.staff && !isGlobalStaff(req.staff) ? req.staff.outlets : null;
@@ -682,6 +684,7 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
 // ── GET /api/analytics/executive ─────────────────────────────────────
 router.get("/analytics/executive", async (_req, res) => {
   try {
+    const REPORT_START_DATE = await reportingStartDate(pool);
     const [salesRes, invRes, locPerfRes, topProdRes, channelRes] = await Promise.all([
       // Sales KPIs
       pool.query(`

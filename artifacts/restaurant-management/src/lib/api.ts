@@ -5,6 +5,7 @@
 import type { FinanceMappingConfiguration, GoodsReceiptReturn, GoodsReceiptReturnInput, SupplierOptions, SupplierOptionInput } from "@workspace/api-client-react";
 import type { QrMenu, QrOrderInput, QrOrderRequest, SalesRefundInput, SalesRefundReceipt } from "@workspace/api-client-react";
 import type { SupplierPayableReport } from "@workspace/api-client-react";
+import type { DemoDatasetStatus } from "@workspace/api-client-react";
 
 const BASE = "/api";
 
@@ -358,6 +359,7 @@ export const api = {
   },
   // Config lookups (branches, units)
   config: {
+    demoDataset: () => request<DemoDatasetStatus>("/config/demo-dataset"),
     branches: () => request<string[]>("/branches"),
     units:    () => request<string[]>("/units"),
   },

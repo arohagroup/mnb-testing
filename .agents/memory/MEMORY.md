@@ -30,3 +30,4 @@
 - [GRNI workflow](grni-workflow.md) — new posted receipts accrue GRNI; full-value matched invoices clear it without duplicate stock; legacy records stay untouched.
 - [Supplier catalog safety](supplier-catalog-policy.md) — category deletion removes unused custom choices only; protect built-ins and existing supplier classifications.
 - [In-app E-Invoice scope](e-invoice-scope.md) — stay in-app; linked goods leave stock only at dispatch, while POS remains recipe-based and read-only here.
+- [Development demo dataset policy](development-demo-dataset-policy.md) — approved local-only reset scope, DEMO labelling, preservation rules and large-transaction lock limits.

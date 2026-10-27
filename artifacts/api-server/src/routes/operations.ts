@@ -30,11 +30,12 @@ export function parseInventoryNumber(value: unknown, field: string, defaultValue
   return { ok: true, value: parsed };
 }
 const getTodayDate = () => new Date().toISOString().slice(0, 10);
-const REPORT_START_DATE = "2026-10-02";
+import { reportingStartDate } from "../lib/reporting-start-date";
 const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // ── /api/operations/stats?location=all|<name> ─────────────────────────
 router.get("/operations/stats", async (req, res) => {
+  const REPORT_START_DATE = await reportingStartDate(pool);
   const loc = (req.query.location as string) ?? "all";
   const isAll = loc === "all";
   const today = getTodayDate();
@@ -87,6 +88,7 @@ router.get("/operations/stats", async (req, res) => {
 
 // ── /api/operations/revenue-trend?location=all|<name> ────────────────
 router.get("/operations/revenue-trend", async (req, res) => {
+  const REPORT_START_DATE = await reportingStartDate(pool);
   const loc = (req.query.location as string) ?? "all";
   const isAll = loc === "all";
 
@@ -114,6 +116,7 @@ router.get("/operations/revenue-trend", async (req, res) => {
 
 // ── /api/operations/orders?location=all|<name> ───────────────────────
 router.get("/operations/orders", async (req, res) => {
+  const REPORT_START_DATE = await reportingStartDate(pool);
   const loc = (req.query.location as string) ?? "all";
   const isAll = loc === "all";
   const today = getTodayDate();
@@ -141,6 +144,7 @@ router.get("/operations/orders", async (req, res) => {
 
 // ── /api/operations/location-performance ─────────────────────────────
 router.get("/operations/location-performance", async (req, res) => {
+  const REPORT_START_DATE = await reportingStartDate(pool);
   const branch = assignedBranch(req);
   const rows = await db
     .select({

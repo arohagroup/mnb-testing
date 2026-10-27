@@ -1,0 +1,116 @@
+# Development-only RMS demonstration dataset
+
+This is a manual maintenance tool, not an application startup or publish hook.
+It must never target production. It refuses external databases, production mode,
+an unknown target, a changed backup source, and a previously created dataset.
+
+## Approved scope
+
+The user explicitly replaced the read-only journal investigation with a reset of
+the isolated development/demo business data. Live journals and balances remain
+outside this authorization. A production reset is not supported.
+
+Authentication users, passwords, roles, permissions, activity logs, tax/payment
+configuration, restaurant configuration, delivery platform connections, and
+classification/unit/category configuration are preserved. Existing account
+definitions and branch identities are reused. Account and bank balances are
+reset and regenerated from documented opening and transaction journals.
+Additional branch-specific posting accounts and demo bank accounts are added.
+The existing inactive eighth restaurant is activated for the demo.
+
+`master.mjs` contains the exact reset allowlist and protected-table allowlist.
+The reset uses dependency-ordered DELETE statements, never CASCADE/TRUNCATE or
+schema recreation. Every change is inside one transaction. Existing settings
+are retained, except the explicitly extended finance bindings and new demo marker.
+
+## Run
+
+Stop the managed API workflow first to prevent concurrent edits. Do not run
+these commands against a database anyone is actively using.
+
+```sh
+# Creates a full backup, restores it into a disposable verification database,
+# and verifies all public table counts and content hashes.
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/backup.mjs --development-only
+
+# Full rehearsal. Checks accounting, then rolls back both rows and sequences.
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/run.mjs --development-only
+
+# Only after backup verification and reset-plan approval:
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/run.mjs --development-only --apply
+
+# Exercise existing report GET handlers against the committed dataset.
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/verify-reports.mjs --development-only
+
+# Creates the shareable, self-contained validation report (no backup/auth data).
+node scripts/src/demo/report.mjs
+```
+
+The rollback rehearsal is optional; the apply command independently runs all
+pre-commit accounting checks before committing any replacement. If any
+check fails it rolls back the whole reset. Restart the existing API workflow
+afterward; keep `SKIP_DATABASE_BOOTSTRAP=true`. The backup and generated results
+are private, Git-excluded, and deployment-excluded in
+`generated-artifacts/demo-reset/`. Never upload the backup as a public asset.
+The backup includes preserved authentication material.
+
+The one large reset transaction write-locks all public tables. Its maintenance-
+only query adapter reuses one real advisory lock for posting calls; otherwise
+tens of thousands of per-document transaction locks exhaust PostgreSQL shared
+lock memory. Normal application concurrency/locking is not changed. All engine
+source uniqueness checks, account validations, and balance updates still run.
+
+A repeated apply is intentionally refused. A new reset needs renewed approval,
+a freshly verified backup and an explicitly reviewed removal of the existing
+dataset marker. It is not a routine "seed on every startup" command.
+
+## Model and accounting decisions
+
+- Eight existing restaurants, Central Kitchen warehouse and Al Zain Head Office.
+- Opening capital on 2025-09-30; daily history from 2025-10-01 to 2026-10-27.
+- Four itemized POS orders per restaurant per day, with varied cash/card/Benefit/
+  online tenders. Sales tax and service charges use the existing tax calculator.
+- Monthly purchase order, GRN and invoice chains use the GRNI posting builders.
+  Matched supplier invoices never add stock a second time.
+- Existing purchase requests represent store replenishment requests; transfers
+  reference their request numbers. There is no separate store-request table.
+- Raw materials, a cooked rice base, packaged finished meals and five recipes/BOMs.
+  Production is value-neutral within the same inventory control account.
+- New warehouse transfers invoke both existing transfer posting stages and
+  subsequent two-sided branch bank settlements.
+- Catering invoices dispatch finished stock separately from issuing the invoice.
+  Allocated customer and supplier payments leave recent aged balances.
+- Full cooked-POS returns reverse original revenue/tax, then a separate payout
+  clears the customer credit. They do not restock ingredients or reverse COGS.
+- Monthly operating expenses capture net cost and input VAT separately in their
+  source posting snapshots. Posted events cannot be retried as guessed tax-free
+  expenses. Petty cash has explicit linked demo approval evidence.
+- Payroll is explicitly synthetic and administrator-authorized. It uses fixed
+  master salaries, no inferred attendance-based deductions, and zero insurance/
+  deductions in this fixture. Existing synthetic-payroll UI safeguards remain.
+- Every opening and external financial movement uses the existing journal posting
+  engine. Current accounts/banks are computed from those movements, not KPI targets.
+- Development reports use the explicit demo start only on the local isolated
+  database with the exact marker. Production keeps its established cutoff.
+
+The monthly targets are illustrative. Final results are reported, not forced.
+The default stock valuation is quantity times the documented fixed demo unit cost;
+all fixture receipts use that same cost, so costing methods do not diverge here.
+
+## Verification commands
+
+```sh
+node --test scripts/src/demo/safety.test.mjs
+pnpm exec vitest run --config artifacts/restaurant-management/vitest.config.ts \
+  src/pages/demo-dataset-ui.test.tsx
+```
+
+`final-validation.json` contains transaction counts, reset counts, exact Trial
+Balance totals, stock-to-GL reconciliation by location, monthly P&L, VAT controls,
+AR/AP reconciliation and the Balance Sheet equation.
+`report-handler-validation.json` records checks of the actual report handlers.
+These tests do not claim to verify a signed-in browser session.
