@@ -2,6 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { assertHrBranchAccess, hrBranchScope, httpStatus } from "../lib/hr-access";
+import { isSyntheticHrRecord } from "../lib/hr-demo-records";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -122,6 +123,7 @@ router.get("/shifts", async (req, res) => {
           role: employee.job_title ?? "",
           branch: employee.branch,
           status: employee.status,
+          isDemo: isSyntheticHrRecord(employee),
         })),
       }];
     });
@@ -243,6 +245,7 @@ router.put("/shifts/:id", async (req, res) => {
       assignedEmployees = assigned.map((employee: any) => ({
         id: employee.id, name: employee.full_name, role: employee.job_title ?? "", branch: employee.branch,
         status: employee.status,
+        isDemo: isSyntheticHrRecord(employee),
       }));
       const { rows } = await client.query(
         `UPDATE shifts SET name=$1, start_time=$2, end_time=$3, assigned_employees=$4, updated_at=NOW() WHERE id=$5 RETURNING *`,

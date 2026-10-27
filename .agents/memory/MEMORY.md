@@ -14,6 +14,7 @@
 - [Production preview and cleanup safety](restaurant-erp-production-preview.md) — use isolated development data for synthetic POS sales; preserve live balances and historical reporting cutoffs.
 - [Finance posting policy](restaurant-erp-finance-posting.md) — post only new finalized activity; keep ambiguous mappings/data in review and never backfill history.
 - [Payroll salary and HR checks](payroll-salary-hr-checks.md) — fixed master salary; dated shifts, approved leave, attendance, and timesheets inform review without automatic pay changes.
+- [Synthetic HR payroll records](payroll-demo-records.md) — clearly labeled demo employees and payroll drafts must stay out of real payroll unless an administrator opts in.
 - [Branch stock transfer accounting](stock-transfer-accounting.md) — post sending and receiving legs separately with branch-specific accounts; preserve stock/ledger value and never backfill old transfers.
 - [Finance ledger balance semantics](restaurant-erp-ledger-balances.md) — opening = current normal-side balance less posted movement; use a period cutoff if report dates are added.
 - [Neon TLS compatibility](neon-tls-compatibility.md) — pg warns that `sslmode=require` changes semantics in a future major; preserve hostname verification explicitly.

@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { employees } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { assertHrBranchAccess, hrBranchScope, httpStatus } from "../lib/hr-access";
+import { isSyntheticHrRecord } from "../lib/hr-demo-records";
 
 const router = Router();
 
@@ -12,7 +13,7 @@ router.get("/employees", async (req, res) => {
     const rows = await db.select().from(employees)
       .where(scope ? inArray(employees.branch, scope) : undefined)
       .orderBy(employees.fullName);
-    res.json(rows);
+    res.json(rows.map(row => ({ ...row, isDemo: isSyntheticHrRecord(row) })));
   } catch (e: any) {
     res.status(httpStatus(e)).json({ error: e.message });
   }
@@ -26,7 +27,7 @@ router.get("/employees/:id", async (req, res) => {
       return;
     }
     assertHrBranchAccess(req.staff!, row.branch);
-    res.json(row);
+    res.json({ ...row, isDemo: isSyntheticHrRecord(row) });
   } catch (e: any) {
     res.status(httpStatus(e)).json({ error: e.message });
   }
@@ -39,7 +40,7 @@ router.post("/employees", async (req, res) => {
     const newId = id || `EMP-${String(Date.now()).slice(-6)}`;
     const empId = body.empId || newId;
     const [row] = await db.insert(employees).values({ id: newId, empId, ...body }).returning();
-    res.status(201).json(row);
+    res.status(201).json({ ...row, isDemo: isSyntheticHrRecord(row) });
   } catch (e: any) {
     res.status(httpStatus(e)).json({ error: e.message });
   }
@@ -54,6 +55,10 @@ router.put("/employees/:id", async (req, res) => {
     }
     assertHrBranchAccess(req.staff!, current.branch);
     const { id, createdAt, updatedAt, ...body } = req.body;
+    if (isSyntheticHrRecord(current) && !isSyntheticHrRecord({ ...current, ...body })) {
+      res.status(409).json({ error: "Keep the demo or synthetic label on this employee record." });
+      return;
+    }
     if (body.branch !== undefined) assertHrBranchAccess(req.staff!, body.branch);
     const [row] = await db.update(employees).set({ ...body, updatedAt: new Date() })
       .where(eq(employees.id, req.params.id)).returning();
@@ -61,7 +66,7 @@ router.put("/employees/:id", async (req, res) => {
       res.status(404).json({ error: "Not found" });
       return;
     }
-    res.json(row);
+    res.json({ ...row, isDemo: isSyntheticHrRecord(row) });
   } catch (e: any) {
     res.status(httpStatus(e)).json({ error: e.message });
   }

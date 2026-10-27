@@ -126,6 +126,7 @@ export interface Employee {
   dateOfJoining: string;
   joinDate: string;     // alias for dateOfJoining
   status: EmployeeStatus;
+  isDemo?: boolean;
   basicSalary: number;
   employmentType?: "Full-time" | "Part-time" | "Contract";
   phone?: string;
@@ -314,6 +315,7 @@ export interface PayrollEntry {
   deductions: number;
   socialInsurance: number;
   status: PayrollStatus;
+  isDemo?: boolean;
 }
 
 // Total net payroll: 14,500 BHD (matches OpEx Salaries)

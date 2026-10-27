@@ -7,6 +7,7 @@ import { hasModulePermission, type StaffPrincipal } from "../middlewares/authori
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { isGroup } from "../lib/accounting-rules";
 import { isHrPayrollReviewConfirmed } from "../lib/hr-payroll-rules";
+import { isSyntheticHrRecord, requireSyntheticPayrollOptIn } from "../lib/hr-demo-records";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -26,7 +27,23 @@ function mapPayrollRow(row: any) {
     socialInsurance: Number(row.socialInsurance ?? row.social_insurance ?? 0),
     financePostingStatus: row.financePostingStatus ?? row.finance_posting_status ?? null,
     financePostingReason: row.financePostingReason ?? row.finance_posting_reason ?? null,
+    isDemo: Boolean(row.isDemo ?? row.is_demo ?? false),
   };
+}
+
+async function isDemoPayrollEntry(
+  row: any,
+  query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> = q,
+): Promise<boolean> {
+  if (isSyntheticHrRecord(row)) return true;
+  const employeeId = String(row.employee_id ?? row.employeeId ?? "").trim();
+  if (!employeeId) return false;
+  const { rows } = await query(
+    `SELECT id,emp_id,full_name,job_title,department,branch
+     FROM employees WHERE id=$1 OR emp_id=$1 LIMIT 2`,
+    [employeeId],
+  );
+  return rows.some((employee: any) => isSyntheticHrRecord(employee));
 }
 
 function numericAmount(value: unknown, label: string): number {
@@ -156,7 +173,22 @@ router.get("/payroll", async (req, res) => {
        ORDER BY p.name`,
       params,
     );
-    res.json(rows.map(mapPayrollRow));
+    const employeeIds = rows.map((row: any) => String(row.employee_id ?? "")).filter(Boolean);
+    const { rows: employeeRows } = await q(
+      `SELECT id,emp_id,full_name,job_title,department,branch
+       FROM employees WHERE id=ANY($1::text[]) OR emp_id=ANY($1::text[])`,
+      [employeeIds],
+    );
+    res.json(rows.map((row: any) => {
+      const employee = employeeRows.find((candidate: any) =>
+        String(candidate.id) === String(row.employee_id) ||
+        String(candidate.emp_id) === String(row.employee_id),
+      );
+      return mapPayrollRow({
+        ...row,
+        isDemo: isSyntheticHrRecord(row) || isSyntheticHrRecord(employee),
+      });
+    }));
   } catch (e: any) {
     res.status(httpStatus(e)).json({ error: e.message });
   }
@@ -183,6 +215,8 @@ router.post("/payroll", async (req, res) => {
       return;
     }
     const employee = employeeRows[0];
+    const isDemo = isSyntheticHrRecord(employee);
+    requireSyntheticPayrollOptIn(req.staff, b.includeDemo, isDemo);
     assertHrBranchAccess(req.staff!, employee.branch);
     const values = {
       basic: numericAmount(employee.basic_salary, "Basic salary"),
@@ -221,7 +255,7 @@ router.post("/payroll", async (req, res) => {
     );
     await client.query("COMMIT");
     transactionOpen = false;
-    res.status(201).json(mapPayrollRow(rows[0]));
+    res.status(201).json(mapPayrollRow({ ...rows[0], isDemo }));
   } catch (e: any) {
     if (transactionOpen) await client.query("ROLLBACK");
     res.status(httpStatus(e)).json({ error: e.message });
@@ -248,6 +282,8 @@ router.put("/payroll/:id", async (req, res) => {
       return;
     }
     const b = req.body ?? {};
+    const isDemo = await isDemoPayrollEntry(current, (sql, params) => client.query(sql, params));
+    requireSyntheticPayrollOptIn(req.staff, b.includeDemo, isDemo);
     const period = String(b.period ?? current.period).trim();
     if (!period) throw Object.assign(new Error("Payroll period is required."), { statusCode: 400 });
     const allowances = numericAmount(b.allowances ?? current.allowances, "Allowances");
@@ -261,7 +297,7 @@ router.put("/payroll/:id", async (req, res) => {
       [period, allowances, overtime, deductions, social, req.params.id],
     );
     await client.query("COMMIT");
-    res.json(mapPayrollRow(rows[0]));
+    res.json(mapPayrollRow({ ...rows[0], isDemo }));
   } catch (e: any) {
     await client.query("ROLLBACK");
     res.status(httpStatus(e)).json({ error: e.message });
@@ -291,6 +327,8 @@ router.patch("/payroll/:id/status", async (req, res) => {
       return;
     }
     assertHrBranchAccess(req.staff!, current.branch);
+    const isDemo = await isDemoPayrollEntry(current, (sql, params) => client.query(sql, params));
+    requireSyntheticPayrollOptIn(req.staff, req.body?.includeDemo, isDemo);
     if (current.status !== "Draft") {
       await client.query("ROLLBACK");
       res.status(409).json({ error: "Only draft payroll entries can be approved." });
@@ -308,7 +346,7 @@ router.patch("/payroll/:id/status", async (req, res) => {
       );
     }
     await client.query("COMMIT");
-    res.json({ ...mapPayrollRow(rows[0]), financePostingStatus: "Posted", financePostingReason: null });
+    res.json({ ...mapPayrollRow({ ...rows[0], isDemo }), financePostingStatus: "Posted", financePostingReason: null });
   } catch (e: any) {
     await client.query("ROLLBACK");
     res.status(httpStatus(e)).json({ error: e.message });
@@ -323,6 +361,8 @@ router.get("/payroll/:id/payment-options", async (req, res) => {
     const row = await getPayrollRow(req.params.id);
     if (!row) { res.status(404).json({ error: "Payroll entry not found." }); return; }
     assertHrBranchAccess(req.staff!, row.branch);
+    const isDemo = await isDemoPayrollEntry(row);
+    requireSyntheticPayrollOptIn(req.staff, req.query.includeDemo === "true", isDemo);
     if (row.status !== "Approved") {
       res.status(409).json({ error: "Only approved payroll entries can be paid." });
       return;
@@ -341,6 +381,7 @@ router.get("/payroll/:id/payment-options", async (req, res) => {
       amount: Number(row.basic_salary) + Number(row.allowances) + Number(row.overtime),
       period: row.period,
       branch: row.branch,
+      isDemo,
     });
   } catch (e: any) {
     res.status(httpStatus(e)).json({ error: e.message });
@@ -377,6 +418,8 @@ router.post("/payroll/:id/payment", async (req, res) => {
       return;
     }
     assertHrBranchAccess(req.staff!, row.branch);
+    const isDemo = await isDemoPayrollEntry(row, (sql, params) => client.query(sql, params));
+    requireSyntheticPayrollOptIn(req.staff, req.body?.includeDemo, isDemo);
     if (row.status !== "Approved") throw Object.assign(new Error("Only approved payroll entries can be paid."), { statusCode: 409 });
     if (row.finance_posting_status !== "Posted") {
       throw Object.assign(new Error(row.finance_posting_reason || "Payroll expense and payable must be posted before payment."), { statusCode: 409 });
@@ -429,7 +472,7 @@ router.post("/payroll/:id/payment", async (req, res) => {
     await client.query("COMMIT");
     transactionOpen = false;
     res.json({
-      ...mapPayrollRow(rows[0]),
+      ...mapPayrollRow({ ...rows[0], isDemo }),
       financePostingStatus: row.finance_posting_status,
       paymentPostingStatus: posting.status,
       paymentReference: reference,

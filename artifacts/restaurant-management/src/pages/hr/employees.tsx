@@ -144,6 +144,7 @@ export default function Employees() {
                 <div>
                   <p className="text-sm font-semibold text-primary">{e.name}</p>
                   <p className="text-xs text-muted-foreground">Joined {e.joinDate}</p>
+                  {e.isDemo && <Badge variant="outline" className="mt-1 w-fit border-amber-300 bg-amber-50 text-[10px] text-amber-800">Synthetic demo</Badge>}
                 </div>
                 <span className="text-sm">{e.position}</span>
                 <span className="text-sm text-muted-foreground">{e.department}</span>
@@ -159,7 +160,10 @@ export default function Employees() {
             {filtered.map(e => (
               <div key={`m-${e.id}`} onClick={() => setViewEmp(e)} className="md:hidden px-4 py-3 cursor-pointer active:bg-muted/30 space-y-1">
                 <div className="flex items-start justify-between">
-                  <div><p className="text-sm font-semibold text-primary">{e.name}</p><p className="text-xs text-muted-foreground">{e.employeeId} · {e.position}</p></div>
+                  <div>
+                    <p className="text-sm font-semibold text-primary">{e.name} {e.isDemo && <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-[9px] text-amber-800">Synthetic demo</Badge>}</p>
+                    <p className="text-xs text-muted-foreground">{e.employeeId} · {e.position}</p>
+                  </div>
                   <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
                 </div>
                 <div className="flex justify-between text-xs text-muted-foreground">
@@ -177,6 +181,8 @@ export default function Employees() {
         <DialogContent className="sm:max-w-[560px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{viewEmp?.name}</DialogTitle><DialogDescription>{viewEmp?.employeeId} · {viewEmp?.position}</DialogDescription></DialogHeader>
           {viewEmp && (
+            <>
+            {viewEmp.isDemo && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Synthetic demo employee — excluded from payroll preparation unless an administrator opts in.</p>}
             <div className="grid grid-cols-2 gap-3 text-sm py-2">
               {[
                 { label: "Department",    value: viewEmp.department },
@@ -196,6 +202,7 @@ export default function Employees() {
                 </div>
               ))}
             </div>
+            </>
           )}
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setViewEmp(null)} className="rounded-xl">Close</Button>

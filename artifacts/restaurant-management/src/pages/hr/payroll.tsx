@@ -11,6 +11,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { netPay, fmtBHD, type PayrollEntry, type PayrollStatus } from "@/data/shared-data";
 import { api } from "@/lib/api";
+import { useStaffAuth } from "@/context/auth-context";
 
 function monthKey(period: string) {
   const trimmed = period.trim();
@@ -123,6 +124,8 @@ function payrollBasicSalary(employee: any) {
 
 export default function Payroll() {
   const { toast } = useToast();
+  const { can } = useStaffAuth();
+  const canOptIntoDemoPayroll = can("admin");
   const queryClient = useQueryClient();
   const [search, setSearch]       = useState("");
   const [monthSelection, setMonthSelection] = useState("");
@@ -135,6 +138,7 @@ export default function Payroll() {
   const [paymentReference, setPaymentReference] = useState("");
   const [generateOpen, setGenerateOpen] = useState(false);
   const [generateBranch, setGenerateBranch] = useState("all");
+  const [includeSyntheticDemo, setIncludeSyntheticDemo] = useState(false);
   const [generationPending, setGenerationPending] = useState(false);
   const [generationProgress, setGenerationProgress] = useState("");
 
@@ -163,7 +167,8 @@ export default function Payroll() {
       .sort((a, b) => b.localeCompare(a));
   }, [payroll]);
   const month = monthSelection || monthOptions[0] || todayIso().slice(0, 7);
-  const monthRows = (payroll as PayrollEntry[]).filter(e => monthKey(e.period ?? "") === month);
+  const allMonthRows = (payroll as PayrollEntry[]).filter(e => monthKey(e.period ?? "") === month);
+  const monthRows = allMonthRows.filter(entry => includeSyntheticDemo || !entry.isDemo);
 
   const employeeIdentityIndex = useMemo(() => {
     const byId = new Map<string, string>();
@@ -315,7 +320,9 @@ export default function Payroll() {
   const getHrWarnings = (employeeId: unknown) => payrollHrWarnings(getHrSummary(employeeId));
 
   const activeEmployees = (employees as any[]).filter(employee =>
-    String(employee.status ?? "").toLowerCase() === "active" && payrollEmployeeKey(employee),
+    String(employee.status ?? "").toLowerCase() === "active" &&
+    payrollEmployeeKey(employee) &&
+    (includeSyntheticDemo || !employee.isDemo),
   );
   const generationBranches = [...new Set(activeEmployees.map(employee => String(employee.branch ?? "").trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
@@ -337,8 +344,8 @@ export default function Payroll() {
   ).length;
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status, hrReviewConfirmed }: { id: string; status: string; hrReviewConfirmed: boolean }) =>
-      api.payroll.updateStatus(id, status, hrReviewConfirmed),
+    mutationFn: ({ id, status, hrReviewConfirmed, includeDemo }: { id: string; status: string; hrReviewConfirmed: boolean; includeDemo: boolean }) =>
+      api.payroll.updateStatus(id, status, hrReviewConfirmed, includeDemo),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["payroll"] }),
     onError: (e: any) => toast({
       title: String(e.message ?? "").toLowerCase().includes("mapping")
@@ -350,12 +357,12 @@ export default function Payroll() {
   });
   const paymentOptionsQuery = useQuery({
     queryKey: ["payroll-payment-options", paymentEntry?.id],
-    queryFn: () => api.payroll.paymentOptions(paymentEntry!.id),
+    queryFn: () => api.payroll.paymentOptions(paymentEntry!.id, includeSyntheticDemo),
     enabled: !!paymentEntry,
   });
   const paymentMutation = useMutation({
     mutationFn: () => api.payroll.recordPayment(paymentEntry!.id, {
-      bankAccountId, paymentDate, reference: paymentReference,
+      bankAccountId, paymentDate, reference: paymentReference, includeDemo: includeSyntheticDemo,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["payroll"] });
@@ -393,7 +400,7 @@ export default function Payroll() {
       return;
     }
     const settled = await Promise.allSettled(readyDrafts.map(entry =>
-      statusMutation.mutateAsync({ id: entry.id, status: "Approved", hrReviewConfirmed: true }),
+      statusMutation.mutateAsync({ id: entry.id, status: "Approved", hrReviewConfirmed: true, includeDemo: includeSyntheticDemo }),
     ));
     const results = settled.flatMap(result => result.status === "fulfilled" ? [result.value as any] : []);
     const failures = settled.length - results.length;
@@ -423,6 +430,7 @@ export default function Payroll() {
           overtime: 0,
           deductions: 0,
           socialInsurance: 0,
+          includeDemo: includeSyntheticDemo,
         });
         created += 1;
       } catch (error) {
@@ -449,6 +457,7 @@ export default function Payroll() {
         id: viewEntry.id,
         status: "Approved",
         hrReviewConfirmed: true,
+        includeDemo: includeSyntheticDemo,
       });
       toast({
         title: result.financePostingStatus === "Posted" ? "Payroll approved and posted" : "Payroll approved; Finance needs review",
@@ -500,6 +509,20 @@ export default function Payroll() {
           </Button>
         </div>
       </div>
+      {canOptIntoDemoPayroll && (
+        <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <input
+            type="checkbox"
+            checked={includeSyntheticDemo}
+            onChange={event => setIncludeSyntheticDemo(event.target.checked)}
+            className="mt-1"
+          />
+          <span>
+            <strong>Include synthetic demo records</strong>
+            <span className="block text-xs text-amber-800">Demo payroll will appear in totals and exports, and can be generated or processed. Leave unchecked for real payroll.</span>
+          </span>
+        </label>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -562,7 +585,7 @@ export default function Payroll() {
               className="hidden md:grid grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_1fr_auto] gap-3 px-5 py-3 items-center hover:bg-muted/10 transition-colors cursor-pointer"
             >
               <div>
-                <p className="text-sm font-semibold text-foreground">{e.name}</p>
+                <p className="text-sm font-semibold text-foreground">{e.name} {e.isDemo && <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-[9px] text-amber-800">Synthetic demo</Badge>}</p>
                 <p className="text-xs text-muted-foreground">{e.employeeId} · {e.branch}</p>
                 {hrChecksReady && (() => {
                   const summary = getHrSummary(e.employeeId);
@@ -594,7 +617,7 @@ export default function Payroll() {
             <div key={`m-${e.id}`} onClick={() => { setReviewConfirmed(false); setViewEntry(e); }} className="md:hidden px-4 py-3 space-y-1.5 cursor-pointer active:bg-muted/30">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-sm font-semibold">{e.name}</p>
+                  <p className="text-sm font-semibold">{e.name} {e.isDemo && <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-[9px] text-amber-800">Synthetic demo</Badge>}</p>
                   <p className="text-xs text-muted-foreground">{e.employeeId} · {e.department}</p>
                   {hrChecksReady && (() => {
                     const summary = getHrSummary(e.employeeId);
@@ -691,7 +714,7 @@ export default function Payroll() {
                     return (
                       <div key={key} className="flex items-center justify-between gap-3 px-3 py-2.5">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{employee.name ?? employee.fullName}</p>
+                          <p className="truncate text-sm font-medium">{employee.name ?? employee.fullName} {employee.isDemo && <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-[9px] text-amber-800">Synthetic demo</Badge>}</p>
                           <p className="truncate text-xs text-muted-foreground">{key} · {employee.branch} · {employee.department ?? employee.jobTitle ?? "—"}</p>
                           <p className={`mt-0.5 text-[11px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
                             {warnings.length ? `${warnings.length} HR check warning(s)` : "HR checks recorded"} · Scheduled {summary.scheduledDays}d · Leave {summary.leaveExcusedDays}d excused · Attendance {summary.attendanceRecords}
@@ -730,7 +753,7 @@ export default function Payroll() {
           {viewEntry && (
             <>
               <DialogHeader>
-                <DialogTitle>{viewEntry.name}</DialogTitle>
+                <DialogTitle>{viewEntry.name} {viewEntry.isDemo && <Badge variant="outline" className="ml-1 align-middle border-amber-300 bg-amber-50 text-[10px] text-amber-800">Synthetic demo</Badge>}</DialogTitle>
                 <DialogDescription>{viewEntry.employeeId} · {viewEntry.department} · {viewEntry.branch} · {viewEntry.period}</DialogDescription>
               </DialogHeader>
               <div className="grid grid-cols-2 gap-3 text-sm py-2">
