@@ -7,6 +7,9 @@ import { EmptyState, Panel, Segmented, compactNumber, tooltipStyle } from "./sha
 const METRICS = [["revenue", "Revenue"], ["cogs", "COGS"], ["operatingExpenses", "Operating expenses"], ["netProfit", "Net profit"]] as const;
 type Metric = typeof METRICS[number][0];
 type View = "summary" | "time";
+// Typed component aliases avoid generic JSX, which the preview metadata transform cannot handle.
+const ViewSwitch = Segmented<View>;
+const MetricSwitch = Segmented<Metric>;
 
 export function PnlChart({ data, compareLabel, granularity }: { data: ExecutiveOverview; compareLabel: string; granularity: string }) {
   const [view, setView] = useState<View>("summary");
@@ -16,8 +19,8 @@ export function PnlChart({ data, compareLabel, granularity }: { data: ExecutiveO
   const metricLabel = METRICS.find(m => m[0] === metric)![1];
   const empty = METRICS.every(([k]) => data.summary[k] === 0 && data.comparison.summary[k] === 0);
   return <Panel title="Profit & Loss" subtitle={`Posted accounting only · current vs ${compareLabel.toLowerCase()}`}
-    action={<div className="flex flex-wrap gap-2"><Segmented label="P&L view" value={view} onChange={setView} testId="button-pnl-view" options={[["summary", "Summary"], ["time", `By ${granularity}`]]} />
-      {view === "time" && <Segmented label="P&L metric" value={metric} onChange={setMetric} testId="button-pnl-metric" options={METRICS.map(([k, l]) => [k, l] as const)} />}</div>}>
+    action={<div className="flex flex-wrap gap-2"><ViewSwitch label="P&L view" value={view} onChange={setView} testId="button-pnl-view" options={[["summary", "Summary"], ["time", `By ${granularity}`]]} />
+      {view === "time" && <MetricSwitch label="P&L metric" value={metric} onChange={setMetric} testId="button-pnl-metric" options={METRICS.map(([k, l]) => [k, l] as const)} />}</div>}>
     <div className="h-[290px] w-full">
       {empty ? <EmptyState title="No posted P&L activity" detail="No posted revenue, cost or expense in the selected or comparison period." height="h-full" /> :
         <ResponsiveContainer width="100%" height="100%">

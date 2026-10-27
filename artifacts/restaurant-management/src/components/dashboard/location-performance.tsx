@@ -7,6 +7,7 @@ import { change, count, money, signedMoney } from "@/lib/dashboard-metrics";
 import { ChangeChip, EmptyState, Panel, Segmented, compactNumber, tooltipStyle } from "./shared";
 
 type Key = "revenue" | "grossProfit" | "profit" | "orders";
+const RankingSwitch = Segmented<Key>;
 const KEYS = [["revenue", "Revenue"], ["grossProfit", "Gross profit"], ["profit", "Net profit"], ["orders", "Orders"]] as const;
 const prevKey = { revenue: "previousRevenue", grossProfit: "previousGrossProfit", profit: "previousProfit", orders: "previousOrders" } as const;
 const fmt = (k: Key, v: number) => k === "orders" ? count(v) : money(v);
@@ -24,7 +25,7 @@ export function LocationPerformance({ rows, compareLabel }: { rows: ExecutiveOve
   const allZero = sorted.every(r => r.revenue === 0 && r.orders === 0 && r.profit === 0 && r.grossProfit === 0);
 
   return <Panel title="Location Performance" subtitle="All configured locations · selected period vs comparison"
-    action={<Segmented label="Location metric" value={metric} onChange={setMetric} testId="button-location-metric" options={KEYS} />}>
+    action={<RankingSwitch label="Location metric" value={metric} onChange={setMetric} testId="button-location-metric" options={KEYS} />}>
     {!sorted.length ? <EmptyState title="No locations configured" detail="No branch data returned for this selection." /> : <>
       {allZero && <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">No posted activity for any location in this period.</p>}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

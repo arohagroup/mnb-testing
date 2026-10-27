@@ -17,8 +17,14 @@ For the 2026-10-02 clean-slate reset, remove non-POS sample business rows and pr
 
 **How to apply:** Build an exact candidate list from current seed code, check dependencies and counts, delete atomically, disable non-POS demo seeders, and use the cleanup date as the lower bound for non-POS sales aggregates. Keep POS order queries unfiltered; never broadly truncate production.
 
-On 2026-10-26, the user authorized Sales Reports and Revenue Analytics to include existing POS orders from 2026-07-26 onward. This exception is for those two non-ledger analytics views only; it does not authorize synthetic POS transactions, journal postings, stock movements, or widening finance/Executive Overview reporting.
+On 2026-10-26, the user authorized Sales Reports and Revenue Analytics to include existing POS orders from 2026-07-26 onward. This exception is for those two non-ledger analytics views only; it does not authorize synthetic POS transactions, journal postings, stock movements, or widening finance/Executive Overview reporting. The user subsequently required any demo sales, invoices, payments, VAT, inventory movements, or journals to use a separate, clearly labelled demo dataset/environment that cannot affect live financial, stock, or tax reports.
 
 **Why:** The user wanted older sales visible in analytics while keeping live financial reports and inventory unchanged.
 
 **How to apply:** Include the preserved POS source rows in Sales Reports and Revenue Analytics only; keep the finance and Executive Overview cutoff unchanged, and do not create accounting or inventory records for the historical rows.
+
+Financial discrepancies must be investigated read-only and reported with affected accounts or transactions before proposing a correction. Do not automatically modify, delete, reverse, or repost transactions, or conceal negative values.
+
+**Why:** The user explicitly required a read-only investigation and a root-cause report before financial corrections.
+
+**How to apply:** Distinguish mathematical reconciliation with posted records from the business correctness and completeness of those records. Keep unresolved mapping and valuation issues explicit and require approval for corrections.

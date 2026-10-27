@@ -50,9 +50,9 @@ export default function Dashboard() {
         granularity={granularity} onGranularity={setGranularity}
         mode={mode} onMode={m => { if (m === "custom" && mode !== "custom") setCustomCompare(prior); setMode(m); }}
         compare={compare} compareLabel={compareText} customCompare={customCompare} onCustomCompare={(k, v) => setCustomCompare(r => ({ ...r, [k]: v }))}
-        fetching={isFetching} onRefresh={() => void refetch()} />
+        fetching={isFetching} onRefresh={() => { if (filtersValid) void refetch(); }} />
 
-      {isError && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" /><div><p className="text-sm font-semibold text-rose-900">Overview data unavailable</p><p className="mt-1 text-xs text-rose-800">{safeError(error)}</p></div></div><Button variant="outline" size="sm" onClick={() => void refetch()} className="border-rose-200 bg-white text-rose-800">Try again</Button></div>}
+      {filtersValid && isError && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" /><div><p className="text-sm font-semibold text-rose-900">Overview data unavailable</p><p className="mt-1 text-xs text-rose-800">{safeError(error)}</p></div></div><Button variant="outline" size="sm" onClick={() => void refetch()} className="border-rose-200 bg-white text-rose-800">Try again</Button></div>}
 
       {!filtersValid ? <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Enter valid start and end dates for both periods. Each range must be in chronological order and no longer than ten years. Results are paused until the dates are corrected.</div> : isLoading && !data ? <LoadingDashboard /> : data ? <>
         {data.dataNotes.length > 0 && <div className="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3"><Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" /><ul className="space-y-0.5 text-xs text-slate-700">{data.dataNotes.map(n => <li key={n}>{n}</li>)}</ul></div>}

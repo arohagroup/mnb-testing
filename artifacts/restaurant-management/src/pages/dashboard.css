@@ -52,7 +52,7 @@
 .overview-kpi > div { position: relative; z-index: 1; min-width: 0; }
 .overview-kpi p { color: inherit; font-size: 12px; font-weight: 600; opacity: .82; }
 .overview-kpi strong { display: block; margin-top: 8px; font-size: clamp(20px, 2vw, 27px); font-weight: 700; letter-spacing: -.035em; line-height: 1.1; }
-.overview-kpi span { display: block; margin-top: 9px; color: inherit; font-size: 10px; opacity: .76; }
+.overview-kpi > div > span { display: block; margin-top: 9px; color: inherit; font-size: 10px; opacity: .76; }
 .overview-kpi > svg { width: 48px; height: 48px; flex: 0 0 auto; opacity: .16; }
 .overview-kpi-purple { border-color: transparent; background: linear-gradient(120deg, #6255f4, #7119e8); color: #fff; }
 .overview-kpi-blue { border-color: transparent; background: linear-gradient(120deg, #1976e9, #087ee8); color: #fff; }

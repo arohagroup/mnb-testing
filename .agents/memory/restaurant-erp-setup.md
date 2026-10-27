@@ -32,3 +32,11 @@ Post-merge setup should reconcile workspace manifests and the pnpm lockfile befo
 **Why:** Merged package changes can leave the lockfile stale, while unconditional Drizzle pushes can prompt on unrelated UI/test changes and may touch data unnecessarily.
 
 **How to apply:** Regenerate a stale lockfile, verify it with a frozen install, and gate schema pushes on changed database schema/config paths. Resolve schema prompts through review rather than a blind force.
+
+## Generic JSX and preview metadata
+
+Avoid explicit generic type arguments directly on JSX tags in this project's web preview; specialize the generic component in a typed variable and render that alias instead.
+
+**Why:** The preview's metadata transform inserts attributes before JSX type arguments, producing invalid JSX. Simply removing the type arguments can instead break TypeScript inference for narrow state setters.
+
+**How to apply:** Preserve the component's precise types through a typed alias, then verify both the Vite build and TypeScript. Do not weaken the component to accept arbitrary strings just to suppress the error.

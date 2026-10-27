@@ -46,7 +46,7 @@ export function DashboardFilters(p: Props) {
         <div className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-1" role="group" aria-label="Trend granularity">
           {(["day", "week", "month", "year"] as Granularity[]).map(u => <button type="button" key={u} aria-pressed={p.granularity === u} onClick={() => p.onGranularity(u)} data-testid={`button-granularity-${u}`} className={`rounded-md px-2.5 py-1.5 text-[11px] font-bold capitalize ${p.granularity === u ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}>{u}</button>)}
         </div>
-        <Button variant="outline" size="sm" onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
+        <Button variant="outline" size="sm" disabled={badCurrent || badCompare} onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
       </div>
     </div>
     <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3 lg:flex-row lg:items-center lg:justify-between">
@@ -58,6 +58,6 @@ export function DashboardFilters(p: Props) {
     {p.mode === "custom" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3"><span className="mr-1 text-xs font-semibold text-slate-600">Comparison dates</span>
       <input type="date" aria-label="Comparison start date" data-testid="input-compare-from" value={p.customCompare.from} onChange={e => e.target.value && p.onCustomCompare("from", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700" /><span className="text-xs text-slate-400">to</span>
       <input type="date" aria-label="Comparison end date" data-testid="input-compare-to" value={p.customCompare.to} onChange={e => e.target.value && p.onCustomCompare("to", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700" /></div>}
-    {(badCurrent || badCompare) && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{badCurrent ? "The period start date must not be after its end date." : "The comparison start date must not be after its end date. Showing the previous period until corrected."}</p>}
+    {(badCurrent || badCompare) && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{badCurrent ? "Enter a valid period in chronological order, no longer than ten years." : "Enter a valid comparison period in chronological order, no longer than ten years. Results are paused until corrected."}</p>}
   </section>;
 }
