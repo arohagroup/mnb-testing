@@ -58,7 +58,7 @@ export default function Dashboard() {
         <LocationPerformance rows={data.locationPerformance} compareLabel={compareText} />
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2"><PositionPanel data={data} /><AttentionPanel data={data} /></section>
         <WorkforcePanel data={data.workforce} location={data.location} />
-        <FloorStatus data={data} />
+        <FloorStatus />
         <footer className="flex flex-col gap-1 border-t border-slate-200 pt-3 text-[10px] text-slate-500 sm:flex-row sm:justify-between"><span>Source: posted accounting records. Live operations refresh every minute.</span><span>Business date {dateLabel(data.businessDate)} · {data.location}</span></footer>
       </> : !isError ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><h2 className="text-base font-semibold text-slate-700">No overview data available</h2><p className="mt-1 text-sm text-slate-500">There is no posted or operational data for this selection yet.</p></div> : null}
     </div>

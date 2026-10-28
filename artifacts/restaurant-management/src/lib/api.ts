@@ -187,6 +187,10 @@ function mapPayroll(e: any) {
 }
 
 export const api = {
+  analytics: {
+    floorTables: (location = "all") =>
+      request<any[]>(`/analytics/floor-tables?location=${encodeURIComponent(location)}`),
+  },
   qrOrders: {
     menu: (table: string) => request<QrMenu>(`/public/qr-menu?table=${encodeURIComponent(table)}`),
     create: (data: QrOrderInput) => request<QrOrderRequest>("/public/qr-orders", { method: "POST", body: JSON.stringify(data) }),

@@ -357,6 +357,30 @@ router.get("/analytics/inventory", async (_req, res) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// ── GET /api/analytics/floor-tables ──────────────────────────────────
+router.get("/analytics/floor-tables", async (req, res): Promise<void> => {
+  try {
+    const requestedLocation = typeof req.query.location === "string" ? req.query.location : "all";
+    const permitted = req.staff && !isGlobalStaff(req.staff) ? req.staff.outlets : null;
+    if (permitted && requestedLocation !== "all" && !permitted.includes(requestedLocation)) {
+      res.status(403).json({ error: "You can only view assigned locations." });
+      return;
+    }
+
+    const scope = requestedLocation === "all" ? permitted : [requestedLocation];
+    const { rows } = await pool.query(
+      `SELECT id,number,zone,location,capacity,status
+         FROM restaurant_tables${scope === null ? "" : " WHERE location=ANY($1::text[])"}
+        ORDER BY location,zone,number`,
+      scope === null ? [] : [scope],
+    );
+    res.json(rows);
+  } catch (error) {
+    req.log.error({ error }, "Unable to load executive floor tables");
+    res.status(500).json({ error: "Floor status could not be loaded." });
+  }
+});
+
 // ── GET /api/analytics/executive-overview ─────────────────────────────
 router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
   try {
