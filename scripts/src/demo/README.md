@@ -121,6 +121,24 @@ mix, delivery fulfillment, and daily cash closings. It preserves existing
 records and stores sample provenance internally. The local reporting marker is
 written only after all batches finish; production is not changed.
 
+## Additive branch sales variation
+
+If the eight locations need distinct sales volumes for a walkthrough, first run
+the guarded preflight and then the variation seeder:
+
+```sh
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/seed-branch-sales-variation.mjs --development-only --preflight-only
+
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/seed-branch-sales-variation.mjs --development-only
+```
+
+It adds distinct daily POS volumes from August 28 through October 28, 2026,
+using the existing tax, POS finance, recipe-consumption, delivery, product-mix,
+and cash-closing paths. The preflight checks branch mappings, existing sample
+history, and stock minimums. It is additive and development-only.
+
 ## Verification commands
 
 ```sh
