@@ -1,0 +1,89 @@
+;
+; Archive created at 2026-10-28 16:01:45 UTC
+;     dbname: heliumdb
+;     TOC Entries: 92
+;     Compression: gzip
+;     Dump Version: 1.15-0
+;     Format: CUSTOM
+;     Integer: 4 bytes
+;     Offset: 8 bytes
+;     Dumped from database version: 16.10
+;     Dumped by pg_dump version: 16.15
+;
+;
+; Selected TOC Entries:
+;
+3967; 0 17003 TABLE DATA public account_classifications postgres
+3968; 0 17008 TABLE DATA public accounts postgres
+3969; 0 17019 TABLE DATA public admin_activity_logs postgres
+3970; 0 17029 TABLE DATA public admin_roles postgres
+3971; 0 17040 TABLE DATA public admin_system_settings postgres
+3972; 0 17051 TABLE DATA public admin_users postgres
+3973; 0 17063 TABLE DATA public approvals postgres
+3974; 0 17073 TABLE DATA public back_office_invoices postgres
+3975; 0 17086 TABLE DATA public bank_accounts postgres
+3976; 0 17098 TABLE DATA public bank_transactions postgres
+3978; 0 17110 TABLE DATA public branches postgres
+3979; 0 17121 TABLE DATA public cash_closings postgres
+3980; 0 17139 TABLE DATA public cashier_adjustments postgres
+3981; 0 17149 TABLE DATA public company_settings postgres
+3982; 0 17155 TABLE DATA public crm_feedback postgres
+3983; 0 17172 TABLE DATA public crm_loyalty postgres
+3984; 0 17189 TABLE DATA public crm_loyalty_transactions postgres
+3985; 0 17196 TABLE DATA public crm_membership_plans postgres
+3986; 0 17209 TABLE DATA public crm_memberships postgres
+3987; 0 17221 TABLE DATA public customers postgres
+3988; 0 17232 TABLE DATA public delivery_menu_items postgres
+3989; 0 17247 TABLE DATA public delivery_orders postgres
+3990; 0 17267 TABLE DATA public delivery_platforms postgres
+3991; 0 17282 TABLE DATA public employees postgres
+3992; 0 17292 TABLE DATA public expenses postgres
+3993; 0 17301 TABLE DATA public finance_posting_events postgres
+3994; 0 17311 TABLE DATA public fixed_assets postgres
+3995; 0 17324 TABLE DATA public goods_receiving postgres
+3997; 0 17335 TABLE DATA public goods_receiving_returns postgres
+3999; 0 17346 TABLE DATA public hr_attendance postgres
+4000; 0 17358 TABLE DATA public hr_leaves postgres
+4001; 0 17373 TABLE DATA public hr_performance postgres
+4002; 0 17395 TABLE DATA public inventory_category_settings postgres
+4003; 0 17403 TABLE DATA public inventory_items postgres
+4049; 0 18007 TABLE DATA public inventory_transactions postgres
+4004; 0 17409 TABLE DATA public inventory_unit_settings postgres
+4052; 0 23200 TABLE DATA public invoice_dispatches postgres
+4005; 0 17417 TABLE DATA public invoice_lines postgres
+4053; 0 23220 TABLE DATA public invoice_dispatch_lines postgres
+4007; 0 17424 TABLE DATA public invoices postgres
+4008; 0 17436 TABLE DATA public journal_entries postgres
+4009; 0 17448 TABLE DATA public menu_categories postgres
+4011; 0 17456 TABLE DATA public menu_items postgres
+4012; 0 17464 TABLE DATA public notification_settings postgres
+4015; 0 17487 TABLE DATA public orders postgres
+4013; 0 17470 TABLE DATA public order_items postgres
+4014; 0 17477 TABLE DATA public order_payments postgres
+4016; 0 17493 TABLE DATA public payment_methods postgres
+4017; 0 17504 TABLE DATA public payroll_entries postgres
+4018; 0 17518 TABLE DATA public petty_cash_vouchers postgres
+4054; 0 23253 TABLE DATA public petty_cash_voucher_lines postgres
+4019; 0 17527 TABLE DATA public product_mix_data postgres
+4020; 0 17537 TABLE DATA public production_entries postgres
+4022; 0 17548 TABLE DATA public purchase_entries postgres
+4026; 0 17565 TABLE DATA public purchase_orders postgres
+4024; 0 17559 TABLE DATA public purchase_order_lines postgres
+4027; 0 17576 TABLE DATA public purchase_requests postgres
+4029; 0 17586 TABLE DATA public purchase_returns postgres
+4030; 0 17604 TABLE DATA public quotations postgres
+4031; 0 17612 TABLE DATA public recipes postgres
+4033; 0 17623 TABLE DATA public restaurant_config postgres
+4034; 0 17629 TABLE DATA public restaurant_tables postgres
+4050; 0 19880 TABLE DATA public qr_order_requests postgres
+4037; 0 17643 TABLE DATA public sales_returns postgres
+4035; 0 17635 TABLE DATA public sales_return_lines postgres
+4051; 0 19903 TABLE DATA public sales_return_refunds postgres
+4038; 0 17650 TABLE DATA public shifts postgres
+4039; 0 17658 TABLE DATA public stock_adjustments postgres
+4041; 0 17667 TABLE DATA public stock_transfers postgres
+4043; 0 17677 TABLE DATA public tax_settings postgres
+4044; 0 17683 TABLE DATA public timesheets postgres
+4045; 0 17696 TABLE DATA public vendor_payments postgres
+4046; 0 17706 TABLE DATA public vendors postgres
+4047; 0 17718 TABLE DATA public wastage postgres

@@ -1,0 +1,666 @@
+{
+  "snapshot": "0000000E-000000DA-1",
+  "publicTables": 74,
+  "columns": 816,
+  "nonNullConstraints": 21,
+  "foreignKeyEdges": 24,
+  "indexes": 122,
+  "triggerCount": 3,
+  "sourceRows": "65327",
+  "sequenceCount": 14,
+  "sequenceEntriesFiltered": 14,
+  "demoMarkerRows": 1,
+  "perTable": [
+    {
+      "table": "account_classifications",
+      "count": "15",
+      "hash": "df91904eb5e86cfe1620bb586edb6e34",
+      "pk": [
+        "account_type",
+        "name"
+      ]
+    },
+    {
+      "table": "accounts",
+      "count": "202",
+      "hash": "0b03238897bcc2be8831795e5606eddd",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "admin_activity_logs",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "admin_roles",
+      "count": "10",
+      "hash": "4334e57227aad39d766bc519210d19c9",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "admin_system_settings",
+      "count": "1",
+      "hash": "1ee27ebd7afc64cae539c09e97656a45",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "admin_users",
+      "count": "14",
+      "hash": "d91ace22d71369a15a0610ab4597a604",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "approvals",
+      "count": "23",
+      "hash": "7b1b0de30c5a54a3cf36e13d20d54912",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "back_office_invoices",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "bank_accounts",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "bank_transactions",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "branches",
+      "count": "11",
+      "hash": "317fb7dd71488f038244da3e032b478b",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "cash_closings",
+      "count": "496",
+      "hash": "7abcaad9fc094b9c51d3984888366b52",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "cashier_adjustments",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "company_settings",
+      "count": "11",
+      "hash": "5aee3217eedd1efa6236dd96a92c75f2",
+      "pk": [
+        "key"
+      ]
+    },
+    {
+      "table": "crm_feedback",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "crm_loyalty",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "crm_loyalty_transactions",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "crm_membership_plans",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "crm_memberships",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "customers",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "delivery_menu_items",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "delivery_orders",
+      "count": "651",
+      "hash": "b664d9e4ac78d33724d14d49f583c9c0",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "delivery_platforms",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "employees",
+      "count": "20",
+      "hash": "5cbac8ac470e5fe75b4568b56dc2d1c4",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "expenses",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "finance_posting_events",
+      "count": "7459",
+      "hash": "51d6f720b801acbf06123ce10a5121ca",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "fixed_assets",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "goods_receiving",
+      "count": "4",
+      "hash": "c318597e7a058d33006877be9050adf5",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "goods_receiving_returns",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "hr_attendance",
+      "count": "1152",
+      "hash": "45f74fc0b80d730fa0649bfbe2279e79",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "hr_leaves",
+      "count": "4",
+      "hash": "b9cb5af7e68abc438d42ec1b8150a01d",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "hr_performance",
+      "count": "20",
+      "hash": "6cb8e68e4200fdbc358b5c50d6ef949a",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "inventory_category_settings",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "category_key"
+      ]
+    },
+    {
+      "table": "inventory_items",
+      "count": "47",
+      "hash": "d45782b61182b5ab22da3557df3a2b25",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "inventory_transactions",
+      "count": "25670",
+      "hash": "70d26a086707786b618d1f6ca4e80718",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "inventory_unit_settings",
+      "count": "1",
+      "hash": "9afe2fe4eb1d3a4796cf9e747f8df0dd",
+      "pk": [
+        "unit_key"
+      ]
+    },
+    {
+      "table": "invoice_dispatch_lines",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "invoice_dispatches",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "invoice_lines",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "invoices",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "journal_entries",
+      "count": "7466",
+      "hash": "645c60e61512da21c90e059e66ee107b",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "menu_categories",
+      "count": "8",
+      "hash": "ee9972984f218d2026b48be65bba13cd",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "menu_items",
+      "count": "33",
+      "hash": "ae8d76e122f85eb2fba7499aaac4ee7f",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "notification_settings",
+      "count": "6",
+      "hash": "12ce427589413057af703679786b8e44",
+      "pk": [
+        "section"
+      ]
+    },
+    {
+      "table": "order_items",
+      "count": "7815",
+      "hash": "e8132f0d24a38b27893054763eeffd77",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "order_payments",
+      "count": "3721",
+      "hash": "5435a5cd66b9f53bda19c5bdf280340c",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "orders",
+      "count": "3755",
+      "hash": "930c0cc84980c97f87a9b55b9240d139",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "payment_methods",
+      "count": "8",
+      "hash": "250291589cd8b875ff074d448ea615d4",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "payroll_entries",
+      "count": "57",
+      "hash": "822bfeb45520554d7dc6e1752ed088c3",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "petty_cash_voucher_lines",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "petty_cash_vouchers",
+      "count": "2",
+      "hash": "e34cbb11ba77427896efdeb372a80c85",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "product_mix_data",
+      "count": "6200",
+      "hash": "6f195bbb75d055d0cef58c16852c2e25",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "production_entries",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "purchase_entries",
+      "count": "2",
+      "hash": "fa56a5134743618fffc1f0e5d5751a6f",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "purchase_order_lines",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "purchase_orders",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "purchase_requests",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "purchase_returns",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "qr_order_requests",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "quotations",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "recipes",
+      "count": "3",
+      "hash": "e02b2258be1aaf4c0056c11f44d14c07",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "restaurant_config",
+      "count": "4",
+      "hash": "67a54773c527048fb4f84751f8567f25",
+      "pk": [
+        "section"
+      ]
+    },
+    {
+      "table": "restaurant_tables",
+      "count": "62",
+      "hash": "277fe0b27912c9339b3ea6702970460b",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "sales_return_lines",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "sales_return_refunds",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "sales_returns",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "shifts",
+      "count": "112",
+      "hash": "80f5ece736a645e4b6954d127ed6c0f8",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "stock_adjustments",
+      "count": "8",
+      "hash": "4dbeb0887d37999713b6ce9c7f607689",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "stock_transfers",
+      "count": "1",
+      "hash": "1631f64b4d5daa7d0ad5e59970d32705",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "tax_settings",
+      "count": "4",
+      "hash": "265b41a68f08b8691d9925590270e32b",
+      "pk": [
+        "section"
+      ]
+    },
+    {
+      "table": "timesheets",
+      "count": "243",
+      "hash": "7d1bb026aadd55018fa95fa539e64931",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "vendor_payments",
+      "count": "0",
+      "hash": "d41d8cd98f00b204e9800998ecf8427e",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "vendors",
+      "count": "5",
+      "hash": "4a9ac2fb631b46acb0f1127302b47e48",
+      "pk": [
+        "id"
+      ]
+    },
+    {
+      "table": "wastage",
+      "count": "1",
+      "hash": "b2b35c2ecdebd015792c51e70679d84b",
+      "pk": [
+        "id"
+      ]
+    }
+  ],
+  "sequences": [
+    {
+      "name": "bank_transactions_id_seq",
+      "nextValue": "25"
+    },
+    {
+      "name": "goods_receiving_id_seq",
+      "nextValue": "15"
+    },
+    {
+      "name": "goods_receiving_returns_id_seq",
+      "nextValue": "1"
+    },
+    {
+      "name": "invoice_lines_id_seq",
+      "nextValue": "26"
+    },
+    {
+      "name": "menu_categories_id_seq",
+      "nextValue": "1009"
+    },
+    {
+      "name": "production_entries_id_seq",
+      "nextValue": "10"
+    },
+    {
+      "name": "purchase_entries_id_seq",
+      "nextValue": "20"
+    },
+    {
+      "name": "purchase_order_lines_id_seq",
+      "nextValue": "19"
+    },
+    {
+      "name": "purchase_return_numbers",
+      "nextValue": "1"
+    },
+    {
+      "name": "recipes_id_seq",
+      "nextValue": "16"
+    },
+    {
+      "name": "sales_return_lines_id_seq",
+      "nextValue": "19"
+    },
+    {
+      "name": "stock_adjustments_id_seq",
+      "nextValue": "18"
+    },
+    {
+      "name": "stock_transfers_id_seq",
+      "nextValue": "14"
+    },
+    {
+      "name": "wastage_id_seq",
+      "nextValue": "22"
+    }
+  ]
+}
