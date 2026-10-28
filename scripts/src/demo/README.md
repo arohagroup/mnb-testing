@@ -150,7 +150,13 @@ expecting the corrected balance in reports.
 ```sh
 USE_PRODUCTION_DATABASE=false NODE_ENV=development \
   node scripts/src/demo/prepare-talabat-sale-correction.mjs --development-only
+
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/submit-talabat-correction-for-approval.mjs --development-only
 ```
+
+The second command submits both drafts for review; an authorized Finance user
+must still approve and post them before balances change.
 
 ## Verification commands
 
