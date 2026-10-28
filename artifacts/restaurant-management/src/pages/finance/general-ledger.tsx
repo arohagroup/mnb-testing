@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { formatFinanceCreator } from "@/lib/finance-display";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -213,7 +214,7 @@ export default function GeneralLedger() {
                   ["Reference", selectedLine.reference_no || "—"],
                   ["Status", selectedLine.status || "—"],
                   ["Branch", selectedLine.branch || "—"],
-                  ["Created By", selectedLine.created_by || "—"],
+                  ["Created By", formatFinanceCreator(selectedLine.created_by)],
                   ["Created At", selectedLine.created_at ? new Date(selectedLine.created_at).toLocaleString() : "—"],
                   ["Account", `${selectedLine.account_code ?? ""} ${selectedLine.account_name ?? ""}`.trim()],
                   ["Opening Balance", fmtBHD(Number(selectedLine.opening_balance ?? 0))],

@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { journalImportDefinition } from "@/lib/excel-import-transactions";
 import { useStaffAuth } from "@/context/auth-context";
+import { formatFinanceCreator } from "@/lib/finance-display";
 
 type JournalStatus = "Draft"|"Pending Approval"|"Approved"|"Posted"|"Cancelled"|"Returned"|"Rejected";
 type View = "list"|"create"|"detail";
@@ -236,7 +237,7 @@ export default function JournalEntries() {
           <Badge variant="outline" className={`${STATUS_COLORS[selectedEntry.status]||""}`}>{selectedEntry.status}</Badge>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          {[["Date",selectedEntry.date],["Branch",selectedEntry.branch],["Type",selectedEntry.voucher_type],["Reference",selectedEntry.reference_no||"—"],["Created By",selectedEntry.created_by],["Description",selectedEntry.description]].map(([k,v])=>(
+          {[["Date",selectedEntry.date],["Branch",selectedEntry.branch],["Type",selectedEntry.voucher_type],["Reference",selectedEntry.reference_no||"—"],["Created By",formatFinanceCreator(selectedEntry.created_by)],["Description",selectedEntry.description]].map(([k,v])=>(
             <Card key={k} className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="font-medium mt-0.5">{v}</p></Card>
           ))}
         </div>
@@ -535,7 +536,7 @@ export default function JournalEntries() {
                       <td className="px-4 py-3 font-semibold text-blue-700">{fmtBHD(dr)}</td>
                       <td className="px-4 py-3 font-semibold text-emerald-700">{fmtBHD(cr)}</td>
                       <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${STATUS_COLORS[e.status]||""}`}>{e.status}</Badge></td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{e.created_by}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{formatFinanceCreator(e.created_by)}</td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1">
                           <Button size="icon" variant="ghost" onClick={()=>{setSelectedEntry(e);setView("detail");}} className="h-7 w-7"><Eye className="w-3.5 h-3.5"/></Button>

@@ -40,3 +40,11 @@ Avoid explicit generic type arguments directly on JSX tags in this project's web
 **Why:** The preview's metadata transform inserts attributes before JSX type arguments, producing invalid JSX. Simply removing the type arguments can instead break TypeScript inference for narrow state setters.
 
 **How to apply:** Preserve the component's precise types through a typed alias, then verify both the Vite build and TypeScript. Do not weaken the component to accept arbitrary strings just to suppress the error.
+
+## Artifact build environment
+
+Ad-hoc Vite builds need the same `PORT` and `BASE_PATH` values injected by the managed web workflow.
+
+**Why:** The Vite config fails before building if either workflow-provided variable is absent.
+
+**How to apply:** Read the artifact's service environment and pass those values to one-off build commands; do not change the managed workflow to work around local build invocation.

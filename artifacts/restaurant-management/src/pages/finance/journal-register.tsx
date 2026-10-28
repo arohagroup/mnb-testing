@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { formatFinanceCreator } from "@/lib/finance-display";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
@@ -113,7 +114,7 @@ export default function JournalRegister() {
                         <td className="px-4 py-3 font-semibold text-blue-700">{fmtBHD(dr)}</td>
                         <td className="px-4 py-3 font-semibold text-emerald-700">{fmtBHD(cr)}</td>
                         <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${STATUS_COLORS[e.status]||""}`}>{e.status}</Badge></td>
-                        <td className="px-4 py-3 text-muted-foreground text-xs">{e.created_by}</td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs">{formatFinanceCreator(e.created_by)}</td>
                       </tr>
                       {expanded && lines.length > 0 && (
                         <tr key={`${e.id}-lines`}>
