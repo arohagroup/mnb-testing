@@ -814,7 +814,11 @@ export function AppLayout({ children }: LayoutProps) {
       {/* Right side: top bar + content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top header bar */}
-        <header className="h-14 shrink-0 relative flex items-center justify-between px-4 md:px-6 bg-background border-b border-border/50">
+        <header className={`shrink-0 relative flex items-center justify-between px-4 md:px-6 bg-background border-b border-border/50 ${
+          isExecutiveDashboard && selectedLocation !== "all"
+            ? "h-auto min-h-14 flex-wrap gap-y-2 py-2 md:h-14 md:flex-nowrap md:gap-y-0 md:py-0"
+            : "h-14"
+        }`}>
           {/* Left: hamburger (mobile) + page title */}
           <div className="flex items-center gap-3">
             <Button
@@ -856,7 +860,7 @@ export function AppLayout({ children }: LayoutProps) {
 
           {/* Center: quick-action buttons (dashboard + specific location only) */}
           {location === "/dashboard" && selectedLocation !== "all" && (
-            <div className="flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
+            <div className="order-3 flex w-full items-center justify-center gap-2 md:order-none md:w-auto md:absolute md:left-1/2 md:-translate-x-1/2">
               <Button
                 size="sm"
                 className="h-8 px-3 rounded-lg text-xs font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-white shadow-sm shadow-primary/20"

@@ -1,4 +1,5 @@
 .exec-dashboard {
+  min-height: 100%;
   background: #f5f6fa;
   color: #1f2937;
 }

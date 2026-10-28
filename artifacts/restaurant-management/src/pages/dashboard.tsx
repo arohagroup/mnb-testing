@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getGetExecutiveOverviewQueryKey, useGetExecutiveOverview } from "@workspace/api-client-react";
 import type { GetExecutiveOverviewParams } from "@workspace/api-client-react";
-import { AlertTriangle, CircleAlert, Info } from "lucide-react";
+import { CircleAlert, Info } from "lucide-react";
 import { comparisonLabel, periodRange, priorEquivalentRange, type DashboardDateRange, type DashboardPreset } from "@/lib/dashboard-date-ranges";
 import { dateLabel, validRange } from "@/lib/dashboard-metrics";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
@@ -48,7 +48,6 @@ export default function Dashboard() {
 
       {!filtersValid ? <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Enter valid start and end dates for the selected period. The range must be in chronological order and no longer than ten years. Results are paused until the dates are corrected.</div> : isLoading && !data ? <LoadingDashboard /> : data ? <>
         {data.dataNotes.length > 0 && <div className="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3"><Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" /><ul className="space-y-0.5 text-xs text-slate-700">{data.dataNotes.map(n => <li key={n}>{n}</li>)}</ul></div>}
-        {data.financialPosition.mappingWarnings.length > 0 && <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-[#fff8e8] px-4 py-3"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" /><div><p className="text-xs font-bold text-[#785616]">Some finance values are incomplete</p><p className="mt-1 text-xs text-[#886a2a]">{data.financialPosition.mappingWarnings.join(" · ")}</p></div></div>}
         <p className="text-[11px] text-slate-500">Today's cards and floor status are live operations for {dateLabel(data.businessDate)}. Revenue, profit and comparisons below are posted results for {dateLabel(data.range.from)} to {dateLabel(data.range.to)}.</p>
         <KpiRow data={data} compareLabel={compareText} />
         <PeriodComparison data={data} compareLabel={compareText} />
