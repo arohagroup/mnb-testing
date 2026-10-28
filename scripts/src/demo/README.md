@@ -139,6 +139,19 @@ using the existing tax, POS finance, recipe-consumption, delivery, product-mix,
 and cash-closing paths. The preflight checks branch mappings, existing sample
 history, and stock minimums. It is additive and development-only.
 
+## Prepare the Talabat sale correction
+
+Only after confirming that JV-2026-008 was intended to be an ordinary sale, this
+guarded script creates a reversal draft and a corrected-sale draft. It does not
+edit or delete the posted source journal and does not change account balances.
+Submit both drafts through the existing journal approval and posting flow before
+expecting the corrected balance in reports.
+
+```sh
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/prepare-talabat-sale-correction.mjs --development-only
+```
+
 ## Verification commands
 
 ```sh
