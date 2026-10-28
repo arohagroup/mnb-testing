@@ -1,6 +1,47 @@
 import assert from "node:assert/strict";
 import { addApprovalSupplierNames } from "../../src/lib/approval-suppliers";
 import { after, before, test } from "node:test";
+import { branchScopedAccountBalance } from "../../src/lib/branch-position-balance";
+test("branch position uses only branch activity from a Head Office mapped account", () => {
+  assert.equal(branchScopedAccountBalance({
+    accountBalance: -51500,
+    accountBranch: "Head Office",
+    branch: "Hoora",
+    accountType: "Assets",
+    movements: [{ branch: "Head Office", movement: -51500 }],
+  }), 0);
+});
+
+test("branch position includes an owned account opening balance", () => {
+  assert.equal(branchScopedAccountBalance({
+    accountBalance: 13,
+    accountBranch: "Hoora",
+    branch: "Hoora",
+    accountType: "Assets",
+    movements: [{ branch: "Hoora", movement: 8 }],
+  }), 13);
+});
+
+test("branch position keeps credit-normal account signs", () => {
+  assert.equal(branchScopedAccountBalance({
+    accountBalance: -40,
+    accountBranch: "Head Office",
+    branch: "Hoora",
+    accountType: "Liabilities",
+    movements: [{ branch: "Hoora", movement: 40 }],
+  }), -40);
+});
+
+test("branch position does not allocate an unassigned opening balance", () => {
+  assert.equal(branchScopedAccountBalance({
+    accountBalance: -53000,
+    accountBranch: "Head Office",
+    branch: "Hoora",
+    accountType: "Assets",
+    movements: [{ branch: "Head Office", movement: -51500 }],
+  }), null);
+});
+
 test("approval names come from linked supplier records in a single batch, not descriptions", async () => {
   const calls: any[] = [];
   const client = { query: async (sql: string, params?: any[]) => {

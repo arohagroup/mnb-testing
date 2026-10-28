@@ -26,3 +26,9 @@ Keep separate accounting accounts for each branch. Do not reclassify Head Office
 **Why:** The user explicitly chose separate branch accounts when resolving cross-branch invoice and petty-cash posting failures.
 
 **How to apply:** Configure explicit branch overrides, preserve other branches' mappings and historical journals, and enforce matching-branch or All Branches account eligibility. Missing real petty-cash funding must remain visible rather than being filled with an invented opening balance or transfer.
+
+For branch-filtered financial-position reports, use posted journal movements tagged to each branch instead of showing a Head Office account's full balance at every outlet. Assign an opening balance only to the account's own branch; if it cannot be attributed, show the amount as unavailable.
+
+**Why:** A shared Head Office receivable balance was appearing as an outlet balance, although the related journal activity belonged only to Head Office.
+
+**How to apply:** Keep the consolidated report based on full account balances. For a location view, aggregate that location's posted movements, retain only its own account opening balance, and flag branch-mismatched mappings or negative petty cash without inventing funding.

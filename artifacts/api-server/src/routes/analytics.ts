@@ -3,6 +3,7 @@ import { pool } from "@workspace/db";
 import { GetExecutiveOverviewResponse } from "@workspace/api-zod";
 import { assignedBranch, isGlobalStaff } from "../middlewares/authorization";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import { branchScopedAccountBalance } from "../lib/branch-position-balance";
 import { toJournalAccountingException } from "../lib/journal-integrity";
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
 import { buildLocationPerformance, buildOverviewTrend, summarizePnl, validOverviewRange } from "../lib/executive-overview-metrics";
@@ -567,14 +568,18 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
           ...Object.keys(mappingConfig.branchMappings ?? {}),
         ])]
       : scope;
-    const positionIds = {
+    const makePositionIds = () => ({
       cashBank: new Set<string>(),
       accountsReceivable: new Set<string>(),
       accountsPayable: new Set<string>(),
-    };
+    });
+    const positionIds = makePositionIds();
+    const positionIdsByBranch = new Map<string, ReturnType<typeof makePositionIds>>();
     const mappingWarnings: string[] = [];
     const unavailableAreas = new Set<keyof typeof positionIds>();
     for (const branch of branchNames) {
+      const branchPositionIds = makePositionIds();
+      positionIdsByBranch.set(branch, branchPositionIds);
       let mapping: any = {};
       try {
         mapping = resolveFinanceMappings(mappingConfig, branch);
@@ -584,6 +589,7 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
       const addMapped = (area: keyof typeof positionIds, accountId: unknown) => {
         if (typeof accountId === "string" && accountId) {
           positionIds[area].add(accountId);
+          branchPositionIds[area].add(accountId);
           if (!accountById.has(accountId) || finiteNumber(accountById.get(accountId)?.balance) === null) {
             unavailableAreas.add(area);
             mappingWarnings.push(`${branch}: mapped ${area === "cashBank" ? "cash/bank" : area === "accountsReceivable" ? "receivables" : "payables"} account was not found or has no valid balance`);
@@ -614,10 +620,73 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
         return total + (Number(account.balance) || 0);
       }, 0));
     };
+    const positionAccountIds = [...new Set(Object.values(positionIds).flatMap(ids => [...ids]))];
+    const branchPositionMovementRes = scope !== null && positionAccountIds.length
+      ? await pool.query(
+          `SELECT j.branch,
+                  COALESCE(line.item->>'accountId',line.item->>'account_id') AS account_id,
+                  COALESCE(SUM(
+                    COALESCE(NULLIF(line.item->>'debit','')::numeric,0) -
+                    COALESCE(NULLIF(line.item->>'credit','')::numeric,0)
+                  ),0)::float AS movement
+             FROM journal_entries j
+             CROSS JOIN LATERAL jsonb_array_elements(
+               CASE WHEN jsonb_typeof(j.lines)='array' THEN j.lines ELSE '[]'::jsonb END
+             ) AS line(item)
+            WHERE j.status='Posted' AND j.date <= $1
+              AND COALESCE(line.item->>'accountId',line.item->>'account_id')=ANY($2::text[])
+            GROUP BY j.branch,COALESCE(line.item->>'accountId',line.item->>'account_id')`,
+          [businessDate, positionAccountIds],
+        )
+      : { rows: [] };
+    const movementsByAccount = new Map<string, { branch: string; movement: number }[]>();
+    for (const row of branchPositionMovementRes.rows) {
+      const accountId = String(row.account_id ?? "");
+      const rows = movementsByAccount.get(accountId) ?? [];
+      rows.push({ branch: String(row.branch ?? ""), movement: finiteNumber(row.movement) ?? 0 });
+      movementsByAccount.set(accountId, rows);
+    }
+    const sumBranchMapped = (area: keyof typeof positionIds) => {
+      if (unavailableAreas.has(area)) return null;
+      let total = 0;
+      let hasValue = false;
+      for (const branch of branchNames) {
+        const ids = positionIdsByBranch.get(branch)?.[area];
+        if (!ids?.size) return null;
+        for (const id of ids) {
+          const account = accountById.get(id) as any;
+          if (!account) return null;
+          const accountBranch = String(account.branch ?? "");
+          const label = area === "accountsReceivable" ? "receivables" : area === "accountsPayable" ? "payables" : "cash/bank";
+          const branchBalance = branchScopedAccountBalance({
+            accountBalance: finiteNumber(account.balance),
+            accountBranch,
+            branch,
+            accountType: String(account.type ?? ""),
+            movements: movementsByAccount.get(id) ?? [],
+          });
+          if (branchBalance === null) {
+            mappingWarnings.push(`${branch}: ${label} has an opening balance not assigned to this branch`);
+            return null;
+          }
+          if (accountBranch && accountBranch !== branch) {
+            mappingWarnings.push(`${branch}: ${label} is mapped to ${accountBranch}; only ${branch}-tagged posted activity is counted`);
+          }
+          if (area === "cashBank" && /petty\s*cash/i.test(String(account.name ?? "")) && branchBalance < 0) {
+            mappingWarnings.push(`${branch}: petty cash is negative (BHD ${branchBalance.toFixed(3)}); check its opening float or refill posting`);
+          }
+          total += branchBalance;
+          hasValue = true;
+        }
+      }
+      return hasValue ? round3(total) : null;
+    };
+    const positionBalance = (area: keyof typeof positionIds) =>
+      scope === null ? sumMapped(area) : sumBranchMapped(area);
     const financialPosition = {
-      cashBank: sumMapped("cashBank"),
-      accountsReceivable: sumMapped("accountsReceivable"),
-      accountsPayable: sumMapped("accountsPayable"),
+      cashBank: positionBalance("cashBank"),
+      accountsReceivable: positionBalance("accountsReceivable"),
+      accountsPayable: positionBalance("accountsPayable"),
       asOf: businessDate,
       inventoryValue,
       mappingWarnings: [...new Set(mappingWarnings)].slice(0, 12),
