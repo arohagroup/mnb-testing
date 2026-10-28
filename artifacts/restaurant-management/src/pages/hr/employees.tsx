@@ -14,6 +14,7 @@ import { fmtBHD, type Employee } from "@/data/shared-data";
 import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { employeeImportDefinition } from "@/lib/excel-import-master-data";
+import { averageEmployeeSalary } from "@/lib/hr-metrics";
 
 const DEPARTMENTS  = ["Store Operations", "Warehouse", "Office", "Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
 const BRANCHES     = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya", "Central Kitchen", "Al Zain Head Office", "Head Office"];
@@ -69,6 +70,7 @@ export default function Employees() {
   });
 
   const departments = [...new Set((employees as Employee[]).map(e => e.department))];
+  const avgSalary = averageEmployeeSalary(employees as Employee[]);
 
   const openCreate = () => {
     setForm({ department: "Store Operations", branch: "Hoora", position: "Chef", employmentType: "Full-time", status: "Active", nationality: "Indian" });
@@ -116,7 +118,7 @@ export default function Employees() {
         <Card className="rounded-2xl border p-5 bg-muted/30"><p className="text-sm text-muted-foreground">Total Staff</p><p className="text-2xl font-bold mt-1">{employees.length}</p></Card>
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200/60"><p className="text-sm text-muted-foreground">Active</p><p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">{employees.filter(e => e.status === "Active").length}</p></Card>
         <Card className="rounded-2xl border p-5 bg-amber-50 dark:bg-amber-900/20 border-amber-200/60"><p className="text-sm text-muted-foreground">On Leave</p><p className="text-2xl font-bold text-amber-700 dark:text-amber-400 mt-1">{employees.filter(e => e.status === "On Leave").length}</p></Card>
-        <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20 border-blue-200/60"><p className="text-sm text-muted-foreground">Avg. Salary (BHD)</p><p className="text-xl font-bold text-blue-700 dark:text-blue-400 mt-1">{fmtBHD(employees.reduce((s, e) => s + e.basicSalary, 0) / employees.length)}</p></Card>
+        <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20 border-blue-200/60"><p className="text-sm text-muted-foreground">Avg. Salary (BHD)</p><p className="text-xl font-bold text-blue-700 dark:text-blue-400 mt-1">{avgSalary === null ? "—" : fmtBHD(avgSalary)}</p></Card>
       </div>
 
       {/* Dept filter */}

@@ -83,6 +83,7 @@ function mapEmployee(e: any) {
     name: e.fullName ?? e.name,
     employeeId: e.empId ?? e.employeeId,
     position: e.jobTitle ?? e.position,
+    basicSalary: Number(e.basicSalary ?? e.basic_salary ?? 0),
   };
 }
 function mapPO(o: any) {
