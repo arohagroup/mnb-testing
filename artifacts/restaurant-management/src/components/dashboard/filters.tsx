@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronDown, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { dateLabel, validRange } from "@/lib/dashboard-metrics";
+import { validRange } from "@/lib/dashboard-metrics";
 import type { DashboardDateRange, DashboardPreset } from "@/lib/dashboard-date-ranges";
 
 const PRESETS = [["today", "Today"], ["7d", "Last 7 days"], ["wtd", "This week"], ["mtd", "This month"], ["ytd", "This year"], ["fytd", "Financial year"]] as const;
@@ -9,7 +9,6 @@ type Props = {
   location: string; branches: string[]; onLocation: (v: string) => void;
   preset: DashboardPreset; onPreset: (p: Exclude<DashboardPreset, "custom">) => void; onCustomPreset: () => void;
   range: DashboardDateRange; onRange: (k: keyof DashboardDateRange, v: string) => void;
-  compare: DashboardDateRange; compareLabel: string;
   fetching: boolean; onRefresh: () => void;
 };
 
@@ -40,9 +39,6 @@ export function DashboardFilters(p: Props) {
         </div>
         <Button variant="outline" size="sm" disabled={badCurrent} onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
       </div>
-    </div>
-    <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3 lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500"><span className="font-semibold text-slate-700">Current</span><span>{dateLabel(p.range.from)} – {dateLabel(p.range.to)}</span><span className="text-slate-300">vs</span><span className="font-semibold text-slate-700">{p.compareLabel}</span><span>{dateLabel(p.compare.from)} – {dateLabel(p.compare.to)}</span></div>
     </div>
     {badCurrent && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Enter a valid period in chronological order, no longer than ten years. Results are paused until corrected.</p>}
   </section>;
