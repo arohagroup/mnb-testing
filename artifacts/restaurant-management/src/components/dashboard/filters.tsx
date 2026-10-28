@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { dateLabel, validRange, type CompareMode } from "@/lib/dashboard-metrics";
 import type { DashboardDateRange, DashboardPreset } from "@/lib/dashboard-date-ranges";
 
-export type Granularity = "day" | "week" | "month" | "year";
 const PRESETS = [["today", "Today"], ["7d", "Last 7 days"], ["wtd", "This week"], ["mtd", "This month"], ["ytd", "This year"], ["fytd", "Financial year"]] as const;
 const MODES = [["previous", "Previous period"], ["year", "Previous year"], ["custom", "Custom"]] as const;
 
@@ -11,7 +10,6 @@ type Props = {
   location: string; branches: string[]; onLocation: (v: string) => void;
   preset: DashboardPreset; onPreset: (p: Exclude<DashboardPreset, "custom">) => void; onCustomPreset: () => void;
   range: DashboardDateRange; onRange: (k: keyof DashboardDateRange, v: string) => void;
-  granularity: Granularity; onGranularity: (g: Granularity) => void;
   mode: CompareMode; onMode: (m: CompareMode) => void;
   compare: DashboardDateRange; compareLabel: string; customCompare: DashboardDateRange; onCustomCompare: (k: keyof DashboardDateRange, v: string) => void;
   fetching: boolean; onRefresh: () => void;
@@ -42,9 +40,6 @@ export function DashboardFilters(p: Props) {
           <input type="date" aria-label="Period start date" data-testid="input-range-from" value={p.range.from} onChange={e => e.target.value && p.onRange("from", e.target.value)} className="min-w-0 bg-transparent text-xs font-medium text-slate-700 outline-none" />
           <span className="text-xs text-slate-400">to</span>
           <input type="date" aria-label="Period end date" data-testid="input-range-to" value={p.range.to} onChange={e => e.target.value && p.onRange("to", e.target.value)} className="min-w-0 bg-transparent text-xs font-medium text-slate-700 outline-none" />
-        </div>
-        <div className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-1" role="group" aria-label="Trend granularity">
-          {(["day", "week", "month", "year"] as Granularity[]).map(u => <button type="button" key={u} aria-pressed={p.granularity === u} onClick={() => p.onGranularity(u)} data-testid={`button-granularity-${u}`} className={`rounded-md px-2.5 py-1.5 text-[11px] font-bold capitalize ${p.granularity === u ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}>{u}</button>)}
         </div>
         <Button variant="outline" size="sm" disabled={badCurrent || badCompare} onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
       </div>

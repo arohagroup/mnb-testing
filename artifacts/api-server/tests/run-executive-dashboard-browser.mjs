@@ -132,10 +132,8 @@ try {
   await click("button-period-mtd");
   await wait(`window.__lastOverview?.data.range.from===${JSON.stringify(monthStart)} && !!document.querySelector('[data-testid="comparison-revenue"]')`, "month filter");
   assert.ok(await evaluate(`document.querySelector('[data-testid="comparison-revenue"]').innerText.includes(window.__lastOverview.data.summary.revenue.toLocaleString("en-BH",{minimumFractionDigits:3,maximumFractionDigits:3}))`), "Rendered revenue matches the live route response");
-  for (const granularity of ["week", "month", "year", "day"]) {
-    await click(`button-granularity-${granularity}`);
-    await wait(`window.__lastOverview?.url.includes("granularity=${granularity}") && !!document.querySelector('[data-testid="comparison-revenue"]')`, `${granularity} view`);
-  }
+  assert.equal(await evaluate(`document.querySelectorAll('[data-testid^="button-granularity-"]').length`), 0, "Trend granularity controls are removed");
+  assert.ok(await evaluate(`window.__lastOverview?.url.includes("granularity=day")`), "Charts retain daily granularity without the removed controls");
   await click("button-pnl-view-time");
   await click("button-pnl-metric-cogs");
   await click("button-location-metric-orders");
@@ -182,7 +180,7 @@ try {
   await click("button-refresh-overview");
   await wait(`!document.body.innerText.includes("Overview data unavailable")`, "API recovery");
   assert.equal(runtimeErrors.length, 0, JSON.stringify(runtimeErrors));
-  console.log("PASS: isolated browser checks — loading, 5 KPIs, charts, actual Hoora month figures, location/date updates, all granularities, chart controls, drilldown, unequal ranges, invalid dates, empty/error/recovery states and desktop/tablet overflow.");
+  console.log("PASS: isolated browser checks — loading, 5 KPIs, charts, actual Hoora month figures, location/date updates, fixed daily chart grouping, chart controls, drilldown, unequal ranges, invalid dates, empty/error/recovery states and desktop/tablet overflow.");
   console.log("Signed-in application verification remains separate; app authentication was not bypassed.");
 } finally {
   socket?.close();

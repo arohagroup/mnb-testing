@@ -6,7 +6,7 @@ import { comparisonLabel, periodRange, priorEquivalentRange, type DashboardDateR
 import { dateLabel, previousYearRange, validRange, type CompareMode } from "@/lib/dashboard-metrics";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 import { Button } from "@/components/ui/button";
-import { DashboardFilters, type Granularity } from "@/components/dashboard/filters";
+import { DashboardFilters } from "@/components/dashboard/filters";
 import { KpiRow } from "@/components/dashboard/kpi-row";
 import { RevenueTrend } from "@/components/dashboard/revenue-trend";
 import { PeriodComparison } from "@/components/dashboard/period-comparison";
@@ -23,7 +23,6 @@ export default function Dashboard() {
   const { selectedLocation, setSelectedLocation } = useLocationContext();
   const [preset, setPreset] = useState<DashboardPreset>("7d");
   const [range, setRange] = useState<DashboardDateRange>(() => periodRange("7d"));
-  const [granularity, setGranularity] = useState<Granularity>("day");
   const [mode, setMode] = useState<CompareMode>("previous");
   const [customCompare, setCustomCompare] = useState<DashboardDateRange>(() => priorEquivalentRange("7d", periodRange("7d")));
   const [location, setLocation] = useState<string>(selectedLocation);
@@ -37,7 +36,7 @@ export default function Dashboard() {
   const compare = mode === "year" ? previousYearRange(safeRange) : mode === "custom" && validRange(customCompare) ? customCompare : prior;
   const compareText = mode === "year" ? "Previous year" : mode === "custom" && validRange(customCompare) ? "Custom comparison" : comparisonLabel(preset, false);
 
-  const params = useMemo<GetExecutiveOverviewParams>(() => ({ location, from: safeRange.from, to: safeRange.to, compareFrom: compare.from, compareTo: compare.to, granularity }), [location, safeRange.from, safeRange.to, compare.from, compare.to, granularity]);
+  const params = useMemo<GetExecutiveOverviewParams>(() => ({ location, from: safeRange.from, to: safeRange.to, compareFrom: compare.from, compareTo: compare.to, granularity: "day" }), [location, safeRange.from, safeRange.to, compare.from, compare.to]);
   const { data, isLoading, isFetching, isError, error, refetch } = useGetExecutiveOverview(params, { query: { queryKey: getGetExecutiveOverviewQueryKey(params), refetchInterval: 60000, enabled: filtersValid } });
 
   return <main className="exec-dashboard px-4 pb-5 pt-5 sm:px-6 lg:px-8">
@@ -45,7 +44,6 @@ export default function Dashboard() {
       <DashboardFilters location={location} branches={branches} onLocation={v => { setLocation(v); setSelectedLocation(v as typeof selectedLocation); }}
         preset={preset} onPreset={next => { setPreset(next); setRange(periodRange(next)); }} onCustomPreset={() => setPreset("custom")}
         range={range} onRange={(k, v) => { setPreset("custom"); setRange(r => ({ ...r, [k]: v })); }}
-        granularity={granularity} onGranularity={setGranularity}
         mode={mode} onMode={m => { if (m === "custom" && mode !== "custom") setCustomCompare(prior); setMode(m); }}
         compare={compare} compareLabel={compareText} customCompare={customCompare} onCustomCompare={(k, v) => setCustomCompare(r => ({ ...r, [k]: v }))}
         fetching={isFetching} onRefresh={() => { if (filtersValid) void refetch(); }} />
@@ -59,8 +57,8 @@ export default function Dashboard() {
         <KpiRow data={data} compareLabel={compareText} />
         <PeriodComparison data={data} compareLabel={compareText} />
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <RevenueTrend data={data} granularity={granularity} compareLabel={compareText} />
-          <PnlChart data={data} granularity={granularity} compareLabel={compareText} />
+          <RevenueTrend data={data} granularity="day" compareLabel={compareText} />
+          <PnlChart data={data} granularity="day" compareLabel={compareText} />
         </section>
         <LocationPerformance rows={data.locationPerformance} compareLabel={compareText} />
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2"><PositionPanel data={data} /><AttentionPanel data={data} /></section>
