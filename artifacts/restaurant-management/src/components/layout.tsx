@@ -35,7 +35,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useLocationContext, LOCATION_NAMES, LOCATION_COLORS } from "@/context/location-context";
 import { useToast } from "@/hooks/use-toast";
 import { type PermissionKey, useStaffAuth } from "@/context/auth-context";
-import { DemoDatasetNotice } from "@/components/demo-dataset-notice";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -371,7 +370,7 @@ export function AppLayout({ children }: LayoutProps) {
   }, [staff?.outlets, selectedLocation, setSelectedLocation]);
 
   if (location === "/login" || location === "/" || location === "/pos-terminal") {
-    return <div className="min-h-[100dvh] bg-background"><DemoDatasetNotice />{children}</div>;
+    return <div className="min-h-[100dvh] bg-background">{children}</div>;
   }
 
   const toggleSection = (id: string) => {
@@ -978,7 +977,6 @@ export function AppLayout({ children }: LayoutProps) {
         </header>
 
         <main className="flex-1 overflow-auto bg-background">
-          <DemoDatasetNotice />
           {children}
         </main>
       </div>

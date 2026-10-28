@@ -19,7 +19,6 @@ export function WorkforcePanel({ data, location }: { data: Workforce; location: 
     action={<Link href="/hr/employees" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">View employees</Link>}
   >
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-800">Demo data</span>
       <span className="text-[11px] text-slate-500">{data.syntheticStaff} synthetic employee records · aggregated counts only</span>
     </div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
