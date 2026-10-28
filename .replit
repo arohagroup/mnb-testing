@@ -18,14 +18,6 @@ expertMode = true
 path = "scripts/post-merge.sh"
 timeoutMs = 120000
 
-[[ports]]
-localPort = 5173
-externalPort = 80
-
-[[ports]]
-localPort = 8080
-externalPort = 8080
-
 [nix]
 channel = "stable-25_05"
 
