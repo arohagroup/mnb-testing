@@ -1,17 +1,15 @@
-import { CalendarDays, Check, ChevronDown, MapPin, RefreshCw } from "lucide-react";
+import { CalendarDays, ChevronDown, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { dateLabel, validRange, type CompareMode } from "@/lib/dashboard-metrics";
+import { dateLabel, validRange } from "@/lib/dashboard-metrics";
 import type { DashboardDateRange, DashboardPreset } from "@/lib/dashboard-date-ranges";
 
 const PRESETS = [["today", "Today"], ["7d", "Last 7 days"], ["wtd", "This week"], ["mtd", "This month"], ["ytd", "This year"], ["fytd", "Financial year"]] as const;
-const MODES = [["previous", "Previous period"], ["year", "Previous year"], ["custom", "Custom"]] as const;
 
 type Props = {
   location: string; branches: string[]; onLocation: (v: string) => void;
   preset: DashboardPreset; onPreset: (p: Exclude<DashboardPreset, "custom">) => void; onCustomPreset: () => void;
   range: DashboardDateRange; onRange: (k: keyof DashboardDateRange, v: string) => void;
-  mode: CompareMode; onMode: (m: CompareMode) => void;
-  compare: DashboardDateRange; compareLabel: string; customCompare: DashboardDateRange; onCustomCompare: (k: keyof DashboardDateRange, v: string) => void;
+  compare: DashboardDateRange; compareLabel: string;
   fetching: boolean; onRefresh: () => void;
 };
 
@@ -19,7 +17,6 @@ const btn = (on: boolean) => `rounded-md px-2.5 py-1.5 text-xs font-semibold tra
 
 export function DashboardFilters(p: Props) {
   const badCurrent = !validRange(p.range);
-  const badCompare = p.mode === "custom" && !validRange(p.customCompare);
   return <section className="exec-filters rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-3.5" aria-label="Dashboard filters">
     <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -41,18 +38,12 @@ export function DashboardFilters(p: Props) {
           <span className="text-xs text-slate-400">to</span>
           <input type="date" aria-label="Period end date" data-testid="input-range-to" value={p.range.to} onChange={e => e.target.value && p.onRange("to", e.target.value)} className="w-[130px] bg-transparent text-xs font-medium text-slate-700 outline-none" />
         </div>
-        <Button variant="outline" size="sm" disabled={badCurrent || badCompare} onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
+        <Button variant="outline" size="sm" disabled={badCurrent} onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
       </div>
     </div>
     <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500"><span className="font-semibold text-slate-700">Current</span><span>{dateLabel(p.range.from)} – {dateLabel(p.range.to)}</span><span className="text-slate-300">vs</span><span className="font-semibold text-slate-700">{p.compareLabel}</span><span>{dateLabel(p.compare.from)} – {dateLabel(p.compare.to)}</span></div>
-      <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-semibold text-slate-500">Comparison</span>
-        <div role="group" aria-label="Comparison basis" className="flex gap-0.5 rounded-lg border border-slate-200 p-1">{MODES.map(([id, label]) => <button type="button" key={id} aria-pressed={p.mode === id} data-testid={`button-compare-${id}`} onClick={() => p.onMode(id)} className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold ${p.mode === id ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}>{p.mode === id && <Check className="h-3 w-3" aria-hidden="true" />}{label}</button>)}</div>
-      </div>
     </div>
-    {p.mode === "custom" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3"><span className="mr-1 text-xs font-semibold text-slate-600">Comparison dates</span>
-      <input type="date" aria-label="Comparison start date" data-testid="input-compare-from" value={p.customCompare.from} onChange={e => e.target.value && p.onCustomCompare("from", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700" /><span className="text-xs text-slate-400">to</span>
-      <input type="date" aria-label="Comparison end date" data-testid="input-compare-to" value={p.customCompare.to} onChange={e => e.target.value && p.onCustomCompare("to", e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700" /></div>}
-    {(badCurrent || badCompare) && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{badCurrent ? "Enter a valid period in chronological order, no longer than ten years." : "Enter a valid comparison period in chronological order, no longer than ten years. Results are paused until corrected."}</p>}
+    {badCurrent && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Enter a valid period in chronological order, no longer than ten years. Results are paused until corrected.</p>}
   </section>;
 }

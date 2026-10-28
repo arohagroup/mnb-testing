@@ -3,7 +3,7 @@ import { getGetExecutiveOverviewQueryKey, useGetExecutiveOverview } from "@works
 import type { GetExecutiveOverviewParams } from "@workspace/api-client-react";
 import { AlertTriangle, CircleAlert, Info } from "lucide-react";
 import { comparisonLabel, periodRange, priorEquivalentRange, type DashboardDateRange, type DashboardPreset } from "@/lib/dashboard-date-ranges";
-import { dateLabel, previousYearRange, validRange, type CompareMode } from "@/lib/dashboard-metrics";
+import { dateLabel, validRange } from "@/lib/dashboard-metrics";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 import { Button } from "@/components/ui/button";
 import { DashboardFilters } from "@/components/dashboard/filters";
@@ -23,18 +23,15 @@ export default function Dashboard() {
   const { selectedLocation, setSelectedLocation } = useLocationContext();
   const [preset, setPreset] = useState<DashboardPreset>("7d");
   const [range, setRange] = useState<DashboardDateRange>(() => periodRange("7d"));
-  const [mode, setMode] = useState<CompareMode>("previous");
-  const [customCompare, setCustomCompare] = useState<DashboardDateRange>(() => priorEquivalentRange("7d", periodRange("7d")));
   const [location, setLocation] = useState<string>(selectedLocation);
   const branches = [...LOCATION_NAMES];
   useEffect(() => { setLocation(selectedLocation); }, [selectedLocation]);
 
   const currentValid = validRange(range);
-  const filtersValid = currentValid && (mode !== "custom" || validRange(customCompare));
+  const filtersValid = currentValid;
   const safeRange = currentValid ? range : periodRange("7d");
-  const prior = priorEquivalentRange(preset, safeRange);
-  const compare = mode === "year" ? previousYearRange(safeRange) : mode === "custom" && validRange(customCompare) ? customCompare : prior;
-  const compareText = mode === "year" ? "Previous year" : mode === "custom" && validRange(customCompare) ? "Custom comparison" : comparisonLabel(preset, false);
+  const compare = priorEquivalentRange(preset, safeRange);
+  const compareText = comparisonLabel(preset, false);
 
   const params = useMemo<GetExecutiveOverviewParams>(() => ({ location, from: safeRange.from, to: safeRange.to, compareFrom: compare.from, compareTo: compare.to, granularity: "day" }), [location, safeRange.from, safeRange.to, compare.from, compare.to]);
   const { data, isLoading, isFetching, isError, error, refetch } = useGetExecutiveOverview(params, { query: { queryKey: getGetExecutiveOverviewQueryKey(params), refetchInterval: 60000, enabled: filtersValid } });
@@ -44,13 +41,12 @@ export default function Dashboard() {
       <DashboardFilters location={location} branches={branches} onLocation={v => { setLocation(v); setSelectedLocation(v as typeof selectedLocation); }}
         preset={preset} onPreset={next => { setPreset(next); setRange(periodRange(next)); }} onCustomPreset={() => setPreset("custom")}
         range={range} onRange={(k, v) => { setPreset("custom"); setRange(r => ({ ...r, [k]: v })); }}
-        mode={mode} onMode={m => { if (m === "custom" && mode !== "custom") setCustomCompare(prior); setMode(m); }}
-        compare={compare} compareLabel={compareText} customCompare={customCompare} onCustomCompare={(k, v) => setCustomCompare(r => ({ ...r, [k]: v }))}
+        compare={compare} compareLabel={compareText}
         fetching={isFetching} onRefresh={() => { if (filtersValid) void refetch(); }} />
 
       {filtersValid && isError && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" /><div><p className="text-sm font-semibold text-rose-900">Overview data unavailable</p><p className="mt-1 text-xs text-rose-800">{safeError(error)}</p></div></div><Button variant="outline" size="sm" onClick={() => void refetch()} className="border-rose-200 bg-white text-rose-800">Try again</Button></div>}
 
-      {!filtersValid ? <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Enter valid start and end dates for both periods. Each range must be in chronological order and no longer than ten years. Results are paused until the dates are corrected.</div> : isLoading && !data ? <LoadingDashboard /> : data ? <>
+      {!filtersValid ? <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Enter valid start and end dates for the selected period. The range must be in chronological order and no longer than ten years. Results are paused until the dates are corrected.</div> : isLoading && !data ? <LoadingDashboard /> : data ? <>
         {data.dataNotes.length > 0 && <div className="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3"><Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" /><ul className="space-y-0.5 text-xs text-slate-700">{data.dataNotes.map(n => <li key={n}>{n}</li>)}</ul></div>}
         {data.financialPosition.mappingWarnings.length > 0 && <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-[#fff8e8] px-4 py-3"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" /><div><p className="text-xs font-bold text-[#785616]">Some finance values are incomplete</p><p className="mt-1 text-xs text-[#886a2a]">{data.financialPosition.mappingWarnings.join(" · ")}</p></div></div>}
         <p className="text-[11px] text-slate-500">Today's cards and floor status are live operations for {dateLabel(data.businessDate)}. Revenue, profit and comparisons below are posted results for {dateLabel(data.range.from)} to {dateLabel(data.range.to)}.</p>
