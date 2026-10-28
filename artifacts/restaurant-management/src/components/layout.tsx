@@ -811,7 +811,7 @@ export function AppLayout({ children }: LayoutProps) {
       </aside>
 
       {/* Right side: top bar + content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Top header bar */}
         <header className={`shrink-0 relative flex items-center justify-between px-4 md:px-6 bg-background border-b border-border/50 ${
           isExecutiveDashboard && selectedLocation !== "all"
@@ -976,7 +976,7 @@ export function AppLayout({ children }: LayoutProps) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-auto bg-background">
+        <main className="min-h-0 flex-1 overflow-auto bg-background">
           {children}
         </main>
       </div>
