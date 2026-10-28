@@ -15,6 +15,12 @@ For development-to-production merges, missing primary keys alone are not enough 
 
 **How to apply:** Audit read-only first, preserve production-only records, and obtain explicit permission before expanding an insert-only import into schema additions or targeted changes to existing accounting records. Do not perform a partial financial import when those dependencies are unresolved. When the databases are separate connections, fetch key/content-hash sets independently and compare them client-side; row counts alone miss changed records, and a SQL join cannot span the two connections.
 
+For user-approved development-to-production copies, existing production rows are authoritative: do not update or delete them. Add only development rows that do not collide on primary or business keys, preserve production-only and conflicting rows, and disclose any development records that cannot be merged.
+
+**Why:** The user explicitly required this data copy to preserve all existing production data while adding development data.
+
+**How to apply:** Compare both databases before writing, keep the merge insert-only, and stop or report if a conflict or financial dependency makes an otherwise new row unsafe to import.
+
 Keep one-off merges manual and transactional, with protected, Git-excluded preimages of any approved existing-row changes. When importing explicit serial IDs, advance sequences with a transactional `ALTER SEQUENCE ... RESTART` under the write lock, never `setval` inside a rollback rehearsal.
 
 **Why:** `setval` changes survive transaction rollback, so a supposedly rolled-back rehearsal can still alter production counters. Explicit imported IDs also do not advance serial sequences automatically.
