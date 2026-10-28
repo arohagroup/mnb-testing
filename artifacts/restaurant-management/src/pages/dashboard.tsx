@@ -40,7 +40,7 @@ export default function Dashboard() {
   const params = useMemo<GetExecutiveOverviewParams>(() => ({ location, from: safeRange.from, to: safeRange.to, compareFrom: compare.from, compareTo: compare.to, granularity }), [location, safeRange.from, safeRange.to, compare.from, compare.to, granularity]);
   const { data, isLoading, isFetching, isError, error, refetch } = useGetExecutiveOverview(params, { query: { queryKey: getGetExecutiveOverviewQueryKey(params), refetchInterval: 60000, enabled: filtersValid } });
 
-  return <main className="exec-dashboard min-h-[100dvh] px-4 pb-12 pt-5 sm:px-6 lg:px-8">
+  return <main className="exec-dashboard px-4 pb-5 pt-5 sm:px-6 lg:px-8">
     <div className="mx-auto max-w-[1580px] space-y-4 sm:space-y-5">
       <DashboardFilters location={location} branches={branches} onLocation={v => { setLocation(v); setSelectedLocation(v as typeof selectedLocation); }}
         preset={preset} onPreset={next => { setPreset(next); setRange(periodRange(next)); }} onCustomPreset={() => setPreset("custom")}
