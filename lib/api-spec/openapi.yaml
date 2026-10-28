@@ -503,7 +503,7 @@ components:
           type: [string, "null"]
     ExecutiveOverview:
       type: object
-      required: [businessDate, location, range, comparison, today, summary, periodOrders, trend, locationPerformance, financialPosition, operations, alerts, dataNotes]
+      required: [businessDate, location, range, comparison, today, summary, periodOrders, trend, locationPerformance, financialPosition, operations, alerts, workforce, dataNotes]
       properties:
         businessDate: { type: string, format: date }
         location: { type: string }
@@ -533,6 +533,45 @@ components:
           $ref: "#/components/schemas/ExecutiveOverviewOperations"
         alerts:
           $ref: "#/components/schemas/ExecutiveOverviewAlerts"
+        workforce:
+          $ref: "#/components/schemas/ExecutiveOverviewWorkforce"
+    ExecutiveOverviewWorkforce:
+      type: object
+      required: [asOf, totalStaff, activeStaff, onVacationStaff, inactiveStaff, syntheticStaff, storeStaff, warehouseStaff, officeStaff, branches, nationalities]
+      properties:
+        asOf: { type: string, format: date }
+        totalStaff: { type: number, multipleOf: 1 }
+        activeStaff: { type: number, multipleOf: 1 }
+        onVacationStaff: { type: number, multipleOf: 1 }
+        inactiveStaff: { type: number, multipleOf: 1 }
+        syntheticStaff: { type: number, multipleOf: 1 }
+        storeStaff: { type: number, multipleOf: 1 }
+        warehouseStaff: { type: number, multipleOf: 1 }
+        officeStaff: { type: number, multipleOf: 1 }
+        branches:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewWorkforceBranch" }
+        nationalities:
+          type: array
+          items: { $ref: "#/components/schemas/ExecutiveOverviewWorkforceNationality" }
+    ExecutiveOverviewWorkforceBranch:
+      type: object
+      required: [name, totalStaff, storeStaff, warehouseStaff, officeStaff, activeStaff, onVacationStaff, inactiveStaff]
+      properties:
+        name: { type: string }
+        totalStaff: { type: number, multipleOf: 1 }
+        storeStaff: { type: number, multipleOf: 1 }
+        warehouseStaff: { type: number, multipleOf: 1 }
+        officeStaff: { type: number, multipleOf: 1 }
+        activeStaff: { type: number, multipleOf: 1 }
+        onVacationStaff: { type: number, multipleOf: 1 }
+        inactiveStaff: { type: number, multipleOf: 1 }
+    ExecutiveOverviewWorkforceNationality:
+      type: object
+      required: [nationality, count]
+      properties:
+        nationality: { type: string }
+        count: { type: number, multipleOf: 1 }
     ExecutiveOverviewRange:
       type: object
       required: [from, to]

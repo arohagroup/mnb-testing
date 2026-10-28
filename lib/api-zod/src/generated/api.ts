@@ -218,6 +218,38 @@ export const getExecutiveOverviewResponseAlertsFinanceReviewCountMultipleOf = 1;
 
 export const getExecutiveOverviewResponseAlertsAccountingExceptionCountMultipleOf = 1;
 
+export const getExecutiveOverviewResponseWorkforceTotalStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceActiveStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceOnVacationStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceInactiveStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceSyntheticStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceStoreStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceWarehouseStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceOfficeStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceBranchesItemTotalStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceBranchesItemStoreStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceBranchesItemWarehouseStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceBranchesItemOfficeStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceBranchesItemActiveStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceBranchesItemOnVacationStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceBranchesItemInactiveStaffMultipleOf = 1;
+
+export const getExecutiveOverviewResponseWorkforceNationalitiesItemCountMultipleOf = 1;
+
 
 
 export const GetExecutiveOverviewResponse = zod.object({
@@ -354,6 +386,31 @@ export const GetExecutiveOverviewResponse = zod.object({
   "currentStock": zod.string(),
   "minStock": zod.string(),
   "unit": zod.string()
+}))
+}),
+  "workforce": zod.object({
+  "asOf": zod.coerce.date(),
+  "totalStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceTotalStaffMultipleOf),
+  "activeStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceActiveStaffMultipleOf),
+  "onVacationStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceOnVacationStaffMultipleOf),
+  "inactiveStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceInactiveStaffMultipleOf),
+  "syntheticStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceSyntheticStaffMultipleOf),
+  "storeStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceStoreStaffMultipleOf),
+  "warehouseStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceWarehouseStaffMultipleOf),
+  "officeStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceOfficeStaffMultipleOf),
+  "branches": zod.array(zod.object({
+  "name": zod.string(),
+  "totalStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceBranchesItemTotalStaffMultipleOf),
+  "storeStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceBranchesItemStoreStaffMultipleOf),
+  "warehouseStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceBranchesItemWarehouseStaffMultipleOf),
+  "officeStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceBranchesItemOfficeStaffMultipleOf),
+  "activeStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceBranchesItemActiveStaffMultipleOf),
+  "onVacationStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceBranchesItemOnVacationStaffMultipleOf),
+  "inactiveStaff": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceBranchesItemInactiveStaffMultipleOf)
+})),
+  "nationalities": zod.array(zod.object({
+  "nationality": zod.string(),
+  "count": zod.number().multipleOf(getExecutiveOverviewResponseWorkforceNationalitiesItemCountMultipleOf)
 }))
 })
 })

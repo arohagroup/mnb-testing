@@ -17,6 +17,7 @@ export default defineConfig({
     include: [
       "src/pages/**/*.test.tsx",
       "../api-server/tests/hr-rules.test.ts",
+      "../api-server/tests/hr-workforce-overview.test.ts",
       "../api-server/tests/journal-integrity.test.ts",
     ],
     setupFiles: ["src/test/setup.ts"],

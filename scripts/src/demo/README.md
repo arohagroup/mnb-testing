@@ -114,3 +114,23 @@ Balance totals, stock-to-GL reconciliation by location, monthly P&L, VAT control
 AR/AP reconciliation and the Balance Sheet equation.
 `report-handler-validation.json` records checks of the actual report handlers.
 These tests do not claim to verify a signed-in browser session.
+
+## Additive HR-only sample records
+
+For a workforce walkthrough without running the full demo reset, use the separate
+HR-only seeder:
+
+```sh
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/seed-hr-sample.mjs --development-only
+```
+
+This script only adds rows with `DEMO-WF-` identifiers to HR tables. It never
+deletes or updates existing rows, changes branch/account masters, or creates
+Finance posting events. It is safe to rerun because inserts are conflict-safe.
+The sample set includes 20 employees for the eight confirmed restaurant
+branches, three months of attendance and timesheets, weekly shifts, leave
+requests, performance reviews, and three months of payroll drafts. Payroll
+remains synthetic and unposted; keep the
+Payroll page's synthetic-record option off unless an administrator deliberately
+wants to view the sample payroll rows.

@@ -138,6 +138,36 @@ export interface ExecutiveOverviewAlerts {
   inventoryAlerts: ExecutiveOverviewInventoryAlert[];
 }
 
+export interface ExecutiveOverviewWorkforceBranch {
+  name: string;
+  totalStaff: number;
+  storeStaff: number;
+  warehouseStaff: number;
+  officeStaff: number;
+  activeStaff: number;
+  onVacationStaff: number;
+  inactiveStaff: number;
+}
+
+export interface ExecutiveOverviewWorkforceNationality {
+  nationality: string;
+  count: number;
+}
+
+export interface ExecutiveOverviewWorkforce {
+  asOf: string;
+  totalStaff: number;
+  activeStaff: number;
+  onVacationStaff: number;
+  inactiveStaff: number;
+  syntheticStaff: number;
+  storeStaff: number;
+  warehouseStaff: number;
+  officeStaff: number;
+  branches: ExecutiveOverviewWorkforceBranch[];
+  nationalities: ExecutiveOverviewWorkforceNationality[];
+}
+
 export interface ExecutiveOverview {
   businessDate: string;
   location: string;
@@ -152,6 +182,7 @@ export interface ExecutiveOverview {
   financialPosition: ExecutiveOverviewFinancialPosition;
   operations: ExecutiveOverviewOperations;
   alerts: ExecutiveOverviewAlerts;
+  workforce: ExecutiveOverviewWorkforce;
 }
 
 export type BalanceSheetRowType = typeof BalanceSheetRowType[keyof typeof BalanceSheetRowType];

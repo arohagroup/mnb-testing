@@ -15,9 +15,9 @@ import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { employeeImportDefinition } from "@/lib/excel-import-master-data";
 
-const DEPARTMENTS  = ["Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
-const BRANCHES     = ["Head Office", "Hoora", "Juffair", "Riffa", "Muharraq", "Zallaq", "Isa Town"];
-const POSITIONS    = ["Chef", "Line Cook", "Dishwasher", "Waiter", "Cashier", "Delivery Driver", "Manager", "HR Manager", "Accountant", "Procurement Officer", "Barista"];
+const DEPARTMENTS  = ["Store Operations", "Warehouse", "Office", "Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
+const BRANCHES     = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya", "Central Kitchen", "Al Zain Head Office", "Head Office"];
+const POSITIONS    = ["Chef", "Line Cook", "Dishwasher", "Waiter", "Cashier", "Delivery Driver", "Manager", "HR Manager", "Accountant", "Procurement Officer", "Barista", "Warehouse Associate", "Inventory Clerk", "HR Coordinator", "Office Administrator"];
 const NATIONALITIES = ["Bahraini", "Indian", "Pakistani", "Bangladeshi", "Filipino", "Egyptian", "Sri Lankan", "Nepalese", "Other"];
 
 const EMPLOYMENT_COLORS: Record<"Full-time" | "Part-time" | "Contract", string> = {
@@ -40,7 +40,7 @@ export default function Employees() {
   const [editEmp, setEditEmp]         = useState<Employee | null>(null);
   const [viewEmp, setViewEmp]         = useState<Employee | null>(null);
   const [form, setForm] = useState<Partial<Employee>>({
-    department: "Kitchen", branch: "Head Office", position: "Chef",
+    department: "Store Operations", branch: "Hoora", position: "Chef",
     employmentType: "Full-time", status: "Active", nationality: "Indian",
   });
 
@@ -71,7 +71,7 @@ export default function Employees() {
   const departments = [...new Set((employees as Employee[]).map(e => e.department))];
 
   const openCreate = () => {
-    setForm({ department: "Kitchen", branch: "Head Office", position: "Chef", employmentType: "Full-time", status: "Active", nationality: "Indian" });
+    setForm({ department: "Store Operations", branch: "Hoora", position: "Chef", employmentType: "Full-time", status: "Active", nationality: "Indian" });
     setCreateOpen(true);
   };
   const openEdit = (emp: Employee, ev: React.MouseEvent) => {

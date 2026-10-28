@@ -7,6 +7,7 @@ import { branchScopedAccountBalance } from "../lib/branch-position-balance";
 import { toJournalAccountingException } from "../lib/journal-integrity";
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
 import { buildLocationPerformance, buildOverviewTrend, summarizePnl, validOverviewRange } from "../lib/executive-overview-metrics";
+import { buildWorkforceOverview } from "../lib/hr-workforce-overview";
 
 const router = Router();
 import { reportingStartDate } from "../lib/reporting-start-date";
@@ -407,7 +408,7 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
     const locationParams: unknown[] = [];
     const tableWhere = scope === null ? "" : " WHERE location=ANY($1::text[])";
     if (scope !== null) locationParams.push(scope);
-    const [orderRes, tableRes, inventoryRes, approvalRes, financeReviewRes, journalIntegrityRes, accountRes, mappingRes, branchRes] = await Promise.all([
+    const [orderRes, tableRes, inventoryRes, approvalRes, financeReviewRes, journalIntegrityRes, accountRes, mappingRes, branchRes, workforceRes] = await Promise.all([
       pool.query(
         `SELECT location,
                 COUNT(*) FILTER (WHERE date=$1)::int AS today_orders,
@@ -522,7 +523,26 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
       ),
       pool.query(`SELECT value FROM company_settings WHERE key='finance_account_mappings' LIMIT 1`),
       pool.query(BRANCH_LOCATION_NAMES_SQL),
+      pool.query(
+        `SELECT e.id,e.emp_id,e.branch,e.department,e.status,e.nationality,
+                EXISTS (
+                  SELECT 1
+                    FROM hr_leaves l
+                   WHERE LOWER(COALESCE(l.status,''))='approved'
+                     AND l.start_date <= $1
+                     AND l.end_date >= $1
+                     AND (
+                       l.employee_id::text IN (e.id::text,e.emp_id::text)
+                       OR LOWER(COALESCE(l.employee,''))=LOWER(COALESCE(e.full_name,''))
+                     )
+                ) AS approved_leave_today
+           FROM employees e
+          WHERE $2::text[] IS NULL OR e.branch=ANY($2::text[])
+          ORDER BY e.branch,e.emp_id`,
+        [businessDate, scope],
+      ),
     ]);
+    const workforce = buildWorkforceOverview(workforceRes.rows, businessDate);
     const locationPerformance = buildLocationPerformance(
       scope ?? branchRes.rows.map((row: any) => String(row.name)),
       periodRows, comparisonRows, orderRes.rows,
@@ -735,6 +755,7 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
           .filter((row: any) => row !== null),
         inventoryAlerts,
       },
+      workforce,
       dataNotes: [
         "Revenue and profitability use posted journal movements, excluding year-end closing entries; revenue is not cash collections.",
         `Order counts include served POS orders from ${REPORT_START_DATE}; older sales shown on Sales Reports are not included here.`,

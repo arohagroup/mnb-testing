@@ -14,6 +14,7 @@ import type { ExecutiveOverviewProfitSummary } from './executiveOverviewProfitSu
 import type { ExecutiveOverviewRange } from './executiveOverviewRange';
 import type { ExecutiveOverviewToday } from './executiveOverviewToday';
 import type { ExecutiveOverviewTrendPoint } from './executiveOverviewTrendPoint';
+import type { ExecutiveOverviewWorkforce } from './executiveOverviewWorkforce';
 
 export interface ExecutiveOverview {
   businessDate: Date;
@@ -29,4 +30,5 @@ export interface ExecutiveOverview {
   financialPosition: ExecutiveOverviewFinancialPosition;
   operations: ExecutiveOverviewOperations;
   alerts: ExecutiveOverviewAlerts;
+  workforce: ExecutiveOverviewWorkforce;
 }
