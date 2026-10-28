@@ -414,7 +414,7 @@ export function AppLayout({ children }: LayoutProps) {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full overflow-hidden bg-background text-foreground">
+    <div className="fixed inset-0 flex h-[100dvh] w-full overflow-hidden bg-background text-foreground">
       {/* Mobile backdrop */}
       {mobileOpen && (
         <div
@@ -976,7 +976,7 @@ export function AppLayout({ children }: LayoutProps) {
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-auto bg-background">
+        <main className="min-h-0 flex-1 overflow-auto overscroll-contain bg-background">
           {children}
         </main>
       </div>
