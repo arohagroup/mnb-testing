@@ -7,7 +7,9 @@ The user states that all current application data is dummy data and there is no 
 
 **Why:** The user described the current dataset as dummy data, explicitly chose “Proceed with development demo reset,” and later reiterated “There is no live data. All are dummy.”
 
-**How to apply:** Keep any future reset manual, separately approved, backed up and restore-verified. Preserve schema, authentication, permissions and module settings. Label synthetic records and screens as DEMO; do not use them as real business performance. Generate target-like financial results from source-linked transactions, never by changing KPI formulas. Existing live historical-reporting cutoffs must remain intact outside the explicitly labelled isolated demo.
+**How to apply:** Keep resets manual, separately approved, backed up and restore-verified. Preserve schema, authentication, permissions and module settings. Keep synthetic provenance internally and confined to local development; for the client demo, do not add visible DEMO badges or banners unless the user asks. Do not use synthetic values as real business performance or change KPI formulas to target balances. Preserve the production reporting cutoff.
+
+**Why:** The user clarified that the client knows the data is synthetic and asked not to display DEMO badges.
 
 Large atomic demo resets can exhaust PostgreSQL shared lock memory because posting engines acquire distinct transaction advisory locks for each source document.
 

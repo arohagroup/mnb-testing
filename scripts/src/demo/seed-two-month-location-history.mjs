@@ -30,7 +30,7 @@ const dishes = [
   { id: "MI-002", name: "Grilled Hammour", price: 6, ingredients: { fish: 0.25, oil: 0.02, spice: 0.01 } },
 ];
 const safeTables = new Set([
-  "accounts", "approvals", "cash_closings", "company_settings", "delivery_orders",
+  "accounts", "approvals", "branches", "cash_closings", "company_settings", "delivery_orders",
   "finance_posting_events", "inventory_items", "menu_items", "order_items",
   "order_payments", "orders", "product_mix_data", "recipes", "stock_adjustments",
 ]);
@@ -47,7 +47,7 @@ async function insert(client, table, row) {
   const result = await client.query(
     `INSERT INTO "${table}" (${columns.map(column => `"${column}"`).join(",")})
      VALUES (${columns.map((_, index) => `$${index + 1}`).join(",")}) RETURNING *`,
-    values,
+    values.map(value => value !== null && typeof value === "object" ? JSON.stringify(value) : value),
   );
   return result.rows[0];
 }
@@ -93,12 +93,17 @@ try {
   )).rows;
   assert.equal(methodRows.length, 4, "Four enabled cash/card/Benefit/online methods are required.");
   const methodByType = new Map(methodRows.map(method => [method.type, method]));
-  const tax = await engine.loadTaxSettings(client);
-  assert(tax.vat.vatRegistered, "A registered VAT setup is required for this sample history.");
+  const taxSettings = await engine.loadTaxSettings(client);
+  assert(taxSettings.vat.vatRegistered, "A registered VAT setup is required for this sample history.");
 
   // The seven existing branch mappings are preserved and validated. Budaiya is added
   // only because the user-confirmed location currently has no posting map.
   const budaiya = locations.find(location => location.name === "Budaiya");
+  const existingBudaiyaBranch = await client.query(
+    "SELECT id FROM branches WHERE lower(trim(name))=lower($1)",
+    [budaiya.name],
+  );
+  assert.equal(existingBudaiyaBranch.rowCount, 0, "Budaiya already exists in the branch master.");
   const newAccounts = accountSpec(budaiya);
   const ids = newAccounts.map(([, id]) => id);
   const codes = newAccounts.map(([, , code]) => code);
@@ -120,7 +125,7 @@ try {
   for (const location of locations.filter(location => location.name !== "Budaiya")) {
     const map = mappings.branchMappings[location.name];
     assert(map, `Missing finance map for ${location.name}.`);
-    for (const role of ["cashOnHand", "pettyCash", "inventoryAsset", "vatControl",
+    for (const role of ["cashOnHand", "inventoryAsset", "vatControl",
       "salesRevenue", "serviceChargeRevenue", "costOfSales", "openingBalanceEquity"]) {
       const account = accountsById.get(String(map[role]));
       assert(account && account.status === "Active" && !account.is_group_account,
@@ -154,6 +159,10 @@ try {
     );
     assert.equal(inv.rowCount, 0, `Ingredient inventory already exists for ${location.name}.`);
   }
+  if (process.argv.includes("--preflight-only")) {
+    console.log("Preflight passed: development target, mappings, payment methods, tax, menus, recipes, and inventory are ready.");
+    process.exit(0);
+  }
 
   // Setup rows are written as balanced opening stock, not as manual account edits.
   await client.query("BEGIN");
@@ -164,6 +173,10 @@ try {
         created_by: ACTOR.name, created_date: STOCK_DATE, balance: 0, is_group_account: false,
       });
     }
+    await insert(client, "branches", {
+      id: "branch-budaiya-restaurant", code: "BR-BUD-001", name: budaiya.name,
+      type: "Restaurant", manager: "", address: "", contact: "", vat: "-", status: "Active",
+    });
     for (const dish of dishes) {
       await insert(client, "recipes", {
         name: `Standard recipe — ${dish.name}`, menu_item: dish.name, yield_portions: 1,
@@ -247,15 +260,16 @@ try {
   let addedOrders = 0;
   for (const [dayIndex, date] of days.entries()) {
     const prefix = `H26-POS-${date.replaceAll("-", "")}-`;
+  for (const [branchIndex, location] of locations.entries()) {
+    const branchPrefix = `${prefix}${location.slug}-`;
     const existing = Number((await client.query(
       "SELECT count(*)::int AS count FROM orders WHERE id LIKE $1",
-      [`${prefix}%`],
+      [`${branchPrefix}%`],
     )).rows[0].count);
-    if (existing === locations.length * 4) continue;
-    assert.equal(existing, 0, `Partial day ${date} exists; refusing to duplicate it.`);
+    if (existing === 4) continue;
+    assert.equal(existing, 0, `Partial branch/day ${location.name} ${date} exists; refusing to duplicate it.`);
     await client.query("BEGIN");
     try {
-      for (const [branchIndex, location] of locations.entries()) {
         const cash = { cash: 0, card: 0, benefit: 0, online: 0 };
         const mix = new Map();
         for (let slot = 0; slot < 4; slot++) {
@@ -263,7 +277,7 @@ try {
           const no = orderNo(date, location, slot);
           const orderType = slot < 2 ? "Dine-in" : slot === 2 ? "Takeaway" : "Delivery";
           const quantities = dishes.map((_, itemIndex) => 1 + ((dayIndex + branchIndex + slot + itemIndex) % 2));
-          const tax = engine.calculatePosTax(tax, {
+          const tax = engine.calculatePosTax(taxSettings, {
             orderType, discountPercent: 0,
             items: dishes.map((dish, index) => ({
               itemId: dish.id, name: dish.name, category: "Food",
@@ -353,22 +367,21 @@ try {
           payment_totals_snapshot: cash, declared_payment_totals: [],
           created_at: `${date}T22:00:00`,
         });
-      }
       await client.query("COMMIT");
-      addedOrders += locations.length * 4;
+      addedOrders += 4;
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
     }
-    if (dayIndex % 7 === 6) console.log(`Posted history through ${date}; added orders: ${addedOrders}.`);
   }
+    if (dayIndex % 7 === 6) console.log(`Posted history through ${date}; added orders: ${addedOrders}.`);
+}
 
   await client.query(
     `INSERT INTO company_settings(key,value) VALUES ('demo_dataset',$1)
      ON CONFLICT(key) DO NOTHING`,
     [JSON.stringify({
       label: MARKER_LABEL, from: START, to: END,
-      includeSyntheticPayroll: true, administratorOptIn: "Client demonstration dataset",
     })],
   );
   const verify = await client.query(

@@ -101,6 +101,26 @@ The monthly targets are illustrative. Final results are reported, not forced.
 The default stock valuation is quantity times the documented fixed demo unit cost;
 all fixture receipts use that same cost, so costing methods do not diverge here.
 
+## Additive two-month location history
+
+To add historical POS activity for the eight user-confirmed locations without
+deleting or changing existing orders, first run the preflight and then the
+development-only seeder:
+
+```sh
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/seed-two-month-location-history.mjs --development-only --preflight-only
+
+USE_PRODUCTION_DATABASE=false NODE_ENV=development \
+  node scripts/src/demo/seed-two-month-location-history.mjs --development-only
+```
+
+It adds two months of served POS orders through the configured tax and finance
+posting engines, balanced opening ingredient stock, recipe consumption, product
+mix, delivery fulfillment, and daily cash closings. It preserves existing
+records and stores sample provenance internally. The local reporting marker is
+written only after all batches finish; production is not changed.
+
 ## Verification commands
 
 ```sh
