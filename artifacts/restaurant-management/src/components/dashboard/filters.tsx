@@ -21,7 +21,7 @@ export function DashboardFilters(p: Props) {
   const badCurrent = !validRange(p.range);
   const badCompare = p.mode === "custom" && !validRange(p.customCompare);
   return <section className="exec-filters rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-3.5" aria-label="Dashboard filters">
-    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+    <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
       <div className="flex flex-wrap items-center gap-1.5">
         <label className="mr-2 flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs shadow-sm">
           <MapPin className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
@@ -35,11 +35,11 @@ export function DashboardFilters(p: Props) {
         {PRESETS.map(([id, label]) => <button type="button" key={id} onClick={() => p.onPreset(id)} data-testid={`button-period-${id}`} className={btn(p.preset === id)}>{label}</button>)}
         <button type="button" onClick={p.onCustomPreset} data-testid="button-period-custom" className={btn(p.preset === "custom")}>Custom</button>
       </div>
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-          <input type="date" aria-label="Period start date" data-testid="input-range-from" value={p.range.from} onChange={e => e.target.value && p.onRange("from", e.target.value)} className="min-w-0 bg-transparent text-xs font-medium text-slate-700 outline-none" />
+      <div className="flex w-full flex-wrap items-center gap-2.5 sm:justify-end 2xl:w-auto 2xl:shrink-0">
+        <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5">
+          <input type="date" aria-label="Period start date" data-testid="input-range-from" value={p.range.from} onChange={e => e.target.value && p.onRange("from", e.target.value)} className="w-[130px] bg-transparent text-xs font-medium text-slate-700 outline-none" />
           <span className="text-xs text-slate-400">to</span>
-          <input type="date" aria-label="Period end date" data-testid="input-range-to" value={p.range.to} onChange={e => e.target.value && p.onRange("to", e.target.value)} className="min-w-0 bg-transparent text-xs font-medium text-slate-700 outline-none" />
+          <input type="date" aria-label="Period end date" data-testid="input-range-to" value={p.range.to} onChange={e => e.target.value && p.onRange("to", e.target.value)} className="w-[130px] bg-transparent text-xs font-medium text-slate-700 outline-none" />
         </div>
         <Button variant="outline" size="sm" disabled={badCurrent || badCompare} onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
       </div>
