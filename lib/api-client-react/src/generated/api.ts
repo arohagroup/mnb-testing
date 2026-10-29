@@ -30,6 +30,7 @@ import type {
   DemoDatasetStatus,
   ExecutiveOverview,
   FinanceMappingConfiguration,
+  GeneralLedgerPage,
   GetAccountClassifications200,
   GetBalanceSheetParams,
   GetExecutiveOverviewParams,
@@ -47,7 +48,12 @@ import type {
   InventoryUnitName,
   InventoryUnitVisibility,
   InvoiceGrnOption,
+  JournalEntriesPage,
+  JournalRegisterPage,
+  ListGeneralLedgerPageParams,
   ListInvoiceGrnOptionsParams,
+  ListJournalEntriesPageParams,
+  ListJournalRegisterPageParams,
   Order,
   OrderInput,
   PaymentMethod,
@@ -742,6 +748,330 @@ export function useGetBalanceSheet<TData = Awaited<ReturnType<typeof getBalanceS
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetBalanceSheetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListJournalEntriesPageUrl = (params: ListJournalEntriesPageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/journal-entries?${stringifiedParams}` : `/api/journal-entries`
+}
+
+/**
+ * @summary List journal entries in filtered pages of 50
+ */
+export const listJournalEntriesPage = async (params: ListJournalEntriesPageParams, options?: Parameters<typeof customFetch>[1]): Promise<JournalEntriesPage> => {
+
+  return customFetch<JournalEntriesPage>(getListJournalEntriesPageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJournalEntriesPageQueryKey = (params?: ListJournalEntriesPageParams,) => {
+    return [
+    `/api/journal-entries`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListJournalEntriesPageQueryOptions = <TData = Awaited<ReturnType<typeof listJournalEntriesPage>>, TError = ErrorType<void>>(params: ListJournalEntriesPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntriesPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJournalEntriesPageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJournalEntriesPage>>> = ({ signal }) => listJournalEntriesPage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJournalEntriesPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListJournalEntriesPageQueryResult = NonNullable<Awaited<ReturnType<typeof listJournalEntriesPage>>>
+export type ListJournalEntriesPageQueryError = ErrorType<void>
+
+
+export function useListJournalEntriesPage<TData = Awaited<ReturnType<typeof listJournalEntriesPage>>, TError = ErrorType<void>>(
+ params: ListJournalEntriesPageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntriesPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJournalEntriesPage>>,
+          TError,
+          Awaited<ReturnType<typeof listJournalEntriesPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJournalEntriesPage<TData = Awaited<ReturnType<typeof listJournalEntriesPage>>, TError = ErrorType<void>>(
+ params: ListJournalEntriesPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntriesPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJournalEntriesPage>>,
+          TError,
+          Awaited<ReturnType<typeof listJournalEntriesPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJournalEntriesPage<TData = Awaited<ReturnType<typeof listJournalEntriesPage>>, TError = ErrorType<void>>(
+ params: ListJournalEntriesPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntriesPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List journal entries in filtered pages of 50
+ */
+
+export function useListJournalEntriesPage<TData = Awaited<ReturnType<typeof listJournalEntriesPage>>, TError = ErrorType<void>>(
+ params: ListJournalEntriesPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntriesPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListJournalEntriesPageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListJournalRegisterPageUrl = (params: ListJournalRegisterPageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/journal-register?${stringifiedParams}` : `/api/journal-register`
+}
+
+/**
+ * @summary List journal register entries in filtered pages of 50
+ */
+export const listJournalRegisterPage = async (params: ListJournalRegisterPageParams, options?: Parameters<typeof customFetch>[1]): Promise<JournalRegisterPage> => {
+
+  return customFetch<JournalRegisterPage>(getListJournalRegisterPageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJournalRegisterPageQueryKey = (params?: ListJournalRegisterPageParams,) => {
+    return [
+    `/api/journal-register`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListJournalRegisterPageQueryOptions = <TData = Awaited<ReturnType<typeof listJournalRegisterPage>>, TError = ErrorType<void>>(params: ListJournalRegisterPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalRegisterPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJournalRegisterPageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJournalRegisterPage>>> = ({ signal }) => listJournalRegisterPage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJournalRegisterPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListJournalRegisterPageQueryResult = NonNullable<Awaited<ReturnType<typeof listJournalRegisterPage>>>
+export type ListJournalRegisterPageQueryError = ErrorType<void>
+
+
+export function useListJournalRegisterPage<TData = Awaited<ReturnType<typeof listJournalRegisterPage>>, TError = ErrorType<void>>(
+ params: ListJournalRegisterPageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalRegisterPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJournalRegisterPage>>,
+          TError,
+          Awaited<ReturnType<typeof listJournalRegisterPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJournalRegisterPage<TData = Awaited<ReturnType<typeof listJournalRegisterPage>>, TError = ErrorType<void>>(
+ params: ListJournalRegisterPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalRegisterPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJournalRegisterPage>>,
+          TError,
+          Awaited<ReturnType<typeof listJournalRegisterPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListJournalRegisterPage<TData = Awaited<ReturnType<typeof listJournalRegisterPage>>, TError = ErrorType<void>>(
+ params: ListJournalRegisterPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalRegisterPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List journal register entries in filtered pages of 50
+ */
+
+export function useListJournalRegisterPage<TData = Awaited<ReturnType<typeof listJournalRegisterPage>>, TError = ErrorType<void>>(
+ params: ListJournalRegisterPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalRegisterPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListJournalRegisterPageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListGeneralLedgerPageUrl = (params: ListGeneralLedgerPageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/general-ledger?${stringifiedParams}` : `/api/general-ledger`
+}
+
+/**
+ * @summary List posted general-ledger lines in filtered pages of 50
+ */
+export const listGeneralLedgerPage = async (params: ListGeneralLedgerPageParams, options?: Parameters<typeof customFetch>[1]): Promise<GeneralLedgerPage> => {
+
+  return customFetch<GeneralLedgerPage>(getListGeneralLedgerPageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGeneralLedgerPageQueryKey = (params?: ListGeneralLedgerPageParams,) => {
+    return [
+    `/api/general-ledger`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListGeneralLedgerPageQueryOptions = <TData = Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError = ErrorType<void>>(params: ListGeneralLedgerPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGeneralLedgerPageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGeneralLedgerPage>>> = ({ signal }) => listGeneralLedgerPage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListGeneralLedgerPageQueryResult = NonNullable<Awaited<ReturnType<typeof listGeneralLedgerPage>>>
+export type ListGeneralLedgerPageQueryError = ErrorType<void>
+
+
+export function useListGeneralLedgerPage<TData = Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError = ErrorType<void>>(
+ params: ListGeneralLedgerPageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGeneralLedgerPage>>,
+          TError,
+          Awaited<ReturnType<typeof listGeneralLedgerPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGeneralLedgerPage<TData = Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError = ErrorType<void>>(
+ params: ListGeneralLedgerPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGeneralLedgerPage>>,
+          TError,
+          Awaited<ReturnType<typeof listGeneralLedgerPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGeneralLedgerPage<TData = Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError = ErrorType<void>>(
+ params: ListGeneralLedgerPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List posted general-ledger lines in filtered pages of 50
+ */
+
+export function useListGeneralLedgerPage<TData = Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError = ErrorType<void>>(
+ params: ListGeneralLedgerPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGeneralLedgerPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListGeneralLedgerPageQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

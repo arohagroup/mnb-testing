@@ -519,6 +519,77 @@ test("all finance list and report endpoints respond from read-only database quer
   }
 });
 
+test("finance journals and ledger expose 50-row pages with pagination metadata", async () => {
+  const sampleJournals = Array.from({ length: 57 }, (_, index) => ({
+    id: `page-je-${index + 1}`,
+    no: `JV-PAGE-${String(index + 1).padStart(3, "0")}`,
+    date: "2026-10-01",
+    voucher_type: "JV",
+    description: "Pagination test row",
+    status: "Posted",
+  }));
+  const result = (rows: unknown[]) => ({
+    rows,
+    rowCount: rows.length,
+    command: "SELECT",
+    oid: 0,
+    fields: [],
+  });
+
+  queryLog.length = 0;
+  setFinanceTestQueryHandler(async (sql, params = []) => {
+    queryLog.push({ sql, params });
+    if (/SELECT COUNT\(\*\)::int AS total_count FROM journal_entries j/i.test(sql)) {
+      return result([{ total_count: sampleJournals.length }]);
+    }
+    if (/SELECT status, COUNT\(\*\)::int AS count FROM journal_entries/i.test(sql)) {
+      return result([{ status: "Posted", count: sampleJournals.length }]);
+    }
+    if (/SELECT DISTINCT voucher_type FROM journal_entries/i.test(sql)) {
+      return result([{ voucher_type: "JV" }]);
+    }
+    if (/SELECT j\.\* FROM journal_entries j/i.test(sql)) {
+      const limit = Number(params.at(-2));
+      const offset = Number(params.at(-1));
+      return result(sampleJournals.slice(offset, offset + limit));
+    }
+    if (/SELECT\s+a\.\*/i.test(sql)) return result([]);
+    if (/WITH line_rows AS MATERIALIZED/i.test(sql)) {
+      return result([{
+        total_count: 0,
+        total_debit: 0,
+        total_credit: 0,
+        lines: [],
+        selected_account_summary: null,
+      }]);
+    }
+    return result([]);
+  });
+
+  try {
+    const first = await getJson("/journal-entries?page=1");
+    assert.equal(first.response.status, 200);
+    assert.equal(first.body.entries.length, 50);
+    assert.equal(first.body.totalCount, 57);
+    assert.equal(first.body.totalPages, 2);
+    assert.equal(first.body.statusCounts.Posted, 57);
+
+    const second = await getJson("/journal-register?page=2");
+    assert.equal(second.response.status, 200);
+    assert.equal(second.body.entries.length, 7);
+    assert.equal(second.body.page, 2);
+    assert.deepEqual(second.body.voucherTypes, ["JV"]);
+
+    const ledger = await getJson("/general-ledger?page=1");
+    assert.equal(ledger.response.status, 200);
+    assert.equal(ledger.body.lines.length, 0);
+    assert.equal(ledger.body.pageSize, 50);
+    assert.ok(queryLog.some(({ params }) => params.at(-2) === 50 && params.at(-1) === 50));
+  } finally {
+    setFinanceTestQueryHandler(fakeQuery);
+  }
+});
+
 test("E-Invoices register combines E-Invoices, Back-Office Invoices, and complete POS bills without writing finance", async () => {
   fixtureMode = true;
   queryLog.length = 0;

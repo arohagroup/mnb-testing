@@ -5,6 +5,68 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface JournalEntryListItem { [key: string]: unknown }
+
+export type JournalEntriesPageStatusCounts = {[key: string]: number};
+
+export interface JournalEntriesPage {
+  entries: JournalEntryListItem[];
+  /** @minimum 1 */
+  page: number;
+  /** @minimum 1 */
+  pageSize: number;
+  /** @minimum 0 */
+  totalCount: number;
+  /** @minimum 0 */
+  totalPages: number;
+  statusCounts: JournalEntriesPageStatusCounts;
+}
+
+export type JournalRegisterPageStatusCounts = {[key: string]: number};
+
+export interface JournalRegisterPage {
+  entries: JournalEntryListItem[];
+  /** @minimum 1 */
+  page: number;
+  /** @minimum 1 */
+  pageSize: number;
+  /** @minimum 0 */
+  totalCount: number;
+  /** @minimum 0 */
+  totalPages: number;
+  statusCounts: JournalRegisterPageStatusCounts;
+  voucherTypes: string[];
+}
+
+export type GeneralLedgerPageAccountsItem = { [key: string]: unknown };
+
+export type GeneralLedgerPageLinesItem = { [key: string]: unknown };
+
+/**
+ * @nullable
+ */
+export type GeneralLedgerPageSelectedAccountSummary = {
+  openingBalance?: number;
+  closingBalance?: number;
+} | null;
+
+export interface GeneralLedgerPage {
+  accounts: GeneralLedgerPageAccountsItem[];
+  lines: GeneralLedgerPageLinesItem[];
+  /** @minimum 1 */
+  page: number;
+  /** @minimum 1 */
+  pageSize: number;
+  /** @minimum 0 */
+  totalCount: number;
+  /** @minimum 0 */
+  totalPages: number;
+  totalDebit: number;
+  totalCredit: number;
+  /** @nullable */
+  selectedAccountSummary?: GeneralLedgerPageSelectedAccountSummary;
+}
+
 export interface DemoDatasetStatus {
   isDemo: boolean;
   /** @nullable */
@@ -1171,6 +1233,42 @@ export type GetBalanceSheetParams = {
  * Return the statement balances as of this date; defaults to today's Bahrain business date.
  */
 asOf?: string;
+};
+
+export type ListJournalEntriesPageParams = {
+/**
+ * @minimum 1
+ */
+page: number;
+search?: string;
+status?: string;
+voucherType?: string;
+branch?: string;
+dateFrom?: string;
+dateTo?: string;
+};
+
+export type ListJournalRegisterPageParams = {
+/**
+ * @minimum 1
+ */
+page: number;
+search?: string;
+status?: string;
+voucherType?: string;
+};
+
+export type ListGeneralLedgerPageParams = {
+/**
+ * @minimum 1
+ */
+page: number;
+search?: string;
+accountId?: string;
+branch?: string;
+voucherType?: string;
+dateFrom?: string;
+dateTo?: string;
 };
 
 export type GetExecutiveOverviewParams = {

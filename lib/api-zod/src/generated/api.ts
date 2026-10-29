@@ -172,6 +172,133 @@ export const GetBalanceSheetResponseItem = zod.object({
 export const GetBalanceSheetResponse = zod.array(GetBalanceSheetResponseItem)
 
 
+/**
+ * @summary List journal entries in filtered pages of 50
+ */
+export const listJournalEntriesPageQueryPageMultipleOf = 1;
+
+
+
+export const ListJournalEntriesPageQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).multipleOf(listJournalEntriesPageQueryPageMultipleOf),
+  "search": zod.coerce.string().optional(),
+  "status": zod.coerce.string().optional(),
+  "voucherType": zod.coerce.string().optional(),
+  "branch": zod.coerce.string().optional(),
+  "dateFrom": zod.date().optional(),
+  "dateTo": zod.date().optional()
+})
+
+export const listJournalEntriesPageResponsePageMultipleOf = 1;
+
+export const listJournalEntriesPageResponsePageSizeMultipleOf = 1;
+
+export const listJournalEntriesPageResponseTotalCountMin = 0;
+export const listJournalEntriesPageResponseTotalCountMultipleOf = 1;
+
+export const listJournalEntriesPageResponseTotalPagesMin = 0;
+export const listJournalEntriesPageResponseTotalPagesMultipleOf = 1;
+
+export const listJournalEntriesPageResponseStatusCountsMinOne = 0;
+export const listJournalEntriesPageResponseStatusCountsMultipleOfOne = 1;
+
+
+
+export const ListJournalEntriesPageResponse = zod.object({
+  "entries": zod.array(zod.record(zod.string(), zod.unknown())),
+  "page": zod.number().min(1).multipleOf(listJournalEntriesPageResponsePageMultipleOf),
+  "pageSize": zod.number().min(1).multipleOf(listJournalEntriesPageResponsePageSizeMultipleOf),
+  "totalCount": zod.number().min(listJournalEntriesPageResponseTotalCountMin).multipleOf(listJournalEntriesPageResponseTotalCountMultipleOf),
+  "totalPages": zod.number().min(listJournalEntriesPageResponseTotalPagesMin).multipleOf(listJournalEntriesPageResponseTotalPagesMultipleOf),
+  "statusCounts": zod.record(zod.string(), zod.number().min(listJournalEntriesPageResponseStatusCountsMinOne).multipleOf(listJournalEntriesPageResponseStatusCountsMultipleOfOne))
+})
+
+
+/**
+ * @summary List journal register entries in filtered pages of 50
+ */
+export const listJournalRegisterPageQueryPageMultipleOf = 1;
+
+
+
+export const ListJournalRegisterPageQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).multipleOf(listJournalRegisterPageQueryPageMultipleOf),
+  "search": zod.coerce.string().optional(),
+  "status": zod.coerce.string().optional(),
+  "voucherType": zod.coerce.string().optional()
+})
+
+export const listJournalRegisterPageResponsePageMultipleOf = 1;
+
+export const listJournalRegisterPageResponsePageSizeMultipleOf = 1;
+
+export const listJournalRegisterPageResponseTotalCountMin = 0;
+export const listJournalRegisterPageResponseTotalCountMultipleOf = 1;
+
+export const listJournalRegisterPageResponseTotalPagesMin = 0;
+export const listJournalRegisterPageResponseTotalPagesMultipleOf = 1;
+
+export const listJournalRegisterPageResponseStatusCountsMinOne = 0;
+export const listJournalRegisterPageResponseStatusCountsMultipleOfOne = 1;
+
+
+
+export const ListJournalRegisterPageResponse = zod.object({
+  "entries": zod.array(zod.record(zod.string(), zod.unknown())),
+  "page": zod.number().min(1).multipleOf(listJournalRegisterPageResponsePageMultipleOf),
+  "pageSize": zod.number().min(1).multipleOf(listJournalRegisterPageResponsePageSizeMultipleOf),
+  "totalCount": zod.number().min(listJournalRegisterPageResponseTotalCountMin).multipleOf(listJournalRegisterPageResponseTotalCountMultipleOf),
+  "totalPages": zod.number().min(listJournalRegisterPageResponseTotalPagesMin).multipleOf(listJournalRegisterPageResponseTotalPagesMultipleOf),
+  "statusCounts": zod.record(zod.string(), zod.number().min(listJournalRegisterPageResponseStatusCountsMinOne).multipleOf(listJournalRegisterPageResponseStatusCountsMultipleOfOne)),
+  "voucherTypes": zod.array(zod.string())
+})
+
+
+/**
+ * @summary List posted general-ledger lines in filtered pages of 50
+ */
+export const listGeneralLedgerPageQueryPageMultipleOf = 1;
+
+
+
+export const ListGeneralLedgerPageQueryParams = zod.object({
+  "page": zod.coerce.number().min(1).multipleOf(listGeneralLedgerPageQueryPageMultipleOf),
+  "search": zod.coerce.string().optional(),
+  "accountId": zod.coerce.string().optional(),
+  "branch": zod.coerce.string().optional(),
+  "voucherType": zod.coerce.string().optional(),
+  "dateFrom": zod.date().optional(),
+  "dateTo": zod.date().optional()
+})
+
+export const listGeneralLedgerPageResponsePageMultipleOf = 1;
+
+export const listGeneralLedgerPageResponsePageSizeMultipleOf = 1;
+
+export const listGeneralLedgerPageResponseTotalCountMin = 0;
+export const listGeneralLedgerPageResponseTotalCountMultipleOf = 1;
+
+export const listGeneralLedgerPageResponseTotalPagesMin = 0;
+export const listGeneralLedgerPageResponseTotalPagesMultipleOf = 1;
+
+
+
+export const ListGeneralLedgerPageResponse = zod.object({
+  "accounts": zod.array(zod.record(zod.string(), zod.unknown())),
+  "lines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "page": zod.number().min(1).multipleOf(listGeneralLedgerPageResponsePageMultipleOf),
+  "pageSize": zod.number().min(1).multipleOf(listGeneralLedgerPageResponsePageSizeMultipleOf),
+  "totalCount": zod.number().min(listGeneralLedgerPageResponseTotalCountMin).multipleOf(listGeneralLedgerPageResponseTotalCountMultipleOf),
+  "totalPages": zod.number().min(listGeneralLedgerPageResponseTotalPagesMin).multipleOf(listGeneralLedgerPageResponseTotalPagesMultipleOf),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "selectedAccountSummary": zod.object({
+  "openingBalance": zod.number().optional(),
+  "closingBalance": zod.number().optional()
+}).nullish()
+})
+
+
 export const getExecutiveOverviewQueryLocationDefault = `all`;
 export const getExecutiveOverviewQueryGranularityDefault = `day`;
 

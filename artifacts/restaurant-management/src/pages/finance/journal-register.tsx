@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search, ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { formatFinanceCreator } from "@/lib/finance-display";
+import { FinanceListPagination } from "@/components/finance-list-pagination";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
@@ -19,25 +20,42 @@ const STATUS_COLORS: Record<string,string> = {
 
 export default function JournalRegister() {
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [filterStatus, setFilterStatus] = useState("");
   const [filterType, setFilterType] = useState("");
   const [expandedId, setExpandedId] = useState<string|null>(null);
 
-  const { data: raw, isLoading, isError } = useQuery({ queryKey: ["journal-register"], queryFn: api.finance.journalRegister });
-  const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const entries: any[] = Array.isArray(raw) ? raw : [];
-  const types = [...new Set(entries.map(e => e.voucher_type).filter(Boolean))];
+  const pageParams = {
+    page,
+    search: appliedSearch || undefined,
+    status: filterStatus || undefined,
+    voucherType: filterType || undefined,
+  };
+  const { data: raw, isLoading, isFetching, isError } = useQuery({
+    queryKey: ["journal-register", pageParams],
+    queryFn: () => api.finance.journalRegister(pageParams),
+    placeholderData: previous => previous,
+  });
+  const pageData = raw as any;
+  const entries: any[] = Array.isArray(pageData?.entries) ? pageData.entries : Array.isArray(raw) ? raw : [];
+  const types: string[] = Array.isArray(pageData?.voucherTypes)
+    ? pageData.voucherTypes
+    : [...new Set(entries.map(e => e.voucher_type).filter(Boolean))];
+  const totalCount = Number(pageData?.totalCount ?? entries.length);
+  const totalPages = Number(pageData?.totalPages ?? (totalCount ? 1 : 0));
+  const pageSize = Number(pageData?.pageSize ?? 50);
 
-  const filtered = useMemo(() => {
-    return entries.filter(e => {
-      const q = search.toLowerCase();
-      const matchQ = !q || (e.no||"").toLowerCase().includes(q)||(e.description||"").toLowerCase().includes(q)||(e.reference_no||"").toLowerCase().includes(q);
-      const matchStatus = !filterStatus || e.status === filterStatus;
-      const matchType   = !filterType   || e.voucher_type === filterType;
-      return matchQ && matchStatus && matchType;
-    }).sort((a,b) => b.date.localeCompare(a.date));
-  }, [entries, search, filterStatus, filterType]);
+  const filtered = entries;
+
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const getLines = (e: any): any[] => Array.isArray(e.lines) ? e.lines : (e.lines ? JSON.parse(e.lines) : []);
   const totalDebit  = (e: any) => getLines(e).reduce((s:number,l:any)=>s+Number(l.debit||0),0);
@@ -52,9 +70,9 @@ export default function JournalRegister() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {["Posted","Approved","Pending Approval","Draft"].map(s => (
-          <Card key={s} className={`rounded-2xl border p-5 cursor-pointer transition-all hover:shadow-sm ${filterStatus===s?"ring-2 ring-primary":""}`} onClick={()=>setFilterStatus(filterStatus===s?"":s)}>
+          <Card key={s} className={`rounded-2xl border p-5 cursor-pointer transition-all hover:shadow-sm ${filterStatus===s?"ring-2 ring-primary":""}`} onClick={()=>{setPage(1);setFilterStatus(filterStatus===s?"":s);}}>
             <p className="text-sm text-muted-foreground">{s}</p>
-            <p className="text-2xl font-bold mt-1">{entries.filter(e=>e.status===s).length}</p>
+            <p className="text-2xl font-bold mt-1">{Number(pageData?.statusCounts?.[s] ?? entries.filter(e=>e.status===s).length)}</p>
           </Card>
         ))}
       </div>
@@ -62,13 +80,13 @@ export default function JournalRegister() {
       <div className="flex flex-wrap gap-3">
         <div className="relative w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-          <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search vouchers…" className="pl-9 rounded-xl"/>
+          <Input value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search vouchers…" className="pl-9 rounded-xl"/>
         </div>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterStatus} onChange={e=>setFilterStatus(e.target.value)}>
+        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterStatus} onChange={e=>{setPage(1);setFilterStatus(e.target.value);}}>
           <option value="">All Statuses</option>
           {["Draft","Pending Approval","Approved","Posted","Cancelled"].map(s=><option key={s}>{s}</option>)}
         </select>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>setFilterType(e.target.value)}>
+        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>{setPage(1);setFilterType(e.target.value);}}>
           <option value="">All Types</option>
           {types.map(t=><option key={t}>{t}</option>)}
         </select>
@@ -149,6 +167,16 @@ export default function JournalRegister() {
             </table>
           </div>
         </Card>
+      )}
+      {!isLoading && !isError && (
+        <FinanceListPagination
+          page={Number(pageData?.page ?? page)}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          totalPages={totalPages}
+          isLoading={isFetching}
+          onPageChange={setPage}
+        />
       )}
       {isError && raw !== undefined && (
         <p role="status" className="text-sm text-amber-700">Could not refresh the journal register. Showing the last loaded data.</p>

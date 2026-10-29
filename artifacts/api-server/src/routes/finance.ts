@@ -3,7 +3,16 @@ import { supplierPayableReport } from "../lib/supplier-payables";
 import { randomUUID } from "node:crypto";
 import { journalError } from "../lib/journal-errors";
 import { pool } from "@workspace/db";
-import { ListAccountGoodsReceiptsParams, ListAccountGoodsReceiptsResponse } from "@workspace/api-zod";
+import {
+  ListAccountGoodsReceiptsParams,
+  ListAccountGoodsReceiptsResponse,
+  ListGeneralLedgerPageQueryParams,
+  ListGeneralLedgerPageResponse,
+  ListJournalEntriesPageQueryParams,
+  ListJournalEntriesPageResponse,
+  ListJournalRegisterPageQueryParams,
+  ListJournalRegisterPageResponse,
+} from "@workspace/api-zod";
 import type { FinanceMappingConfiguration } from "@workspace/api-zod";
 import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, validateJournalLines } from "../lib/approval-links";
 import { ACCOUNT_CLASSIFICATIONS, assertJournalScope, canApproveJournal, canDecideJournal, isGroup, nextVoucherNumber, validateJournalHeader } from "../lib/accounting-rules";
@@ -12,6 +21,12 @@ import { getPosPaymentTotals } from "../lib/pos-payments";
 import { orderBalances } from "../lib/purchase-credit-policy";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import {
+  listGeneralLedgerPage,
+  listJournalEntriesPage,
+  listJournalRegisterPage,
+  validDateFilter,
+} from "../lib/finance-list-pagination";
 import {
   buildInvoiceReceiptLines,
   createFinancePostingEvent,
@@ -33,6 +48,16 @@ import { reportingStartDate } from "../lib/reporting-start-date";
 // ─── helpers ────────────────────────────────────────────────────────────────
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
 const num = (v: any) => (v == null ? 0 : Number(v));
+const normalizeFinanceDateQuery = (query: Record<string, unknown>) => {
+  const normalized = { ...query };
+  for (const key of ["dateFrom", "dateTo"]) {
+    const value = normalized[key];
+    if (typeof value === "string" && validDateFilter(value)) {
+      normalized[key] = new Date(`${value}T00:00:00.000Z`);
+    }
+  }
+  return normalized;
+};
 const mapApproval = (r: any) => ({
   id: r.id, type: r.type, submittedBy: r.submitted_by, date: r.date,
   amount: r.amount == null ? null : Number(r.amount), description: r.description,
@@ -357,8 +382,30 @@ router.delete("/accounts/:id", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // JOURNAL ENTRIES
 // ══════════════════════════════════════════════════════════════════════════════
-router.get("/journal-entries", async (_req, res) => {
+router.get("/journal-entries", async (req, res) => {
   try {
+    if (req.query.page !== undefined) {
+      const parsed = ListJournalEntriesPageQueryParams.safeParse(normalizeFinanceDateQuery(req.query));
+      if (!parsed.success ||
+          (parsed.data.dateFrom && !validDateFilter(parsed.data.dateFrom)) ||
+          (parsed.data.dateTo && !validDateFilter(parsed.data.dateTo))) {
+        res.status(400).json({ error: "Invalid pagination or date filter" });
+        return;
+      }
+      const result = await listJournalEntriesPage({
+        ...parsed.data,
+        dateFrom: validDateFilter(parsed.data.dateFrom),
+        dateTo: validDateFilter(parsed.data.dateTo),
+      });
+      const validated = ListJournalEntriesPageResponse.safeParse(result);
+      if (!validated.success) {
+        req.log?.error({ error: validated.error }, "Invalid paginated journal entries response");
+        res.status(500).json({ error: "Unable to load journal entries" });
+        return;
+      }
+      res.json(validated.data);
+      return;
+    }
     const { rows } = await q(`SELECT * FROM journal_entries ORDER BY date DESC, no DESC`);
     res.json(rows);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
@@ -595,8 +642,24 @@ router.patch("/finance/journal-approvals/:id/status", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // JOURNAL REGISTER (read-only view of journal entries)
 // ══════════════════════════════════════════════════════════════════════════════
-router.get("/journal-register", async (_req, res) => {
+router.get("/journal-register", async (req, res) => {
   try {
+    if (req.query.page !== undefined) {
+      const parsed = ListJournalRegisterPageQueryParams.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid pagination" });
+        return;
+      }
+      const result = await listJournalRegisterPage(parsed.data);
+      const validated = ListJournalRegisterPageResponse.safeParse(result);
+      if (!validated.success) {
+        req.log?.error({ error: validated.error }, "Invalid paginated journal register response");
+        res.status(500).json({ error: "Unable to load journal register" });
+        return;
+      }
+      res.json(validated.data);
+      return;
+    }
     const { rows } = await q(`SELECT * FROM journal_entries ORDER BY date DESC, no DESC`);
     res.json(rows);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
@@ -612,8 +675,30 @@ const signedAccountBalance = (account: any) => {
   return debitNormalAccountTypes.has(String(account.type)) ? balance : -balance;
 };
 
-router.get("/general-ledger", async (_req, res) => {
+router.get("/general-ledger", async (req, res) => {
   try {
+    if (req.query.page !== undefined) {
+      const parsed = ListGeneralLedgerPageQueryParams.safeParse(normalizeFinanceDateQuery(req.query));
+      if (!parsed.success ||
+          (parsed.data.dateFrom && !validDateFilter(parsed.data.dateFrom)) ||
+          (parsed.data.dateTo && !validDateFilter(parsed.data.dateTo))) {
+        res.status(400).json({ error: "Invalid pagination or date filter" });
+        return;
+      }
+      const result = await listGeneralLedgerPage({
+        ...parsed.data,
+        dateFrom: validDateFilter(parsed.data.dateFrom),
+        dateTo: validDateFilter(parsed.data.dateTo),
+      });
+      const validated = ListGeneralLedgerPageResponse.safeParse(result);
+      if (!validated.success) {
+        req.log?.error({ error: validated.error }, "Invalid paginated general ledger response");
+        res.status(500).json({ error: "Unable to load general ledger" });
+        return;
+      }
+      res.json(validated.data);
+      return;
+    }
     const { rows: accs } = await q(`SELECT * FROM accounts ORDER BY code`);
     const { rows: jes } = await q(`SELECT * FROM journal_entries WHERE status='Posted' ORDER BY date, no`);
     const movementTotals: Record<string, { debit: number; credit: number }> = {};

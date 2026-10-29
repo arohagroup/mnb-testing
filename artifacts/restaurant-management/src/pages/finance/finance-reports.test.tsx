@@ -251,10 +251,60 @@ function renderWithQuery(ui: ReactElement) {
 }
 
 function mockLedger() {
-  vi.mocked(api.finance.generalLedger).mockResolvedValue({
-    accounts,
-    lines: ledgerLines,
-  } as Awaited<ReturnType<typeof api.finance.generalLedger>>);
+  vi.mocked(api.finance.generalLedger).mockImplementation(async (params?: any) => {
+    const filtered = ledgerLines.filter((line) =>
+      (!params?.accountId || line.account_id === params.accountId) &&
+      (!params?.branch || line.branch === params.branch) &&
+      (!params?.voucherType || line.voucher_type === params.voucherType) &&
+      (!params?.dateFrom || line.date >= params.dateFrom) &&
+      (!params?.dateTo || line.date <= params.dateTo) &&
+      (!params?.search || [
+        line.description,
+        line.voucher,
+        line.reference_no,
+        line.account_name,
+      ].some((value) => String(value ?? "").toLowerCase().includes(params.search.toLowerCase()))),
+    );
+    const selected = accounts.find((account) => account.id === params?.accountId);
+    const selectedLines = ledgerLines.filter((line) => line.account_id === params?.accountId);
+    const openingBalance = Number(selected?.opening_balance ?? 0) + selectedLines
+      .filter((line) => params?.dateFrom && line.date < params.dateFrom)
+      .reduce((sum, line) => sum + Number(line.debit) - Number(line.credit), 0);
+    const closingBalance = openingBalance + selectedLines
+      .filter((line) => (!params?.dateFrom || line.date >= params.dateFrom) && (!params?.dateTo || line.date <= params.dateTo))
+      .reduce((sum, line) => sum + Number(line.debit) - Number(line.credit), 0);
+    return {
+      accounts,
+      lines: filtered.slice(((params?.page ?? 1) - 1) * 50, (params?.page ?? 1) * 50),
+      page: params?.page ?? 1,
+      pageSize: 50,
+      totalCount: filtered.length,
+      totalPages: Math.ceil(filtered.length / 50),
+      totalDebit: filtered.reduce((sum, line) => sum + Number(line.debit), 0),
+      totalCredit: filtered.reduce((sum, line) => sum + Number(line.credit), 0),
+      selectedAccountSummary: selected ? { openingBalance, closingBalance } : null,
+    } as Awaited<ReturnType<typeof api.finance.generalLedger>>;
+  });
+  vi.mocked(api.journalEntries.list).mockImplementation(async (params?: any) => {
+    if (!params) return journalEntryRows as Awaited<ReturnType<typeof api.journalEntries.list>>;
+    const entries = journalEntryRows.filter((entry) =>
+      (!params.search || [entry.no, entry.description, entry.reference_no]
+        .some((value) => String(value ?? "").toLowerCase().includes(params.search.toLowerCase()))) &&
+      (!params.status || entry.status === params.status) &&
+      (!params.voucherType || entry.voucher_type === params.voucherType) &&
+      (!params.branch || entry.branch === params.branch) &&
+      (!params.dateFrom || entry.date >= params.dateFrom) &&
+      (!params.dateTo || entry.date <= params.dateTo),
+    );
+    return {
+      entries: entries.slice((params.page - 1) * 50, params.page * 50),
+      page: params.page,
+      pageSize: 50,
+      totalCount: entries.length,
+      totalPages: Math.ceil(entries.length / 50),
+      statusCounts: { Posted: journalEntryRows.filter((entry) => entry.status === "Posted").length },
+    } as Awaited<ReturnType<typeof api.journalEntries.list>>;
+  });
   vi.mocked(api.config.branches).mockResolvedValue(["Main"] as Awaited<ReturnType<typeof api.config.branches>>);
 }
 
@@ -269,7 +319,6 @@ describe("finance report interactions", () => {
     vi.mocked(api.finance.pnl).mockResolvedValue([] as Awaited<ReturnType<typeof api.finance.pnl>>);
     vi.mocked(api.finance.createYearEndCloseDraft).mockResolvedValue({ no: "JV-CLOSE-001", branch: "Main" });
     vi.mocked(api.finance.journalApprovals).mockResolvedValue([]);
-    vi.mocked(api.journalEntries.list).mockResolvedValue(journalEntryRows as Awaited<ReturnType<typeof api.journalEntries.list>>);
     vi.mocked(api.accounts.list).mockResolvedValue([
       { id: "equity-main", code: "3000", name: "Retained Earnings", type: "Equity", status: "Active", branch: "Main", isGroupAccount: false },
     ]);
@@ -536,12 +585,16 @@ describe("finance report interactions", () => {
     fireEvent.change(screen.getByLabelText("Journal entries from date"), { target: { value: "2026-10-01" } });
     fireEvent.change(screen.getByLabelText("Journal entries to date"), { target: { value: "2026-10-01" } });
 
-    expect(screen.getByText("JV-OCT-01")).toBeTruthy();
-    expect(screen.queryByText("JV-SEP-30")).toBeNull();
-    expect(screen.queryByText("JV-OCT-24")).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByText("JV-OCT-01")).toBeTruthy();
+      expect(screen.queryByText("JV-SEP-30")).toBeNull();
+      expect(screen.queryByText("JV-OCT-24")).toBeNull();
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByText("JV-SEP-30")).toBeTruthy();
-    expect(screen.getByText("JV-OCT-24")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText("JV-SEP-30")).toBeTruthy();
+      expect(screen.getByText("JV-OCT-24")).toBeTruthy();
+    });
   });
 });

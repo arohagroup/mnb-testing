@@ -62,6 +62,108 @@ paths:
                   $ref: "#/components/schemas/BalanceSheetRow"
         "400":
           description: Invalid as-of date
+  /journal-entries:
+    get:
+      operationId: listJournalEntriesPage
+      tags: [finance]
+      summary: List journal entries in filtered pages of 50
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema: { type: number, minimum: 1, multipleOf: 1 }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: voucherType
+          in: query
+          schema: { type: string }
+        - name: branch
+          in: query
+          schema: { type: string }
+        - name: dateFrom
+          in: query
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Filtered journal entries and global status counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntriesPage"
+        "400":
+          description: Invalid pagination or date filter
+  /journal-register:
+    get:
+      operationId: listJournalRegisterPage
+      tags: [finance]
+      summary: List journal register entries in filtered pages of 50
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema: { type: number, minimum: 1, multipleOf: 1 }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: voucherType
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Filtered register entries and global status counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalRegisterPage"
+        "400":
+          description: Invalid pagination
+  /general-ledger:
+    get:
+      operationId: listGeneralLedgerPage
+      tags: [finance]
+      summary: List posted general-ledger lines in filtered pages of 50
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema: { type: number, minimum: 1, multipleOf: 1 }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: accountId
+          in: query
+          schema: { type: string }
+        - name: branch
+          in: query
+          schema: { type: string }
+        - name: voucherType
+          in: query
+          schema: { type: string }
+        - name: dateFrom
+          in: query
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: General-ledger accounts, filtered line page, and exact filtered totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneralLedgerPage"
+        "400":
+          description: Invalid pagination or date filter
   /analytics/executive-overview:
     get:
       operationId: getExecutiveOverview
@@ -489,6 +591,61 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    JournalEntryListItem:
+      type: object
+      additionalProperties: true
+    JournalEntriesPage:
+      type: object
+      required: [entries, page, pageSize, totalCount, totalPages, statusCounts]
+      properties:
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/JournalEntryListItem" }
+        page: { type: number, minimum: 1, multipleOf: 1 }
+        pageSize: { type: number, minimum: 1, multipleOf: 1 }
+        totalCount: { type: number, minimum: 0, multipleOf: 1 }
+        totalPages: { type: number, minimum: 0, multipleOf: 1 }
+        statusCounts:
+          type: object
+          additionalProperties: { type: number, minimum: 0, multipleOf: 1 }
+    JournalRegisterPage:
+      type: object
+      required: [entries, page, pageSize, totalCount, totalPages, statusCounts, voucherTypes]
+      properties:
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/JournalEntryListItem" }
+        page: { type: number, minimum: 1, multipleOf: 1 }
+        pageSize: { type: number, minimum: 1, multipleOf: 1 }
+        totalCount: { type: number, minimum: 0, multipleOf: 1 }
+        totalPages: { type: number, minimum: 0, multipleOf: 1 }
+        statusCounts:
+          type: object
+          additionalProperties: { type: number, minimum: 0, multipleOf: 1 }
+        voucherTypes:
+          type: array
+          items: { type: string }
+    GeneralLedgerPage:
+      type: object
+      required: [accounts, lines, page, pageSize, totalCount, totalPages, totalDebit, totalCredit]
+      properties:
+        accounts:
+          type: array
+          items: { type: object, additionalProperties: true }
+        lines:
+          type: array
+          items: { type: object, additionalProperties: true }
+        page: { type: number, minimum: 1, multipleOf: 1 }
+        pageSize: { type: number, minimum: 1, multipleOf: 1 }
+        totalCount: { type: number, minimum: 0, multipleOf: 1 }
+        totalPages: { type: number, minimum: 0, multipleOf: 1 }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+        selectedAccountSummary:
+          type: ["object", "null"]
+          properties:
+            openingBalance: { type: number }
+            closingBalance: { type: number }
     DemoDatasetStatus:
       type: object
       required: [isDemo, label, from, to]

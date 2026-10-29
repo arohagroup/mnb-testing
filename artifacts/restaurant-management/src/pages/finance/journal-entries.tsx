@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { Plus, FileText, Check, Save, ArrowLeft, Trash2, Search, AlertCircle, Eye, Edit2, Copy, ChevronDown, ChevronUp } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { journalImportDefinition } from "@/lib/excel-import-transactions";
 import { useStaffAuth } from "@/context/auth-context";
 import { formatFinanceCreator } from "@/lib/finance-display";
+import { FinanceListPagination } from "@/components/finance-list-pagination";
 
 type JournalStatus = "Draft"|"Pending Approval"|"Approved"|"Posted"|"Cancelled"|"Returned"|"Rejected";
 type View = "list"|"create"|"detail";
@@ -52,6 +53,8 @@ export default function JournalEntries() {
 
   // List filters
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [filterStatus, setFilterStatus] = useState<JournalStatus|"">("");
   const [filterType, setFilterType] = useState("");
   const [filterBranch, setFilterBranch] = useState("");
@@ -70,11 +73,26 @@ export default function JournalEntries() {
   const [reverseTarget, setReverseTarget] = useState<any|null>(null);
   const [reverseReason, setReverseReason] = useState("");
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   // Queries
-  const { data: raw, isLoading, isError: entriesQueryError } = useQuery({
-    queryKey: ["journal-entries"],
-    queryFn: api.journalEntries.list,
+  const pageParams = {
+    page,
+    search: appliedSearch || undefined,
+    status: filterStatus || undefined,
+    voucherType: filterType || undefined,
+    branch: filterBranch || undefined,
+    dateFrom: filterDateFrom || undefined,
+    dateTo: filterDateTo || undefined,
+  };
+  const { data: raw, isLoading, isFetching, isError: entriesQueryError } = useQuery({
+    queryKey: ["journal-entries", pageParams],
+    queryFn: () => api.journalEntries.list(pageParams),
     refetchInterval: 30000,
+    placeholderData: previous => previous,
   });
   const { data: accounts = [] } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
   const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
@@ -101,9 +119,13 @@ export default function JournalEntries() {
     onError: (e:any) => toast({ title: "Reversal error", description: e.message, variant: "destructive" }),
   });
 
-  const entries: any[] = Array.isArray(raw) ? raw : [];
+  const pageData = raw as any;
+  const entries: any[] = Array.isArray(pageData?.entries) ? pageData.entries : Array.isArray(raw) ? raw : [];
   const entriesError = entriesQueryError && raw === undefined;
   const accs: any[] = Array.isArray(accounts) ? accounts : [];
+  const totalCount = Number(pageData?.totalCount ?? entries.length);
+  const totalPages = Number(pageData?.totalPages ?? (totalCount ? 1 : 0));
+  const pageSize = Number(pageData?.pageSize ?? 50);
 
   // Mutations
   const createMutation = useMutation({
@@ -138,18 +160,11 @@ export default function JournalEntries() {
     setFormVoucherType("JV"); setFormRef(""); setFormDesc(""); setFormLines([emptyLine(0), emptyLine(1)]);
   };
 
-  // List filter
-  const filtered = useMemo(() => entries.filter(e => {
-    const q = search.toLowerCase();
-    const matchQ = !q || (e.no||"").toLowerCase().includes(q)||(e.description||"").toLowerCase().includes(q)||(e.reference_no||"").toLowerCase().includes(q);
-    const matchS  = !filterStatus || e.status === filterStatus;
-    const matchT  = !filterType   || e.voucher_type === filterType;
-    const matchB  = !filterBranch || e.branch === filterBranch;
-    const entryDate = String(e.date ?? "").slice(0, 10);
-    const matchDateFrom = !filterDateFrom || entryDate >= filterDateFrom;
-    const matchDateTo = !filterDateTo || entryDate <= filterDateTo;
-    return matchQ && matchS && matchT && matchB && matchDateFrom && matchDateTo;
-  }).sort((a,b)=>b.date.localeCompare(a.date)), [entries, search, filterStatus, filterType, filterBranch, filterDateFrom, filterDateTo]);
+  const filtered = entries;
+
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   // Line helpers
   const updateLine = (id:string, field:string, value:string) =>
@@ -217,10 +232,10 @@ export default function JournalEntries() {
   };
 
   const stats = {
-    posted: entries.filter(e=>e.status==="Posted").length,
-    approved: entries.filter(e=>e.status==="Approved").length,
-    pending: entries.filter(e=>e.status==="Pending Approval").length,
-    draft: entries.filter(e=>e.status==="Draft").length,
+    posted: Number(pageData?.statusCounts?.Posted ?? entries.filter(e=>e.status==="Posted").length),
+    approved: Number(pageData?.statusCounts?.Approved ?? entries.filter(e=>e.status==="Approved").length),
+    pending: Number(pageData?.statusCounts?.["Pending Approval"] ?? entries.filter(e=>e.status==="Pending Approval").length),
+    draft: Number(pageData?.statusCounts?.Draft ?? entries.filter(e=>e.status==="Draft").length),
   };
 
   // ── Detail view ────────────────────────────────────────────────────────
@@ -417,7 +432,7 @@ export default function JournalEntries() {
         <div className="flex flex-wrap gap-2">
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-            <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search journal entries…" className="pl-9 rounded-xl"/>
+            <Input value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search journal entries…" className="pl-9 rounded-xl"/>
           </div>
           <ExcelBulkImport
             {...journalImportDefinition(accs, branches as string[])}
@@ -438,7 +453,7 @@ export default function JournalEntries() {
           ["Pending Approval",entriesError?"—":stats.pending,"bg-amber-50 dark:bg-amber-900/20","text-amber-700"],
           ["Draft",entriesError?"—":stats.draft,"bg-muted/30","text-foreground"]].map(([label,val,bg,color])=>(
           <Card key={label} className={`rounded-2xl border p-5 ${bg} cursor-pointer transition-all ${filterStatus===label?"ring-2 ring-primary":""}`}
-            onClick={()=>setFilterStatus(filterStatus===label?"":label as JournalStatus)}>
+            onClick={()=>{setPage(1);setFilterStatus(filterStatus===label?"":label as JournalStatus);}}>
             <p className="text-sm text-muted-foreground">{label}</p>
             <p className={`text-2xl font-bold mt-1 ${color}`}>{val}</p>
           </Card>
@@ -452,7 +467,7 @@ export default function JournalEntries() {
             aria-label="Journal entries from date"
             type="date"
             value={filterDateFrom}
-            onChange={e=>setFilterDateFrom(e.target.value)}
+            onChange={e=>{setPage(1);setFilterDateFrom(e.target.value);}}
             className="w-40 rounded-xl"
           />
         </label>
@@ -462,19 +477,19 @@ export default function JournalEntries() {
             aria-label="Journal entries to date"
             type="date"
             value={filterDateTo}
-            onChange={e=>setFilterDateTo(e.target.value)}
+            onChange={e=>{setPage(1);setFilterDateTo(e.target.value);}}
             className="w-40 rounded-xl"
           />
         </label>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>setFilterType(e.target.value)}>
+        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>{setPage(1);setFilterType(e.target.value);}}>
           <option value="">All Types</option>
           {VOUCHER_TYPES.map(t=><option key={t}>{t}</option>)}
         </select>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
+        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterBranch} onChange={e=>{setPage(1);setFilterBranch(e.target.value);}}>
           <option value="">All Branches</option>
           {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
         </select>
-        {(filterType||filterBranch||filterStatus||filterDateFrom||filterDateTo) && <button onClick={()=>{setFilterType("");setFilterBranch("");setFilterStatus("");setFilterDateFrom("");setFilterDateTo("");}} className="text-sm text-muted-foreground underline">Clear</button>}
+        {(filterType||filterBranch||filterStatus||filterDateFrom||filterDateTo) && <button onClick={()=>{setPage(1);setFilterType("");setFilterBranch("");setFilterStatus("");setFilterDateFrom("");setFilterDateTo("");}} className="text-sm text-muted-foreground underline">Clear</button>}
       </div>
 
       {entriesQueryError && raw !== undefined && (
@@ -559,6 +574,16 @@ export default function JournalEntries() {
             </table>
           </div>
         </Card>
+      )}
+      {!isLoading && !entriesError && (
+        <FinanceListPagination
+          page={Number(pageData?.page ?? page)}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          totalPages={totalPages}
+          isLoading={isFetching}
+          onPageChange={setPage}
+        />
       )}
       <Dialog open={!!approvalAction} onOpenChange={(open)=>{ if (!open) { setApprovalAction(null); setApprovalComment(""); } }}>
         <DialogContent>

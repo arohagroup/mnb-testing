@@ -6,8 +6,22 @@ import type { FinanceMappingConfiguration, GoodsReceiptReturn, GoodsReceiptRetur
 import type { QrMenu, QrOrderInput, QrOrderRequest, SalesRefundInput, SalesRefundReceipt } from "@workspace/api-client-react";
 import type { SupplierPayableReport } from "@workspace/api-client-react";
 import type { DemoDatasetStatus } from "@workspace/api-client-react";
+import type {
+  ListGeneralLedgerPageParams,
+  ListJournalEntriesPageParams,
+  ListJournalRegisterPageParams,
+} from "@workspace/api-client-react";
 
 const BASE = "/api";
+
+function financePagePath(path: string, params?: object) {
+  if (!params) return path;
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  return `${path}?${query.toString()}`;
+}
 
 // Convert snake_case keys → camelCase (shallow + nested arrays)
 function camelize(obj: any): any {
@@ -407,7 +421,7 @@ export const api = {
   },
   // Finance — Journal Entries
   journalEntries: {
-    list:         ()                           => request<any[]>("/journal-entries").then(financeAliases),
+    list:         (params?: ListJournalEntriesPageParams) => request<any>(financePagePath("/journal-entries", params)).then(financeAliases),
     create:       (data: any)                  => request<any>("/journal-entries", { method: "POST", body: JSON.stringify(data) }),
     update:       (id: string, data: any)      => request<any>(`/journal-entries/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     updateStatus: (id: string, data: any)      => request<any>(`/journal-entries/${id}/status`, { method: "PATCH", body: JSON.stringify(data) }),
@@ -423,8 +437,8 @@ export const api = {
     journalApprovals: () => request<any[]>("/finance/journal-approvals"),
     decideJournalApproval: (id: string, status: string, comment = "") =>
       request<any>(`/finance/journal-approvals/${id}/status`, { method: "PATCH", body: JSON.stringify({ status, comment }) }),
-    generalLedger:      ()  => request<any>("/general-ledger").then(financeAliases),
-    journalRegister:    ()  => request<any[]>("/journal-register").then(financeAliases),
+    generalLedger:      (params?: ListGeneralLedgerPageParams) => request<any>(financePagePath("/general-ledger", params)).then(financeAliases),
+    journalRegister:    (params?: ListJournalRegisterPageParams) => request<any>(financePagePath("/journal-register", params)).then(financeAliases),
     trialBalance:       (month?: string) => request<any[]>(`/trial-balance${month ? `?month=${encodeURIComponent(month)}` : ""}`),
     pnl:                (from?: string, to?: string, branch?: string) => {
       const params = new URLSearchParams();

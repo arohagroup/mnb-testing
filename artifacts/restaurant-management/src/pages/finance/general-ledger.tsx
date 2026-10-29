@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,12 +7,15 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatFinanceCreator } from "@/lib/finance-display";
+import { FinanceListPagination } from "@/components/finance-list-pagination";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export default function GeneralLedger() {
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [filterAccount, setFilterAccount] = useState(() =>
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("accountId") ?? "",
   );
@@ -22,39 +25,48 @@ export default function GeneralLedger() {
   const [dateTo, setDateTo] = useState("");
   const [selectedLine, setSelectedLine] = useState<any | null>(null);
 
-  const { data, isLoading, isError } = useQuery({ queryKey: ["general-ledger"], queryFn: api.finance.generalLedger });
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const pageParams = {
+    page,
+    search: appliedSearch || undefined,
+    accountId: filterAccount || undefined,
+    branch: filterBranch || undefined,
+    voucherType: filterVoucherType || undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
+  };
+  const { data, isLoading, isFetching, isError } = useQuery({
+    queryKey: ["general-ledger", pageParams],
+    queryFn: () => api.finance.generalLedger(pageParams),
+    placeholderData: previous => previous,
+  });
   const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
 
   const accounts: any[] = (data as any)?.accounts ?? [];
   const allLines: any[] = (data as any)?.lines ?? [];
-
-  const filtered = useMemo(() => {
-    return allLines.filter(l => {
-      const q = search.toLowerCase();
-      const matchQ = !q ||
-        (l.description || "").toLowerCase().includes(q) ||
-        (l.voucher || "").toLowerCase().includes(q) ||
-        (l.reference_no || "").toLowerCase().includes(q) ||
-        ((l.accountName || l.account_name) || "").toLowerCase().includes(q);
-      const matchAcc = !filterAccount || (l.accountId ?? l.account_id) === filterAccount;
-      const matchBranch = !filterBranch || l.branch === filterBranch;
-      const matchVoucherType = !filterVoucherType || (l.voucherType ?? l.voucher_type) === filterVoucherType;
-      return matchQ && matchAcc && matchBranch && matchVoucherType &&
-        (!dateFrom || l.date >= dateFrom) && (!dateTo || l.date <= dateTo);
-    });
-  }, [allLines, search, filterAccount, filterBranch, filterVoucherType, dateFrom, dateTo]);
-
-  const totalDebit  = filtered.reduce((s, l) => s + Number(l.debit),  0);
-  const totalCredit = filtered.reduce((s, l) => s + Number(l.credit), 0);
+  const filtered = allLines;
+  const totalCount = Number((data as any)?.totalCount ?? allLines.length);
+  const totalPages = Number((data as any)?.totalPages ?? (totalCount ? 1 : 0));
+  const pageSize = Number((data as any)?.pageSize ?? 50);
+  const totalDebit = Number((data as any)?.totalDebit ?? allLines.reduce((sum, line) => sum + Number(line.debit ?? 0), 0));
+  const totalCredit = Number((data as any)?.totalCredit ?? allLines.reduce((sum, line) => sum + Number(line.credit ?? 0), 0));
   const selectedAccount = accounts.find((account) => String(account.id) === filterAccount);
-  const accountLines = allLines.filter(l => String(l.account_id ?? l.accountId) === filterAccount);
-  const opening = Number(selectedAccount?.opening_balance ?? 0) + accountLines.filter(l => dateFrom && l.date < dateFrom).reduce((s,l)=>s+Number(l.debit)-Number(l.credit),0);
-  const closing = opening + accountLines.filter(l=>(!dateFrom || l.date >= dateFrom) && (!dateTo || l.date<=dateTo)).reduce((s,l)=>s+Number(l.debit)-Number(l.credit),0);
-  const selectedAccountLines = filtered.filter((line) => String(line.account_id ?? line.accountId) === filterAccount);
-  const selectedAccountDebit = selectedAccountLines.reduce((sum, line) => sum + Number(line.debit ?? 0), 0);
-  const selectedAccountCredit = selectedAccountLines.reduce((sum, line) => sum + Number(line.credit ?? 0), 0);
+  const selectedSummary = (data as any)?.selectedAccountSummary;
+  const opening = Number(selectedSummary?.openingBalance ?? selectedAccount?.opening_balance ?? 0);
+  const closing = Number(selectedSummary?.closingBalance ?? opening);
+  const selectedAccountDebit = totalDebit;
+  const selectedAccountCredit = totalCredit;
+  const hasFilters = Boolean(search || filterAccount || filterBranch || filterVoucherType || dateFrom || dateTo);
   const journalLines: any[] = Array.isArray(selectedLine?.journal_lines) ? selectedLine.journal_lines : [];
   const approvalHistory: any[] = Array.isArray(selectedLine?.approval_history) ? selectedLine.approval_history : [];
+
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
@@ -66,7 +78,7 @@ export default function GeneralLedger() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="rounded-2xl border p-5 bg-muted/30">
           <p className="text-sm text-muted-foreground">Total Lines</p>
-          <p className="text-2xl font-bold mt-1">{filtered.length}</p>
+          <p className="text-2xl font-bold mt-1">{totalCount}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20">
           <p className="text-sm text-muted-foreground">Total Debit</p>
@@ -82,22 +94,22 @@ export default function GeneralLedger() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid w-40 gap-1.5 text-xs font-medium text-muted-foreground">
           <span>From date</span>
-          <Input aria-label="From date" type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-9 w-full rounded-xl"/>
+          <Input aria-label="From date" type="date" value={dateFrom} onChange={e=>{setPage(1);setDateFrom(e.target.value);}} className="h-9 w-full rounded-xl"/>
         </label>
         <label className="grid w-40 gap-1.5 text-xs font-medium text-muted-foreground">
           <span>To date</span>
-          <Input aria-label="To date" type="date" min={dateFrom} value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-9 w-full rounded-xl"/>
+          <Input aria-label="To date" type="date" min={dateFrom} value={dateTo} onChange={e=>{setPage(1);setDateTo(e.target.value);}} className="h-9 w-full rounded-xl"/>
         </label>
         <label className="grid min-w-[220px] flex-1 gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Search</span>
           <span className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-            <Input aria-label="Search General Ledger" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search voucher, reference, account, description…" className="h-9 w-full rounded-xl pl-9"/>
+            <Input aria-label="Search General Ledger" value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search voucher, reference, account, description…" className="h-9 w-full rounded-xl pl-9"/>
           </span>
         </label>
         <label className="grid w-[190px] gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Voucher type</span>
-          <select aria-label="Filter by voucher type" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterVoucherType} onChange={e=>setFilterVoucherType(e.target.value)}>
+          <select aria-label="Filter by voucher type" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterVoucherType} onChange={e=>{setPage(1);setFilterVoucherType(e.target.value);}}>
             <option value="">All Voucher Types</option>
             <option value="JV">JV — Journal Voucher</option>
             <option value="RV">RV — Receipt Voucher</option>
@@ -105,20 +117,20 @@ export default function GeneralLedger() {
         </label>
         <label className="grid w-[220px] gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Account</span>
-          <select aria-label="Filter by account" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterAccount} onChange={e=>setFilterAccount(e.target.value)}>
+          <select aria-label="Filter by account" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterAccount} onChange={e=>{setPage(1);setFilterAccount(e.target.value);}}>
             <option value="">All Accounts</option>
             {accounts.map((a:any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
           </select>
         </label>
         <label className="grid w-[170px] gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Branch</span>
-          <select aria-label="Filter by branch" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
+          <select aria-label="Filter by branch" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterBranch} onChange={e=>{setPage(1);setFilterBranch(e.target.value);}}>
             <option value="">All Branches</option>
             {(Array.isArray(branches) ? branches : []).map((b:string) => <option key={b}>{b}</option>)}
           </select>
         </label>
         {(search||filterAccount||filterBranch||filterVoucherType||dateFrom||dateTo) && (
-          <button onClick={()=>{setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");setDateFrom("");setDateTo("");}} className="self-end pb-2 text-sm text-muted-foreground underline">Clear filters</button>
+          <button onClick={()=>{setPage(1);setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");setDateFrom("");setDateTo("");}} className="self-end pb-2 text-sm text-muted-foreground underline">Clear filters</button>
         )}
       </div>
 
@@ -144,7 +156,7 @@ export default function GeneralLedger() {
         <Card role="alert" className="rounded-2xl border border-destructive/30 p-6 text-sm text-destructive">
           Unable to load the general ledger. Please try again.
         </Card>
-      ) : allLines.length === 0 ? (
+      ) : totalCount === 0 && !hasFilters ? (
         <Card className="rounded-2xl border p-12 text-center text-muted-foreground">
           No posted journal entries yet. Post journal entries to populate the general ledger.
         </Card>
@@ -196,6 +208,16 @@ export default function GeneralLedger() {
             </table>
           </div>
         </Card>
+      )}
+      {!isLoading && data !== undefined && (
+        <FinanceListPagination
+          page={Number((data as any)?.page ?? page)}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          totalPages={totalPages}
+          isLoading={isFetching}
+          onPageChange={setPage}
+        />
       )}
       {isError && data !== undefined && (
         <p role="status" className="text-sm text-amber-700">Could not refresh the general ledger. Showing the last loaded data.</p>

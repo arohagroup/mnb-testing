@@ -9,7 +9,7 @@ const money = (value: unknown) => `BHD ${Number(value ?? 0).toFixed(3)}`;
 export function PostedCashBankLedger() {
   const [selected, setSelected] = useState("");
   const ledger = useQuery({
-    queryKey: ["general-ledger"], queryFn: api.finance.generalLedger, refetchInterval: 30000,
+    queryKey: ["general-ledger"], queryFn: () => api.finance.generalLedger(), refetchInterval: 30000,
   });
   const mappings = useQuery({
     queryKey: ["finance-account-mappings"], queryFn: api.finance.accountMappings, refetchInterval: 30000,
