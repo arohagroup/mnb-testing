@@ -265,9 +265,9 @@ router.get("/analytics/revenue", async (req, res) => {
       return;
     }
     const orderParams = [scope.from, scope.to, scope.recordBranches];
-    const [trendRes, byLocRes, byCatRes, byShiftRes, monthlyTrendRes] = await Promise.all([
+    const [trendRes, byLocRes, byCatRes, byShiftRes, monthlyOrderRes, pnlRows, branchNameRes] = await Promise.all([
       pool.query(`
-        SELECT day_of_week AS day, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
+        SELECT day_of_week AS day, SUM(amount)::float AS pos_gross_revenue, COUNT(*)::int AS orders
         FROM orders
         WHERE date >= $1 AND date <= $2
           AND ($3::text[] IS NULL OR location=ANY($3::text[]))
@@ -278,7 +278,7 @@ router.get("/analytics/revenue", async (req, res) => {
         END
       `, orderParams),
       pool.query(`
-        SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
+        SELECT location, SUM(amount)::float AS pos_gross_revenue, COUNT(*)::int AS orders
         FROM orders
         WHERE date >= $1 AND date <= $2
           AND ($3::text[] IS NULL OR location=ANY($3::text[]))
@@ -300,20 +300,93 @@ router.get("/analytics/revenue", async (req, res) => {
         GROUP BY shift ORDER BY revenue DESC
       `, [scope.recordBranches]),
       pool.query(`
-        SELECT TO_CHAR(DATE_TRUNC('month', date::date), 'Mon') AS month,
-               SUM(amount)::float AS revenue, COUNT(*)::int AS orders
+        SELECT TO_CHAR(DATE_TRUNC('month', date::date), 'YYYY-MM') AS month_key,
+               TO_CHAR(DATE_TRUNC('month', date::date), 'Mon') AS month,
+               COUNT(*)::int AS orders
         FROM orders
         WHERE date >= $1 AND date <= $2
           AND ($3::text[] IS NULL OR location=ANY($3::text[]))
         GROUP BY DATE_TRUNC('month', date::date)
         ORDER BY DATE_TRUNC('month', date::date)
       `, orderParams),
+      readPostedPnlRows(scope.from, scope.to, scope.locations),
+      scope.locations === null
+        ? pool.query(BRANCH_LOCATION_NAMES_SQL)
+        : Promise.resolve({ rows: scope.locations.map(name => ({ name })) }),
     ]);
 
+    const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const ordersByDay = new Map(trendRes.rows.map((row: any) => [String(row.day), Number(row.orders ?? 0)]));
+    const revenueByDay = new Map(weekdays.map(day => [day, 0]));
+    const revenueByMonth = new Map<string, number>();
+    for (const row of pnlRows) {
+      if (row.type !== "Revenue") continue;
+      const amount = -Number(row.movement ?? 0);
+      const date = String(row.date).slice(0, 10);
+      const day = new Date(`${date}T00:00:00.000Z`)
+        .toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+      revenueByDay.set(day, (revenueByDay.get(day) ?? 0) + amount);
+      const monthKey = date.slice(0, 7);
+      revenueByMonth.set(monthKey, (revenueByMonth.get(monthKey) ?? 0) + amount);
+    }
+    const weeklyTrend = weekdays.map(day => ({
+      day,
+      revenue: round3(revenueByDay.get(day) ?? 0),
+      orders: ordersByDay.get(day) ?? 0,
+    }));
+    const totalOrders = trendRes.rows.reduce((sum: number, row: any) => sum + Number(row.orders ?? 0), 0);
+    const grossPosOrderAmount = trendRes.rows.reduce(
+      (sum: number, row: any) => sum + Number(row.pos_gross_revenue ?? 0),
+      0,
+    );
+    const orderMonths = new Map(monthlyOrderRes.rows.map((row: any) => [String(row.month_key), row]));
+    const monthKeys = [...new Set([...orderMonths.keys(), ...revenueByMonth.keys()])].sort();
+    const monthlyTrend = monthKeys.map(monthKey => {
+      const orderMonth = orderMonths.get(monthKey) as any;
+      const month = orderMonth?.month
+        ?? new Date(`${monthKey}-01T00:00:00.000Z`).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+      return {
+        month,
+        revenue: round3(revenueByMonth.get(monthKey) ?? 0),
+        orders: Number(orderMonth?.orders ?? 0),
+      };
+    });
+    const ordersByLocation = new Map<string, number>();
+    for (const row of byLocRes.rows) {
+      const location = canonicalLocation(row.location);
+      ordersByLocation.set(location, (ordersByLocation.get(location) ?? 0) + Number(row.orders ?? 0));
+    }
+    const locationPerformance = buildLocationPerformance(
+      [...new Set((scope.locations ?? branchNameRes.rows.map((row: any) => String(row.name))).map(canonicalLocation))],
+      pnlRows.map(row => ({ ...row, branch: canonicalLocation(row.branch) })),
+      [],
+      [...ordersByLocation].map(([location, orders]) => ({
+        location,
+        orders,
+        previous_orders: 0,
+        today_orders: 0,
+        yesterday_orders: 0,
+      })),
+    );
+    const byLocation = locationPerformance
+      .filter(row => RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]))
+      .map(row => ({ location: row.name, revenue: row.revenue, orders: row.orders }))
+      .sort((a, b) => b.revenue - a.revenue);
+    const supportLocations = locationPerformance
+      .filter(row => !RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]));
+
     res.json({
-      weeklyTrend: trendRes.rows,
-      monthlyTrend: monthlyTrendRes.rows,
-      byLocation: mergeLocationRows(byLocRes.rows),
+      kpis: {
+        postedRevenue: summarizePnl(pnlRows).revenue,
+        totalOrders,
+        grossPosOrderAmount: round3(grossPosOrderAmount),
+        avgPosOrderValue: totalOrders ? round3(grossPosOrderAmount / totalOrders) : 0,
+      },
+      weeklyTrend,
+      monthlyTrend,
+      byLocation,
+      supportLocationCount: supportLocations.length,
+      supportLocationRevenue: round3(supportLocations.reduce((total, row) => total + row.revenue, 0)),
       byCategory: byCatRes.rows,
       byShift: byShiftRes.rows,
       productMixHasDate: false,

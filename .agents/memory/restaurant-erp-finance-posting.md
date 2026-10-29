@@ -32,3 +32,11 @@ For branch-filtered financial-position reports, use posted journal movements tag
 **Why:** A shared Head Office receivable balance was appearing as an outlet balance, although the related journal activity belonged only to Head Office.
 
 **How to apply:** Keep the consolidated report based on full account balances. For a location view, aggregate that location's posted movements, retain only its own account opening balance, and flag branch-mismatched mappings or negative petty cash without inventing funding.
+
+## Analytics revenue definitions
+
+Use posted journal revenue for dated revenue totals and trends in Executive Overview, Revenue Analytics, and Sales Reports. Keep POS order counts and average POS order value as operational gross-POS measures, and label them so users do not confuse them with posted revenue.
+
+**Why:** The user chose posted revenue in Revenue Analytics to match Executive Overview, while preserving gross POS order metrics as a separate operational measure.
+
+**How to apply:** Reuse the established posted-P&L calculation for dated revenue cards, charts, and restaurant-location totals; keep POS-derived order and average-value metrics explicitly labeled.

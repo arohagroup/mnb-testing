@@ -15,9 +15,10 @@ import {
 const COLORS = ["#6366f1","#10b981","#f59e0b","#3b82f6","#ef4444","#8b5cf6","#ec4899","#14b8a6"];
 
 function fmt(n: number) {
-  if (!n) return "BHD 0";
-  if (n >= 1000) return "BHD " + (n / 1000).toFixed(1) + "K";
-  return "BHD " + n.toFixed(3);
+  return "BHD " + Number(n ?? 0).toLocaleString("en-US", {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  });
 }
 
 function Tip({ active, payload, label }: any) {
@@ -55,17 +56,26 @@ export default function RevenueAnalytics() {
     </div>
   );
 
-  const { weeklyTrend, monthlyTrend, byLocation, byCategory, byShift } = data ?? {};
+  const {
+    kpis: reportKpis,
+    weeklyTrend,
+    monthlyTrend,
+    byLocation,
+    byCategory,
+    byShift,
+    supportLocationCount,
+    supportLocationRevenue,
+  } = data ?? {};
 
-  const totalRevenue = (weeklyTrend ?? []).reduce((s: number, r: any) => s + r.revenue, 0);
-  const totalOrders  = (weeklyTrend ?? []).reduce((s: number, r: any) => s + r.orders, 0);
-  const avgOrder     = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+  const totalRevenue = Number(reportKpis?.postedRevenue ?? 0);
+  const totalOrders = Number(reportKpis?.totalOrders ?? 0);
+  const avgOrder = Number(reportKpis?.avgPosOrderValue ?? 0);
   const topDay       = [...(weeklyTrend ?? [])].sort((a, b) => b.revenue - a.revenue)[0];
   const topLocation  = (byLocation ?? [])[0];
 
   const kpis = [
-    { label: "Revenue in Period", value: fmt(totalRevenue),        sub: `${totalOrders} orders`,          color: "text-indigo-600",  bg: "bg-indigo-50",  icon: <DollarSign className="w-4 h-4 text-indigo-500"/> },
-    { label: "Avg Order Value",  value: fmt(avgOrder),             sub: "per transaction",                color: "text-emerald-600", bg: "bg-emerald-50", icon: <TrendingUp className="w-4 h-4 text-emerald-500"/> },
+    { label: "Revenue in Period", value: fmt(totalRevenue),        sub: `${totalOrders.toLocaleString()} POS orders · posted`, color: "text-indigo-600",  bg: "bg-indigo-50",  icon: <DollarSign className="w-4 h-4 text-indigo-500"/> },
+    { label: "Avg POS Order Value", value: fmt(avgOrder),           sub: "gross POS amount per order",      color: "text-emerald-600", bg: "bg-emerald-50", icon: <TrendingUp className="w-4 h-4 text-emerald-500"/> },
     { label: "Peak Day",         value: topDay?.day ?? "—",        sub: fmt(topDay?.revenue ?? 0),         color: "text-amber-600",   bg: "bg-amber-50",   icon: <TrendingUp className="w-4 h-4 text-amber-500"/> },
     { label: "Top Location",     value: topLocation?.location?.replace("Restaurant","R") ?? "—", sub: fmt(topLocation?.revenue ?? 0), color: "text-rose-600", bg: "bg-rose-50", icon: <Percent className="w-4 h-4 text-rose-500"/> },
   ];
@@ -78,7 +88,7 @@ export default function RevenueAnalytics() {
       </div>
       <AnalyticsReportFilters filters={filters}/>
       <p className="text-xs text-muted-foreground">
-        Dated POS metrics use the same reporting cutoff as Executive Overview. Category and shift mix has no transaction dates; unconfirmed legacy branch labels are not assigned to named outlets.
+        Dated revenue totals and trends use posted journals, matching Executive Overview. Order counts and average POS order value use gross POS transactions. Category and shift mix has no transaction dates.
       </p>
 
       {/* KPIs */}
@@ -94,6 +104,12 @@ export default function RevenueAnalytics() {
           </Card>
         ))}
       </div>
+      {supportLocationCount > 0 && (
+        <p role="note" className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
+          {supportLocationCount} historical or support location{supportLocationCount === 1 ? "" : "s"} have {fmt(supportLocationRevenue ?? 0)} in posted revenue.
+          This remains in the total but is not assigned to the restaurant location chart.
+        </p>
+      )}
 
       {/* Monthly Trend */}
       <Card className="p-5">
