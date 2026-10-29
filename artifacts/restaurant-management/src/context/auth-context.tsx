@@ -13,7 +13,8 @@ export type PermissionKey =
   | "analytics"
   | "procurement"
   | "admin"
-  | "settings";
+  | "settings"
+  | "executiveDashboard";
 
 export interface StaffUser {
   id: string;
@@ -65,6 +66,7 @@ const PERMISSION_PATHS: Record<PermissionKey, string[]> = {
   procurement: ["/procurement"],
   admin: ["/admin"],
   settings: ["/settings"],
+  executiveDashboard: ["/dashboard"],
 };
 
 function matchesAllowedPage(path: string, allowedPath: string) {
@@ -89,7 +91,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const canPath = (path: string) => {
     if (!staff) return false;
     const normalizedPath = path.split("?")[0];
-    if (normalizedPath === "/dashboard" || normalizedPath === "/dashboard/operations" || normalizedPath === "/dashboard/roles") return true;
+    if (normalizedPath === "/dashboard") {
+      if (staff.role === "Super Admin") return true;
+      if (hasExplicitModuleAccess) {
+        return (staff.moduleAccess ?? []).some((item) => matchesAllowedPage(normalizedPath, item));
+      }
+      return staff.permissions.executiveDashboard === true;
+    }
+    if (normalizedPath === "/dashboard/operations" || normalizedPath === "/dashboard/roles") return true;
     if (!hasExplicitModuleAccess) return true;
     if (staff.role === "Super Admin") return true;
     return (staff.moduleAccess ?? []).some((item) => matchesAllowedPage(normalizedPath, item));

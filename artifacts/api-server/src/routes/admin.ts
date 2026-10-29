@@ -24,7 +24,10 @@ const ROLE_MODULE_PATHS: Record<string, string[]> = {
   ],
   procurement: [
     "/procurement/vendors", "/procurement/requests", "/procurement/orders",
-    "/procurement/purchase-entry", "/procurement/receiving", "/procurement/vendor-payments",
+    "/procurement/purchase-entry", "/procurement/receiving", "/procurement/receiving-return",
+    "/procurement/vendor-payments", "/procurement/purchase-returns", "/procurement/supplier-activity",
+    "/procurement/reports/payable", "/procurement/reports/receipts", "/procurement/reports/orders",
+    "/procurement/reports/suppliers",
   ],
   finance: [
     "/finance/chart-of-accounts", "/finance/general-ledger", "/finance/journal-entries",
@@ -56,6 +59,7 @@ const ROLE_MODULE_PATHS: Record<string, string[]> = {
     "/settings/company-branches", "/settings/restaurant", "/settings/payments",
     "/settings/tax", "/settings/notifications",
   ],
+  executiveDashboard: ["/dashboard"],
 };
 
 const ROLE_PERMISSION_KEYS = Object.keys(ROLE_MODULE_PATHS);
@@ -195,7 +199,7 @@ export async function ensureAdminTables() {
   /* ─── SEED ROLES ─── */
   const { rows: rc } = await q(`SELECT COUNT(*) FROM admin_roles`);
   if (Number(rc[0].count) === 0) {
-    const allPerms = { pos:true, menu:true, inventory:true, finance:true, hr:true, crm:true, delivery:true, reports:true, analytics:true, procurement:true, admin:true, settings:true };
+    const allPerms = { pos:true, menu:true, inventory:true, finance:true, hr:true, crm:true, delivery:true, reports:true, analytics:true, procurement:true, admin:true, settings:true, executiveDashboard:true };
     const roles = [
       { id:"role-001", name:"Super Admin",      desc:"Full system access",                 color:"bg-purple-600", count:1,  perms: allPerms },
       { id:"role-002", name:"General Manager",  desc:"All operations, no system settings", color:"bg-blue-600",   count:1,  perms: { pos:true, menu:true, inventory:true, finance:true, hr:true, crm:true, delivery:true, reports:true, analytics:true, procurement:true, admin:true, settings:false } },

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Users, UserCheck, UserX, Plus, Edit2, ToggleLeft, ToggleRight, ChevronDown, ChevronRight, Shield, Check } from "lucide-react";
+import { Users, UserCheck, UserX, Plus, Edit2, ToggleLeft, ToggleRight, ChevronDown, ChevronRight, Shield, Check, TrendingUp } from "lucide-react";
 import { LOCATION_NAMES } from "@/context/location-context";
 import { NAV_SECTIONS, type NavSection } from "@/components/layout";
 
@@ -39,6 +39,7 @@ const ROLE_PERMISSIONS = [
   { key:"procurement", label:"Procurement",     desc:"Purchase orders, vendors, goods receiving" },
   { key:"reports",     label:"Reports",         desc:"View all business reports" },
   { key:"analytics",   label:"Analytics",       desc:"Advanced analytics and executive reports" },
+  { key:"executiveDashboard", label:"Executive Dashboard", desc:"View company-wide KPIs and financial overview" },
   { key:"admin",       label:"Admin",           desc:"User management, roles, activity logs" },
   { key:"settings",    label:"System Settings", desc:"Configure system-wide settings" },
 ] as const;
@@ -55,6 +56,15 @@ const ROLE_COLORS = [
 ] as const;
 
 type ModulePage = { label: string; href: string; group?: string; permission?: string };
+
+const EXECUTIVE_DASHBOARD_SECTION: NavSection = {
+  id: "executive-dashboard",
+  label: "Executive Dashboard",
+  Icon: TrendingUp,
+  permission: "executiveDashboard",
+  items: [{ label: "Executive Dashboard", href: "/dashboard", locked: false }],
+};
+const MODULE_ACCESS_SECTIONS: NavSection[] = [...NAV_SECTIONS, EXECUTIVE_DASHBOARD_SECTION];
 
 const pagesForSection = (section: NavSection): ModulePage[] =>
   section.items.flatMap((item) => item.children?.length
@@ -73,7 +83,7 @@ const pagesForSection = (section: NavSection): ModulePage[] =>
 
 const roleDefaultModuleAccess = (role: string, roles: any[]) => {
   const permissions = roles.find((item) => item.name === role)?.permissions ?? {};
-  return NAV_SECTIONS.flatMap((section) => pagesForSection(section)
+  return MODULE_ACCESS_SECTIONS.flatMap((section) => pagesForSection(section)
     .filter((page) => !page.permission || permissions[page.permission])
     .map((page) => page.href));
 };
@@ -380,7 +390,7 @@ export default function UserManagement() {
                 </span>
               </div>
               <div className="space-y-2">
-                {NAV_SECTIONS.map((section) => {
+                {MODULE_ACCESS_SECTIONS.map((section) => {
                   const pages = pagesForSection(section);
                   const selectedCount = pages.filter((page) => form.moduleAccess.includes(page.href)).length;
                   const allSelected = selectedCount === pages.length;

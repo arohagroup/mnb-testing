@@ -22,6 +22,7 @@ const PERMISSIONS = [
   { key:"procurement", label:"Procurement",     desc:"Purchase orders, vendors, goods receiving" },
   { key:"reports",     label:"Reports",         desc:"View all business reports" },
   { key:"analytics",   label:"Analytics",       desc:"Advanced analytics and executive reports" },
+  { key:"executiveDashboard", label:"Executive Dashboard", desc:"View company-wide KPIs and financial overview" },
   { key:"admin",       label:"Admin",           desc:"User management, roles, activity logs" },
   { key:"settings",    label:"System Settings", desc:"Configure system-wide settings" },
 ];

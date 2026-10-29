@@ -386,6 +386,7 @@ export function AppLayout({ children }: LayoutProps) {
     : staff?.outlets ?? [];
   const locationLabel = selectedLocation === "all" ? "All Locations" : selectedLocation;
   const isSuperAdmin = staff?.role === "Super Admin";
+  const hasExecutiveDashboardAccess = isSuperAdmin || canPath("/dashboard");
   const isExecutiveDashboard = location === "/dashboard";
   const isRoleDashboards = location === "/dashboard/roles";
   const canViewItem = (item: SubItem, section: NavSection) => {
@@ -544,72 +545,72 @@ export function AppLayout({ children }: LayoutProps) {
         {/* Nav */}
         <div className="flex-1 overflow-y-auto px-3 py-2 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
 
-          {/* Executive dashboard and role dashboards are reserved for Super Admin users. */}
+          {/* Executive Dashboard is separately grantable; every staff member retains their role dashboard. */}
           {collapsed ? (
             <div className="mb-1">
-              <button
-                onClick={() => setLocation(isSuperAdmin ? "/dashboard" : "/dashboard/roles")}
-                title={isSuperAdmin ? "Executive Dashboard" : "My Dashboard"}
-                className={`w-full flex items-center justify-center h-10 rounded-xl transition-all duration-200 ${
-                  isExecutiveDashboard || (!isSuperAdmin && isRoleDashboards)
-                    ? "bg-gradient-to-r from-primary/20 to-transparent text-primary"
-                    : "text-white/60 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                {isSuperAdmin ? <TrendingUp className="h-5 w-5 shrink-0" /> : <LayoutDashboard className="h-5 w-5 shrink-0" />}
-              </button>
-              {isSuperAdmin && (
+              {hasExecutiveDashboardAccess && (
                 <button
-                  onClick={() => setLocation("/dashboard/roles")}
-                  title="Role Dashboards"
+                  onClick={() => setLocation("/dashboard")}
+                  title="Executive Dashboard"
                   className={`w-full flex items-center justify-center h-10 rounded-xl transition-all duration-200 ${
-                    isRoleDashboards
+                    isExecutiveDashboard
                       ? "bg-gradient-to-r from-primary/20 to-transparent text-primary"
                       : "text-white/60 hover:bg-white/5 hover:text-white"
                   }`}
                 >
-                  <Shield className="h-5 w-5 shrink-0" />
+                  <TrendingUp className="h-5 w-5 shrink-0" />
                 </button>
               )}
+              <button
+                onClick={() => setLocation("/dashboard/roles")}
+                title={isSuperAdmin ? "Role Dashboards" : "My Dashboard"}
+                className={`w-full flex items-center justify-center h-10 rounded-xl transition-all duration-200 ${
+                  isRoleDashboards
+                    ? "bg-gradient-to-r from-primary/20 to-transparent text-primary"
+                    : "text-white/60 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {isSuperAdmin ? <Shield className="h-5 w-5 shrink-0" /> : <LayoutDashboard className="h-5 w-5 shrink-0" />}
+              </button>
             </div>
           ) : (
             <div className="mb-2">
-              <Link href={isSuperAdmin ? "/dashboard" : "/dashboard/roles"}>
-                <div className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 border ${
-                  isExecutiveDashboard || (!isSuperAdmin && isRoleDashboards)
-                    ? "bg-white/10 border-white/20 text-white"
-                    : "bg-white/[0.03] border-white/8 text-white/60 hover:bg-white/8 hover:border-white/15 hover:text-white"
-                }`}>
-                  <div className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${isExecutiveDashboard || (!isSuperAdmin && isRoleDashboards) ? "bg-indigo-500/30" : "bg-white/5"}`}>
-                    {isSuperAdmin
-                      ? <TrendingUp className={`h-3.5 w-3.5 ${isExecutiveDashboard ? "text-indigo-300" : "text-indigo-400"}`} />
-                      : <LayoutDashboard className={`h-3.5 w-3.5 ${isRoleDashboards ? "text-indigo-300" : "text-indigo-400"}`} />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs font-semibold truncate leading-tight">{isSuperAdmin ? "Executive Dashboard" : "My Dashboard"}</div>
-                    <div className="text-[10px] text-white/35 truncate leading-tight mt-0.5">{isSuperAdmin ? "KPIs & financial overview" : "Your role and outlet overview"}</div>
-                  </div>
-                  {(isExecutiveDashboard || (!isSuperAdmin && isRoleDashboards)) && <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-indigo-400" />}
-                </div>
-              </Link>
-              {isSuperAdmin && (
-                <Link href="/dashboard/roles">
-                  <div className={`mt-1.5 flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 border ${
-                    isRoleDashboards
+              {hasExecutiveDashboardAccess && (
+                <Link href="/dashboard">
+                  <div className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 border ${
+                    isExecutiveDashboard
                       ? "bg-white/10 border-white/20 text-white"
                       : "bg-white/[0.03] border-white/8 text-white/60 hover:bg-white/8 hover:border-white/15 hover:text-white"
                   }`}>
-                    <div className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${isRoleDashboards ? "bg-violet-500/30" : "bg-white/5"}`}>
-                      <Shield className={`h-3.5 w-3.5 ${isRoleDashboards ? "text-violet-300" : "text-violet-400"}`} />
+                    <div className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${isExecutiveDashboard ? "bg-indigo-500/30" : "bg-white/5"}`}>
+                      <TrendingUp className={`h-3.5 w-3.5 ${isExecutiveDashboard ? "text-indigo-300" : "text-indigo-400"}`} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-semibold truncate leading-tight">Role Dashboards</div>
-                      <div className="text-[10px] text-white/35 truncate leading-tight mt-0.5">Per-role KPI views</div>
+                      <div className="text-xs font-semibold truncate leading-tight">Executive Dashboard</div>
+                      <div className="text-[10px] text-white/35 truncate leading-tight mt-0.5">KPIs & financial overview</div>
                     </div>
-                    {isRoleDashboards && <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-violet-400" />}
+                    {isExecutiveDashboard && <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-indigo-400" />}
                   </div>
                 </Link>
               )}
+              <Link href="/dashboard/roles">
+                <div className={`mt-1.5 flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 border ${
+                  isRoleDashboards
+                    ? "bg-white/10 border-white/20 text-white"
+                    : "bg-white/[0.03] border-white/8 text-white/60 hover:bg-white/8 hover:border-white/15 hover:text-white"
+                }`}>
+                  <div className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${isRoleDashboards ? "bg-violet-500/30" : "bg-white/5"}`}>
+                    {isSuperAdmin
+                      ? <Shield className={`h-3.5 w-3.5 ${isRoleDashboards ? "text-violet-300" : "text-violet-400"}`} />
+                      : <LayoutDashboard className={`h-3.5 w-3.5 ${isRoleDashboards ? "text-violet-300" : "text-violet-400"}`} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-semibold truncate leading-tight">{isSuperAdmin ? "Role Dashboards" : "My Dashboard"}</div>
+                    <div className="text-[10px] text-white/35 truncate leading-tight mt-0.5">{isSuperAdmin ? "Per-role KPI views" : "Your role and outlet overview"}</div>
+                  </div>
+                  {isRoleDashboards && <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-violet-400" />}
+                </div>
+              </Link>
             </div>
           )}
 

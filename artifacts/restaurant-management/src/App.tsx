@@ -178,14 +178,14 @@ function FullPageMessage({
 }
 
 function HomeRoute() {
-  const { staff } = useStaffAuth();
+  const { staff, can } = useStaffAuth();
   if (!staff) return <Login />;
-  return <Redirect to={staff.role === "Super Admin" ? "/dashboard" : "/dashboard/roles"} />;
+  return <Redirect to={staff.role === "Super Admin" || can("executiveDashboard") ? "/dashboard" : "/dashboard/roles"} />;
 }
 
 function DashboardRoute() {
-  const { staff } = useStaffAuth();
-  return staff?.role === "Super Admin" ? <Dashboard /> : <Redirect to="/dashboard/roles" />;
+  const { staff, can } = useStaffAuth();
+  return staff?.role === "Super Admin" || can("executiveDashboard") ? <Dashboard /> : <Redirect to="/dashboard/roles" />;
 }
 
 function RoleDashboardsRoute() {
