@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type { ExecutiveOverview } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { dateLabel } from "@/lib/dashboard-metrics";
@@ -6,26 +5,13 @@ import { EmptyState, Panel } from "./shared";
 
 type Item = { key: string; severity: "High" | "Medium" | "Low"; text: string; branch: string; ref: string; href: string; link: string };
 const tone = { High: "bg-rose-50 text-rose-700", Medium: "bg-amber-50 text-amber-800", Low: "bg-slate-100 text-slate-600" };
-const POSTING_REVIEWS_VISIBILITY_KEY = "executive-dashboard:show-posting-reviews";
 
-export function AttentionPanel({ data }: { data: ExecutiveOverview }) {
+export function AttentionPanel({ data, showPostingReviews, onTogglePostingReviews }: {
+  data: ExecutiveOverview;
+  showPostingReviews: boolean;
+  onTogglePostingReviews: () => void;
+}) {
   const a = data.alerts;
-  const [showPostingReviews, setShowPostingReviews] = useState(() => {
-    try {
-      return window.localStorage.getItem(POSTING_REVIEWS_VISIBILITY_KEY) === "true";
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(POSTING_REVIEWS_VISIBILITY_KEY, String(showPostingReviews));
-    } catch {
-      // The visibility choice still works for this session if storage is unavailable.
-    }
-  }, [showPostingReviews]);
-
   const items: Item[] = [
     ...a.accountingExceptions.map(e => ({ key: `ex-${e.id}`, severity: "High" as const, text: e.reason, branch: e.branch, ref: `${e.journalNo} · ${dateLabel(e.date)}`, href: "/finance/journal-register", link: "Journal register" })),
     ...a.pendingApprovalItems.map(p => ({ key: `ap-${p.id}`, severity: "Medium" as const, text: p.description, branch: p.branch, ref: p.reference, href: "/admin/approvals", link: "Approvals" })),
@@ -46,7 +32,7 @@ export function AttentionPanel({ data }: { data: ExecutiveOverview }) {
     action={<button
       type="button"
       aria-pressed={showPostingReviews}
-      onClick={() => setShowPostingReviews(current => !current)}
+      onClick={onTogglePostingReviews}
       className="self-start whitespace-nowrap rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
     >{showPostingReviews ? "Hide posting reviews" : "Show posting reviews"}</button>}
   >

@@ -16,17 +16,33 @@ import { PositionPanel } from "@/components/dashboard/position-panel";
 import { AttentionPanel } from "@/components/dashboard/attention-panel";
 import { WorkforcePanel } from "@/components/dashboard/workforce-panel";
 import { FloorStatus } from "@/components/dashboard/floor-status";
+import { QuickSummary } from "@/components/dashboard/quick-summary";
 import "./dashboard.css";
 
 const safeError = (error: unknown) => error instanceof Error ? error.message : "The overview could not be loaded.";
+const POSTING_REVIEWS_VISIBILITY_KEY = "executive-dashboard:show-posting-reviews";
 
 export default function Dashboard() {
   const { selectedLocation, setSelectedLocation } = useLocationContext();
   const [preset, setPreset] = useState<DashboardPreset>("7d");
   const [range, setRange] = useState<DashboardDateRange>(() => periodRange("7d"));
   const [location, setLocation] = useState<string>(selectedLocation);
+  const [showPostingReviews, setShowPostingReviews] = useState(() => {
+    try {
+      return window.localStorage.getItem(POSTING_REVIEWS_VISIBILITY_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const branches = [...LOCATION_NAMES];
   useEffect(() => { setLocation(selectedLocation); }, [selectedLocation]);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(POSTING_REVIEWS_VISIBILITY_KEY, String(showPostingReviews));
+    } catch {
+      // The visibility choice still works for this session if storage is unavailable.
+    }
+  }, [showPostingReviews]);
 
   const currentValid = validRange(range);
   const filtersValid = currentValid;
@@ -39,6 +55,7 @@ export default function Dashboard() {
 
   return <main className="exec-dashboard px-4 pb-5 pt-5 sm:px-6 lg:px-8">
     <div className="mx-auto max-w-[1580px] space-y-4 sm:space-y-5">
+      {filtersValid && data && <QuickSummary data={data} showPostingReviews={showPostingReviews} />}
       <DashboardFilters location={location} branches={branches} onLocation={v => { setLocation(v); setSelectedLocation(v as typeof selectedLocation); }}
         preset={preset} onPreset={next => { setPreset(next); setRange(periodRange(next)); }} onCustomPreset={() => setPreset("custom")}
         range={range} onRange={(k, v) => { setPreset("custom"); setRange(r => ({ ...r, [k]: v })); }}
@@ -56,7 +73,7 @@ export default function Dashboard() {
           <PnlChart data={data} granularity="day" compareLabel={compareText} />
         </section>
         <LocationPerformance rows={data.locationPerformance} compareLabel={compareText} />
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-2"><PositionPanel data={data} /><AttentionPanel data={data} /></section>
+         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2"><PositionPanel data={data} /><AttentionPanel data={data} showPostingReviews={showPostingReviews} onTogglePostingReviews={() => setShowPostingReviews(current => !current)} /></section>
         <WorkforcePanel data={data.workforce} location={data.location} />
         <FloorStatus />
         <footer className="flex flex-col gap-1 border-t border-slate-200 pt-3 text-[10px] text-slate-500 sm:flex-row sm:justify-between"><span>Source: posted accounting records. Live operations refresh every minute.</span><span>Business date {dateLabel(data.businessDate)} · {data.location}</span></footer>
