@@ -8,6 +8,7 @@ import { toJournalAccountingException } from "../lib/journal-integrity";
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
 import { buildLocationPerformance, buildOverviewTrend, summarizePnl, validOverviewRange } from "../lib/executive-overview-metrics";
 import { buildWorkforceOverview } from "../lib/hr-workforce-overview";
+import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 
 const router = Router();
 import { reportingStartDate } from "../lib/reporting-start-date";
@@ -34,6 +35,106 @@ function isValidBusinessDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+type AnalyticsScope = {
+  ok: true;
+  from: string;
+  to: string;
+  locations: string[] | null;
+  recordBranches: string[] | null;
+};
+
+type AnalyticsScopeError = { ok: false; status: 400 | 403; error: string };
+
+function resolveAnalyticsScope(req: any, minimumDate?: string): AnalyticsScope | AnalyticsScopeError {
+  const requestedFrom = typeof req.query.from === "string" ? req.query.from : minimumDate ?? "1970-01-01";
+  const to = typeof req.query.to === "string" ? req.query.to : bahrainBusinessDate();
+  const requestedLocation = typeof req.query.location === "string" ? req.query.location : "all";
+
+  if (!isValidBusinessDate(requestedFrom) || !isValidBusinessDate(to) || requestedFrom > to) {
+    return { ok: false, status: 400, error: "Choose a valid date range." };
+  }
+  if (requestedLocation !== "all" && !RESTAURANT_OUTLETS.includes(requestedLocation as typeof RESTAURANT_OUTLETS[number])) {
+    return { ok: false, status: 400, error: "Choose a valid restaurant location." };
+  }
+
+  const permitted = req.staff && !isGlobalStaff(req.staff) ? req.staff.outlets : null;
+  if (permitted && requestedLocation !== "all" && !permitted.includes(requestedLocation)) {
+    return { ok: false, status: 403, error: "You can only view assigned locations." };
+  }
+
+  const from = minimumDate && requestedFrom < minimumDate ? minimumDate : requestedFrom;
+  if (from > to) {
+    return { ok: false, status: 400, error: `No report data is available before ${minimumDate}.` };
+  }
+  const locations = requestedLocation === "all" ? permitted : [requestedLocation];
+  return {
+    ok: true,
+    from,
+    to,
+    locations,
+    recordBranches: locations === null ? null : recordBranchesForOutlets(locations),
+  };
+}
+
+const outletByRecordBranch = new Map<string, string>();
+for (const outlet of RESTAURANT_OUTLETS) {
+  for (const recordBranch of recordBranchesForOutlets([outlet])) {
+    outletByRecordBranch.set(recordBranch, outlet);
+  }
+}
+
+function canonicalLocation(value: unknown): string {
+  const location = String(value ?? "");
+  return outletByRecordBranch.get(location) ?? location;
+}
+
+function mergeLocationRows(rows: any[]) {
+  const merged = new Map<string, any>();
+  for (const row of rows) {
+    const location = canonicalLocation(row.location);
+    const revenue = Number(row.revenue ?? 0);
+    const orders = Number(row.orders ?? 0);
+    const current = merged.get(location);
+    if (!current) {
+      merged.set(location, {
+        ...row,
+        location,
+        revenue,
+        orders,
+        avg_order_value: Number(row.avg_order_value ?? 0),
+        max_order: Number(row.max_order ?? 0),
+        min_order: Number(row.min_order ?? 0),
+      });
+      continue;
+    }
+    const previousOrders = Number(current.orders);
+    current.revenue += revenue;
+    current.orders += orders;
+    current.avg_order_value = current.orders
+      ? ((Number(current.avg_order_value) * previousOrders) + (Number(row.avg_order_value ?? 0) * orders)) / current.orders
+      : 0;
+    if (row.max_order != null) current.max_order = Math.max(Number(current.max_order), Number(row.max_order));
+    if (row.min_order != null) current.min_order = Math.min(Number(current.min_order), Number(row.min_order));
+  }
+  return [...merged.values()].sort((a, b) => Number(b.revenue) - Number(a.revenue));
+}
+
+function mergeInventoryLocationRows(rows: any[]) {
+  const merged = new Map<string, any>();
+  for (const row of rows) {
+    const location = canonicalLocation(row.location);
+    const current = merged.get(location) ?? {
+      location, items: 0, value: 0, critical: 0, low: 0,
+    };
+    current.items += Number(row.items ?? 0);
+    current.value += Number(row.value ?? 0);
+    current.critical += Number(row.critical ?? 0);
+    current.low += Number(row.low ?? 0);
+    merged.set(location, current);
+  }
+  return [...merged.values()].sort((a, b) => Number(b.value) - Number(a.value));
 }
 
 async function readPostedPnlRows(from: string, to: string, locations: string[] | null) {
@@ -63,83 +164,74 @@ async function readPostedPnlRows(from: string, to: string, locations: string[] |
 
 // ── GET /api/analytics/sales ─────────────────────────────────────────
 // Sales summary: KPIs, orders by day, top items, by-location breakdown
-router.get("/analytics/sales", async (_req, res) => {
+router.get("/analytics/sales", async (req, res) => {
   try {
+    const scope = resolveAnalyticsScope(req, SALES_ANALYTICS_START_DATE);
+    if (!scope.ok) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const orderParams = [scope.from, scope.to, scope.recordBranches];
     const [kpiRes, byDayRes, byLocRes, topItemsRes, byStatusRes, byChannelRes] = await Promise.all([
-      // Overall KPIs
       pool.query(`
-        SELECT
-          SUM(amount)::float                           AS total_revenue,
-          COUNT(*)::int                                AS total_orders,
-          AVG(amount)::float                           AS avg_order_value,
-          COUNT(DISTINCT location)::int                AS location_count
+        SELECT SUM(amount)::float AS total_revenue,
+               COUNT(*)::int AS total_orders,
+               AVG(amount)::float AS avg_order_value,
+               COUNT(DISTINCT location)::int AS location_count
         FROM orders
-        WHERE date >= $1
-      `, [SALES_ANALYTICS_START_DATE]),
-      // Revenue by day of week
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
+      `, orderParams),
       pool.query(`
-        SELECT
-          day_of_week,
-          SUM(amount)::float  AS revenue,
-          COUNT(*)::int       AS orders
+        SELECT day_of_week, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
         FROM orders
-        WHERE date >= $1
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
         GROUP BY day_of_week
         ORDER BY CASE day_of_week
           WHEN 'Mon' THEN 1 WHEN 'Tue' THEN 2 WHEN 'Wed' THEN 3
           WHEN 'Thu' THEN 4 WHEN 'Fri' THEN 5 WHEN 'Sat' THEN 6 WHEN 'Sun' THEN 7
         END
-      `, [SALES_ANALYTICS_START_DATE]),
-      // Revenue by location
+      `, orderParams),
       pool.query(`
-        SELECT
-          location,
-          SUM(amount)::float  AS revenue,
-          COUNT(*)::int       AS orders,
-          AVG(amount)::float  AS avg_order_value
+        SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders,
+               AVG(amount)::float AS avg_order_value
         FROM orders
-        WHERE date >= $1
-        GROUP BY location
-        ORDER BY revenue DESC
-      `, [SALES_ANALYTICS_START_DATE]),
-      // Top selling items (from order_items)
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
+        GROUP BY location ORDER BY revenue DESC
+      `, orderParams),
       pool.query(`
-        SELECT
-          oi.item_name,
-          SUM(oi.quantity)::int       AS total_qty,
-          SUM(oi.quantity * oi.unit_price)::float AS total_revenue,
-          COUNT(DISTINCT oi.order_id)::int        AS order_count
+        SELECT oi.item_name, SUM(oi.quantity)::int AS total_qty,
+               SUM(oi.quantity * oi.unit_price)::float AS total_revenue,
+               COUNT(DISTINCT oi.order_id)::int AS order_count
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
-        WHERE o.date >= $1
-        GROUP BY oi.item_name
-        ORDER BY total_qty DESC
-        LIMIT 10
-      `, [SALES_ANALYTICS_START_DATE]),
-      // Orders by status
+        WHERE o.date >= $1 AND o.date <= $2
+          AND ($3::text[] IS NULL OR o.location=ANY($3::text[]))
+        GROUP BY oi.item_name ORDER BY total_qty DESC LIMIT 10
+      `, orderParams),
       pool.query(`
         SELECT status, COUNT(*)::int AS count, SUM(amount)::float AS revenue
         FROM orders
-        WHERE date >= $1
-        GROUP BY status
-        ORDER BY count DESC
-      `, [SALES_ANALYTICS_START_DATE]),
-      // Revenue by channel (from product_mix_data)
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
+        GROUP BY status ORDER BY count DESC
+      `, orderParams),
       pool.query(`
-        SELECT
-          channel,
-          SUM(qty_sold * selling_price)::float AS revenue,
-          SUM(qty_sold)::int                   AS qty
+        SELECT channel, SUM(qty_sold * selling_price)::float AS revenue,
+               SUM(qty_sold)::int AS qty
         FROM product_mix_data
-        GROUP BY channel
-        ORDER BY revenue DESC
-      `),
+        WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
+        GROUP BY channel ORDER BY revenue DESC
+      `, [scope.recordBranches]),
     ]);
 
+    const byLocation = mergeLocationRows(byLocRes.rows);
     res.json({
-      kpis: kpiRes.rows[0],
+      kpis: { ...kpiRes.rows[0], location_count: byLocation.length },
       byDay: byDayRes.rows,
-      byLocation: byLocRes.rows,
+      byLocation,
       topItems: topItemsRes.rows,
       byStatus: byStatusRes.rows,
       byChannel: byChannelRes.rows,
@@ -148,211 +240,253 @@ router.get("/analytics/sales", async (_req, res) => {
 });
 
 // ── GET /api/analytics/revenue ────────────────────────────────────────
-router.get("/analytics/revenue", async (_req, res) => {
+router.get("/analytics/revenue", async (req, res) => {
   try {
+    const scope = resolveAnalyticsScope(req, SALES_ANALYTICS_START_DATE);
+    if (!scope.ok) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const orderParams = [scope.from, scope.to, scope.recordBranches];
     const [trendRes, byLocRes, byCatRes, byShiftRes, monthlyTrendRes] = await Promise.all([
-      // Weekly revenue trend (day-of-week)
       pool.query(`
-        SELECT
-          day_of_week   AS day,
-          SUM(amount)::float AS revenue,
-          COUNT(*)::int      AS orders
+        SELECT day_of_week AS day, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
         FROM orders
-        WHERE date >= $1
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
         GROUP BY day_of_week
         ORDER BY CASE day_of_week
           WHEN 'Mon' THEN 1 WHEN 'Tue' THEN 2 WHEN 'Wed' THEN 3
           WHEN 'Thu' THEN 4 WHEN 'Fri' THEN 5 WHEN 'Sat' THEN 6 WHEN 'Sun' THEN 7
         END
-      `, [SALES_ANALYTICS_START_DATE]),
-      // Revenue by location
+      `, orderParams),
       pool.query(`
         SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
         FROM orders
-        WHERE date >= $1
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
         GROUP BY location ORDER BY revenue DESC
-      `, [SALES_ANALYTICS_START_DATE]),
-      // Revenue by category (from product_mix_data)
+      `, orderParams),
       pool.query(`
-        SELECT
-          category,
-          SUM(qty_sold * selling_price)::float AS revenue,
-          SUM(qty_sold)::int                   AS qty,
+        SELECT category, SUM(qty_sold * selling_price)::float AS revenue,
+          SUM(qty_sold)::int AS qty,
           AVG((selling_price - recipe_cost) / selling_price * 100)::float AS avg_margin_pct
         FROM product_mix_data
-        GROUP BY category
-        ORDER BY revenue DESC
-      `),
-      // Revenue by shift
+        WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
+        GROUP BY category ORDER BY revenue DESC
+      `, [scope.recordBranches]),
       pool.query(`
-        SELECT
-          shift,
-          SUM(qty_sold * selling_price)::float AS revenue,
-          SUM(qty_sold)::int                   AS qty
+        SELECT shift, SUM(qty_sold * selling_price)::float AS revenue,
+          SUM(qty_sold)::int AS qty
         FROM product_mix_data
-        GROUP BY shift
-        ORDER BY revenue DESC
-      `),
+        WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
+        GROUP BY shift ORDER BY revenue DESC
+      `, [scope.recordBranches]),
       pool.query(`
-        SELECT
-          TO_CHAR(DATE_TRUNC('month', date::date), 'Mon') AS month,
-          SUM(amount)::float AS revenue,
-          COUNT(*)::int AS orders
+        SELECT TO_CHAR(DATE_TRUNC('month', date::date), 'Mon') AS month,
+               SUM(amount)::float AS revenue, COUNT(*)::int AS orders
         FROM orders
-        WHERE date >= $1
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
         GROUP BY DATE_TRUNC('month', date::date)
         ORDER BY DATE_TRUNC('month', date::date)
-      `, [SALES_ANALYTICS_START_DATE]),
+      `, orderParams),
     ]);
 
     res.json({
       weeklyTrend: trendRes.rows,
       monthlyTrend: monthlyTrendRes.rows,
-      byLocation: byLocRes.rows,
+      byLocation: mergeLocationRows(byLocRes.rows),
       byCategory: byCatRes.rows,
       byShift: byShiftRes.rows,
+      productMixHasDate: false,
     });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 // ── GET /api/analytics/performance ────────────────────────────────────
-router.get("/analytics/performance", async (_req, res) => {
+router.get("/analytics/performance", async (req, res) => {
   try {
-    const REPORT_START_DATE = await reportingStartDate(pool);
+    const reportStartDate = await reportingStartDate(pool);
+    const scope = resolveAnalyticsScope(req, reportStartDate);
+    if (!scope.ok) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const orderParams = [scope.from, scope.to, scope.recordBranches];
     const [locRes, tableRes, topItemByLocRes] = await Promise.all([
-      // Per-location order stats
       pool.query(`
-        SELECT
-          location,
-          SUM(amount)::float  AS revenue,
-          COUNT(*)::int       AS orders,
-          AVG(amount)::float  AS avg_order_value,
-          MAX(amount)::float  AS max_order,
-          MIN(amount)::float  AS min_order
+        SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders,
+               AVG(amount)::float AS avg_order_value,
+               MAX(amount)::float AS max_order, MIN(amount)::float AS min_order
         FROM orders
-        WHERE date >= $1
-        GROUP BY location
-        ORDER BY revenue DESC
-      `, [REPORT_START_DATE]),
-      // Table stats per location
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
+        GROUP BY location ORDER BY revenue DESC
+      `, orderParams),
       pool.query(`
-        SELECT
-          location,
-          COUNT(*)::int                                             AS total_tables,
-          COUNT(*) FILTER (WHERE status='Occupied')::int            AS occupied,
-          COUNT(*) FILTER (WHERE status='Reserved')::int            AS reserved,
-          COUNT(*) FILTER (WHERE status='Available')::int           AS available,
-          AVG(capacity)::float                                      AS avg_capacity
+        SELECT location, COUNT(*)::int AS total_tables,
+               COUNT(*) FILTER (WHERE status='Occupied')::int AS occupied,
+               COUNT(*) FILTER (WHERE status='Reserved')::int AS reserved,
+               COUNT(*) FILTER (WHERE status='Available')::int AS available,
+               AVG(capacity)::float AS avg_capacity
         FROM restaurant_tables
-        GROUP BY location
-        ORDER BY location
-      `),
-      // Top item per location from product_mix_data
+        WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
+        GROUP BY location ORDER BY location
+      `, [scope.recordBranches]),
       pool.query(`
-        SELECT DISTINCT ON (branch)
-          branch,
-          name    AS top_item,
-          qty_sold,
-          (qty_sold * selling_price)::float AS item_revenue
-        FROM product_mix_data
-        ORDER BY branch, qty_sold DESC
-      `),
+        SELECT o.location, oi.item_name AS top_item,
+               SUM(oi.quantity)::int AS qty_sold,
+               SUM(oi.quantity * oi.unit_price)::float AS item_revenue
+        FROM order_items oi
+        JOIN orders o ON o.id=oi.order_id
+        WHERE o.date >= $1 AND o.date <= $2
+          AND ($3::text[] IS NULL OR o.location=ANY($3::text[]))
+        GROUP BY o.location, oi.item_name
+        ORDER BY o.location, qty_sold DESC
+      `, orderParams),
     ]);
 
-    // Merge location data
+    const salesByLocation = new Map(mergeLocationRows(locRes.rows).map((row: any) => [row.location, row]));
     const tableMap: Record<string, any> = {};
-    for (const t of tableRes.rows) tableMap[t.location] = t;
+    for (const table of tableRes.rows) {
+      const location = canonicalLocation(table.location);
+      const current = tableMap[location] ?? {
+        total_tables: 0, occupied: 0, reserved: 0, available: 0, avg_capacity: 0,
+      };
+      const previousTableCount = current.total_tables;
+      const addedTableCount = Number(table.total_tables ?? 0);
+      current.total_tables += Number(table.total_tables ?? 0);
+      current.occupied += Number(table.occupied ?? 0);
+      current.reserved += Number(table.reserved ?? 0);
+      current.available += Number(table.available ?? 0);
+      current.avg_capacity = current.total_tables
+        ? ((Number(current.avg_capacity) * previousTableCount) + (Number(table.avg_capacity ?? 0) * addedTableCount)) / current.total_tables
+        : 0;
+      tableMap[location] = current;
+    }
+    const itemTotalsByLocation: Record<string, Map<string, any>> = {};
+    for (const item of topItemByLocRes.rows) {
+      const location = canonicalLocation(item.location);
+      itemTotalsByLocation[location] ??= new Map<string, any>();
+      const current = itemTotalsByLocation[location].get(item.top_item) ?? {
+        ...item,
+        location,
+        qty_sold: 0,
+        item_revenue: 0,
+      };
+      current.qty_sold += Number(item.qty_sold ?? 0);
+      current.item_revenue += Number(item.item_revenue ?? 0);
+      itemTotalsByLocation[location].set(item.top_item, current);
+    }
     const topMap: Record<string, any> = {};
-    for (const t of topItemByLocRes.rows) topMap[t.branch] = t;
+    for (const [location, items] of Object.entries(itemTotalsByLocation)) {
+      topMap[location] = [...items.values()].sort((a, b) => b.qty_sold - a.qty_sold)[0];
+    }
+    const locationNames = new Set<string>([
+      ...salesByLocation.keys(),
+      ...Object.keys(tableMap),
+      ...(scope.locations ?? []),
+    ]);
+    const locations = [...locationNames].map(location => {
+      const sales = salesByLocation.get(location) ?? {
+        location, revenue: 0, orders: 0, avg_order_value: 0, max_order: 0, min_order: 0,
+      };
+      const tables = tableMap[location] ?? null;
+      const topItem = topMap[location] ?? null;
+      return {
+        ...sales,
+        tables,
+        topItem,
+        occupancy_pct: tables?.total_tables
+          ? Math.round(((tables.occupied + tables.reserved) / tables.total_tables) * 100)
+          : 0,
+      };
+    }).sort((a, b) => b.revenue - a.revenue);
 
-    const locations = locRes.rows.map((r: any) => ({
-      ...r,
-      tables: tableMap[r.location] || null,
-      topItem: topMap[r.location] || null,
-      occupancy_pct: tableMap[r.location]
-        ? Math.round(
-            ((tableMap[r.location].occupied + tableMap[r.location].reserved) /
-              tableMap[r.location].total_tables) * 100
-          )
-        : 0,
-    }));
-
-    // Overall KPIs
-    const totalRevenue = locations.reduce((s: number, l: any) => s + l.revenue, 0);
-    const totalOrders  = locations.reduce((s: number, l: any) => s + l.orders,  0);
-    const totalTables  = locRes.rows.length
-      ? Object.values(tableMap).reduce((s: number, t: any) => s + t.total_tables, 0)
-      : 0;
-
-    res.json({ locations, totalRevenue, totalOrders, totalTables });
+    const totalRevenue = locations.reduce((sum: number, row: any) => sum + Number(row.revenue ?? 0), 0);
+    const totalOrders = locations.reduce((sum: number, row: any) => sum + Number(row.orders ?? 0), 0);
+    const totalTables = Object.values(tableMap).reduce((sum: number, row: any) => sum + Number(row.total_tables ?? 0), 0);
+    res.json({ locations, totalRevenue, totalOrders, totalTables, tableSnapshot: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 // ── GET /api/analytics/inventory ──────────────────────────────────────
-router.get("/analytics/inventory", async (_req, res) => {
+router.get("/analytics/inventory", async (req, res) => {
   try {
-    const [kpiRes, byStatusRes, byCatRes, byLocRes, alertsRes] = await Promise.all([
-      // Overall inventory value & counts
+    const scope = resolveAnalyticsScope(req);
+    if (!scope.ok) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const [kpiRes, byStatusRes, byCatRes, byLocRes, alertsRes, movementRes] = await Promise.all([
       pool.query(`
-        SELECT
-          COUNT(*)::int                                             AS total_items,
-          SUM(current_stock::float * unit_cost::float)::float      AS total_value,
-          COUNT(*) FILTER (WHERE status='Critical')::int            AS critical_count,
-          COUNT(*) FILTER (WHERE status='Low')::int                 AS low_count,
-          COUNT(*) FILTER (WHERE status='OK')::int                  AS ok_count
+        SELECT COUNT(*)::int AS total_items,
+          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS total_value,
+          COUNT(*) FILTER (WHERE status='Critical')::int AS critical_count,
+          COUNT(*) FILTER (WHERE status='Low')::int AS low_count,
+          COUNT(*) FILTER (WHERE status='OK')::int AS ok_count
         FROM inventory_items
-      `),
-      // By status breakdown
+        WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
+      `, [scope.recordBranches]),
       pool.query(`
-        SELECT
-          status,
-          COUNT(*)::int                                         AS count,
-          SUM(current_stock::float * unit_cost::float)::float  AS value
+        SELECT status, COUNT(*)::int AS count,
+          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS value
         FROM inventory_items
+        WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
         GROUP BY status
         ORDER BY CASE status WHEN 'Critical' THEN 1 WHEN 'Low' THEN 2 ELSE 3 END
-      `),
-      // By category
+      `, [scope.recordBranches]),
       pool.query(`
-        SELECT
-          category,
-          COUNT(*)::int                                         AS items,
-          SUM(current_stock::float * unit_cost::float)::float  AS value,
-          AVG(unit_cost::float)::float                         AS avg_cost,
+        SELECT category, COUNT(*)::int AS items,
+          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS value,
+          AVG(unit_cost::float)::float AS avg_cost,
           COUNT(*) FILTER (WHERE status IN ('Critical','Low'))::int AS alerts
         FROM inventory_items
+        WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
         GROUP BY category
         ORDER BY value DESC
         LIMIT 10
-      `),
-      // By location
+      `, [scope.recordBranches]),
       pool.query(`
-        SELECT
-          location,
-          COUNT(*)::int                                         AS items,
-          SUM(current_stock::float * unit_cost::float)::float  AS value,
-          COUNT(*) FILTER (WHERE status='Critical')::int        AS critical,
+        SELECT location, COUNT(*)::int AS items,
+          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS value,
+          COUNT(*) FILTER (WHERE status='Critical')::int AS critical,
           COUNT(*) FILTER (WHERE status='Low')::int             AS low
         FROM inventory_items
+        WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
         GROUP BY location
         ORDER BY value DESC
-      `),
-      // Alert items (Critical + Low), top 20
+      `, [scope.recordBranches]),
       pool.query(`
         SELECT id, item, category, location, current_stock, min_stock, unit, status, unit_cost::float
         FROM inventory_items
         WHERE status IN ('Critical','Low')
+          AND ($1::text[] IS NULL OR location=ANY($1::text[]))
         ORDER BY CASE status WHEN 'Critical' THEN 1 ELSE 2 END, category
         LIMIT 20
-      `),
+      `, [scope.recordBranches]),
+      pool.query(`
+        SELECT TO_CHAR(created_at AT TIME ZONE 'Asia/Bahrain', 'YYYY-MM-DD') AS date,
+               item_name, branch, event_type, source_type, quantity::float AS quantity, unit
+        FROM inventory_transactions
+        WHERE status='Posted'
+          AND (created_at AT TIME ZONE 'Asia/Bahrain')::date >= $1::date
+          AND (created_at AT TIME ZONE 'Asia/Bahrain')::date <= $2::date
+          AND ($3::text[] IS NULL OR branch=ANY($3::text[]))
+        ORDER BY created_at DESC
+        LIMIT 100
+      `, [scope.from, scope.to, scope.recordBranches]),
     ]);
 
     res.json({
       kpis: kpiRes.rows[0],
       byStatus: byStatusRes.rows,
       byCategory: byCatRes.rows,
-      byLocation: byLocRes.rows,
+      byLocation: mergeInventoryLocationRows(byLocRes.rows),
       alerts: alertsRes.rows,
+      stockActivity: movementRes.rows,
+      snapshotAsOfNow: true,
     });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
@@ -796,71 +930,78 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
 });
 
 // ── GET /api/analytics/executive ─────────────────────────────────────
-router.get("/analytics/executive", async (_req, res) => {
+router.get("/analytics/executive", async (req, res) => {
   try {
-    const REPORT_START_DATE = await reportingStartDate(pool);
+    const reportStartDate = await reportingStartDate(pool);
+    const scope = resolveAnalyticsScope(req, reportStartDate);
+    if (!scope.ok) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const orderParams = [scope.from, scope.to, scope.recordBranches];
     const [salesRes, invRes, locPerfRes, topProdRes, channelRes] = await Promise.all([
-      // Sales KPIs
       pool.query(`
-        SELECT
-          SUM(amount)::float            AS total_revenue,
-          COUNT(*)::int                 AS total_orders,
-          AVG(amount)::float            AS avg_order_value,
+        SELECT SUM(amount)::float AS total_revenue,
+          COUNT(*)::int AS total_orders,
+          AVG(amount)::float AS avg_order_value,
           COUNT(DISTINCT location)::int AS locations
         FROM orders
-        WHERE date >= $1
-      `, [REPORT_START_DATE]),
-      // Inventory KPIs
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
+      `, orderParams),
       pool.query(`
-        SELECT
-          COUNT(*)::int                                         AS total_items,
-          SUM(current_stock::float * unit_cost::float)::float  AS stock_value,
+        SELECT COUNT(*)::int AS total_items,
+          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS stock_value,
           COUNT(*) FILTER (WHERE status IN ('Critical','Low'))::int AS at_risk
         FROM inventory_items
-      `),
-      // Location performance (revenue + orders)
+        WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
+      `, [scope.recordBranches]),
       pool.query(`
         SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
         FROM orders
-        WHERE date >= $1
+        WHERE date >= $1 AND date <= $2
+          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
         GROUP BY location
         ORDER BY revenue DESC
-      `, [REPORT_START_DATE]),
-      // Top 5 products by revenue
+      `, orderParams),
       pool.query(`
-        SELECT
-          name,
-          SUM(qty_sold * selling_price)::float AS revenue,
-          SUM(qty_sold)::int                   AS qty,
-          AVG((selling_price - recipe_cost) / selling_price * 100)::float AS margin_pct
-        FROM product_mix_data
-        GROUP BY name
-        ORDER BY revenue DESC
-        LIMIT 5
-      `),
-      // Channel split
+        SELECT oi.item_name AS name,
+          SUM(oi.quantity * oi.unit_price)::float AS revenue,
+          SUM(oi.quantity)::int AS qty,
+          NULL::float AS margin_pct
+        FROM order_items oi
+        JOIN orders o ON o.id=oi.order_id
+        WHERE o.date >= $1 AND o.date <= $2
+          AND ($3::text[] IS NULL OR o.location=ANY($3::text[]))
+        GROUP BY oi.item_name ORDER BY revenue DESC LIMIT 5
+      `, orderParams),
       pool.query(`
         SELECT channel, SUM(qty_sold * selling_price)::float AS revenue
         FROM product_mix_data
+        WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
         GROUP BY channel ORDER BY revenue DESC
-      `),
+      `, [scope.recordBranches]),
     ]);
 
-    // Estimate food cost from product_mix_data
     const costRes = await pool.query(`
       SELECT SUM(qty_sold * recipe_cost)::float AS total_food_cost,
              SUM(qty_sold * selling_price)::float AS total_pm_revenue,
              AVG((selling_price - recipe_cost) / selling_price * 100)::float AS avg_margin_pct
       FROM product_mix_data
-    `);
+      WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
+    `, [scope.recordBranches]);
+
+    const locationPerformance = mergeLocationRows(locPerfRes.rows);
 
     res.json({
-      sales: salesRes.rows[0],
+      sales: { ...salesRes.rows[0], locations: locationPerformance.length },
       inventory: invRes.rows[0],
-      locationPerformance: locPerfRes.rows,
+      locationPerformance,
       topProducts: topProdRes.rows,
       channels: channelRes.rows,
       costs: costRes.rows[0],
+      productMixHasDate: false,
+      stockSnapshotAsOfNow: true,
     });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });

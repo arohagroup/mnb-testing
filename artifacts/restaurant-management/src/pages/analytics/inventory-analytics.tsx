@@ -6,6 +6,12 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AnalyticsReportError,
+  AnalyticsReportFilters,
+  fetchAnalyticsReport,
+  useAnalyticsReportFilters,
+} from "@/components/analytics-report-filters";
 
 const COLORS = ["#6366f1","#10b981","#f59e0b","#3b82f6","#ef4444","#8b5cf6","#ec4899","#14b8a6","#f97316","#06b6d4"];
 const STATUS_COLORS: Record<string, string> = { Critical: "#ef4444", Low: "#f59e0b", OK: "#10b981" };
@@ -40,9 +46,10 @@ function Tip({ active, payload, label }: any) {
 }
 
 export default function InventoryAnalytics() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["analytics-inventory"],
-    queryFn: () => fetch("/api/analytics/inventory").then(r => r.json()),
+  const filters = useAnalyticsReportFilters();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["analytics-inventory", filters.queryString],
+    queryFn: () => fetchAnalyticsReport("/api/analytics/inventory", filters.queryString),
   });
 
   if (isLoading) return (
@@ -51,7 +58,15 @@ export default function InventoryAnalytics() {
     </div>
   );
 
-  const { kpis, byStatus, byCategory, byLocation, alerts } = data ?? {};
+  if (isError) return (
+    <div className="p-6 space-y-6">
+      <h1 className="text-2xl font-bold">Inventory Analytics</h1>
+      <AnalyticsReportFilters filters={filters}/>
+      <AnalyticsReportError error={error}/>
+    </div>
+  );
+
+  const { kpis, byStatus, byCategory, byLocation, alerts, stockActivity } = data ?? {};
 
   const kpiCards = [
     { label: "Total Items",      value: (kpis?.total_items ?? 0).toLocaleString(),  icon: <Package className="w-4 h-4 text-indigo-500"/>,        bg: "bg-indigo-50" },
@@ -66,8 +81,12 @@ export default function InventoryAnalytics() {
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Inventory Analytics</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Stock health, valuation, and consumption analysis across all locations</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Stock health and valuation for the selected location</p>
       </div>
+      <AnalyticsReportFilters filters={filters}/>
+      <p className="text-xs text-muted-foreground">
+        Stock value and alerts are live snapshots. The date range filters posted stock movements below.
+      </p>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -180,6 +199,46 @@ export default function InventoryAnalytics() {
             </tbody>
           </table>
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-1">
+          Posted Stock Movements in Selected Period
+        </h3>
+        <p className="mb-4 text-xs text-muted-foreground">Showing up to 100 movements matching the location and date filters.</p>
+        {(stockActivity ?? []).length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No posted stock movements in this date range.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/50">
+                  {["Date", "Item", "Location", "Movement", "Quantity", "Source"].map(heading => (
+                    <th key={heading} className="whitespace-nowrap py-2 pr-4 text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(stockActivity ?? []).map((movement: any, index: number) => (
+                  <tr key={`${movement.source_type}-${movement.event_type}-${movement.item_name}-${index}`} className="border-b border-border/30">
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-muted-foreground">{movement.date}</td>
+                    <td className="py-2.5 pr-4 font-medium">{movement.item_name}</td>
+                    <td className="py-2.5 pr-4 text-muted-foreground">{movement.branch}</td>
+                    <td className="py-2.5 pr-4">{movement.event_type}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-4 font-medium">
+                      {Number(movement.quantity).toFixed(3)} {movement.unit ?? ""}
+                    </td>
+                    <td className="py-2.5 pr-4 text-muted-foreground">{movement.source_type}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </div>
   );

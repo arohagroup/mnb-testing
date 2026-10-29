@@ -6,6 +6,12 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AnalyticsReportError,
+  AnalyticsReportFilters,
+  fetchAnalyticsReport,
+  useAnalyticsReportFilters,
+} from "@/components/analytics-report-filters";
 
 const COLORS = ["#6366f1","#10b981","#f59e0b","#3b82f6","#ef4444","#8b5cf6"];
 
@@ -35,14 +41,23 @@ function Tip({ active, payload, label }: any) {
 }
 
 export default function RestaurantPerformance() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["analytics-performance"],
-    queryFn: () => fetch("/api/analytics/performance").then(r => r.json()),
+  const filters = useAnalyticsReportFilters();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["analytics-performance", filters.queryString],
+    queryFn: () => fetchAnalyticsReport("/api/analytics/performance", filters.queryString),
   });
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+
+  if (isError) return (
+    <div className="p-6 space-y-6">
+      <h1 className="text-2xl font-bold">Restaurant Performance</h1>
+      <AnalyticsReportFilters filters={filters}/>
+      <AnalyticsReportError error={error}/>
     </div>
   );
 
@@ -78,6 +93,10 @@ export default function RestaurantPerformance() {
         <h1 className="text-2xl font-bold">Restaurant Performance</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Branch-by-branch KPIs, table occupancy, and order metrics</p>
       </div>
+      <AnalyticsReportFilters filters={filters}/>
+      <p className="text-xs text-muted-foreground">
+        Revenue, orders, and top items use the selected dates. Table occupancy is a live snapshot.
+      </p>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

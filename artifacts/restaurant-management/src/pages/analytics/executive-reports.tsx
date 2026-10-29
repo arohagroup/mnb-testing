@@ -5,6 +5,12 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, RadialBarChart, RadialBar, Legend,
 } from "recharts";
 import { Card } from "@/components/ui/card";
+import {
+  AnalyticsReportError,
+  AnalyticsReportFilters,
+  fetchAnalyticsReport,
+  useAnalyticsReportFilters,
+} from "@/components/analytics-report-filters";
 
 const COLORS = ["#6366f1","#10b981","#f59e0b","#3b82f6","#ef4444","#8b5cf6"];
 
@@ -31,14 +37,23 @@ function Tip({ active, payload, label }: any) {
 }
 
 export default function ExecutiveReports() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["analytics-executive"],
-    queryFn: () => fetch("/api/analytics/executive").then(r => r.json()),
+  const filters = useAnalyticsReportFilters();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["analytics-executive", filters.queryString],
+    queryFn: () => fetchAnalyticsReport("/api/analytics/executive", filters.queryString),
   });
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+
+  if (isError) return (
+    <div className="p-6 space-y-6">
+      <h1 className="text-2xl font-bold">Executive Reports</h1>
+      <AnalyticsReportFilters filters={filters}/>
+      <AnalyticsReportError error={error}/>
     </div>
   );
 
@@ -71,6 +86,10 @@ export default function ExecutiveReports() {
         <h1 className="text-2xl font-bold">Executive Reports</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Top-level KPIs, location ranking, and profitability overview</p>
       </div>
+      <AnalyticsReportFilters filters={filters}/>
+      <p className="text-xs text-muted-foreground">
+        Sales and location results follow these filters. Stock value is a live snapshot; product-mix and cost data have no transaction dates or confirmed mapping for legacy branch labels.
+      </p>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
@@ -173,7 +192,10 @@ export default function ExecutiveReports() {
                     <span className="text-indigo-600 font-semibold shrink-0 ml-2">{fmt(p.revenue)}</span>
                   </div>
                   <div className="flex justify-between text-[10px] text-muted-foreground">
-                    <span>{p.qty.toLocaleString()} sold · {pct(p.margin_pct)} margin</span>
+                    <span>
+                      {p.qty.toLocaleString()} sold
+                      {p.margin_pct == null ? " · Margin unavailable" : ` · ${pct(p.margin_pct)} margin`}
+                    </span>
                   </div>
                   <div className="h-1 bg-muted rounded-full mt-1">
                     <div className="h-full rounded-full" style={{

@@ -5,6 +5,12 @@ import {
   Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend,
 } from "recharts";
 import { Card } from "@/components/ui/card";
+import {
+  AnalyticsReportError,
+  AnalyticsReportFilters,
+  fetchAnalyticsReport,
+  useAnalyticsReportFilters,
+} from "@/components/analytics-report-filters";
 
 const COLORS = ["#6366f1","#10b981","#f59e0b","#3b82f6","#ef4444","#8b5cf6","#ec4899","#14b8a6"];
 
@@ -29,14 +35,23 @@ function Tip({ active, payload, label }: any) {
 }
 
 export default function RevenueAnalytics() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["analytics-revenue"],
-    queryFn: () => fetch("/api/analytics/revenue").then(r => r.json()),
+  const filters = useAnalyticsReportFilters();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["analytics-revenue", filters.queryString],
+    queryFn: () => fetchAnalyticsReport("/api/analytics/revenue", filters.queryString),
   });
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+
+  if (isError) return (
+    <div className="p-6 space-y-6">
+      <h1 className="text-2xl font-bold">Revenue Analytics</h1>
+      <AnalyticsReportFilters filters={filters}/>
+      <AnalyticsReportError error={error}/>
     </div>
   );
 
@@ -49,7 +64,7 @@ export default function RevenueAnalytics() {
   const topLocation  = (byLocation ?? [])[0];
 
   const kpis = [
-    { label: "Weekly Revenue",   value: fmt(totalRevenue),         sub: `${totalOrders} orders`,          color: "text-indigo-600",  bg: "bg-indigo-50",  icon: <DollarSign className="w-4 h-4 text-indigo-500"/> },
+    { label: "Revenue in Period", value: fmt(totalRevenue),        sub: `${totalOrders} orders`,          color: "text-indigo-600",  bg: "bg-indigo-50",  icon: <DollarSign className="w-4 h-4 text-indigo-500"/> },
     { label: "Avg Order Value",  value: fmt(avgOrder),             sub: "per transaction",                color: "text-emerald-600", bg: "bg-emerald-50", icon: <TrendingUp className="w-4 h-4 text-emerald-500"/> },
     { label: "Peak Day",         value: topDay?.day ?? "—",        sub: fmt(topDay?.revenue ?? 0),         color: "text-amber-600",   bg: "bg-amber-50",   icon: <TrendingUp className="w-4 h-4 text-amber-500"/> },
     { label: "Top Location",     value: topLocation?.location?.replace("Restaurant","R") ?? "—", sub: fmt(topLocation?.revenue ?? 0), color: "text-rose-600", bg: "bg-rose-50", icon: <Percent className="w-4 h-4 text-rose-500"/> },
@@ -61,6 +76,10 @@ export default function RevenueAnalytics() {
         <h1 className="text-2xl font-bold">Revenue Analytics</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Revenue trends, category breakdown, and shift analysis</p>
       </div>
+      <AnalyticsReportFilters filters={filters}/>
+      <p className="text-xs text-muted-foreground">
+        Revenue trends follow these filters. Category and shift mix has no transaction dates; unconfirmed legacy branch labels are not assigned to named outlets.
+      </p>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
