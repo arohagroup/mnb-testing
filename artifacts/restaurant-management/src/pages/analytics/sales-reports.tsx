@@ -72,7 +72,7 @@ export default function SalesReports() {
       </div>
       <AnalyticsReportFilters filters={filters}/>
       <p className="text-xs text-muted-foreground">
-        Posted revenue and restaurant-location values use the same journal calculation as Executive Overview. Orders, average order value, status, and item sales use POS data. Channel mix has no transaction dates, and unconfirmed legacy branch labels are not assigned to named outlets.
+        Dated metrics use the same reporting cutoff as Executive Overview. Revenue and restaurant-location totals use posted journals; orders, average order value, status, and item sales use POS data. Channel mix has no transaction dates, and unconfirmed legacy branch labels are not assigned to named outlets.
       </p>
 
       {/* KPI Cards */}

@@ -12,7 +12,6 @@ import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 
 const router = Router();
 import { reportingStartDate } from "../lib/reporting-start-date";
-const SALES_ANALYTICS_START_DATE = "2026-07-26";
 const PNL_TYPES = ["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"];
 const round3 = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
 const finiteNumber = (value: unknown) => {
@@ -166,7 +165,8 @@ async function readPostedPnlRows(from: string, to: string, locations: string[] |
 // Sales summary: KPIs, orders by day, top items, by-location breakdown
 router.get("/analytics/sales", async (req, res) => {
   try {
-    const scope = resolveAnalyticsScope(req, SALES_ANALYTICS_START_DATE);
+    const reportStartDate = await reportingStartDate(pool);
+    const scope = resolveAnalyticsScope(req, reportStartDate);
     if (!scope.ok) {
       res.status(scope.status).json({ error: scope.error });
       return;
@@ -933,7 +933,7 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
       workforce,
       dataNotes: [
         "Revenue and profitability use posted journal movements, excluding year-end closing entries; revenue is not cash collections.",
-        `Order counts include served POS orders from ${REPORT_START_DATE}; older sales shown on Sales Reports are not included here.`,
+        `Order counts include served POS orders from ${REPORT_START_DATE}; earlier POS orders are outside this reporting cutoff.`,
         "Financial position, inventory valuation, alerts and table status are current live snapshots, not historical period balances.",
         ...(journalIntegrityRes.rows.length ? ["Posted accounting exceptions exist. Review the attention panel before relying on financial totals."] : []),
       ],
