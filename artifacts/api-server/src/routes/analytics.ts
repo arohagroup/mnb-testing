@@ -282,7 +282,7 @@ router.get("/analytics/revenue", async (req, res) => {
         FROM orders
         WHERE date >= $1 AND date <= $2
           AND ($3::text[] IS NULL OR location=ANY($3::text[]))
-        GROUP BY location ORDER BY revenue DESC
+        GROUP BY location ORDER BY pos_gross_revenue DESC
       `, orderParams),
       pool.query(`
         SELECT category, SUM(qty_sold * selling_price)::float AS revenue,
@@ -391,7 +391,10 @@ router.get("/analytics/revenue", async (req, res) => {
       byShift: byShiftRes.rows,
       productMixHasDate: false,
     });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    console.error("Revenue analytics request failed:", e);
+    res.status(500).json({ error: e.message });
+  }
 });
 
 // ── GET /api/analytics/performance ────────────────────────────────────
