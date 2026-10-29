@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { LOCATION_NAMES } from "@/context/location-context";
 
 type BranchStatus = "Active" | "Inactive";
 type BranchType = "Head Office" | "Restaurant";
@@ -85,7 +86,10 @@ export default function CompanyBranches() {
       .finally(() => setBranchesLoading(false));
   }, []);
 
-  const filtered = branches.filter(b =>
+  const restaurantBranches = branches.filter(b =>
+    (LOCATION_NAMES as readonly string[]).includes(b.name)
+  );
+  const filtered = restaurantBranches.filter(b =>
     b.name.toLowerCase().includes(search.toLowerCase()) ||
     b.code.toLowerCase().includes(search.toLowerCase()) ||
     b.manager.toLowerCase().includes(search.toLowerCase())
@@ -165,10 +169,10 @@ export default function CompanyBranches() {
   };
 
   const stats = {
-    total:       branches.length,
-    active:      branches.filter(b => b.status === "Active").length,
-    inactive:    branches.filter(b => b.status === "Inactive").length,
-    restaurants: branches.filter(b => b.type === "Restaurant" && b.status === "Active").length,
+    total:       restaurantBranches.length,
+    active:      restaurantBranches.filter(b => b.status === "Active").length,
+    inactive:    restaurantBranches.filter(b => b.status === "Inactive").length,
+    restaurants: restaurantBranches.filter(b => b.type === "Restaurant" && b.status === "Active").length,
   };
 
   return (
