@@ -57,12 +57,15 @@ export default function ExecutiveReports() {
     </div>
   );
 
-  const { sales, inventory, locationPerformance, topProducts, channels, costs } = data ?? {};
+  const {
+    sales, inventory, locationPerformance, topProducts, channels, costs,
+    supportLocationCount = 0, supportLocationRevenue = 0,
+  } = data ?? {};
 
   const kpis = [
     { label: "Total Revenue",    value: fmt(sales?.total_revenue ?? 0),            sub: `${sales?.total_orders ?? 0} orders`,      icon: <TrendingUp className="w-4 h-4 text-indigo-500"/>,  bg: "bg-indigo-50" },
-    { label: "Avg Order Value",  value: fmt(sales?.avg_order_value ?? 0),           sub: "per transaction",                          icon: <ShoppingCart className="w-4 h-4 text-emerald-500"/>, bg: "bg-emerald-50" },
-    { label: "Stock Value",      value: fmt(inventory?.stock_value ?? 0),           sub: `${inventory?.at_risk ?? 0} items at risk`, icon: <Package className="w-4 h-4 text-amber-500"/>,      bg: "bg-amber-50" },
+    { label: "Avg POS Order Value", value: fmt(sales?.avg_order_value ?? 0),        sub: "gross POS per transaction",                icon: <ShoppingCart className="w-4 h-4 text-emerald-500"/>, bg: "bg-emerald-50" },
+    { label: "Stock Value",      value: fmt(inventory?.stock_value ?? 0),           sub: `${inventory?.at_risk ?? 0} at risk · ${inventory?.valuation_review_count ?? 0} valuation review`, icon: <Package className="w-4 h-4 text-amber-500"/>,      bg: "bg-amber-50" },
     { label: "Avg Gross Margin", value: pct(costs?.avg_margin_pct ?? 0),            sub: "across all products",                      icon: <Percent className="w-4 h-4 text-rose-500"/>,       bg: "bg-rose-50" },
     { label: "Branches",         value: (sales?.locations ?? 0).toString(),         sub: "active locations",                         icon: <MapPin className="w-4 h-4 text-blue-500"/>,        bg: "bg-blue-50" },
     { label: "Food Cost",        value: fmt(costs?.total_food_cost ?? 0),           sub: `vs ${fmt(costs?.total_pm_revenue ?? 0)} PMix revenue`, icon: <Star className="w-4 h-4 text-purple-500"/>, bg: "bg-purple-50" },
@@ -88,8 +91,13 @@ export default function ExecutiveReports() {
       </div>
       <AnalyticsReportFilters filters={filters}/>
       <p className="text-xs text-muted-foreground">
-        Sales and location results follow these filters. Stock value is a live snapshot; product-mix and cost data have no transaction dates or confirmed mapping for legacy branch labels.
+        Posted journal revenue and restaurant rankings use these filters. Orders, average POS order value, and top products use POS data. Stock value is a live snapshot; product-mix and cost data have no transaction dates.
       </p>
+      {supportLocationRevenue !== 0 && (
+        <p className="text-xs text-muted-foreground">
+          {fmt(supportLocationRevenue)} from {supportLocationCount} support or historical location(s) is included in total revenue, but not in restaurant rankings.
+        </p>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">

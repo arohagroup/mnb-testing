@@ -27,6 +27,10 @@ const INVENTORY_REVIEW_SQL = `CASE
     THEN current_stock::numeric < 0 OR unit_cost::numeric < 0
   ELSE TRUE
 END`;
+const INVENTORY_STATUS_SQL = `CASE
+  WHEN ${INVENTORY_REVIEW_SQL} THEN 'Needs Valuation Review'
+  ELSE status
+END`;
 const INVENTORY_VALID_COST_SQL = `CASE
   WHEN (${INVENTORY_COST_NUMERIC_SQL}) THEN
     CASE WHEN unit_cost::numeric >= 0 THEN unit_cost::numeric ELSE NULL END
@@ -232,7 +236,7 @@ router.get("/analytics/sales", async (req, res) => {
         WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
         GROUP BY channel ORDER BY revenue DESC
       `, [scope.recordBranches]),
-      readPostedPnlRows(scope.from, scope.to, scope.locations),
+      readPostedPnlRows(scope.from, scope.to, scope.recordBranches),
       scope.locations === null
         ? pool.query(BRANCH_LOCATION_NAMES_SQL)
         : Promise.resolve({ rows: scope.locations.map(name => ({ name })) }),
@@ -327,7 +331,7 @@ router.get("/analytics/revenue", async (req, res) => {
         GROUP BY DATE_TRUNC('month', date::date)
         ORDER BY DATE_TRUNC('month', date::date)
       `, orderParams),
-      readPostedPnlRows(scope.from, scope.to, scope.locations),
+      readPostedPnlRows(scope.from, scope.to, scope.recordBranches),
       scope.locations === null
         ? pool.query(BRANCH_LOCATION_NAMES_SQL)
         : Promise.resolve({ rows: scope.locations.map(name => ({ name })) }),
@@ -456,7 +460,7 @@ router.get("/analytics/performance", async (req, res) => {
         GROUP BY o.location, oi.item_name
         ORDER BY o.location, qty_sold DESC
       `, orderParams),
-      readPostedPnlRows(scope.from, scope.to, scope.locations),
+      readPostedPnlRows(scope.from, scope.to, scope.recordBranches),
     ]);
 
     const salesByLocation = new Map(mergeLocationRows(locRes.rows).map((row: any) => [row.location, row]));
@@ -562,17 +566,18 @@ router.get("/analytics/inventory", async (req, res) => {
           COUNT(*) FILTER (WHERE ${INVENTORY_REVIEW_SQL})::int AS valuation_review_count,
           COUNT(*) FILTER (WHERE status='Critical')::int AS critical_count,
           COUNT(*) FILTER (WHERE status='Low')::int AS low_count,
-          COUNT(*) FILTER (WHERE status='OK')::int AS ok_count
+          COUNT(*) FILTER (WHERE status='OK' AND NOT (${INVENTORY_REVIEW_SQL}))::int AS ok_count
         FROM inventory_items
         WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
       `, [scope.recordBranches]),
       pool.query(`
-        SELECT status, COUNT(*)::int AS count,
+        SELECT ${INVENTORY_STATUS_SQL} AS status, COUNT(*)::int AS count,
           COALESCE(SUM(${INVENTORY_VALUE_SQL}),0)::float AS value
         FROM inventory_items
         WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
-        GROUP BY status
-        ORDER BY CASE status WHEN 'Critical' THEN 1 WHEN 'Low' THEN 2 ELSE 3 END
+        GROUP BY ${INVENTORY_STATUS_SQL}
+        ORDER BY CASE ${INVENTORY_STATUS_SQL}
+          WHEN 'Critical' THEN 1 WHEN 'Low' THEN 2 WHEN 'Needs Valuation Review' THEN 3 ELSE 4 END
       `, [scope.recordBranches]),
       pool.query(`
         SELECT category, COUNT(*)::int AS items,
@@ -1119,7 +1124,7 @@ router.get("/analytics/executive", async (req, res) => {
         WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
         GROUP BY channel ORDER BY revenue DESC
       `, [scope.recordBranches]),
-      readPostedPnlRows(scope.from, scope.to, scope.locations),
+      readPostedPnlRows(scope.from, scope.to, scope.recordBranches),
     ]);
 
     const costRes = await pool.query(`
@@ -1154,7 +1159,9 @@ router.get("/analytics/executive", async (req, res) => {
       sales: {
         ...salesRes.rows[0],
         total_revenue: summarizePnl(pnlRows).revenue,
-        locations: locationPerformance.length,
+        locations: orderCounts.filter(row =>
+          RESTAURANT_OUTLETS.includes(row.location as typeof RESTAURANT_OUTLETS[number]),
+        ).length,
       },
       inventory: invRes.rows[0],
       locationPerformance,

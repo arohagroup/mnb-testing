@@ -14,7 +14,12 @@ import {
 } from "@/components/analytics-report-filters";
 
 const COLORS = ["#6366f1","#10b981","#f59e0b","#3b82f6","#ef4444","#8b5cf6","#ec4899","#14b8a6","#f97316","#06b6d4"];
-const STATUS_COLORS: Record<string, string> = { Critical: "#ef4444", Low: "#f59e0b", OK: "#10b981" };
+const STATUS_COLORS: Record<string, string> = {
+  Critical: "#ef4444",
+  Low: "#f59e0b",
+  OK: "#10b981",
+  "Needs Valuation Review": "#8b5cf6",
+};
 
 function fmt(n: number) {
   if (!n) return "BHD 0";
@@ -27,6 +32,8 @@ function StatusBadge({ status }: { status: string }) {
     ? "bg-red-50 text-red-700 border-red-200"
     : status === "Low"
     ? "bg-amber-50 text-amber-700 border-amber-200"
+    : status === "Needs Valuation Review"
+    ? "bg-violet-50 text-violet-700 border-violet-200"
     : "bg-emerald-50 text-emerald-700 border-emerald-200";
   return <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${cls}`}>{status}</span>;
 }
@@ -67,6 +74,7 @@ export default function InventoryAnalytics() {
   );
 
   const { kpis, byStatus, byCategory, byLocation, alerts, stockActivity } = data ?? {};
+  const valuationReviewCount = Number(kpis?.valuation_review_count ?? 0);
 
   const kpiCards = [
     { label: "Total Items",      value: (kpis?.total_items ?? 0).toLocaleString(),  icon: <Package className="w-4 h-4 text-indigo-500"/>,        bg: "bg-indigo-50" },
@@ -86,6 +94,9 @@ export default function InventoryAnalytics() {
       <AnalyticsReportFilters filters={filters}/>
       <p className="text-xs text-muted-foreground">
         Stock value and alerts are live snapshots. The date range filters posted stock movements below.
+        {valuationReviewCount > 0
+          ? ` ${valuationReviewCount} item(s) with missing, invalid, or negative stock/cost data are excluded from valuation and need review.`
+          : " All included stock and cost values passed valuation checks."}
       </p>
 
       {/* KPIs */}
@@ -104,7 +115,7 @@ export default function InventoryAnalytics() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Status breakdown */}
         <Card className="p-5">
-          <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Items by Stock Status</h3>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Items by Stock &amp; Valuation Status</h3>
           <div className="flex items-center gap-6">
             <ResponsiveContainer width={160} height={160}>
               <PieChart>

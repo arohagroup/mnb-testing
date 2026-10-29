@@ -35,8 +35,8 @@ For branch-filtered financial-position reports, use posted journal movements tag
 
 ## Analytics revenue definitions
 
-Use posted journal revenue for dated revenue totals and trends in Executive Overview, Revenue Analytics, and Sales Reports. Keep POS order counts and average POS order value as operational gross-POS measures, and label them so users do not confuse them with posted revenue.
+Use posted journal revenue for dated revenue totals and trends in Executive Overview, Revenue Analytics, Sales Reports, Restaurant Performance, and Executive Reports. Keep POS order counts and average POS order value as operational gross-POS measures, and label them so users do not confuse them with posted revenue.
 
 **Why:** The user chose posted revenue in Revenue Analytics to match Executive Overview, while preserving gross POS order metrics as a separate operational measure.
 
-**How to apply:** Reuse the established posted-P&L calculation for dated revenue cards, charts, and restaurant-location totals; keep POS-derived order and average-value metrics explicitly labeled.
+**How to apply:** Reuse the established posted-P&L calculation for dated revenue cards, charts, and restaurant-location totals across reports; keep POS-derived order and average-value metrics explicitly labeled.

@@ -105,7 +105,7 @@ export default function RestaurantPerformance() {
       <p className="text-xs text-muted-foreground">
         Revenue uses posted journals for the selected dates. Orders, average POS order value, and top items use POS records; table occupancy is a live snapshot.
       </p>
-      {supportLocationRevenue > 0 && (
+      {supportLocationRevenue !== 0 && (
         <p className="text-xs text-muted-foreground">
           {fmt(supportLocationRevenue)} from {supportLocationCount} support or historical location(s) is included in total revenue, but not in restaurant rankings.
         </p>
