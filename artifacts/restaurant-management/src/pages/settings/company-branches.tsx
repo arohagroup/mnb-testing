@@ -168,7 +168,7 @@ export default function CompanyBranches() {
     total:       branches.length,
     active:      branches.filter(b => b.status === "Active").length,
     inactive:    branches.filter(b => b.status === "Inactive").length,
-    restaurants: branches.filter(b => b.type === "Restaurant").length,
+    restaurants: branches.filter(b => b.type === "Restaurant" && b.status === "Active").length,
   };
 
   return (
