@@ -268,7 +268,10 @@ router.get("/finance/posting-events", async (req, res) => {
         retryable: isFinancePostingEventRetryable(event),
       };
     }) });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    req.log?.error({ err: e }, "General Ledger request failed");
+    res.status(500).json({ error: e.message });
+  }
 });
 
 router.post("/finance/posting-events/:id/retry", async (req, res) => {
