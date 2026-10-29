@@ -258,7 +258,8 @@ router.get("/analytics/sales", async (req, res) => {
 // ── GET /api/analytics/revenue ────────────────────────────────────────
 router.get("/analytics/revenue", async (req, res) => {
   try {
-    const scope = resolveAnalyticsScope(req, SALES_ANALYTICS_START_DATE);
+    const reportStartDate = await reportingStartDate(pool);
+    const scope = resolveAnalyticsScope(req, reportStartDate);
     if (!scope.ok) {
       res.status(scope.status).json({ error: scope.error });
       return;

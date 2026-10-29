@@ -78,7 +78,7 @@ export default function RevenueAnalytics() {
       </div>
       <AnalyticsReportFilters filters={filters}/>
       <p className="text-xs text-muted-foreground">
-        Revenue trends follow these filters. Category and shift mix has no transaction dates; unconfirmed legacy branch labels are not assigned to named outlets.
+        Dated POS metrics use the same reporting cutoff as Executive Overview. Category and shift mix has no transaction dates; unconfirmed legacy branch labels are not assigned to named outlets.
       </p>
 
       {/* KPIs */}
