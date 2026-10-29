@@ -61,7 +61,15 @@ export default function RestaurantPerformance() {
     </div>
   );
 
-  const { locations = [], totalRevenue, totalOrders, totalTables } = data ?? {};
+  const {
+    locations = [],
+    totalRevenue,
+    totalRestaurantRevenue,
+    totalOrders,
+    totalTables,
+    supportLocationCount = 0,
+    supportLocationRevenue = 0,
+  } = data ?? {};
   const avgOccupancy = locations.length
     ? Math.round(locations.reduce((s: number, l: any) => s + (l.occupancy_pct ?? 0), 0) / locations.length)
     : 0;
@@ -81,7 +89,7 @@ export default function RestaurantPerformance() {
 
   const radarData = locations.map((l: any) => ({
     location: l.location,
-    Revenue: Math.round(l.revenue / (totalRevenue || 1) * 100),
+    Revenue: Math.round(l.revenue / ((totalRestaurantRevenue ?? totalRevenue) || 1) * 100),
     Orders: Math.round(l.orders / (totalOrders || 1) * 100),
     Occupancy: l.occupancy_pct ?? 0,
     AvgOrder: Math.round((l.avg_order_value ?? 0) / 10),
@@ -95,8 +103,13 @@ export default function RestaurantPerformance() {
       </div>
       <AnalyticsReportFilters filters={filters}/>
       <p className="text-xs text-muted-foreground">
-        Revenue, orders, and top items use the selected dates. Table occupancy is a live snapshot.
+        Revenue uses posted journals for the selected dates. Orders, average POS order value, and top items use POS records; table occupancy is a live snapshot.
       </p>
+      {supportLocationRevenue > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {fmt(supportLocationRevenue)} from {supportLocationCount} support or historical location(s) is included in total revenue, but not in restaurant rankings.
+        </p>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -134,7 +147,7 @@ export default function RestaurantPerformance() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border/50">
-                {["Location","Revenue","Orders","Avg Order","Tables","Occupied","Occupancy","Top Item"].map(h => (
+                {["Location","Revenue","Orders","Avg POS Order","Tables","Occupied","Occupancy","Top Item"].map(h => (
                   <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-2 pr-4 whitespace-nowrap">{h}</th>
                 ))}
               </tr>

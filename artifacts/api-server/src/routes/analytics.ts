@@ -14,6 +14,24 @@ const router = Router();
 import { reportingStartDate } from "../lib/reporting-start-date";
 const PNL_TYPES = ["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"];
 const round3 = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
+const INVENTORY_STOCK_NUMERIC_SQL = "current_stock::text ~ '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'";
+const INVENTORY_COST_NUMERIC_SQL = "unit_cost::text ~ '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'";
+const INVENTORY_VALUE_SQL = `CASE
+  WHEN (${INVENTORY_STOCK_NUMERIC_SQL}) AND (${INVENTORY_COST_NUMERIC_SQL}) THEN
+    CASE WHEN current_stock::numeric >= 0 AND unit_cost::numeric >= 0
+      THEN current_stock::numeric * unit_cost::numeric ELSE 0 END
+  ELSE 0
+END`;
+const INVENTORY_REVIEW_SQL = `CASE
+  WHEN (${INVENTORY_STOCK_NUMERIC_SQL}) AND (${INVENTORY_COST_NUMERIC_SQL})
+    THEN current_stock::numeric < 0 OR unit_cost::numeric < 0
+  ELSE TRUE
+END`;
+const INVENTORY_VALID_COST_SQL = `CASE
+  WHEN (${INVENTORY_COST_NUMERIC_SQL}) THEN
+    CASE WHEN unit_cost::numeric >= 0 THEN unit_cost::numeric ELSE NULL END
+  ELSE NULL
+END`;
 const finiteNumber = (value: unknown) => {
   if (value === null || value === undefined || String(value).trim() === "") return null;
   const parsed = Number(value);
@@ -407,7 +425,7 @@ router.get("/analytics/performance", async (req, res) => {
       return;
     }
     const orderParams = [scope.from, scope.to, scope.recordBranches];
-    const [locRes, tableRes, topItemByLocRes] = await Promise.all([
+    const [locRes, tableRes, topItemByLocRes, pnlRows] = await Promise.all([
       pool.query(`
         SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders,
                AVG(amount)::float AS avg_order_value,
@@ -438,6 +456,7 @@ router.get("/analytics/performance", async (req, res) => {
         GROUP BY o.location, oi.item_name
         ORDER BY o.location, qty_sold DESC
       `, orderParams),
+      readPostedPnlRows(scope.from, scope.to, scope.locations),
     ]);
 
     const salesByLocation = new Map(mergeLocationRows(locRes.rows).map((row: any) => [row.location, row]));
@@ -476,31 +495,55 @@ router.get("/analytics/performance", async (req, res) => {
     for (const [location, items] of Object.entries(itemTotalsByLocation)) {
       topMap[location] = [...items.values()].sort((a, b) => b.qty_sold - a.qty_sold)[0];
     }
-    const locationNames = new Set<string>([
-      ...salesByLocation.keys(),
-      ...Object.keys(tableMap),
-      ...(scope.locations ?? []),
-    ]);
-    const locations = [...locationNames].map(location => {
-      const sales = salesByLocation.get(location) ?? {
-        location, revenue: 0, orders: 0, avg_order_value: 0, max_order: 0, min_order: 0,
-      };
-      const tables = tableMap[location] ?? null;
-      const topItem = topMap[location] ?? null;
-      return {
-        ...sales,
-        tables,
-        topItem,
-        occupancy_pct: tables?.total_tables
-          ? Math.round(((tables.occupied + tables.reserved) / tables.total_tables) * 100)
-          : 0,
-      };
-    }).sort((a, b) => b.revenue - a.revenue);
+    const orderCounts = [...salesByLocation.values()].map((row: any) => ({
+      location: row.location,
+      orders: Number(row.orders ?? 0),
+      previous_orders: 0,
+      today_orders: 0,
+      yesterday_orders: 0,
+    }));
+    const allLocations = buildLocationPerformance(
+      scope.locations ?? [...RESTAURANT_OUTLETS],
+      pnlRows.map(row => ({ ...row, branch: canonicalLocation(row.branch) })),
+      [],
+      orderCounts,
+    );
+    const supportLocations = allLocations.filter(
+      row => !RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]),
+    );
+    const locations = allLocations
+      .filter(row => RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]))
+      .map(row => {
+        const sales = salesByLocation.get(row.name);
+        const tables = tableMap[row.name] ?? null;
+        return {
+          ...row,
+          location: row.name,
+          avg_order_value: Number(sales?.avg_order_value ?? 0),
+          max_order: Number(sales?.max_order ?? 0),
+          min_order: Number(sales?.min_order ?? 0),
+          tables,
+          topItem: topMap[row.name] ?? null,
+          occupancy_pct: tables?.total_tables
+            ? Math.round(((tables.occupied + tables.reserved) / tables.total_tables) * 100)
+            : 0,
+        };
+      });
 
-    const totalRevenue = locations.reduce((sum: number, row: any) => sum + Number(row.revenue ?? 0), 0);
-    const totalOrders = locations.reduce((sum: number, row: any) => sum + Number(row.orders ?? 0), 0);
+    const totalRevenue = summarizePnl(pnlRows).revenue;
+    const totalRestaurantRevenue = locations.reduce((sum: number, row: any) => sum + Number(row.revenue ?? 0), 0);
+    const totalOrders = [...salesByLocation.values()].reduce((sum: number, row: any) => sum + Number(row.orders ?? 0), 0);
     const totalTables = Object.values(tableMap).reduce((sum: number, row: any) => sum + Number(row.total_tables ?? 0), 0);
-    res.json({ locations, totalRevenue, totalOrders, totalTables, tableSnapshot: true });
+    res.json({
+      locations,
+      totalRevenue,
+      totalRestaurantRevenue: round3(totalRestaurantRevenue),
+      totalOrders,
+      totalTables,
+      supportLocationCount: supportLocations.length,
+      supportLocationRevenue: round3(supportLocations.reduce((sum, row) => sum + row.revenue, 0)),
+      tableSnapshot: true,
+    });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
@@ -515,7 +558,8 @@ router.get("/analytics/inventory", async (req, res) => {
     const [kpiRes, byStatusRes, byCatRes, byLocRes, alertsRes, movementRes] = await Promise.all([
       pool.query(`
         SELECT COUNT(*)::int AS total_items,
-          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS total_value,
+          COALESCE(SUM(${INVENTORY_VALUE_SQL}),0)::float AS total_value,
+          COUNT(*) FILTER (WHERE ${INVENTORY_REVIEW_SQL})::int AS valuation_review_count,
           COUNT(*) FILTER (WHERE status='Critical')::int AS critical_count,
           COUNT(*) FILTER (WHERE status='Low')::int AS low_count,
           COUNT(*) FILTER (WHERE status='OK')::int AS ok_count
@@ -524,7 +568,7 @@ router.get("/analytics/inventory", async (req, res) => {
       `, [scope.recordBranches]),
       pool.query(`
         SELECT status, COUNT(*)::int AS count,
-          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS value
+          COALESCE(SUM(${INVENTORY_VALUE_SQL}),0)::float AS value
         FROM inventory_items
         WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
         GROUP BY status
@@ -532,8 +576,8 @@ router.get("/analytics/inventory", async (req, res) => {
       `, [scope.recordBranches]),
       pool.query(`
         SELECT category, COUNT(*)::int AS items,
-          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS value,
-          AVG(unit_cost::float)::float AS avg_cost,
+          COALESCE(SUM(${INVENTORY_VALUE_SQL}),0)::float AS value,
+          AVG(${INVENTORY_VALID_COST_SQL})::float AS avg_cost,
           COUNT(*) FILTER (WHERE status IN ('Critical','Low'))::int AS alerts
         FROM inventory_items
         WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
@@ -543,7 +587,7 @@ router.get("/analytics/inventory", async (req, res) => {
       `, [scope.recordBranches]),
       pool.query(`
         SELECT location, COUNT(*)::int AS items,
-          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS value,
+          COALESCE(SUM(${INVENTORY_VALUE_SQL}),0)::float AS value,
           COUNT(*) FILTER (WHERE status='Critical')::int AS critical,
           COUNT(*) FILTER (WHERE status='Low')::int             AS low
         FROM inventory_items
@@ -552,7 +596,8 @@ router.get("/analytics/inventory", async (req, res) => {
         ORDER BY value DESC
       `, [scope.recordBranches]),
       pool.query(`
-        SELECT id, item, category, location, current_stock, min_stock, unit, status, unit_cost::float
+        SELECT id, item, category, location, current_stock, min_stock, unit, status,
+          (${INVENTORY_VALID_COST_SQL})::float AS unit_cost
         FROM inventory_items
         WHERE status IN ('Critical','Low')
           AND ($1::text[] IS NULL OR location=ANY($1::text[]))
@@ -1032,9 +1077,9 @@ router.get("/analytics/executive", async (req, res) => {
       return;
     }
     const orderParams = [scope.from, scope.to, scope.recordBranches];
-    const [salesRes, invRes, locPerfRes, topProdRes, channelRes] = await Promise.all([
+    const [salesRes, invRes, locOrderRes, topProdRes, channelRes, pnlRows] = await Promise.all([
       pool.query(`
-        SELECT SUM(amount)::float AS total_revenue,
+        SELECT SUM(amount)::float AS gross_pos_revenue,
           COUNT(*)::int AS total_orders,
           AVG(amount)::float AS avg_order_value,
           COUNT(DISTINCT location)::int AS locations
@@ -1044,18 +1089,18 @@ router.get("/analytics/executive", async (req, res) => {
       `, orderParams),
       pool.query(`
         SELECT COUNT(*)::int AS total_items,
-          COALESCE(SUM(current_stock::float * unit_cost::float),0)::float AS stock_value,
+          COALESCE(SUM(${INVENTORY_VALUE_SQL}),0)::float AS stock_value,
+          COUNT(*) FILTER (WHERE ${INVENTORY_REVIEW_SQL})::int AS valuation_review_count,
           COUNT(*) FILTER (WHERE status IN ('Critical','Low'))::int AS at_risk
         FROM inventory_items
         WHERE ($1::text[] IS NULL OR location=ANY($1::text[]))
       `, [scope.recordBranches]),
       pool.query(`
-        SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
+        SELECT location, COUNT(*)::int AS orders
         FROM orders
         WHERE date >= $1 AND date <= $2
           AND ($3::text[] IS NULL OR location=ANY($3::text[]))
         GROUP BY location
-        ORDER BY revenue DESC
       `, orderParams),
       pool.query(`
         SELECT oi.item_name AS name,
@@ -1074,6 +1119,7 @@ router.get("/analytics/executive", async (req, res) => {
         WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
         GROUP BY channel ORDER BY revenue DESC
       `, [scope.recordBranches]),
+      readPostedPnlRows(scope.from, scope.to, scope.locations),
     ]);
 
     const costRes = await pool.query(`
@@ -1084,12 +1130,36 @@ router.get("/analytics/executive", async (req, res) => {
       WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
     `, [scope.recordBranches]);
 
-    const locationPerformance = mergeLocationRows(locPerfRes.rows);
+    const orderCounts = mergeLocationRows(locOrderRes.rows).map((row: any) => ({
+      location: row.location,
+      orders: Number(row.orders ?? 0),
+      previous_orders: 0,
+      today_orders: 0,
+      yesterday_orders: 0,
+    }));
+    const allLocationPerformance = buildLocationPerformance(
+      scope.locations ?? [...RESTAURANT_OUTLETS],
+      pnlRows.map(row => ({ ...row, branch: canonicalLocation(row.branch) })),
+      [],
+      orderCounts,
+    );
+    const supportLocations = allLocationPerformance.filter(
+      row => !RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]),
+    );
+    const locationPerformance = allLocationPerformance
+      .filter(row => RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]))
+      .map(row => ({ ...row, location: row.name }));
 
     res.json({
-      sales: { ...salesRes.rows[0], locations: locationPerformance.length },
+      sales: {
+        ...salesRes.rows[0],
+        total_revenue: summarizePnl(pnlRows).revenue,
+        locations: locationPerformance.length,
+      },
       inventory: invRes.rows[0],
       locationPerformance,
+      supportLocationCount: supportLocations.length,
+      supportLocationRevenue: round3(supportLocations.reduce((sum, row) => sum + row.revenue, 0)),
       topProducts: topProdRes.rows,
       channels: channelRes.rows,
       costs: costRes.rows[0],
