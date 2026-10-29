@@ -19,6 +19,14 @@ The user explicitly authorized one temporary, synthetic correction in both the c
 
 **How to apply:** Keep this exception scoped to the authorized demo correction. Do not change application functionality or infer permission for further production edits; before go-live, identify and reconcile all temporary synthetic postings and their account-balance effects.
 
+## October 2026 development demo margin correction
+
+The user separately authorized a one-time development-only recost of the explicitly synthetic October 2026 POS costs, paired with the existing August 27 Opening Stock and Opening Balance Equity entries to keep on-hand inventory valuation unchanged. The user also opted in to approval/posting of the 19 synthetic October payroll drafts; no payments were recorded. Preserve the original values in posting metadata and keep the unresolved Hoora POS valuation review untouched. This permission does not extend to production, other periods, or real business data.
+
+**Why:** The user wanted the existing demo data—not KPI code or formulas—to yield realistic gross and net profit for the client presentation.
+
+**How to apply:** Before live operations, reconcile these temporary synthetic cost, opening-stock/equity, and payroll postings against real source records and restore or replace them through the normal accounting workflow.
+
 Large atomic demo resets can exhaust PostgreSQL shared lock memory because posting engines acquire distinct transaction advisory locks for each source document.
 
 **Why:** A full-history rehearsal exhausted shared lock memory even though table data itself fit comfortably; its transaction rolled back and original table hashes were verified unchanged.
