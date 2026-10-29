@@ -55,10 +55,10 @@ export default function SalesReports() {
     </div>
   );
 
-  const { kpis, byDay, byLocation, topItems, byStatus, byChannel } = data ?? {};
+  const { kpis, byDay, byLocation, topItems, byStatus, byChannel, supportLocationCount, supportLocationRevenue } = data ?? {};
 
   const kpiCards = [
-    { label: "Total Revenue",    value: fmt(kpis?.total_revenue ?? 0),         icon: <TrendingUp className="w-4 h-4 text-indigo-500"/>,  bg: "bg-indigo-50" },
+    { label: "Posted Revenue",   value: fmt(kpis?.total_revenue ?? 0),         icon: <TrendingUp className="w-4 h-4 text-indigo-500"/>,  bg: "bg-indigo-50" },
     { label: "Total Orders",     value: (kpis?.total_orders ?? 0).toLocaleString(), icon: <ShoppingCart className="w-4 h-4 text-emerald-500"/>, bg: "bg-emerald-50" },
     { label: "Avg Order Value",  value: fmt(kpis?.avg_order_value ?? 0),        icon: <Star className="w-4 h-4 text-amber-500"/>,         bg: "bg-amber-50" },
     { label: "Locations",        value: (kpis?.location_count ?? 0).toString(), icon: <MapPin className="w-4 h-4 text-rose-500"/>,        bg: "bg-rose-50" },
@@ -72,7 +72,7 @@ export default function SalesReports() {
       </div>
       <AnalyticsReportFilters filters={filters}/>
       <p className="text-xs text-muted-foreground">
-        Orders and top-selling items use these filters. Channel mix has no transaction dates, and unconfirmed legacy branch labels are not assigned to named outlets.
+        Posted revenue and restaurant-location values use the same journal calculation as Executive Overview. Orders, average order value, status, and item sales use POS data. Channel mix has no transaction dates, and unconfirmed legacy branch labels are not assigned to named outlets.
       </p>
 
       {/* KPI Cards */}
@@ -117,6 +117,12 @@ export default function SalesReports() {
           </ResponsiveContainer>
         </Card>
       </div>
+      {supportLocationCount > 0 && (
+        <p role="note" className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
+          {supportLocationCount} historical or support location{supportLocationCount === 1 ? "" : "s"} have {fmt(supportLocationRevenue ?? 0)} in posted revenue.
+          This remains in the overall total, but is not assigned to the eight restaurant bars.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Sales Channel Split */}

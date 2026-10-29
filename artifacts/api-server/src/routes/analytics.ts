@@ -172,7 +172,7 @@ router.get("/analytics/sales", async (req, res) => {
       return;
     }
     const orderParams = [scope.from, scope.to, scope.recordBranches];
-    const [kpiRes, byDayRes, byLocRes, topItemsRes, byStatusRes, byChannelRes] = await Promise.all([
+    const [kpiRes, byLocRes, topItemsRes, byStatusRes, byChannelRes, pnlRows, branchNameRes] = await Promise.all([
       pool.query(`
         SELECT SUM(amount)::float AS total_revenue,
                COUNT(*)::int AS total_orders,
@@ -181,17 +181,6 @@ router.get("/analytics/sales", async (req, res) => {
         FROM orders
         WHERE date >= $1 AND date <= $2
           AND ($3::text[] IS NULL OR location=ANY($3::text[]))
-      `, orderParams),
-      pool.query(`
-        SELECT day_of_week, SUM(amount)::float AS revenue, COUNT(*)::int AS orders
-        FROM orders
-        WHERE date >= $1 AND date <= $2
-          AND ($3::text[] IS NULL OR location=ANY($3::text[]))
-        GROUP BY day_of_week
-        ORDER BY CASE day_of_week
-          WHEN 'Mon' THEN 1 WHEN 'Tue' THEN 2 WHEN 'Wed' THEN 3
-          WHEN 'Thu' THEN 4 WHEN 'Fri' THEN 5 WHEN 'Sat' THEN 6 WHEN 'Sun' THEN 7
-        END
       `, orderParams),
       pool.query(`
         SELECT location, SUM(amount)::float AS revenue, COUNT(*)::int AS orders,
@@ -225,13 +214,40 @@ router.get("/analytics/sales", async (req, res) => {
         WHERE ($1::text[] IS NULL OR branch=ANY($1::text[]))
         GROUP BY channel ORDER BY revenue DESC
       `, [scope.recordBranches]),
+      readPostedPnlRows(scope.from, scope.to, scope.locations),
+      scope.locations === null
+        ? pool.query(BRANCH_LOCATION_NAMES_SQL)
+        : Promise.resolve({ rows: scope.locations.map(name => ({ name })) }),
     ]);
 
-    const byLocation = mergeLocationRows(byLocRes.rows);
+    const locationPerformance = buildLocationPerformance(
+      scope.locations ?? branchNameRes.rows.map((row: any) => String(row.name)),
+      pnlRows,
+      [],
+      byLocRes.rows,
+    );
+    const byLocation = locationPerformance
+      .filter(row => RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]))
+      .map(row => ({ location: row.name, revenue: row.revenue, orders: row.orders }));
+    const supportLocations = locationPerformance
+      .filter(row => !RESTAURANT_OUTLETS.includes(row.name as typeof RESTAURANT_OUTLETS[number]));
+    const revenueByDay = new Map(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => [day, 0]));
+    for (const row of pnlRows) {
+      if (row.type !== "Revenue") continue;
+      const date = String(row.date).slice(0, 10);
+      const day = new Date(`${date}T00:00:00.000Z`)
+        .toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+      revenueByDay.set(day, (revenueByDay.get(day) ?? 0) - Number(row.movement ?? 0));
+    }
     res.json({
-      kpis: { ...kpiRes.rows[0], location_count: byLocation.length },
-      byDay: byDayRes.rows,
+      kpis: {
+        ...kpiRes.rows[0],
+        total_revenue: summarizePnl(pnlRows).revenue,
+      },
+      byDay: [...revenueByDay].map(([day_of_week, revenue]) => ({ day_of_week, revenue: round3(revenue) })),
       byLocation,
+      supportLocationCount: supportLocations.length,
+      supportLocationRevenue: round3(supportLocations.reduce((total, row) => total + row.revenue, 0)),
       topItems: topItemsRes.rows,
       byStatus: byStatusRes.rows,
       byChannel: byChannelRes.rows,
