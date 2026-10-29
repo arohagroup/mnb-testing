@@ -93,8 +93,8 @@ async function postPayrollApproval(
     Number(row.allowances ?? 0) + Number(row.overtime ?? 0);
   const deductions = Number(row.deductions ?? 0);
   const social = Number(row.social_insurance ?? row.socialInsurance ?? 0);
-  const lines = deductions === 0 && social === 0 && mappings.payrollExpense && mappings.accountsPayable && Number.isFinite(amount) && amount > 0
-    ? [{ accountId: mappings.payrollExpense, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
+  const lines = deductions === 0 && social === 0 && mappings.payrollExpense && mappings.payrollPayable && Number.isFinite(amount) && amount > 0
+    ? [{ accountId: mappings.payrollExpense, debit: amount, credit: 0 }, { accountId: mappings.payrollPayable, debit: 0, credit: amount }]
     : undefined;
   return createFinancePostingEvent(client, {
     sourceType: "payroll", sourceId: String(row.id), eventType: "approved",
@@ -109,7 +109,7 @@ async function postPayrollApproval(
     lines,
     reason: lines ? undefined : deductions !== 0 || social !== 0
       ? "Payroll deductions or social insurance require explicit liability mappings"
-      : "Payroll-expense and accounts-payable mappings are required",
+      : "Payroll-expense and payroll-payable mappings are required",
     description: `Payroll ${row.period || row.id}`,
     date: todayBahrainIso(),
     branch: row.branch,
@@ -372,7 +372,7 @@ router.get("/payroll/:id/payment-options", async (req, res) => {
       return;
     }
     if (row.finance_posting_status !== "Posted") {
-      res.status(409).json({ error: row.finance_posting_reason || "Post the payroll expense and payable before recording payment." });
+      res.status(409).json({ error: row.finance_posting_reason || "Post the payroll expense and payroll payable before recording payment." });
       return;
     }
     const banks = await mappedBankAccounts(row.branch);
@@ -437,10 +437,10 @@ router.post("/payroll/:id/payment", async (req, res) => {
     let mappings: any = {};
     try { mappings = resolveFinanceMappings(settings[0]?.value, row.branch); } catch { mappings = {}; }
     const bankLedgerAccount = mappings.bankAccounts?.[String(bank.id)];
-    const payableAccount = mappings.accountsPayable;
+    const payableAccount = mappings.payrollPayable;
     const amount = Number(row.basic_salary) + Number(row.allowances) + Number(row.overtime);
     if (!bankLedgerAccount || !payableAccount || !Number.isFinite(amount) || amount <= 0) {
-      throw Object.assign(new Error("Configure this branch's bank-account and Accounts Payable mappings before recording payment."), { statusCode: 409 });
+      throw Object.assign(new Error("Configure this branch's bank-account and payroll-payable mappings before recording payment."), { statusCode: 409 });
     }
     const posting = await createFinancePostingEvent(client, {
       sourceType: "payroll",

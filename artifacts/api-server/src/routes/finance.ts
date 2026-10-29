@@ -76,6 +76,7 @@ export const ACCOUNT_MAPPING_TYPES = {
   serviceChargeRevenue: "Revenue",
   operatingExpense: "Expenses",
   payrollExpense: "Expenses",
+  payrollPayable: "Liabilities",
   fixedAssets: "Assets",
   cashOverage: "Other Income",
   cashShortage: "Other Expenses",

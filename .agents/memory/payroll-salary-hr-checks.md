@@ -12,3 +12,9 @@ New shifts must have an explicit work date and outlet. Keep legacy undated shift
 **Why:** The user selected fixed monthly salary and finance-after-approval posting. Keeping leave separate from attendance preserves the audit trail, and explicit dates prevent old roster templates from being mistaken for current schedules.
 
 **How to apply:** Surface period-specific shift, approved-leave, attendance, and timesheet exceptions before payroll approval. Keep the master basic-salary amount unchanged. Do not mark payroll approved until its mapped branch expense/payable journal posts; missing mappings must be corrected before retrying. Require an explicit policy before implementing any pay adjustment.
+
+Payroll accounting uses branch-specific Payroll Expense and Payroll Payable accounts. Keep payroll payable separate from shared Accounts Payable; do not fall back to supplier/AP mappings. Approval debits payroll expense and credits payroll payable, and payment clears that payroll payable.
+
+**Why:** The user chose dedicated payroll payables so payroll activity cannot alter supplier, invoice, or GRNI balances.
+
+**How to apply:** Configure both accounts for each approved outlet. Existing Draft payroll stays unchanged; only a separately reviewed and explicitly approved payroll may affect Net Profit.

@@ -345,8 +345,8 @@ async function buildRetryLines(
       Number(readField(payload, "allowances") ?? 0) +
       Number(readField(payload, "overtime") ?? 0);
     const lines = deductions === 0 && socialInsurance === 0 &&
-      mappings.payrollExpense && mappings.accountsPayable && Number.isFinite(amount)
-      ? [{ accountId: mappings.payrollExpense, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
+      mappings.payrollExpense && mappings.payrollPayable && Number.isFinite(amount)
+      ? [{ accountId: mappings.payrollExpense, debit: amount, credit: 0 }, { accountId: mappings.payrollPayable, debit: 0, credit: amount }]
       : undefined;
     return { supported: true, lines };
   }

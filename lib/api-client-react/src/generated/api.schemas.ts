@@ -1191,6 +1191,8 @@ export interface FinanceMappingSet {
   /** @minLength 1 */
   payrollExpense?: string;
   /** @minLength 1 */
+  payrollPayable?: string;
+  /** @minLength 1 */
   fixedAssets?: string;
   /** @minLength 1 */
   cashOverage?: string;

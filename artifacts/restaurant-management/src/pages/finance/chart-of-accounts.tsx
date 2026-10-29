@@ -30,7 +30,7 @@ const TYPE_COLORS: Record<string,string> = {
 const emptyForm = () => ({ code:"", name:"", type:"Assets", classification:"", isGroupAccount:false, status:"Active", parentId:"", branch:"Head Office" });
 const MAPPING_TYPES: Record<string, string> = {
   accountsReceivable:"Assets", accountsPayable:"Liabilities", cashOnHand:"Assets", pettyCash:"Assets",
-  vatControl:"Liabilities", salesRevenue:"Revenue", serviceChargeRevenue:"Revenue", operatingExpense:"Expenses", payrollExpense:"Expenses", fixedAssets:"Assets",
+  vatControl:"Liabilities", salesRevenue:"Revenue", serviceChargeRevenue:"Revenue", operatingExpense:"Expenses", payrollExpense:"Expenses", payrollPayable:"Liabilities", fixedAssets:"Assets",
   cashOverage:"Other Income", cashShortage:"Other Expenses",
   grniClearing:"Liabilities",
   inventoryAsset:"Assets", costOfSales:"Cost of Goods Sold",
@@ -40,7 +40,7 @@ const MAPPING_TYPES: Record<string, string> = {
 const MAPPING_LABELS: Record<string, string> = {
   accountsReceivable:"Accounts receivable", accountsPayable:"Accounts payable", cashOnHand:"Cash on hand",
   pettyCash:"Petty cash", vatControl:"VAT control", salesRevenue:"Sales revenue", serviceChargeRevenue:"Service-charge revenue",
-  operatingExpense:"Operating expense", payrollExpense:"Payroll expense",
+  operatingExpense:"Operating expense", payrollExpense:"Payroll expense", payrollPayable:"Payroll payable",
   fixedAssets:"Fixed assets", cashOverage:"Cash overage",
   cashShortage:"Cash shortage",
   grniClearing:"GRNI clearing (goods received, invoice not matched)",
@@ -312,7 +312,7 @@ export default function ChartOfAccounts() {
           {Object.entries(MAPPING_TYPES).map(([field, type]) => (
             <label key={field} className="space-y-1.5 text-sm">
               <span className="font-medium">{MAPPING_LABELS[field]} <span className="text-muted-foreground">({type})</span></span>
-              <select className="w-full border rounded-lg px-3 py-2 bg-background" value={selectedMappings[field] || ""}
+              <select data-testid={`select-mapping-${field}`} className="w-full border rounded-lg px-3 py-2 bg-background" value={selectedMappings[field] || ""}
                 onChange={e => updateSelectedMappings(prev => ({ ...prev, [field]: e.target.value || undefined }))}>
                 <option value="">Not configured</option>
                 {mappingAccounts.filter(a => a.type === type).map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}

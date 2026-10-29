@@ -1078,6 +1078,7 @@ test("journal validation rejects malformed and floating-point-invalid lines", ()
     { id: "cash", code: "1000", type: "Assets", status: "Active" },
     { id: "sales", code: "4000", type: "Revenue", status: "Active" },
     { id: "gift-liability", code: "2100", type: "Liabilities", status: "Active" },
+    { id: "salary-expense", code: "6100", type: "Expenses", status: "Active" },
   ];
   assert.equal(validateJournalLines([
     { accountId: "cash", debit: 1.001, credit: 0 },
@@ -1105,6 +1106,8 @@ test("account mapping validation requires active postable leaf accounts and exac
   assert.equal(validateAccountMappings({ cashOnHand: "cash" }, validAccounts, [{ id: "bank-1" }]).ok, true);
   assert.equal(validateAccountMappings({ unknown: "cash" }, validAccounts, []).ok, false);
   assert.equal(validateAccountMappings({ cashOnHand: "sales" }, validAccounts, []).ok, false);
+  assert.equal(validateAccountMappings({ payrollPayable: "gift-liability" }, validAccounts, []).ok, true);
+  assert.equal(validateAccountMappings({ payrollPayable: "sales" }, validAccounts, []).ok, false);
   assert.equal(validateAccountMappings({ cashOnHand: "inactive" }, validAccounts, []).ok, false);
   assert.equal(validateAccountMappings({ cashOnHand: "parent" }, validAccounts, []).ok, false);
   assert.equal(validateAccountMappings({ bankAccounts: { "bank-2": "cash" } }, validAccounts, [{ id: "bank-1" }]).ok, false);
@@ -1160,23 +1163,33 @@ test("branch account mappings override only the selected branch and reject cross
     { id: "ho-cash", type: "Assets", status: "Active", branch: "Head Office" },
     { id: "ck-cash", type: "Assets", status: "Active", branch: "Central Kitchen" },
     { id: "ck-fuel", type: "Expenses", status: "Active", branch: "Central Kitchen" },
+    { id: "ck-payroll-payable", type: "Liabilities", status: "Active", branch: "Central Kitchen" },
     { id: "shared-vat", type: "Assets", status: "Active", branch: "All Branches" },
   ];
   const config = {
     pettyCash: "ho-cash",
     vatInputControl: "shared-vat",
     expenseCategoryAccounts: { Repairs: "base-repairs" },
-    branchMappings: { "Central Kitchen": { pettyCash: "ck-cash", expenseCategoryAccounts: { Fuel: "ck-fuel" } } },
+    branchMappings: {
+      "Central Kitchen": {
+        pettyCash: "ck-cash",
+        payrollExpense: "ck-fuel",
+        payrollPayable: "ck-payroll-payable",
+        expenseCategoryAccounts: { Fuel: "ck-fuel" },
+      },
+    },
   };
   const original = JSON.stringify(config);
   const resolved = resolveFinanceMappings(JSON.stringify(config), "Central Kitchen");
   assert.equal(resolved.pettyCash, "ck-cash");
+  assert.equal(resolved.payrollPayable, "ck-payroll-payable");
   assert.equal(resolved.vatInputControl, "shared-vat");
   assert.deepEqual(resolved.expenseCategoryAccounts, { Repairs: "base-repairs", Fuel: "ck-fuel" });
   assert.equal(resolveFinanceMappings(config, "Hoora").pettyCash, "ho-cash");
   assert.equal(JSON.stringify(config), original);
   assert.equal(validateAccountMappings({ branchMappings: config.branchMappings }, chart, []).ok, true);
   assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { pettyCash: "ho-cash" } } }, chart, []).ok, false);
+  assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { payrollPayable: "ho-cash" } } }, chart, []).ok, false);
   assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { vatInputControl: "shared-vat" } } }, chart, []).ok, true);
   assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { expenseCategoryAccounts: { Fuel: "ck-cash" } } } }, chart, []).ok, false);
   assert.equal(validateAccountMappings({ branchMappings: { "Central Kitchen": { branchMappings: {} } } }, chart, []).ok, false);

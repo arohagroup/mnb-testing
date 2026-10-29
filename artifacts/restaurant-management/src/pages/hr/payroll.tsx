@@ -462,8 +462,8 @@ export default function Payroll() {
       toast({
         title: result.financePostingStatus === "Posted" ? "Payroll approved and posted" : "Payroll approved; Finance needs review",
         description: result.financePostingStatus === "Posted"
-          ? "The fixed monthly salary was posted to the mapped payroll expense and Accounts Payable."
-          : result.financePostingReason || "Configure the branch's payroll expense and Accounts Payable mappings before payment.",
+          ? "The fixed monthly salary was posted to the mapped payroll expense and payroll payable."
+          : result.financePostingReason || "Configure the branch's payroll expense and payroll payable mappings before approval.",
       });
       setViewEntry(null);
       setReviewConfirmed(false);
@@ -839,7 +839,7 @@ export default function Payroll() {
               )}
               {viewEntry.status === "Approved" && (viewEntry as any).financePostingStatus !== "Posted" && (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Approved, but Finance posting needs review: {(viewEntry as any).financePostingReason || "Check this branch’s payroll expense and Accounts Payable mappings."}
+                  Approved, but Finance posting needs review: {(viewEntry as any).financePostingReason || "Check this branch’s payroll expense and payroll payable mappings."}
                 </p>
               )}
               <DialogFooter className="gap-2 border-t pt-4">

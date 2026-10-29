@@ -48,6 +48,7 @@ components:
         serviceChargeRevenue: { type: string, minLength: 1 }
         operatingExpense: { type: string, minLength: 1 }
         payrollExpense: { type: string, minLength: 1 }
+        payrollPayable: { type: string, minLength: 1 }
         fixedAssets: { type: string, minLength: 1 }
         cashOverage: { type: string, minLength: 1 }
         cashShortage: { type: string, minLength: 1 }

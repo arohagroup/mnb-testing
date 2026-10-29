@@ -1234,6 +1234,8 @@ export const GetAccountClassificationsResponse = zod.record(zod.string(), zod.ar
 
 
 
+
+
 export const GetFinanceAccountMappingsResponse = zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -1245,6 +1247,7 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "serviceChargeRevenue": zod.string().min(1).optional(),
   "operatingExpense": zod.string().min(1).optional(),
   "payrollExpense": zod.string().min(1).optional(),
+  "payrollPayable": zod.string().min(1).optional(),
   "fixedAssets": zod.string().min(1).optional(),
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
@@ -1272,6 +1275,7 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "serviceChargeRevenue": zod.string().min(1).optional(),
   "operatingExpense": zod.string().min(1).optional(),
   "payrollExpense": zod.string().min(1).optional(),
+  "payrollPayable": zod.string().min(1).optional(),
   "fixedAssets": zod.string().min(1).optional(),
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
@@ -1289,6 +1293,8 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
 }).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
 
 
 
@@ -1354,6 +1360,7 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "serviceChargeRevenue": zod.string().min(1).optional(),
   "operatingExpense": zod.string().min(1).optional(),
   "payrollExpense": zod.string().min(1).optional(),
+  "payrollPayable": zod.string().min(1).optional(),
   "fixedAssets": zod.string().min(1).optional(),
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
@@ -1381,6 +1388,7 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "serviceChargeRevenue": zod.string().min(1).optional(),
   "operatingExpense": zod.string().min(1).optional(),
   "payrollExpense": zod.string().min(1).optional(),
+  "payrollPayable": zod.string().min(1).optional(),
   "fixedAssets": zod.string().min(1).optional(),
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
@@ -1451,6 +1459,8 @@ export const SaveFinanceAccountMappingsBody = zod.object({
 
 
 
+
+
 export const SaveFinanceAccountMappingsResponse = zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -1462,6 +1472,7 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "serviceChargeRevenue": zod.string().min(1).optional(),
   "operatingExpense": zod.string().min(1).optional(),
   "payrollExpense": zod.string().min(1).optional(),
+  "payrollPayable": zod.string().min(1).optional(),
   "fixedAssets": zod.string().min(1).optional(),
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
@@ -1489,6 +1500,7 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "serviceChargeRevenue": zod.string().min(1).optional(),
   "operatingExpense": zod.string().min(1).optional(),
   "payrollExpense": zod.string().min(1).optional(),
+  "payrollPayable": zod.string().min(1).optional(),
   "fixedAssets": zod.string().min(1).optional(),
   "cashOverage": zod.string().min(1).optional(),
   "cashShortage": zod.string().min(1).optional(),
