@@ -76,7 +76,7 @@ export async function run(client: { query: (sql: string, params?: any[]) => Prom
     for (const field of ["revenue", "cogs", "grossProfit", "operatingExpenses", "netProfit"]) {
       assert.ok(Math.abs(body.summary[field] - body.trend.reduce((n: number, row: any) => n + row[field], 0)) < 0.001, `${field} trend reconciles`);
     }
-    const orders = await client.query("SELECT COUNT(*)::int AS n FROM orders WHERE status='Served' AND date BETWEEN GREATEST($1::text,'2026-10-02') AND $2", [defaults.from, defaults.to]);
+    const orders = await client.query("SELECT COUNT(*)::int AS n FROM orders WHERE status='Served' AND date BETWEEN GREATEST($1::text,'2026-10-01') AND $2", [defaults.from, defaults.to]);
     assert.equal(body.periodOrders, orders.rows[0].n);
     assert.equal(body.periodOrders, body.locationPerformance.reduce((n: number, r: any) => n + r.orders, 0));
     assert.ok(body.locationPerformance.some((r: any) => r.name === "Hoora"));

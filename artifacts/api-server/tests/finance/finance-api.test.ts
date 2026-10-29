@@ -919,7 +919,7 @@ test("revenue and VAT reports keep legacy, back-office, POS, and purchase source
   assert.equal(revenueSourceQueries.length, 3);
   for (const query of revenueSourceQueries) {
     assert.match(query.sql, /date\s*>=\s*\$1/i);
-    assert.equal(query.params[0], "2026-10-02");
+    assert.equal(query.params[0], "2026-10-01");
   }
   assert.match(revenue.body.source_integrity_note, /overlap is not inferred/i);
 

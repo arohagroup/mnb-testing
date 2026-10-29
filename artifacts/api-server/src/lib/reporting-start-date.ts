@@ -1,8 +1,8 @@
 type Reader = { query: (sql: string, values?: any[]) => Promise<{ rows: any[] }> };
 
-/** The historical live-data cutoff is unchanged. Only an explicitly labelled,
- * isolated local demo may expose its own earlier comparison history. */
-export async function reportingStartDate(reader: Reader, liveCutoff = "2026-10-02") {
+/** Production reporting includes data from 2026-10-01. Only an explicitly
+ * labelled, isolated local demo may expose its own earlier comparison history. */
+export async function reportingStartDate(reader: Reader, liveCutoff = "2026-10-01") {
   if (process.env.NODE_ENV === "production" || process.env.USE_PRODUCTION_DATABASE !== "false" ||
       process.env.NEON_DATABASE_URL || !process.env.DATABASE_URL) return liveCutoff;
   const target = new URL(process.env.DATABASE_URL);
