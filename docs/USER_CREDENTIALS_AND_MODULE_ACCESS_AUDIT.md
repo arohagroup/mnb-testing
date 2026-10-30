@@ -2,11 +2,13 @@
 
 ## Section 1 — Cover Page
 
-**Hotel management website**  
-**Generated:** 30 October 2026  
-**Environment inspected:** Neon production branch, database `neondb`  
-**Classification:** Internal — Restricted  
-**Audit mode:** Read-only
+| Report details | Value |
+|---|---|
+| Project | Hotel management website |
+| Generated | 30 October 2026 |
+| Environment inspected | Neon production branch, database `neondb` |
+| Classification | Internal — Restricted |
+| Audit mode | Read-only |
 
 > **Privacy note:** This report uses pseudonymous account references (`A01`–`A15`). It does not include names, user IDs, usernames, email addresses, phone numbers, password hashes, or authentication secrets. No password was retrieved or tested.
 
