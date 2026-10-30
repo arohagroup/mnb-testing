@@ -169,3 +169,17 @@ mtime_ms = 1793339752492
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/eb75b0ec-f9fd-40a3-9054-69fb81a6e673/e07e2811-044f-4a5d-a03d-f41ba66f89b0"
 storage_version_token = "1793339787067432"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "97N-MT3dz1wJMuaT0yxhK"
+uri = "file://docs/TALABAT_JOURNAL_CORRECTION_INVESTIGATION.md"
+type = "text"
+title = "Talabat Journal Correction Investigation"
+description = "Read-only review of three posted journals, their period impact, location attribution, and available source evidence."
+logical_id = "ae0bdaa5-692f-4f61-bf3c-c532a9503a5f"
+content_hash = "sha256:59bcd5882c1663fd5f804e43ba7c7750d225ca67ce87d1149b30c914c7c60744"
+size = 8902
+mtime_ms = 1793349886707
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/ae0bdaa5-692f-4f61-bf3c-c532a9503a5f/e77938e4-c4b1-4688-a49c-cb0fb19c6c1e"
+storage_version_token = "1793349924326143"
+content_type = "text/markdown"
