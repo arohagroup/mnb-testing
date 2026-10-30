@@ -183,3 +183,17 @@ mtime_ms = 1793349886707
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/ae0bdaa5-692f-4f61-bf3c-c532a9503a5f/e77938e4-c4b1-4688-a49c-cb0fb19c6c1e"
 storage_version_token = "1793349924326143"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "L11Iom9LbuSvWiPp2HCkf"
+uri = "file://docs/FULL_HEAD_OFFICE_FINANCIAL_DATA_INVESTIGATION.md"
+type = "text"
+title = "Full Head Office Financial Data Investigation"
+description = "Read-only production audit of all October Head Office journals, correction chains, source evidence, payroll treatment, and outlet-by-outlet P&L reconciliation."
+logical_id = "f47c1280-2cf3-459f-bd30-ad23487d1047"
+content_hash = "sha256:e5686cfcb4109d65739eea945518f0db08cc0a9f170a0b520c4093b57539a826"
+size = 20299
+mtime_ms = 1793352635523
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/f47c1280-2cf3-459f-bd30-ad23487d1047/0ddcbbd0-ab34-4c7c-809c-fe2927e48fcb"
+storage_version_token = "1793352679732101"
+content_type = "text/markdown"
