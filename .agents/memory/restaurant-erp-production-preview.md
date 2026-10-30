@@ -5,11 +5,11 @@ description: Operational constraints for intentionally routing the preview API t
 
 A preview connected to production Neon is write-capable: POS orders and settings changes affect live data. Never route a development-mode API to production because development startup paths seed demo records and create schema.
 
-On 2026-10-24, the user temporarily chose to have the development preview and production share `PRODUCTION_NEON_DATABASE_URL`. On 2026-10-27, the user chose an isolated non-production database for synthetic POS sales; that database must remain separate from live financial reports and inventory.
+On 2026-10-24, the user temporarily chose to have the development preview and production share `PRODUCTION_NEON_DATABASE_URL`. On 2026-10-27, the user chose an isolated non-production database for synthetic POS sales. On 2026-10-30, the user again authorized the preview to use production; `USE_PRODUCTION_DATABASE=true` was confirmed during the audit.
 
-**Why:** This project selects `PRODUCTION_NEON_DATABASE_URL` in production mode, while development startup enables seeders and schema initializers. Live payment schema must be applied explicitly before the production-mode API serves payment features.
+**Why:** This project selects `PRODUCTION_NEON_DATABASE_URL` in production mode, while development startup enables seeders and schema initializers. The preview is write-capable when it is production-backed.
 
-**How to apply:** The current development preview uses the isolated workspace database. Demo POS seeding must run only in development and refuse a selected target that matches `PRODUCTION_NEON_DATABASE_URL`. Do not copy the production URL into `NEON_DATABASE_URL` or `DATABASE_URL`, and do not use an unreviewed schema push against production.
+**How to apply:** Check `USE_PRODUCTION_DATABASE` before any preview operation that could write; with it set to `true`, treat the preview as production and do not run demo seeders or unreviewed schema changes. Reconfirm the flag before future work because the user may change the database choice.
 
 For the 2026-10-02 clean-slate reset, remove non-POS sample business rows and prevent their reseeding. Preserve POS orders, order lines and payments, menu/catalog, restaurant tables, payment methods, tax setup, and access/operational setup. Finance reports and the Executive Overview must exclude pre-cutover POS orders, legacy invoices, and back-office invoices without filtering POS-terminal queries.
 

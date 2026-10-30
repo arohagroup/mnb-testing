@@ -155,3 +155,17 @@ mtime_ms = 1793338220392
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/28beab04-bf50-4beb-bbbf-01b7becbeac2/ec73a3b8-a816-4fa1-96f8-28474efbbc1c"
 storage_version_token = "1793338293015828"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "Isd568Em2HUVJplrbnikS"
+uri = "file://docs/EXECUTIVE_DASHBOARD_FULL_AUDIT.md"
+type = "text"
+title = "Executive Dashboard Full Audit"
+description = "Read-only audit of Executive Overview formulas, production data, access controls, filters, and performance."
+logical_id = "eb75b0ec-f9fd-40a3-9054-69fb81a6e673"
+content_hash = "sha256:8aff269875d34bb2db44da7702d89885a52544b8a6873945549ed1d21951995f"
+size = 28277
+mtime_ms = 1793339752492
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/eb75b0ec-f9fd-40a3-9054-69fb81a6e673/e07e2811-044f-4a5d-a03d-f41ba66f89b0"
+storage_version_token = "1793339787067432"
+content_type = "text/markdown"
