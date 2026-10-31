@@ -5,11 +5,12 @@ import PurchaseOrders from "./purchase-orders";
 import { purchaseOrderImportDefinition } from "@/lib/excel-import-transactions";
 
 const mocks = vi.hoisted(() => ({
-  list: vi.fn(), create: vi.fn(), vendors: vi.fn(), branches: vi.fn(), tax: vi.fn(),
+  list: vi.fn(), create: vi.fn(), vendors: vi.fn(), branches: vi.fn(), tax: vi.fn(), inventory: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: {
   purchaseOrders: { list: mocks.list, create: mocks.create, updateStatus: vi.fn() },
   vendors: { list: mocks.vendors }, config: { branches: mocks.branches }, settings: { tax: mocks.tax },
+  operations: { inventoryAll: mocks.inventory },
 } }));
 vi.mock("@/components/excel-bulk-import", () => ({ ExcelBulkImport: () => null }));
 
@@ -21,11 +22,16 @@ function renderPage() {
 describe("Purchase order VAT estimates", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Element.prototype.scrollIntoView = vi.fn();
     mocks.list.mockResolvedValue([]);
     mocks.create.mockResolvedValue({ poNumber: "PO-TEST" });
     mocks.vendors.mockResolvedValue([{ id: "vendor", name: "ABC Spice Supplier", status: "Active" }]);
     mocks.branches.mockResolvedValue(["Central Kitchen"]);
     mocks.tax.mockResolvedValue({ vat: { vatRegistered: true, vatRate: 10 } });
+    mocks.inventory.mockResolvedValue([
+      { item: "Spices", unit: "g" },
+      { item: "Paprika", unit: "kg" },
+    ]);
   });
 
   it("shows estimated VAT separately and saves the rate, not gross goods prices", async () => {
@@ -35,7 +41,9 @@ describe("Purchase order VAT estimates", () => {
     await waitFor(() => expect(vat.value).toBe("10"));
     await screen.findByRole("option", { name: "ABC Spice Supplier" });
     fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
-    fireEvent.change(screen.getByPlaceholderText("Item name"), { target: { value: "Spices" } });
+    await screen.findByRole("option", { name: "Spices" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
+    expect(screen.getByDisplayValue("g")).toBeTruthy();
     const [qty, price] = screen.getAllByRole("spinbutton");
     fireEvent.change(qty, { target: { value: "5" } });
     fireEvent.change(price, { target: { value: "10" } });
@@ -43,7 +51,21 @@ describe("Purchase order VAT estimates", () => {
     expect(screen.getByText(/Estimated total including VAT:/).textContent).toContain("55.000");
     fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
-      vatRate: 10, lines: [{ item: "Spices", qty: 5, unit: "kg", unitPrice: 10 }],
+      vatRate: 10, lines: [{ item: "Spices", qty: 5, unit: "g", unitPrice: 10 }],
+    })));
+  });
+
+  it("uses the selected inventory item and its unit in the PO line", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New PO" }));
+    await screen.findByRole("combobox", { name: "Item 1" });
+    await screen.findByRole("option", { name: "Spices" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
+    expect(screen.getByDisplayValue("g")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      lines: [{ item: "Spices", qty: 1, unit: "g", unitPrice: 0 }],
     })));
   });
 

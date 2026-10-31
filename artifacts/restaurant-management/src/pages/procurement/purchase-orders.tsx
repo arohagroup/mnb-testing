@@ -26,6 +26,24 @@ const STATUS_COLORS: Record<POStatus, string> = {
   Cancelled: "bg-red-100 text-red-600 border-red-200",
 };
 
+interface InventoryItemOption {
+  item: string;
+  unit: string;
+}
+
+function buildInventoryItemOptions(rows: any[]): InventoryItemOption[] {
+  const options = new Map<string, InventoryItemOption>();
+  for (const row of rows) {
+    const item = String(row.item ?? "").trim();
+    if (!item) continue;
+    const key = item.toLowerCase();
+    const unit = String(row.unit ?? "").trim();
+    const current = options.get(key);
+    if (!current || (!current.unit && unit)) options.set(key, { item, unit });
+  }
+  return [...options.values()].sort((a, b) => a.item.localeCompare(b.item));
+}
+
 export default function PurchaseOrders() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -37,6 +55,18 @@ export default function PurchaseOrders() {
   const { data: orders = [] } = useQuery({ queryKey: ["purchase-orders"], queryFn: api.purchaseOrders.list });
   const { data: vendors = [], isLoading: vendorsLoading } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
   const { data: branches = [], isLoading: branchesLoading } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const {
+    data: inventoryItems = [],
+    isLoading: inventoryItemsLoading,
+    isError: inventoryItemsError,
+  } = useQuery<any[]>({
+    queryKey: ["purchase-order-inventory-items"],
+    queryFn: () => api.operations.inventoryAll(),
+    enabled: createOpen,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const inventoryItemOptions = buildInventoryItemOptions(inventoryItems);
   const { data: taxSettings, isLoading: taxLoading, isError: taxError } = useQuery({
     queryKey: ["tax-settings"], queryFn: api.settings.tax, enabled: createOpen, staleTime: 60_000,
   });
@@ -84,6 +114,15 @@ export default function PurchaseOrders() {
       lines: p.lines.map((l, idx) => idx === i ? { ...l, [field]: value } : l),
     }));
   };
+  const selectInventoryItem = (i: number, item: string) => {
+    const selected = inventoryItemOptions.find(option => option.item === item);
+    setForm(p => ({
+      ...p,
+      lines: p.lines.map((line, idx) => idx === i
+        ? { ...line, description: item, ...(selected?.unit ? { unit: selected.unit } : {}) }
+        : line),
+    }));
+  };
   const addLine    = () => setForm(p => ({ ...p, lines: [...p.lines, { description: "", qty: 1, unit: "kg", unitPrice: 0 }] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
 
@@ -94,6 +133,10 @@ export default function PurchaseOrders() {
   const vatRates = [...new Set([0, 5, 10, defaultVatRate])].sort((a, b) => a - b);
 
   const handleCreate = () => {
+    if (inventoryItemsLoading || inventoryItemsError) {
+      toast({ title: "Inventory items unavailable", description: "Load Inventory Management items before creating the order.", variant: "destructive" });
+      return;
+    }
     if (taxLoading || taxError || !taxSettings) {
       toast({ title: "VAT settings unavailable", description: "Load VAT settings before saving the order.", variant: "destructive" });
       return;
@@ -318,13 +361,36 @@ export default function PurchaseOrders() {
               <div className="space-y-2">
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[2.5fr_0.8fr_0.8fr_1fr_0.4fr] gap-2 items-end">
-                    <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={l.description} onChange={e => updateLine(i, "description", e.target.value)} placeholder="Item name" className="rounded-xl text-sm" /></div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Item</Label>
+                      <select
+                        value={l.description}
+                        disabled={inventoryItemsLoading || inventoryItemsError || inventoryItemOptions.length === 0}
+                        onChange={event => selectInventoryItem(i, event.target.value)}
+                        aria-label={`Item ${i + 1}`}
+                        data-testid={`select-po-item-${i}`}
+                        className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <option value="">
+                          {inventoryItemsLoading ? "Loading items…" :
+                            inventoryItemsError ? "Items unavailable" :
+                              inventoryItemOptions.length ? "Select inventory item" : "No inventory items"}
+                        </option>
+                        {inventoryItemOptions.map(option => (
+                          <option key={option.item} value={option.item}>{option.item}</option>
+                        ))}
+                      </select>
+                    </div>
                     <div className="space-y-1"><Label className="text-xs">Qty</Label><Input type="number" min="1" value={l.qty} onChange={e => updateLine(i, "qty", Number(e.target.value))} className="rounded-xl text-sm" /></div>
                     <div className="space-y-1"><Label className="text-xs">Unit</Label><Input value={l.unit} onChange={e => updateLine(i, "unit", e.target.value)} placeholder="kg" className="rounded-xl text-sm" /></div>
                     <div className="space-y-1"><Label className="text-xs">Unit Price</Label><Input type="number" min="0" step="0.001" value={l.unitPrice} onChange={e => updateLine(i, "unitPrice", Number(e.target.value))} className="rounded-xl text-sm" /></div>
                     <Button variant="ghost" size="icon" onClick={() => removeLine(i)} className="h-9 w-9 text-red-500 rounded-xl">×</Button>
                   </div>
                 ))}
+                {inventoryItemsError && <p role="alert" className="mt-2 text-xs text-destructive">Inventory items could not be loaded. Refresh and try again.</p>}
+                {!inventoryItemsLoading && !inventoryItemsError && inventoryItemOptions.length === 0 && (
+                  <p className="mt-2 text-xs text-muted-foreground">Add stock items in Inventory Management before creating a purchase order.</p>
+                )}
               </div>
               {form.lines.length > 0 && <div className="space-y-1 text-sm text-right mt-3">
                 <p>Goods value before VAT: <strong>{fmtBHD(formTotal)}</strong></p>
