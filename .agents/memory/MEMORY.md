@@ -22,6 +22,7 @@
 - [Restaurant sales accounting safety](restaurant-sales-policy.md) — QR requests are unpaid; credits and payouts are separate; cooked returns do not restock ingredients; preserve original cost valuations.
 - [Restaurant ERP Excel imports](restaurant-erp-excel-imports.md) — import through existing create workflows, keep transactions Draft, and confirm approval or opening-stock side effects.
 - [OpenAPI codegen runtime](openapi-codegen-runtime.md) — Orval Zod generation uses `Map.groupBy`, which is unavailable in this workspace's Node 20 runtime.
+- [Legacy tender mapping compatibility](finance-legacy-tender-mappings.md) — preserve old clearing references during finance mapping reads and saves; do not infer or remap them.
 - [Accounting business review](accounting-business-review.md) — no inferred legacy classifications; keep ambiguous hierarchy changes for review and approval powers explicit.
 - [PostgreSQL audit tests](postgres-audit-testing.md) — validate JSON parameter types against real PostgreSQL; pin pooled temporary-table tests inside one rollback-only transaction.
 - [Supplier purchase credits](purchase-credit-business-rules.md) — Purchase Return is an invoice-linked financial credit, separate from operational GRN returns; never double-count invoices as new LPO debt.

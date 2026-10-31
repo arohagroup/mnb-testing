@@ -1116,6 +1116,28 @@ test("account mapping validation requires active postable leaf accounts and exac
   }, validAccounts, []).ok, true);
 });
 
+test("account mapping validation preserves legacy tender references without treating them as current account IDs", () => {
+  const chart = [
+    { id: "ho-cash", type: "Assets", status: "Active", branch: "Hoora" },
+  ];
+  const config = {
+    cardClearing: "legacy-card-reference",
+    branchMappings: {
+      Hoora: {
+        cashOnHand: "ho-cash",
+        cardClearing: "legacy-branch-card-reference",
+        benefitClearing: "legacy-benefit-reference",
+        onlineClearing: "legacy-online-reference",
+      },
+    },
+  };
+  const result = validateAccountMappings(config, chart, []);
+  assert.equal(result.ok, true);
+  if (result.ok) assert.deepEqual(result.mappings, config);
+
+  assert.equal(validateAccountMappings({ cardClearing: { account: "legacy" } }, chart, []).ok, false);
+});
+
 test("posting rejects invalid journals and updates natural-side balances exactly once on retry", async () => {
   const state: any = {
     journal: {

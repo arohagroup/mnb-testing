@@ -36,7 +36,7 @@ components:
   schemas:
     FinanceMappingSet:
       type: object
-      description: Account IDs; branch overrides must reference matching or explicitly shared accounts.
+      description: Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.
       properties:
         accountsReceivable: { type: string, minLength: 1 }
         accountsPayable: { type: string, minLength: 1 }
@@ -60,6 +60,9 @@ components:
         inventoryAdjustmentLoss: { type: string, minLength: 1 }
         interbranchReceivable: { type: string, minLength: 1 }
         interbranchPayable: { type: string, minLength: 1 }
+        cardClearing: { type: string, minLength: 1, description: Legacy tender-clearing reference retained for compatibility. }
+        benefitClearing: { type: string, minLength: 1, description: Legacy tender-clearing reference retained for compatibility. }
+        onlineClearing: { type: string, minLength: 1, description: Legacy tender-clearing reference retained for compatibility. }
         bankAccounts:
           type: object
           additionalProperties: { type: string, minLength: 1 }

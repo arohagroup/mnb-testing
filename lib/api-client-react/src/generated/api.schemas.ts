@@ -1167,7 +1167,7 @@ export type FinanceMappingSetExpenseCategoryAccounts = {[key: string]: string};
 export type FinanceMappingSetPurchaseCategoryAccounts = {[key: string]: string};
 
 /**
- * Account IDs; branch overrides must reference matching or explicitly shared accounts.
+ * Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.
  */
 export interface FinanceMappingSet {
   /** @minLength 1 */
@@ -1214,6 +1214,21 @@ export interface FinanceMappingSet {
   interbranchReceivable?: string;
   /** @minLength 1 */
   interbranchPayable?: string;
+  /**
+     * Legacy tender-clearing reference retained for compatibility.
+     * @minLength 1
+     */
+  cardClearing?: string;
+  /**
+     * Legacy tender-clearing reference retained for compatibility.
+     * @minLength 1
+     */
+  benefitClearing?: string;
+  /**
+     * Legacy tender-clearing reference retained for compatibility.
+     * @minLength 1
+     */
+  onlineClearing?: string;
   bankAccounts?: FinanceMappingSetBankAccounts;
   paymentMethodAccounts?: FinanceMappingSetPaymentMethodAccounts;
   expenseCategoryAccounts?: FinanceMappingSetExpenseCategoryAccounts;

@@ -90,6 +90,11 @@ export const ACCOUNT_MAPPING_TYPES = {
   interbranchPayable: "Liabilities",
 } as const;
 
+// Older branch settings store these tender-clearing references as opaque values.
+// Preserve them during reads and saves; the current posting flow uses
+// paymentMethodAccounts and does not consume these legacy fields.
+const LEGACY_TENDER_MAPPING_FIELDS = ["cardClearing", "benefitClearing", "onlineClearing"] as const;
+
 export type FinanceAccountMappings = FinanceMappingConfiguration;
 
 /**
@@ -110,10 +115,16 @@ export function validateAccountMappings(
   const allowed = new Set([
     ...Object.keys(ACCOUNT_MAPPING_TYPES), "bankAccounts", "paymentMethodAccounts",
     "expenseCategoryAccounts", "purchaseCategoryAccounts", "vatInputControl",
+    ...LEGACY_TENDER_MAPPING_FIELDS,
     ...(!branch ? ["branchMappings"] : []),
   ]);
   const unknown = Object.keys(input).find((key) => !allowed.has(key));
   if (unknown) return { ok: false, error: `Unknown account mapping field: ${unknown}` };
+  for (const field of LEGACY_TENDER_MAPPING_FIELDS) {
+    if (input[field] !== undefined && (typeof input[field] !== "string" || !input[field])) {
+      return { ok: false, error: `${field} must be a non-empty legacy reference` };
+    }
+  }
   const children = new Set(
     accounts.map((account: any) => account.parent_id ?? account.parentId).filter(Boolean).map(String),
   );
@@ -176,8 +187,10 @@ export function validateAccountMappings(
     }
   }
   if (branch) {
-    const ids = Object.values(input).flatMap(value =>
-      typeof value === "string" ? [value] : Object.values(value as Record<string, string>));
+    const ids = Object.entries(input)
+      .filter(([field]) => !LEGACY_TENDER_MAPPING_FIELDS.includes(field as typeof LEGACY_TENDER_MAPPING_FIELDS[number]))
+      .flatMap(([, value]) =>
+        typeof value === "string" ? [value] : Object.values(value as Record<string, string>));
     if (ids.some(id => ![branch, "All Branches"].includes(byId.get(id)?.branch))) {
       return { ok: false, error: `Branch mappings for ${branch} must use accounts belonging to that branch or All Branches` };
     }

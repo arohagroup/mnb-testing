@@ -1236,6 +1236,12 @@ export const GetAccountClassificationsResponse = zod.record(zod.string(), zod.ar
 
 
 
+
+
+
+
+
+
 export const GetFinanceAccountMappingsResponse = zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -1259,11 +1265,14 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "interbranchReceivable": zod.string().min(1).optional(),
   "interbranchPayable": zod.string().min(1).optional(),
+  "cardClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "benefitClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "onlineClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
-}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.').and(zod.object({
+}).describe('Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.').and(zod.object({
   "branchMappings": zod.record(zod.string(), zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -1287,12 +1296,21 @@ export const GetFinanceAccountMappingsResponse = zod.object({
   "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "interbranchReceivable": zod.string().min(1).optional(),
   "interbranchPayable": zod.string().min(1).optional(),
+  "cardClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "benefitClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "onlineClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
-}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
+}).describe('Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
+
+
+
+
 
 
 
@@ -1372,11 +1390,14 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "interbranchReceivable": zod.string().min(1).optional(),
   "interbranchPayable": zod.string().min(1).optional(),
+  "cardClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "benefitClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "onlineClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
-}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.').and(zod.object({
+}).describe('Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.').and(zod.object({
   "branchMappings": zod.record(zod.string(), zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -1400,12 +1421,21 @@ export const SaveFinanceAccountMappingsBody = zod.object({
   "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "interbranchReceivable": zod.string().min(1).optional(),
   "interbranchPayable": zod.string().min(1).optional(),
+  "cardClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "benefitClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "onlineClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
-}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
+}).describe('Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
+
+
+
+
+
+
 
 
 
@@ -1484,11 +1514,14 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "interbranchReceivable": zod.string().min(1).optional(),
   "interbranchPayable": zod.string().min(1).optional(),
+  "cardClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "benefitClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "onlineClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
-}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.').and(zod.object({
+}).describe('Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.').and(zod.object({
   "branchMappings": zod.record(zod.string(), zod.object({
   "accountsReceivable": zod.string().min(1).optional(),
   "accountsPayable": zod.string().min(1).optional(),
@@ -1512,11 +1545,14 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
   "inventoryAdjustmentLoss": zod.string().min(1).optional(),
   "interbranchReceivable": zod.string().min(1).optional(),
   "interbranchPayable": zod.string().min(1).optional(),
+  "cardClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "benefitClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
+  "onlineClearing": zod.string().min(1).optional().describe('Legacy tender-clearing reference retained for compatibility.'),
   "bankAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "paymentMethodAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "expenseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional(),
   "purchaseCategoryAccounts": zod.record(zod.string(), zod.string().min(1)).optional()
-}).describe('Account IDs; branch overrides must reference matching or explicitly shared accounts.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
+}).describe('Current mappings use account IDs; branch overrides must reference matching or shared accounts. Legacy tender-clearing references are retained opaquely.')).optional().describe('Specific branch names, never All Branches; nested branch overrides are not allowed.')
 }))
 
 
