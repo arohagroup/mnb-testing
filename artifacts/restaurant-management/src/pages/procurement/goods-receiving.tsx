@@ -49,6 +49,16 @@ const STATUS_COLORS: Record<GRNStatus, string> = {
 
 const emptyLine = (): GRNLine => ({ item: "", orderedQty: 0, receivedQty: 0, unit: "kg", unitCost: 0 });
 const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", accountId: "", date: "", remarks: "", vatRate: "", lines: [emptyLine()] });
+const RESTAURANT_BRANCH_OPTIONS = [
+  "Hoora",
+  "Muharraq",
+  "Juffair",
+  "Isa Town",
+  "Zallaq",
+  "Riffa",
+  "Nuwaidrat",
+  "Budaiya",
+];
 
 function uniqueOptions(values: Array<string | null | undefined>) {
   const options = new Map<string, string>();
@@ -95,6 +105,7 @@ export default function GoodsReceiving() {
     refetchOnMount: "always",
   });
   const inventoryItemOptions = buildInventoryItemOptions(inventoryItems);
+  const grnItemOptions = buildInventoryItemOptions([...inventoryItems, ...form.lines]);
   const unitOptions = uniqueOptions([
     ...inventoryUnits,
     ...inventoryItemOptions.map(option => option.unit),
@@ -124,7 +135,7 @@ export default function GoodsReceiving() {
     queryKey: ["branches"],
     queryFn: () => api.config.branches(),
   });
-  const grnBranchOptions = [...new Set(["Head Office", ...branches])].filter(branch => branch !== "All Branches");
+  const grnBranchOptions = RESTAURANT_BRANCH_OPTIONS;
   const {
     data: accountOptions = [],
     isLoading: accountOptionsLoading,
@@ -423,8 +434,24 @@ export default function GoodsReceiving() {
                 {purchaseOrders.length > 0 ? (
                   <select id="grn-po-reference" value={form.poRef} onChange={e => {
                     const po = purchaseOrders.find((order: any) => order.poNumber === e.target.value);
-                    setForm(p => ({ ...p, poRef: e.target.value,
+                    const sourceLines = Array.isArray(po?.lines) ? po.lines : Array.isArray(po?.items) ? po.items : [];
+                    const poLines: GRNLine[] = sourceLines.map((line: any) => {
+                      const orderedQty = Number(line.qty ?? line.quantity ?? line.orderedQty ?? 0);
+                      const unitCost = Number(line.unitPrice ?? line.unitCost ?? 0);
+                      return {
+                        item: String(line.item ?? line.description ?? "").trim(),
+                        orderedQty: Number.isFinite(orderedQty) ? orderedQty : 0,
+                        receivedQty: 0,
+                        unit: String(line.unit ?? "kg"),
+                        unitCost: Number.isFinite(unitCost) ? unitCost : 0,
+                      };
+                    }).filter((line: GRNLine) => line.item);
+                    setForm(p => ({
+                      ...p,
+                      poRef: e.target.value,
+                      vendor: String(po?.vendorName ?? po?.vendor ?? ""),
                       vatRate: po?.vatRate == null ? "" : String(po.vatRate),
+                      lines: poLines.length ? poLines : [emptyLine()],
                     }));
                   }}
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
@@ -437,13 +464,19 @@ export default function GoodsReceiving() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="grn-vendor">Vendor *</Label>
-                  <select id="grn-vendor" value={selectedVendorApproved ? form.vendor : ""} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
-                    disabled={vendorsLoading || vendorsError || approvedVendors.length === 0}
+                  <select id="grn-vendor" value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
+                    disabled={vendorsLoading || vendorsError || approvedVendors.length === 0 || Boolean(form.poRef)}
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                     <option value="">{vendorsLoading ? "Loading suppliers…" : vendorsError ? "Unable to load suppliers" : approvedVendors.length === 0 ? "No approved suppliers available" : "— Select vendor —"}</option>
+                    {form.vendor && !selectedVendorApproved && <option value={form.vendor} disabled>{form.vendor} — approval required</option>}
                     {approvedVendors.map((v: any) => <option key={v.id} value={v.name}>{v.name}</option>)}
                   </select>
-                <p className="text-xs text-muted-foreground">Only approved, active suppliers can be used for a new GRN.</p>
+                <p className="text-xs text-muted-foreground">
+                  {form.poRef ? "Supplier is taken from the selected PO." : "Only approved, active suppliers can be used for a new GRN."}
+                </p>
+                {form.poRef && form.vendor && !selectedVendorApproved && !vendorsLoading && !vendorsError && (
+                  <p role="alert" className="text-xs text-amber-700">This PO’s supplier must be approved and active before you can create its GRN.</p>
+                )}
                 {vendorsError && <p role="alert" className="text-xs text-destructive">Could not load suppliers. Close and reopen this form to retry.</p>}
               </div>
               <div className="space-y-2">
@@ -531,6 +564,7 @@ export default function GoodsReceiving() {
                 <Label className="text-base font-bold">Line Items</Label>
                 <Button variant="outline" size="sm" onClick={addLine} className="rounded-lg text-xs h-7 gap-1"><Plus className="w-3 h-3" /> Add Line</Button>
               </div>
+                {form.poRef && <p className="text-xs text-muted-foreground">Items, ordered quantities, units, and unit costs are copied from the PO. Enter the actual quantity received; it starts at zero to avoid recording unconfirmed stock.</p>}
               <Card className="rounded-xl overflow-hidden border-border/50">
                 <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                   <span>Item</span><span>Ordered</span><span>Received</span><span>Unit</span><span>Unit Cost</span><span></span>
@@ -545,7 +579,7 @@ export default function GoodsReceiving() {
                         {inventoryItemsLoading ? (
                           <SelectItem value="__loading_inventory_items__" disabled>Loading items…</SelectItem>
                         ) : inventoryItemOptions.length ? (
-                          inventoryItemOptions.map(option => (
+                          grnItemOptions.map(option => (
                             <SelectItem key={option.item} value={option.item}>{option.item}</SelectItem>
                           ))
                         ) : (
