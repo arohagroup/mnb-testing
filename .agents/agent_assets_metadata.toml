@@ -219,3 +219,17 @@ mtime_ms = 1793437830862
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/d5cd99eb-dfb7-47d8-8671-b0e2081224b7/33e5bc79-a664-4440-9978-67006f8335b2"
 storage_version_token = "1793437859671705"
 content_type = "text/plain"
+
+[[outputs]]
+id = "RIHfGRsOmba50idYBTBPb"
+uri = "file://docs/CHART_OF_ACCOUNTS_MODULE_AUDIT.md"
+type = "text"
+title = "Chart of Accounts and Finance Flow Audit"
+description = "Read-only audit of the COA, finance mappings, module posting paths, production aggregate snapshot, risks, and test results. No account-level balances or identifiers are included."
+logical_id = "5d5a8717-efec-43d5-a2fe-7011b8d591e6"
+content_hash = "sha256:f6d22349d482cd04a6c0718eb93320a8d3aeaf166654698b9244a5174e8ee5e7"
+size = 22718
+mtime_ms = 1793445152187
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/5d5a8717-efec-43d5-a2fe-7011b8d591e6/6da7d01f-dd97-456c-a4c9-cfdd6d39d085"
+storage_version_token = "1793445203294487"
+content_type = "text/markdown"
