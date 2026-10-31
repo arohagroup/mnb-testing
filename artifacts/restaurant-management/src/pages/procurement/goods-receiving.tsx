@@ -49,6 +49,7 @@ const STATUS_COLORS: Record<GRNStatus, string> = {
 
 const emptyLine = (): GRNLine => ({ item: "", orderedQty: 0, receivedQty: 0, unit: "kg", unitCost: 0 });
 const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", accountId: "", date: "", remarks: "", vatRate: "", lines: [emptyLine()] });
+const NO_ACCOUNT_OPTION = "__no_account_selected__";
 const RESTAURANT_BRANCH_OPTIONS = [
   "Hoora",
   "Muharraq",
@@ -499,27 +500,28 @@ export default function GoodsReceiving() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="grn-account">Account</Label>
-                <select
-                  id="grn-account"
-                  value={form.accountId}
-                  disabled={accountOptionsLoading || accountOptionsError || accountOptions.length === 0}
-                  onChange={e => setForm(p => ({ ...p, accountId: e.target.value }))}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option value="">
-                    {accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : accountOptions.length ? "No account selected" : "No accounts found"}
-                  </option>
+                <Select
+                  value={form.accountId || NO_ACCOUNT_OPTION}
+                  onValueChange={value => setForm(p => ({ ...p, accountId: value === NO_ACCOUNT_OPTION ? "" : value }))}
+                  disabled={accountOptionsLoading || accountOptionsError || accountOptions.length === 0}>
+                  <SelectTrigger id="grn-account" className="w-full rounded-xl border border-input bg-background">
+                    <SelectValue placeholder={accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : "Select receipt account"} />
+                  </SelectTrigger>
+                  <SelectContent align="start" side="bottom" className="max-h-72 w-[var(--radix-select-trigger-width)]">
+                    <SelectItem value={NO_ACCOUNT_OPTION}>No account selected</SelectItem>
                   {accountOptions.map(account => {
                     const flags = [
                       account.status === "Inactive" ? "Inactive" : "",
                       account.isGroupAccount ? "Group" : "",
                     ].filter(Boolean);
                     return (
-                      <option key={account.id} value={account.id}>
-                        {account.code} — {account.name}{flags.length ? ` (${flags.join(", ")})` : ""}
-                      </option>
+                        <SelectItem key={account.id} value={account.id} className="whitespace-normal leading-5">
+                          {account.code} — {account.name} · {account.branch || "No branch assigned"}{flags.length ? ` (${flags.join(", ")})` : ""}
+                        </SelectItem>
                     );
                   })}
-                </select>
+                  </SelectContent>
+                </Select>
                 {accountOptionsError && (
                   <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
                 )}
