@@ -197,3 +197,25 @@ mtime_ms = 1793352635523
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/f47c1280-2cf3-459f-bd30-ad23487d1047/0ddcbbd0-ab34-4c7c-809c-fe2927e48fcb"
 storage_version_token = "1793352679732101"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "FxmA2WjD8_tQpjitqG642"
+uri = "file://generated-artifacts/backups/production-postgres-20261031T090950Z.dump"
+type = "unspecified"
+title = "Production database backup"
+description = "Full PostgreSQL 18 custom-format archive of the production database, verified with pg_restore. Download and keep securely."
+logical_id = "47d84be4-1c0e-4d21-9c53-03bd35ee1adf"
+
+[[outputs]]
+id = "I5SKg-baUToXgnjuIB_en"
+uri = "file://generated-artifacts/backups/production-postgres-20261031T090950Z.txt"
+type = "text"
+title = "Backup manifest and restore notes"
+description = "Backup timestamp, archive checksum, size, scope, and safe restore instructions."
+logical_id = "d5cd99eb-dfb7-47d8-8671-b0e2081224b7"
+content_hash = "sha256:479f9f1508a073d590ffb51aec763116a6dc086a67b870618a57cca22be202a7"
+size = 862
+mtime_ms = 1793437830862
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/d5cd99eb-dfb7-47d8-8671-b0e2081224b7/33e5bc79-a664-4440-9978-67006f8335b2"
+storage_version_token = "1793437859671705"
+content_type = "text/plain"
