@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 
 export function posAccountingGaps(branch: string, mappings: any, accounts: any[], methods: any[]) {
   const override = mappings?.branchMappings?.[branch] ?? {};
@@ -23,25 +24,72 @@ export function posAccountingGaps(branch: string, mappings: any, accounts: any[]
   return gaps;
 }
 
-export function PosAccountingReadiness({ branches, mappings, accounts, methods, onConfigure }: {
-  branches: string[]; mappings: any; accounts: any[]; methods: any[]; onConfigure: (branch: string) => void;
+export function PosAccountingReadiness({ branches, mappings, accounts, methods, onConfigure, onCheckStock }: {
+  branches: string[];
+  mappings: any;
+  accounts: any[];
+  methods: any[];
+  onConfigure: (branch: string) => void;
+  onCheckStock: (branch: string) => void;
 }) {
-  return <Card className="p-5 space-y-3">
-    <h2 className="font-semibold">POS accounting readiness</h2>
-    <p className="text-sm text-muted-foreground">
-      Checks saved branch accounts for sales, VAT, service charges, enabled tenders, inventory and Cost of Sales.
-      VAT/service accounts are used only when charged. Recipes, stock and verified costs are also required for ingredient posting.
-      Missing setup creates Needs Review; a balanced Trial Balance alone does not prove all sales were posted.
-    </p>
+  return <Card className="p-5 space-y-4">
+    <div>
+      <h2 className="font-semibold">POS accounting readiness</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        This card checks finance account mappings only; it does not automatically validate live recipes, stock quantities, or ingredient costs. Complete the operational checks below before testing POS costing.
+      </p>
+    </div>
+    <div className="grid gap-3 md:grid-cols-2">
+      <div className="rounded-xl border bg-muted/20 p-4">
+        <p className="text-sm font-semibold">1. Validate recipes</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Each POS menu item needs exactly one recipe, a positive yield, and ingredients with valid names, units, and positive quantities.
+        </p>
+        <Link
+          href="/inventory/recipes"
+          data-testid="link-validate-pos-recipes"
+          className="mt-3 inline-flex h-9 items-center justify-center rounded-lg border bg-background px-3 text-sm font-medium hover:bg-muted"
+        >
+          Open Recipe Management
+        </Link>
+      </div>
+      <div className="rounded-xl border bg-muted/20 p-4">
+        <p className="text-sm font-semibold">2. Validate stock and costs</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Every recipe ingredient must match an item at the branch, use a compatible unit, have enough on-hand stock, and have a positive unit cost.
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Missing recipes, stock, or costs hold the POS ingredient-cost journal for Finance Review; they do not change the sales-revenue posting.
+        </p>
+      </div>
+    </div>
     {branches.map(branch => {
       const gaps = posAccountingGaps(branch, mappings, accounts, methods);
-      return <div key={branch} className="flex items-start justify-between gap-3 border-t pt-3">
-        <div><p className="text-sm font-medium">{branch}</p>
-          <p className={`text-xs mt-1 ${gaps.length ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>
-            {gaps.length ? `Missing or incompatible: ${gaps.join(", ")}` : "Account mappings ready — recipes and stock still require validation"}
+      const branchSlug = branch.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      return <div key={branch} className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-sm font-medium">{branch}</p>
+          <p
+            data-testid={`status-pos-account-mapping-${branchSlug}`}
+            className={`mt-1 text-xs ${gaps.length ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
+          >
+            {gaps.length ? `Finance accounts need setup: ${gaps.join(", ")}` : "Finance account mappings ready"}
           </p>
+          {!gaps.length && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+            Confirm recipes and stock for this branch before testing POS costing.
+          </p>}
         </div>
-        {gaps.length > 0 && <Button size="sm" variant="outline" onClick={() => onConfigure(branch)}>Configure {branch}</Button>}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {gaps.length > 0 && <Button size="sm" variant="outline" onClick={() => onConfigure(branch)}>Configure finance accounts</Button>}
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid={`button-check-stock-${branchSlug}`}
+            onClick={() => onCheckStock(branch)}
+          >
+            Check branch stock
+          </Button>
+        </div>
       </div>;
     })}
   </Card>;
