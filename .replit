@@ -26,3 +26,11 @@ channel = "stable-25_05"
 [userenv.development]
 USE_PRODUCTION_DATABASE = "false"
 SKIP_DATABASE_BOOTSTRAP = "true"
+
+[[ports]]
+localPort = 5173
+externalPort = 5173
+
+[[ports]]
+localPort = 8080
+externalPort = 80
