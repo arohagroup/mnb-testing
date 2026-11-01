@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Purchase Module — Flow and Status Review</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #13213b;
+      --ink: #1f2937;
+      --muted: #627084;
+      --line: #dce3ed;
+      --paper: #ffffff;
+      --canvas: #f3f6fa;
+      --blue: #3159c8;
+      --green: #087a55;
+      --amber: #9a6200;
+      --red: #a32e38;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 48px;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 14px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { max-width: 1060px; margin: 0 auto; }
+    header {
+      padding: 30px 34px;
+      border-radius: 18px;
+      color: white;
+      background: linear-gradient(125deg, #14213b, #203b70);
+      box-shadow: 0 12px 32px #13213b22;
+    }
+    .eyebrow { margin: 0 0 8px; color: #c8d6ff; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; }
+    h1 { margin: 0; font-size: clamp(25px, 4vw, 36px); line-height: 1.15; letter-spacing: -.03em; }
+    .subtitle { max-width: 760px; margin: 12px 0 0; color: #e1e8f5; font-size: 15px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 22px; color: #d2dcf0; font-size: 12px; }
+    .section { margin-top: 18px; padding: 23px 25px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: 0 3px 12px #10234008; }
+    h2 { margin: 0 0 13px; color: var(--navy); font-size: 19px; letter-spacing: -.02em; }
+    h3 { margin: 18px 0 7px; color: var(--navy); font-size: 15px; }
+    p { margin: 7px 0; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .summary-card { min-height: 92px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfe; }
+    .summary-card strong { display: block; margin-bottom: 5px; color: var(--navy); font-size: 16px; }
+    .summary-card span { color: var(--muted); font-size: 12px; }
+    .callout { margin-top: 13px; padding: 12px 14px; border-left: 4px solid #d49a29; border-radius: 8px; background: #fff8e8; color: #60450d; }
+    .callout.blue { border-color: #5474cf; background: #f1f5ff; color: #273e77; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); background: #f7f9fc; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+    td:first-child { min-width: 150px; color: var(--navy); font-weight: 700; }
+    .status { display: inline-block; white-space: nowrap; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+    .pass { color: var(--green); background: #e4f6ee; }
+    .partial { color: var(--amber); background: #fff2d5; }
+    .pending { color: #4f5d70; background: #edf1f6; }
+    .fail { color: var(--red); background: #fde9e9; }
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 15px 0; }
+    .step { position: relative; min-height: 116px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfe; }
+    .step b { display: block; margin-bottom: 5px; color: var(--blue); }
+    .step small { color: var(--muted); }
+    .number { display: inline-grid; width: 22px; height: 22px; place-items: center; margin-bottom: 8px; border-radius: 50%; background: #eaf0ff; color: var(--blue); font-weight: 800; }
+    ul { margin: 7px 0 0; padding-left: 20px; }
+    li { margin: 5px 0; }
+    .small { color: var(--muted); font-size: 12px; }
+    footer { padding: 18px 4px 0; color: var(--muted); font-size: 11px; text-align: center; }
+    @media (max-width: 760px) {
+      body { padding: 14px 9px 30px; }
+      header, .section { padding: 19px; }
+      .summary-grid { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .step { min-height: auto; }
+      .table-wrap { overflow-x: auto; }
+      table { min-width: 800px; }
+    }
+    @media print {
+      @page { size: A4; margin: 13mm; }
+      body { padding: 0; background: white; font-size: 10pt; }
+      main { max-width: none; }
+      header, .section { box-shadow: none; break-inside: avoid; }
+      header { border-radius: 10px; padding: 22px 25px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .section { margin-top: 11px; padding: 15px 17px; }
+      .summary-card, .status, .callout, th, .step, .number { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      h2, h3 { break-after: avoid; }
+      tr { break-inside: avoid; }
+      footer { padding-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Restaurant Management Software · Internal Review</p>
+    <h1>Purchase Module — Flow and Status Review</h1>
+    <p class="subtitle">A practical summary of the Purchase submodules, the fixes and controls currently present, what was verified, and what still needs an end-to-end check.</p>
+    <div class="meta">
+      <span><strong>Review date:</strong> 1 November 2026</span>
+      <span><strong>Scope:</strong> Development preview</span>
+      <span><strong>Production data:</strong> Not tested or changed</span>
+    </div>
+  </header>
+
+  <section class="section">
+    <h2>Executive summary</h2>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <strong>Core purchase flow is implemented</strong>
+        <span>PO → receipt → supplier invoice → invoice payment, with distinct physical and financial return workflows.</span>
+      </div>
+      <div class="summary-card">
+        <strong>25 of 26 focused UI tests passed</strong>
+        <span>Purchase order, invoice, supplier options, and payable UI tests passed; most GRN checks passed.</span>
+      </div>
+      <div class="summary-card">
+        <strong>End-to-end production readiness is not certified</strong>
+        <span>Several modules were reviewed in code but not exercised with a complete live transaction or production data.</span>
+      </div>
+    </div>
+    <div class="callout">
+      <strong>One test needs attention:</strong> The GRN branch-selector test still supplies legacy names such as “Adliya Block 338” and “Central Kitchen.” It fails while looking for the old option. Align the test fixture with the final approved branch list before using this test as a release gate. This result alone does not demonstrate a live dropdown failure.
+    </div>
+    <div class="callout blue">
+      This review is based on the current development-mode code and focused frontend tests. No database records were changed during the review. It is not a production-data reconciliation or an accounting sign-off.
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Submodule status</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Purchase submodule</th><th>Status</th><th>Current behavior and verification</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Supplier Master</td>
+            <td><span class="status partial">PARTIALLY VERIFIED</span></td>
+            <td>Supplier category and payment-term options support adding and managing custom choices. The focused tests cover those option controls and dropdown scrolling. New GRNs require an approved, active supplier. A full supplier-create → approve → activate round trip was not tested here.</td>
+          </tr>
+          <tr>
+            <td>Purchase Order — LPO</td>
+            <td><span class="status pass">UI TESTS PASSED</span></td>
+            <td>PO lines are selected from Inventory Management items; choosing an item carries its unit. VAT is shown as an estimate and is not treated as a posting. Tests cover inventory-item selection, saved estimates, and VAT behavior. Full approval and receipt were not run as one live scenario.</td>
+          </tr>
+          <tr>
+            <td>Local Purchase — Goods Receipt Note</td>
+            <td><span class="status partial">PARTIALLY VERIFIED</span></td>
+            <td>Selecting a PO fills its supplier, VAT estimate, and ordered lines (item, ordered quantity, unit, and unit cost). Staff still choose the receiving branch and enter actual quantities received. Approved-supplier and positive-value safeguards are present. Six of seven focused GRN tests passed; the remaining branch-selector test uses legacy branch fixtures.</td>
+          </tr>
+          <tr>
+            <td>Goods Receipt Note Return</td>
+            <td><span class="status pending">IMPLEMENTED · NOT TESTED HERE</span></td>
+            <td>This is the physical goods-return flow and is separate from Purchase Return. It is intended to reverse returned stock and the original receipt accrual; no focused UI test was run in this review.</td>
+          </tr>
+          <tr>
+            <td>Vendor Invoice Register</td>
+            <td><span class="status pass">UI TESTS PASSED</span></td>
+            <td>Supports a direct invoice or a full-value match to an eligible, posted GRN. A matched invoice clears the original GRNI accrual, records actual VAT and Accounts Payable, and does not receive stock a second time. Focused tests cover account selection and GRN matching.</td>
+          </tr>
+          <tr>
+            <td>Payment</td>
+            <td><span class="status partial">PARTIALLY VERIFIED</span></td>
+            <td>Payments can be linked to a supplier invoice; completed BHD payments reduce the invoice balance, and overpayment is blocked using the remaining balance after payments and confirmed credits. Three supplier-payable UI tests passed. Bank/cash posting was not validated end-to-end here.</td>
+          </tr>
+          <tr>
+            <td>Purchase Return</td>
+            <td><span class="status pending">IMPLEMENTED · NOT TESTED HERE</span></td>
+            <td>This is a financial supplier credit linked to an invoice, not a physical stock-return form. A confirmed credit reduces the invoice payable; it does not create a cash refund or restock/remove inventory. Finance review is required if the source invoice journal cannot be verified.</td>
+          </tr>
+          <tr>
+            <td>Supplier Activity</td>
+            <td><span class="status pending">IMPLEMENTED · NOT TESTED HERE</span></td>
+            <td>Shows supplier activity with supplier, branch, date, type, and search filters; opening/closing balances; record detail; and CSV export. No dedicated Supplier Activity UI test was run in this review.</td>
+          </tr>
+          <tr>
+            <td>Purchase Reports</td>
+            <td><span class="status pending">IMPLEMENTED · NOT TESTED HERE</span></td>
+            <td>Includes Payable Activity, Goods Receipt Note, Purchase Order, and Supplier List reports. The pages include report filters, refresh, and CSV export. Their figures were not reconciled against live source documents in this review.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Standard flow and where it appears</h2>
+    <div class="flow">
+      <div class="step"><span class="number">1</span><b>Approve supplier</b><small>Supplier Master; only an approved and active supplier can be selected for a new GRN.</small></div>
+      <div class="step"><span class="number">2</span><b>Create and approve LPO</b><small>Purchase Order — LPO; records the order commitment, not stock or supplier debt.</small></div>
+      <div class="step"><span class="number">3</span><b>Receive actual goods</b><small>GRN; staff select branch and actual quantities. Posting updates inventory and accrues GRNI.</small></div>
+      <div class="step"><span class="number">4</span><b>Record supplier invoice</b><small>Invoice Register; match the eligible GRN to clear GRNI and recognize actual VAT and AP.</small></div>
+      <div class="step"><span class="number">5</span><b>Pay the invoice</b><small>Payment; completed allocated BHD payment reduces the invoice balance and posts through configured accounts.</small></div>
+    </div>
+    <h3>Accounting effects in brief</h3>
+    <ul>
+      <li><strong>PO:</strong> no inventory, ledger, or payable balance is created just by placing the order.</li>
+      <li><strong>Posted GRN:</strong> debit the selected inventory/cost/expense account and credit the configured GRNI liability for goods value before VAT. Draft or Verified GRNs do not post.</li>
+      <li><strong>Matched supplier invoice:</strong> debit the original GRNI account, debit Input VAT where applicable, and credit Accounts Payable. Inventory is not added again.</li>
+      <li><strong>Completed invoice payment:</strong> debit Accounts Payable and credit the resolved cash/bank account. Pending or unallocated payments do not count as completed invoice settlement.</li>
+      <li><strong>Returns:</strong> Goods Receipt Note Return is the physical stock flow; Purchase Return is the invoice-linked supplier credit. They must not be used interchangeably.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Current fixes and safeguards present</h2>
+    <ul>
+      <li>Purchase-order item choices are sourced from Inventory Management; selecting an item carries its inventory unit.</li>
+      <li>Choosing a PO in the GRN form fills the supplier and ordered line details. Received quantity remains zero until staff record the actual delivery.</li>
+      <li>GRN creation blocks missing supplier/branch selection and only offers approved, active suppliers. Finance posting requires positive receipt value and valid branch-compatible accounts.</li>
+      <li>Estimated PO VAT is kept separate from the GRN goods value; actual VAT comes from the supplier invoice.</li>
+      <li>Invoice-to-GRN matching is explicit and full-value; the match clears GRNI without duplicating stock.</li>
+      <li>Supplier-credit and physical-return workflows are kept separate to avoid duplicate payable, refund, or inventory effects.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Before presenting this as fully verified</h2>
+    <ol>
+      <li>Update the GRN branch-selector test fixture to the final approved branch list, then rerun the focused purchase tests.</li>
+      <li>Run one controlled development-only transaction using a real approved supplier and inventory item: LPO → posted GRN → matching invoice → completed payment.</li>
+      <li>Check the same transaction in Inventory, Accounts Payable, GRNI/ledger entries, Supplier Activity, and the purchase reports. Confirm values and branch are consistent.</li>
+      <li>Separately test one physical GRN return and one invoice-linked Purchase Return, confirming stock and payable effects are not duplicated.</li>
+      <li>Only after development checks pass, validate production mappings and records under the normal production-change approval process.</li>
+    </ol>
+    <p class="small"><strong>Test result details:</strong> 25 of 26 tests passed across the five focused frontend test files. The sole failure is the GRN branch-selector test expecting legacy branch fixture values. API/production transaction tests and live reporting reconciliation were not run.</p>
+  </section>
+  <footer>Prepared from the current development preview code and focused UI test run · No production records changed</footer>
+</main>
+</body>
+</html>
