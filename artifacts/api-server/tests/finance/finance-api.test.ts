@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { addApprovalSupplierNames } from "../../src/lib/approval-suppliers";
 import { after, before, test } from "node:test";
 import { branchScopedAccountBalance } from "../../src/lib/branch-position-balance";
+import { receiptAccountingSnapshot } from "../../src/lib/grni-accounting";
 test("branch position uses only branch activity from a Head Office mapped account", () => {
   assert.equal(branchScopedAccountBalance({
     accountBalance: -51500,
@@ -66,6 +67,35 @@ test("legacy and non-supplier approvals need no supplier lookup", async () => {
     { source_type: null }, { source_type: "journal_entry", source_id: "journal-1" },
   ]);
   assert.deepEqual(rows.map(row => row.supplier_name), [null, null]);
+});
+
+test("GRN valuation rejects zero-value receipts and received items without a unit cost", () => {
+  const zeroQuantity = receiptAccountingSnapshot({
+    branch: "Hoora",
+    account_id: "inventory",
+    lines: [{ item: "Spices", receivedQty: 0, unitCost: 5 }],
+  });
+  assert.equal(zeroQuantity.receivedValue, 0);
+  assert.match(String(zeroQuantity.valuationError), /positive valued receipt/i);
+
+  const missingCost = receiptAccountingSnapshot({
+    branch: "Hoora",
+    account_id: "inventory",
+    lines: [{ item: "Spices", receivedQty: 2, unitCost: 0 }],
+  });
+  assert.equal(missingCost.receivedValue, 0);
+  assert.match(String(missingCost.valuationError), /positive unit cost/i);
+
+  const valued = receiptAccountingSnapshot({
+    branch: "Hoora",
+    account_id: "inventory",
+    lines: [
+      { item: "Spices", receivedQty: 2, unitCost: 5 },
+      { item: "Rice", receivedQty: 0, unitCost: 0 },
+    ],
+  });
+  assert.equal(valued.receivedValue, 10);
+  assert.equal(valued.valuationError, undefined);
 });
 
 test("POS invoice view uses saved VAT and tender snapshots without creating a second posting", () => {
@@ -1322,13 +1352,28 @@ test("posting review endpoint marks eligible GRNs retryable without exposing the
     status: "NeedsReview",
     reason: "An account mapping is not available to this branch",
     source_payload: { accountingFlow: "grni_v1", accountId: "private-account-id" },
+  }, {
+    id: "grn-event-unvalued",
+    source_type: "goods_receiving",
+    source_id: "15",
+    event_type: "posted",
+    journal_id: null,
+    status: "NeedsReview",
+    reason: "A positive valued receipt is required for GRNI posting",
+    source_payload: {
+      accountingFlow: "grni_v1",
+      receivedValue: 0,
+      valuationError: "A positive valued receipt is required for GRNI posting",
+    },
   }];
   try {
     const { response, body } = await getJson("/finance/posting-events");
     assert.equal(response.status, 200);
-    assert.equal(body.events.length, 1);
+    assert.equal(body.events.length, 2);
     assert.equal(body.events[0].retryable, true);
+    assert.equal(body.events[1].retryable, false, "An unvalued GRN must not offer an impossible retry");
     assert.equal(Object.hasOwn(body.events[0], "source_payload"), false);
+    assert.equal(Object.hasOwn(body.events[1], "source_payload"), false);
     assert.equal(queryLog.at(-1)?.sql.includes("source_payload"), true);
   } finally {
     fixtureMode = previousFixtureMode;

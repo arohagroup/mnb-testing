@@ -18,6 +18,10 @@ export function receiptAccountingSnapshot(row: any) {
       reason = "Every receipt line needs an item, valid received quantity and non-negative unit cost";
       break;
     }
+    if (qty > 0 && cost <= 0) {
+      reason = "Every received item needs a positive unit cost for GRNI posting";
+      break;
+    }
     amount += milli(qty * cost);
   }
   if (!reason && amount <= 0) reason = "A positive valued receipt is required for GRNI posting";

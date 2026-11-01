@@ -160,4 +160,25 @@ describe("Goods Receiving branch selector", () => {
     expect((screen.getByRole("combobox", { name: "Vendor *" }) as HTMLSelectElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Create GRN" }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("blocks posting a verified GRN with no positive goods value", async () => {
+    mocks.goodsReceivingList.mockResolvedValue([{
+      id: "grn-zero",
+      no: "GRN-ZERO",
+      date: "2026-10-30",
+      poRef: "PO-ZERO",
+      vendor: "Approved Supplier",
+      branch: "Hoora",
+      status: "Verified",
+      lines: [{ item: "Spice", orderedQty: 2, receivedQty: 0, unit: "kg", unitCost: 1 }],
+      remarks: "",
+    }]);
+    renderPage();
+
+    fireEvent.click(await screen.findByText("GRN-ZERO"));
+    const postButton = await screen.findByRole("button", { name: "Post to Inventory" }) as HTMLButtonElement;
+    expect(postButton.disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toMatch(/positive received quantity and unit cost/i);
+    expect(mocks.goodsReceivingCreate).not.toHaveBeenCalled();
+  });
 });

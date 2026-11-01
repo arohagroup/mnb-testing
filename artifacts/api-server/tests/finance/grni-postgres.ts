@@ -132,6 +132,31 @@ export async function run(client: any) {
     assert.equal(await balance("grni"), 100);
     assert.equal(await balance("vat"), 0, "A GRN VAT estimate must not post Input VAT");
     assert.equal(await stock(), 10);
+
+    const unvalued = await call("/goods-receiving", "POST", {
+      vendor: "Test Vendor",
+      branch: "Muharraq",
+      accountId: "asset",
+      date: "2026-10-20",
+      lines: [{ item: "Test Furniture Item", orderedQty: 10, receivedQty: 0, unit: "kg", unitCost: 10 }],
+    }, 201);
+    await call(`/goods-receiving/${unvalued.id}/status`, "PATCH", { status: "Verified" });
+    const beforeUnvaluedPost = {
+      financeEvents: await count("finance_posting_events"),
+      journals: await count("journal_entries"),
+      inventoryMovements: await count("inventory_transactions"),
+      stock: await stock(),
+    };
+    const blockedPost = await call(`/goods-receiving/${unvalued.id}/status`, "PATCH", { status: "Posted" }, 400);
+    assert.match(blockedPost.error, /positive valued receipt/i);
+    assert.equal((await client.query("SELECT status FROM goods_receiving WHERE id=$1", [unvalued.id])).rows[0].status, "Verified");
+    assert.deepEqual({
+      financeEvents: await count("finance_posting_events"),
+      journals: await count("journal_entries"),
+      inventoryMovements: await count("inventory_transactions"),
+      stock: await stock(),
+    }, beforeUnvaluedPost, "An unvalued receipt must not post finance or inventory activity");
+
     const journals = await count("journal_entries");
     await call(`/goods-receiving/${g.id}/status`, "PATCH", { status: "Posted" });
     assert.equal(await count("journal_entries"), journals);

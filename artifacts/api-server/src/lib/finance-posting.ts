@@ -385,7 +385,8 @@ export function isFinancePostingEventRetryable(event: { source_type?: string; ev
   if (event.source_type === "goods_receiving" || event.source_type === "goods_receiving_return") {
     const payload = typeof event.source_payload === "string"
       ? (() => { try { return JSON.parse(event.source_payload); } catch { return null; } })() : event.source_payload;
-    return payload?.accountingFlow === GRNI_FLOW;
+    return payload?.accountingFlow === GRNI_FLOW &&
+      !(event.source_type === "goods_receiving" && Boolean(payload?.valuationError));
   }
   if (event.source_type === "purchase_return") {
     const payload = typeof event.source_payload === "string"
@@ -530,6 +531,11 @@ export async function retryFinancePostingEvent(
   }
   const payload = typeof event.source_payload === "string" ? JSON.parse(event.source_payload) : (event.source_payload ?? {});
   if (!isFinancePostingEventRetryable(event)) {
+    if (event.source_type === "goods_receiving" && payload?.valuationError) {
+      throw Object.assign(new Error(
+        `This GRN cannot be retried: ${payload.valuationError}. A retry cannot change its saved quantity or unit cost; the source needs a reviewed correction first.`,
+      ), { statusCode: 409 });
+    }
     throw Object.assign(new Error(`This ${event.source_type} event cannot be retried until its source captures the required accounting data`), { statusCode: 409 });
   }
   const rebuilt = await buildRetryLines(client, event, payload);

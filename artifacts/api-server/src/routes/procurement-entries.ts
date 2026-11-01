@@ -378,6 +378,10 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
     let financePosting;
     if (req.body.status === "Posted") {
       const sourcePayload = row.grni_flow ? receiptAccountingSnapshot(row) : { manualReviewOnly: true };
+      const valuationError = "valuationError" in sourcePayload ? sourcePayload.valuationError : undefined;
+      if (row.grni_flow && valuationError) {
+        throw Object.assign(new Error(`Cannot post this GRN: ${valuationError}`), { statusCode: 400 });
+      }
       const proposal = row.grni_flow ? await buildGrniReceiptLines(client, sourcePayload)
         : { reason: "Legacy receipt: no automatic finance backfill. Review separately." };
       financePosting = await createFinancePostingEvent(client, {

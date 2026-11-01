@@ -394,9 +394,18 @@ export default function ChartOfAccounts() {
                   <span className="text-xs text-muted-foreground">{event.sourceType || event.source_type}: {event.sourceNo || event.source_id || event.sourceId}</span>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">{event.reason || "No reason provided."}</p>
+                {(event.sourceType || event.source_type) === "goods_receiving" &&
+                  /positive valued receipt|positive unit cost/i.test(String(event.reason || "")) && (
+                    <p className="text-xs text-amber-700 mt-1">
+                      Retry is disabled because it cannot change the GRN’s saved quantity or unit cost. This receipt needs a reviewed source correction before it can post.
+                    </p>
+                  )}
                 {event.journalEntryId && <p className="text-xs text-muted-foreground mt-1">Journal: {event.journalEntryId}</p>}
               </div>
-              {(event.status === "NeedsReview" || event.status === "needs_review") && event.retryable && <Button size="sm" variant="outline" className="rounded-lg shrink-0" disabled={postingRetry.isPending} onClick={() => postingRetry.mutate(String(event.id))}>
+              {(event.status === "NeedsReview" || event.status === "needs_review") && event.retryable &&
+                !((event.sourceType || event.source_type) === "goods_receiving" &&
+                  /positive valued receipt|positive unit cost/i.test(String(event.reason || ""))) &&
+                <Button size="sm" variant="outline" className="rounded-lg shrink-0" disabled={postingRetry.isPending} onClick={() => postingRetry.mutate(String(event.id))}>
                 {postingRetry.isPending ? "Retrying…" : "Retry"}
               </Button>}
             </div>)}

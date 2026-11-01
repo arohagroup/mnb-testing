@@ -198,6 +198,18 @@ export default function GoodsReceiving() {
   });
 
   const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Math.round(Number(l.receivedQty) * Number(l.unitCost) * 1000), 0) / 1000;
+  const grnPostingIssue = (g: GRN) => {
+    const lines = Array.isArray(g.lines) ? g.lines : [];
+    if (lines.some(line => !Number.isFinite(Number(line.receivedQty)) || Number(line.receivedQty) < 0 ||
+        !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0)) {
+      return "Each line needs a valid, non-negative received quantity and unit cost.";
+    }
+    if (lines.some(line => Number(line.receivedQty) > 0 && Number(line.unitCost) <= 0)) {
+      return "Enter a positive unit cost for every item with a received quantity.";
+    }
+    if (grnTotal(g) <= 0) return "Enter a positive received quantity and unit cost before posting this receipt.";
+    return null;
+  };
   const grnVatRate = (g: GRN) => {
     if (!g.lines.length || g.lines.some(line => line.vatRate === undefined || line.vatRate === null)) return null;
     const rates = [...new Set(g.lines.map(line => Number(line.vatRate)))];
@@ -401,7 +413,7 @@ export default function GoodsReceiving() {
                 {viewGRN.status === "Verified" && (
                   <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
                     onClick={() => statusMutation.mutate({ id: viewGRN.id, status: "Posted" })}
-                    disabled={statusMutation.isPending}>
+                    disabled={statusMutation.isPending || Boolean(grnPostingIssue(viewGRN))}>
                     <FileCheck className="w-3.5 h-3.5" /> Post to Inventory
                   </Button>
                 )}
@@ -411,6 +423,11 @@ export default function GoodsReceiving() {
                   </p>
                 )}
               </div>
+              {viewGRN.status === "Verified" && grnPostingIssue(viewGRN) && (
+                <p role="alert" className="text-sm text-destructive">
+                  {grnPostingIssue(viewGRN)} Finance posting and inventory updates are blocked until the valuation is corrected.
+                </p>
+              )}
             </div>
           )}
           <DialogFooter>
