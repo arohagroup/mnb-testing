@@ -111,7 +111,14 @@ export default function ChartOfAccounts() {
   const [mappingError, setMappingError] = useState("");
   const postingRetry = useMutation({
     mutationFn: api.finance.retryPostingEvent,
-    onSuccess: () => { qc.invalidateQueries(); toast({ title: "Posting retry submitted" }); },
+    onSuccess: (result: any) => {
+      qc.invalidateQueries();
+      if (result?.status === "Posted") {
+        toast({ title: "Posting completed", description: "The source event now has a posted journal entry." });
+      } else {
+        toast({ title: "Still needs review", description: result?.reason || "No journal entry was posted.", variant: "destructive" });
+      }
+    },
     onError: (e: any) => toast({ title: "Retry failed", description: e.message, variant: "destructive" }),
   });
   useEffect(() => { if (!mappingsLoading) setMappingForm(mappingData || {}); }, [mappingsLoading, mappingData]);
@@ -409,29 +416,71 @@ export default function ChartOfAccounts() {
           : postingEventsQuery.isError ? <p className="text-sm text-destructive">Unable to load posting events. Please try again.</p>
           : !postingEventsQuery.data?.events?.length ? <p className="text-sm text-muted-foreground">No posting review events.</p>
           : <div className="space-y-3">
-            {postingEventsQuery.data.events.map((event: any) => <div key={event.id} className="rounded-xl border p-3 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">{event.status}</Badge>
-                  <span className="font-medium">{event.eventType || event.event_type}</span>
-                  <span className="text-xs text-muted-foreground">{event.sourceType || event.source_type}: {event.sourceNo || event.source_id || event.sourceId}</span>
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">{event.reason || "No reason provided."}</p>
-                {(event.sourceType || event.source_type) === "goods_receiving" &&
-                  /positive valued receipt|positive unit cost/i.test(String(event.reason || "")) && (
-                    <p className="text-xs text-amber-700 mt-1">
-                      Retry is disabled because it cannot change the GRN’s saved quantity or unit cost. This receipt needs a reviewed source correction before it can post.
-                    </p>
+            {postingEventsQuery.data.events.map((event: any) => {
+              const details = event.reviewDetails ?? {};
+              const items = Array.isArray(details.items) ? details.items : [];
+              return <div key={event.id} className="rounded-xl border p-3 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{event.status}</Badge>
+                    <span className="font-medium">{event.eventType || event.event_type}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {event.sourceType || event.source_type}: {details.reference || event.sourceNo || event.source_id || event.sourceId}
+                    </span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                    <div><span className="text-muted-foreground">Source record: </span><strong>{details.reference || event.source_id || "Unknown"}</strong></div>
+                    {details.sourceId && <div><span className="text-muted-foreground">Record ID: </span>{details.sourceId}</div>}
+                    {details.counterparty && <div><span className="text-muted-foreground">Supplier: </span>{details.counterparty}</div>}
+                    {details.branch && <div><span className="text-muted-foreground">Branch: </span>{details.branch}</div>}
+                    {details.date && <div><span className="text-muted-foreground">Date: </span>{String(details.date).slice(0, 10)}</div>}
+                    {details.sourceStatus && <div><span className="text-muted-foreground">Source status: </span>{details.sourceStatus}</div>}
+                    <div>
+                      <span className="text-muted-foreground">{details.amountLabel || "Source value"}: </span>
+                      <strong>{details.amount == null ? "Not calculated" : `BHD ${Number(details.amount).toFixed(3)}`}</strong>
+                      {details.amountState === "reference_only" && <span className="ml-1 text-xs text-amber-700">(not posted)</span>}
+                    </div>
+                    {details.amountNote && <p className="text-xs text-amber-700 sm:col-span-2 lg:col-span-3">{details.amountNote}</p>}
+                  </div>
+                  {details.account && (
+                    <div className="mt-2 rounded-lg border px-3 py-2 text-sm">
+                      <span className="text-muted-foreground">Receipt account: </span>
+                      <strong>{details.account.name || "Unnamed account"}</strong>
+                      {details.account.code && <span> · {details.account.code}</span>}
+                      {details.account.type && <span> · {details.account.type}</span>}
+                      <span> · {details.account.isGroup ? "Group account" : "Posting account"}</span>
+                      {details.account.status && <span> · {details.account.status}</span>}
+                      {details.account.branch && <span> · {details.account.branch}</span>}
+                    </div>
                   )}
-                {event.journalEntryId && <p className="text-xs text-muted-foreground mt-1">Journal: {event.journalEntryId}</p>}
-              </div>
-              {(event.status === "NeedsReview" || event.status === "needs_review") && event.retryable &&
-                !((event.sourceType || event.source_type) === "goods_receiving" &&
-                  /positive valued receipt|positive unit cost/i.test(String(event.reason || ""))) &&
-                <Button size="sm" variant="outline" className="rounded-lg shrink-0" disabled={postingRetry.isPending} onClick={() => postingRetry.mutate(String(event.id))}>
-                {postingRetry.isPending ? "Retrying…" : "Retry"}
-              </Button>}
-            </div>)}
+                  {items.length > 0 && (
+                    <div className="mt-2 rounded-lg border px-3 py-2">
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {details.account ? "Receipt line items" : "Items requiring review"}
+                      </p>
+                      <div className="space-y-1 text-sm">
+                        {items.map((item: any, index: number) => (
+                          <div key={`${item.name}-${index}`} className="flex flex-wrap items-center gap-x-2">
+                            <strong>{item.name}</strong>
+                            {item.quantity != null && <span>{Number(item.quantity)} {item.unit || ""}</span>}
+                            {item.unitCost != null && <span>× BHD {Number(item.unitCost).toFixed(3)}</span>}
+                            {item.value != null && <span>= BHD {Number(item.value).toFixed(3)}</span>}
+                            {item.note && <span className="text-xs text-amber-700">{item.note}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <p className="mt-2 text-sm text-muted-foreground">{event.reason || "No reason provided."}</p>
+                  {event.retryReason && <p className="mt-1 text-xs text-amber-700">Retry unavailable: {event.retryReason}</p>}
+                  {(event.journalEntryId || event.journal_id) && <p className="mt-1 text-xs text-muted-foreground">Journal: {event.journalEntryId || event.journal_id}</p>}
+                </div>
+                {(event.status === "NeedsReview" || event.status === "needs_review") && event.retryable &&
+                  <Button size="sm" variant="outline" className="rounded-lg shrink-0" disabled={postingRetry.isPending} onClick={() => postingRetry.mutate(String(event.id))}>
+                    {postingRetry.isPending ? "Retrying…" : "Retry posting"}
+                  </Button>}
+              </div>;
+            })}
           </div>}
       </Card>
 

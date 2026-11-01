@@ -1,5 +1,6 @@
 import type { FinancePostingClient } from "./finance-posting";
 import { resolveFinanceMappings } from "./finance-account-mappings";
+import { isGroup } from "./accounting-rules";
 
 export const GRNI_FLOW = "grni_v1";
 const fail = (message: string) => Object.assign(new Error(message), { statusCode: 409 });
@@ -46,10 +47,18 @@ export async function buildGrniReceiptLines(client: FinancePostingClient, payloa
   if (map.grniClearing === payload.accountId) return { reason: "The receipt account and GRNI clearing account must be different" };
   const accounts = await client.query("SELECT * FROM accounts");
   const account = accounts.rows.find(a => a.id === payload.accountId);
+  if (!account || account.status !== "Active") return { reason: "The receipt debit account is missing or inactive" };
+  if (isGroup(account, accounts.rows)) return { reason: "The receipt debit account must be an active posting-level account, not a group" };
   if (!account || !["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"].includes(account.type)) {
     return { reason: "The receipt debit account must be an asset, inventory/cost or expense account" };
   }
+  if (account.branch && payload.branch && ![payload.branch, "All Branches"].includes(account.branch)) {
+    return { reason: `The receipt debit account belongs to ${account.branch}, not ${payload.branch}` };
+  }
   const clearing = accounts.rows.find(a => a.id === map.grniClearing);
+  if (!clearing || clearing.status !== "Active" || isGroup(clearing, accounts.rows)) {
+    return { reason: "GRNI clearing must be an active posting-level liability account" };
+  }
   if (clearing?.type !== "Liabilities") return { reason: "GRNI clearing must be a liability account" };
   return { lines: [
     { accountId: payload.accountId, debit: amount, credit: 0 },

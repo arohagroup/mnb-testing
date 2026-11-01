@@ -13,6 +13,11 @@ Receipt balances are source-specific: back-office `amount_due` is already the re
 
 **How to apply:** Bind event creation to create/finalization transitions, keep review events idempotent, capture only the source fields needed to rebuild valid journal lines, preserve unresolved events for staff review, and use each invoice source's established balance semantics.
 
+Show a retry only when the captured source has a complete, positive, verified value and a valid active posting account. Review rows should identify the source record, branch/date, value basis, line details, and account issue without exposing the raw posting payload. An unverified POS ingredient cost must display as unavailable, not as a calculated zero; report retry success only after a journal is actually posted.
+
+**Why:** Production review events included zero-value receipts, legacy GRNs without a GRNI snapshot, a group account classified as Other Income, and POS costs with missing recipes. Generic retry controls obscured the actual blockers and could imply that an unposted zero was a valid cost.
+
+**How to apply:** Enrich finance review responses with sanitized source-record details, gate retries on source valuation and account eligibility, return the builder's precise blocker, and keep legacy records out of automatic backfill.
 For petty cash, a new expense voucher must be submitted for approval before Finance posts it. A refill is a separate balanced journal transfer: debit the outlet's mapped petty-cash asset and credit its mapped cash/bank source account. Never classify the refill as an expense or backfill existing vouchers.
 
 **Why:** The user chose Finance posting only after approval. Keeping fund transfers separate from expense vouchers preserves the right P&L treatment and an auditable approval trail.

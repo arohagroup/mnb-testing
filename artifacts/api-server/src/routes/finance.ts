@@ -48,6 +48,154 @@ import { reportingStartDate } from "../lib/reporting-start-date";
 // ─── helpers ────────────────────────────────────────────────────────────────
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
 const num = (v: any) => (v == null ? 0 : Number(v));
+const reviewNumber = (value: unknown): number | null => {
+  if (value == null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+const reviewObject = (value: unknown): Record<string, any> => {
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { return {}; }
+  }
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
+};
+const reviewArray = (value: unknown): any[] => {
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { return []; }
+  }
+  return Array.isArray(value) ? value : [];
+};
+const formatReviewLines = (value: unknown) => reviewArray(value).map((line: any) => {
+  const quantity = reviewNumber(line.receivedQty ?? line.received_qty ?? line.quantity ?? line.qty);
+  const unitCost = reviewNumber(line.unitCost ?? line.unit_cost ?? line.unitPrice ?? line.unit_price);
+  const computedValue = quantity != null && unitCost != null
+    ? Math.round(quantity * unitCost * 1000) / 1000
+    : reviewNumber(line.lineValue ?? line.line_value ?? line.total);
+  return {
+    name: String(line.itemName ?? line.item_name ?? line.item ?? line.description ?? line.name ?? "Unlabelled item"),
+    quantity,
+    unit: String(line.unit ?? line.unitName ?? line.unit_name ?? ""),
+    unitCost,
+    value: computedValue,
+  };
+});
+const missingRecipeItems = (reason: unknown) => String(reason ?? "")
+  .split(";")
+  .map(part => part.match(/(?:Exactly one recipe is required for|Recipe ingredients and positive yield are required for)\s*(.+)/i)?.[1]?.trim())
+  .filter((name): name is string => Boolean(name))
+  .map(name => ({ name, note: "Recipe setup needs review" }));
+
+function receiptAccountProblem(receipt: any): string | null {
+  if (!receipt?.account_id) return "No receipt debit account is selected.";
+  if (!receipt.account_name && !receipt.account_code) return "The selected receipt account no longer exists.";
+  const account = receipt?.account_id ? {
+    code: receipt.account_code,
+    name: receipt.account_name,
+    type: receipt.account_type,
+    status: receipt.account_status,
+    branch: receipt.account_branch,
+    isGroup: Boolean(receipt.account_is_group) || Boolean(receipt.account_has_children),
+  } : null;
+  if (!account) return "No receipt debit account is selected or the selected account no longer exists.";
+  if (account.status !== "Active") return `Receipt account ${account.name ?? account.code} is ${account.status ?? "inactive"}.`;
+  if (account.isGroup) return `Receipt account ${account.name ?? account.code} is a group account; choose a posting-level account.`;
+  if (!["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"].includes(String(account.type))) {
+    return `Receipt account ${account.name ?? account.code} is classified as ${account.type ?? "unknown"}; use an asset, cost-of-sales, or expense account.`;
+  }
+  if (account.branch && receipt.branch && ![receipt.branch, "All Branches"].includes(account.branch)) {
+    return `Receipt account ${account.name ?? account.code} belongs to ${account.branch}, not ${receipt.branch}.`;
+  }
+  return null;
+}
+
+function postingReviewDetails(event: any, receipt?: any) {
+  const payload = reviewObject(event.source_payload);
+  const sourceType = String(event.source_type ?? "");
+  const isReceipt = sourceType === "goods_receiving";
+  const isPosCost = sourceType === "pos_order_cost";
+  const lines = isReceipt ? formatReviewLines(receipt?.lines ?? payload.receiptLines) : [];
+  const lineTotal = lines.reduce((total, line) => total + (line.value ?? 0), 0);
+  const capturedReceiptValue = reviewNumber(payload.receivedValue);
+  const verifiedCost = payload.valuationVerified === true ? reviewNumber(payload.totalCost) : null;
+  let amount: number | null = null;
+  let amountLabel = "Source value";
+  let amountState = "unavailable";
+  let amountNote: string | null = null;
+
+  if (isReceipt && (receipt?.grni_flow || payload.accountingFlow === "grni_v1")) {
+    amount = capturedReceiptValue ?? (lines.length ? lineTotal : null);
+    amountLabel = "Captured GRNI receipt value";
+    amountState = amount == null ? "unavailable" : amount > 0 ? "known" : "zero";
+    if (payload.valuationError) amountNote = String(payload.valuationError);
+    else if (amountState === "zero") amountNote = "The saved receipt has no positive received value, so no journal can be posted.";
+  } else if (isReceipt) {
+    amount = lines.length ? lineTotal : null;
+    amountLabel = "Saved source-line value — reference only";
+    amountState = amount == null ? "unavailable" : "reference_only";
+    amountNote = "This legacy GRN has no captured GRNI posting snapshot. The line total is shown for reference and is not posted or automatically backfilled.";
+  } else if (isPosCost) {
+    amount = verifiedCost;
+    amountLabel = "Verified ingredient cost";
+    amountState = amount == null ? "unavailable" : amount > 0 ? "known" : "zero";
+    if (amount == null) amountNote = "Ingredient cost was not calculated or verified; no cost amount is available to post.";
+  } else {
+    const candidateKey = ["amount", "total", "totalValue", "receivedValue", "returnValue", "totalCost"]
+      .find(key => reviewNumber(payload[key]) != null);
+    if (candidateKey) amount = reviewNumber(payload[candidateKey]);
+    amountLabel = isPosCost ? "Verified ingredient cost" : "Captured source value";
+    amountState = amount == null ? "unavailable" : amount > 0 ? "known" : "zero";
+  }
+
+  const description = String(payload.description ?? "");
+  const reference = receipt?.no ?? payload.sourceNo ??
+    (isReceipt ? description.match(/\bGRN-\d{4}-\d+\b/i)?.[0] : null) ??
+    event.source_id;
+  const items = isReceipt ? lines : isPosCost ? missingRecipeItems(event.reason) : [];
+  const account = isReceipt && receipt?.account_id ? {
+    code: receipt.account_code ?? null,
+    name: receipt.account_name ?? null,
+    type: receipt.account_type ?? null,
+    status: receipt.account_status ?? null,
+    branch: receipt.account_branch ?? null,
+    isGroup: Boolean(receipt.account_is_group) || Boolean(receipt.account_has_children),
+  } : null;
+  return {
+    reference: String(reference ?? event.source_id ?? "Unknown source"),
+    sourceId: String(event.source_id ?? ""),
+    date: receipt?.date ?? payload.date ?? event.created_at ?? null,
+    branch: receipt?.branch ?? payload.branch ?? null,
+    counterparty: receipt?.vendor ?? payload.vendor ?? payload.vendorName ?? null,
+    sourceStatus: receipt?.status ?? null,
+    amount,
+    amountLabel,
+    amountState,
+    amountNote,
+    items,
+    account,
+    accountProblem: isReceipt ? receiptAccountProblem(receipt) : null,
+  };
+}
+
+function postingRetryBlockReason(event: any, details: ReturnType<typeof postingReviewDetails>, receipt?: any): string | null {
+  if (!isFinancePostingEventRetryable(event)) {
+    if (event.source_type === "goods_receiving" && reviewObject(event.source_payload).accountingFlow !== "grni_v1") {
+      return "Legacy GRN: no captured GRNI posting snapshot exists, so it cannot be retried or backfilled automatically.";
+    }
+    if (event.source_type === "goods_receiving" && details.accountProblem) return details.accountProblem;
+    if (event.source_type === "goods_receiving" && reviewObject(event.source_payload).valuationError) {
+      return String(reviewObject(event.source_payload).valuationError);
+    }
+    if (event.source_type === "goods_receiving" && details.amountState === "zero") {
+      return details.amountNote ?? "A positive received value is required.";
+    }
+    return event.reason ?? details.amountNote ?? "Required source data is missing or not verified.";
+  }
+  if (event.source_type === "goods_receiving") {
+    if (!receipt) return "The source GRN could not be found; review the source record before retrying.";
+    return details.accountProblem;
+  }
+  return null;
+}
 const normalizeFinanceDateQuery = (query: Record<string, unknown>) => {
   const normalized = { ...query };
   for (const key of ["dateFrom", "dateTo"]) {
@@ -275,11 +423,33 @@ router.get("/finance/posting-events", async (req, res) => {
        ORDER BY updated_at DESC LIMIT $${values.length}`,
       values,
     );
+    const receiptIds = [...new Set(rows
+      .filter((event: any) => event.source_type === "goods_receiving")
+      .map((event: any) => String(event.source_id))
+      .filter(Boolean))];
+    const receiptRows = receiptIds.length ? (await q(
+      `SELECT gr.id::text AS source_id, gr.no, gr.vendor, gr.branch, gr.date, gr.status,
+              gr.grni_flow, gr.account_id, gr.lines,
+              a.code AS account_code, a.name AS account_name, a.type AS account_type,
+              a.status AS account_status, a.branch AS account_branch,
+              a.is_group_account AS account_is_group
+       FROM goods_receiving gr
+       LEFT JOIN accounts a ON a.id=gr.account_id
+       WHERE gr.id::text=ANY($1::text[])`,
+      [receiptIds],
+    )).rows : [];
+    const receiptsById = new Map(receiptRows.map((receipt: any) => [String(receipt.source_id), receipt]));
     res.json({ events: rows.map((event: any) => {
       const { source_payload: _sourcePayload, ...publicEvent } = event;
+      const receipt = event.source_type === "goods_receiving" ? receiptsById.get(String(event.source_id)) : undefined;
+      const reviewDetails = postingReviewDetails(event, receipt);
+      const retryReason = postingRetryBlockReason(event, reviewDetails, receipt);
       return {
         ...publicEvent,
-        retryable: isFinancePostingEventRetryable(event),
+        sourceNo: reviewDetails.reference,
+        reviewDetails,
+        retryable: isFinancePostingEventRetryable(event) && !retryReason,
+        retryReason,
       };
     }) });
   } catch (e: any) {

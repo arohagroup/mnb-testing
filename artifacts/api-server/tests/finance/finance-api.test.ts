@@ -1331,6 +1331,14 @@ test("posting review retries rebuild lines from current mappings and post once",
     source_type: "pos_order", event_type: "served",
     source_payload: { amount: 10 },
   }), false);
+  assert.equal(isFinancePostingEventRetryable({
+    source_type: "pos_order_cost", event_type: "consumed",
+    source_payload: { manualReviewOnly: true, valuationVerified: false, totalCost: 0 },
+  }), false, "An unverified ingredient cost must not offer a retry");
+  assert.equal(isFinancePostingEventRetryable({
+    source_type: "pos_order_cost", event_type: "consumed",
+    source_payload: { valuationVerified: true, totalCost: 3.25 },
+  }), true, "A captured, verified ingredient cost may be retried");
   const result = await retryFinancePostingEvent(client, event.id);
   assert.equal(result.status, "Posted");
   assert.equal(state.accounts[0].balance, 25.5);
@@ -1339,9 +1347,10 @@ test("posting review retries rebuild lines from current mappings and post once",
   assert.equal(state.accounts[0].balance, 25.5);
 });
 
-test("posting review endpoint marks eligible GRNs retryable without exposing their payload", async () => {
+test("posting review endpoint shows exact source details and only offers safe retries", async () => {
   const previousFixtureMode = fixtureMode;
   const previousEvents = postingEventRows;
+  const previousReceipts = accountGoodsReceiptRows;
   fixtureMode = true;
   postingEventRows = [{
     id: "grn-event-sentinel",
@@ -1351,7 +1360,12 @@ test("posting review endpoint marks eligible GRNs retryable without exposing the
     journal_id: null,
     status: "NeedsReview",
     reason: "An account mapping is not available to this branch",
-    source_payload: { accountingFlow: "grni_v1", accountId: "private-account-id" },
+    source_payload: {
+      accountingFlow: "grni_v1",
+      accountId: "private-account-id",
+      receivedValue: 250,
+      receiptLines: [{ itemName: "Rice", receivedQty: 10, unit: "kg", unitCost: 25 }],
+    },
   }, {
     id: "grn-event-unvalued",
     source_type: "goods_receiving",
@@ -1365,20 +1379,178 @@ test("posting review endpoint marks eligible GRNs retryable without exposing the
       receivedValue: 0,
       valuationError: "A positive valued receipt is required for GRNI posting",
     },
+  }, {
+    id: "grn-event-wrong-account",
+    source_type: "goods_receiving",
+    source_id: "16",
+    event_type: "posted",
+    journal_id: null,
+    status: "NeedsReview",
+    reason: "The receipt debit account must be an asset, inventory/cost or expense account",
+    source_payload: {
+      accountingFlow: "grni_v1",
+      accountId: "wrong-type-account",
+      receivedValue: 6230,
+      receiptLines: [{ itemName: "Spices", receivedQty: 70, unit: "kg", unitCost: 89 }],
+    },
+  }, {
+    id: "grn-event-legacy",
+    source_type: "goods_receiving",
+    source_id: "11",
+    event_type: "posted",
+    journal_id: null,
+    status: "NeedsReview",
+    reason: "Goods receiving lines do not provide a reliable valued purchase linkage",
+    source_payload: { description: "Goods receiving GRN-2026-001" },
+  }, {
+    id: "pos-cost-event",
+    source_type: "pos_order_cost",
+    source_id: "ORD-00035",
+    event_type: "consumed",
+    journal_id: null,
+    status: "NeedsReview",
+    reason: "Exactly one recipe is required for Chicken Tikka; Exactly one recipe is required for Grilled Hammour",
+    source_payload: {
+      branch: "Hoora",
+      date: "2026-10-23",
+      manualReviewOnly: true,
+      totalCost: 0,
+      valuationVerified: false,
+    },
+  }];
+  accountGoodsReceiptRows = [{
+    source_id: "14",
+    no: "GRN-2026-014",
+    vendor: "Fixture Supplier",
+    branch: "Hoora",
+    date: "2026-10-28",
+    status: "Posted",
+    grni_flow: true,
+    account_id: "private-account-id",
+    lines: [{ itemName: "Rice", receivedQty: 10, unit: "kg", unitCost: 25 }],
+    account_code: "12000-HOORA",
+    account_name: "Inventory — Hoora",
+    account_type: "Assets",
+    account_status: "Active",
+    account_branch: "Hoora",
+    account_is_group: false,
+    account_has_children: false,
+  }, {
+    source_id: "15",
+    no: "GRN-2026-005",
+    vendor: "Fixture Supplier",
+    branch: "Hoora",
+    date: "2026-11-01",
+    status: "Posted",
+    grni_flow: true,
+    account_id: "inventory-account",
+    lines: [{ itemName: "Spice Blend", receivedQty: 0, unit: "kg", unitCost: 500 }],
+    account_code: "12000-HOORA",
+    account_name: "Inventory — Hoora",
+    account_type: "Assets",
+    account_status: "Active",
+    account_branch: "Hoora",
+    account_is_group: false,
+    account_has_children: false,
+  }, {
+    source_id: "16",
+    no: "GRN-2026-006",
+    vendor: "Fixture Supplier",
+    branch: "Hoora",
+    date: "2026-11-01",
+    status: "Posted",
+    grni_flow: true,
+    account_id: "wrong-type-account",
+    lines: [{ itemName: "Spices", receivedQty: 70, unit: "kg", unitCost: 89 }],
+    account_code: "AF-006-009",
+    account_name: "Test",
+    account_type: "Other Income",
+    account_status: "Active",
+    account_branch: "Hoora",
+    account_is_group: true,
+    account_has_children: false,
+  }, {
+    source_id: "11",
+    no: "GRN-2026-001",
+    vendor: "Legacy Supplier",
+    branch: null,
+    date: "2026-10-03",
+    status: "Posted",
+    grni_flow: false,
+    account_id: null,
+    lines: [{ itemName: "Chicken 1000gm", receivedQty: 1000, unit: "Car", unitCost: 9 }],
   }];
   try {
     const { response, body } = await getJson("/finance/posting-events");
     assert.equal(response.status, 200);
-    assert.equal(body.events.length, 2);
-    assert.equal(body.events[0].retryable, true);
+    assert.equal(body.events.length, 5);
+    assert.equal(body.events[0].retryable, true, "A valid valued receipt with an active postable account should be retryable");
     assert.equal(body.events[1].retryable, false, "An unvalued GRN must not offer an impossible retry");
+    assert.equal(body.events[0].sourceNo, "GRN-2026-014");
+    assert.equal(body.events[0].reviewDetails.counterparty, "Fixture Supplier");
+    assert.equal(body.events[0].reviewDetails.branch, "Hoora");
+    assert.equal(body.events[0].reviewDetails.amount, 250);
+    assert.equal(body.events[0].reviewDetails.items[0].value, 250);
+    assert.equal(body.events[0].reviewDetails.account.code, "12000-HOORA");
+    assert.match(body.events[1].retryReason, /positive valued receipt/i);
+    assert.equal(body.events[2].retryable, false, "A GRN with an invalid account must not offer retry");
+    assert.equal(body.events[2].reviewDetails.amount, 6230);
+    assert.equal(body.events[2].reviewDetails.account.name, "Test");
+    assert.match(body.events[2].retryReason, /group account|Other Income/i);
+    assert.equal(body.events[3].sourceNo, "GRN-2026-001");
+    assert.equal(body.events[3].reviewDetails.amount, 9000);
+    assert.equal(body.events[3].reviewDetails.amountState, "reference_only");
+    assert.equal(body.events[3].retryable, false);
+    assert.match(body.events[3].retryReason, /Legacy GRN/i);
+    assert.equal(body.events[4].sourceNo, "ORD-00035");
+    assert.equal(body.events[4].reviewDetails.amount, null);
+    assert.deepEqual(body.events[4].reviewDetails.items.map((item: any) => item.name), ["Chicken Tikka", "Grilled Hammour"]);
+    assert.equal(body.events[4].retryable, false);
     assert.equal(Object.hasOwn(body.events[0], "source_payload"), false);
-    assert.equal(Object.hasOwn(body.events[1], "source_payload"), false);
-    assert.equal(queryLog.at(-1)?.sql.includes("source_payload"), true);
+    assert.equal(body.events.every((event: any) => !Object.hasOwn(event, "source_payload")), true);
+    assert.equal(queryLog.some(({ sql }) => /FROM finance_posting_events/i.test(sql) && /source_payload/i.test(sql)), true);
   } finally {
     fixtureMode = previousFixtureMode;
     postingEventRows = previousEvents;
+    accountGoodsReceiptRows = previousReceipts;
   }
+});
+
+test("GRN retry reports the selected account blocker instead of the stale generic reason", async () => {
+  const event: any = {
+    id: "grn-review-account",
+    source_type: "goods_receiving",
+    source_id: "16",
+    event_type: "posted",
+    status: "NeedsReview",
+    reason: "An account mapping is not available to this branch",
+    source_payload: {
+      sourceNo: "GRN-2026-006",
+      accountingFlow: "grni_v1",
+      accountId: "wrong-account",
+      branch: "Hoora",
+      receivedValue: 6230,
+    },
+  };
+  const accounts = [
+    { id: "wrong-account", code: "AF-006-009", name: "Test", type: "Other Income", status: "Active", branch: "Hoora", is_group_account: true },
+    { id: "grni", code: "2100", name: "GRNI Clearing", type: "Liabilities", status: "Active", branch: "All Branches", is_group_account: false },
+  ];
+  const client = {
+    async query(sql: string) {
+      if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [] };
+      if (/FROM finance_posting_events\s+WHERE id=/i.test(sql)) return { rows: [event] };
+      if (/FROM company_settings/i.test(sql)) {
+        return { rows: [{ value: JSON.stringify({ grniClearing: "grni" }) }] };
+      }
+      if (/SELECT \* FROM accounts/i.test(sql)) return { rows: accounts };
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  };
+  await assert.rejects(
+    () => retryFinancePostingEvent(client, event.id),
+    /GRN-2026-006.*posting-level account/i,
+  );
 });
 
 test("account GRN lookup includes receipts whose posted journal affected the account", async () => {

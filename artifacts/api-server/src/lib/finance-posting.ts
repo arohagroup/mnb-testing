@@ -150,7 +150,7 @@ async function buildRetryLines(
   client: FinancePostingClient,
   event: any,
   payload: any,
-): Promise<{ supported: boolean; lines?: unknown }> {
+): Promise<{ supported: boolean; lines?: unknown; reason?: string }> {
   const sourceType = String(event.source_type);
   const eventType = String(event.event_type);
   if (sourceType === "goods_receiving" && eventType === "posted" && payload.accountingFlow === GRNI_FLOW) {
@@ -385,8 +385,21 @@ export function isFinancePostingEventRetryable(event: { source_type?: string; ev
   if (event.source_type === "goods_receiving" || event.source_type === "goods_receiving_return") {
     const payload = typeof event.source_payload === "string"
       ? (() => { try { return JSON.parse(event.source_payload); } catch { return null; } })() : event.source_payload;
-    return payload?.accountingFlow === GRNI_FLOW &&
-      !(event.source_type === "goods_receiving" && Boolean(payload?.valuationError));
+    if (payload?.accountingFlow !== GRNI_FLOW) return false;
+    if (event.source_type === "goods_receiving") {
+      return !payload?.valuationError &&
+        Boolean(payload?.accountId) &&
+        Number.isFinite(Number(payload?.receivedValue)) &&
+        Number(payload.receivedValue) > 0;
+    }
+    return Number.isFinite(Number(payload?.returnValue)) && Number(payload.returnValue) > 0;
+  }
+  if (event.source_type === "pos_order_cost" && event.event_type === "consumed") {
+    const payload = typeof event.source_payload === "string"
+      ? (() => { try { return JSON.parse(event.source_payload); } catch { return null; } })() : event.source_payload;
+    return payload?.valuationVerified === true &&
+      Number.isFinite(Number(payload?.totalCost)) &&
+      Number(payload.totalCost) > 0;
   }
   if (event.source_type === "purchase_return") {
     const payload = typeof event.source_payload === "string"
@@ -533,17 +546,21 @@ export async function retryFinancePostingEvent(
   if (!isFinancePostingEventRetryable(event)) {
     if (event.source_type === "goods_receiving" && payload?.valuationError) {
       throw Object.assign(new Error(
-        `This GRN cannot be retried: ${payload.valuationError}. A retry cannot change its saved quantity or unit cost; the source needs a reviewed correction first.`,
+        `GRN ${payload.sourceNo ?? event.source_id} cannot be retried: ${payload.valuationError}. Its saved receipt quantity or unit cost needs a reviewed source correction first.`,
       ), { statusCode: 409 });
     }
-    throw Object.assign(new Error(`This ${event.source_type} event cannot be retried until its source captures the required accounting data`), { statusCode: 409 });
+    const reason = event.reason ?? "The source has no complete, verified posting value.";
+    throw Object.assign(new Error(
+      `${event.source_type === "pos_order_cost" ? "Ingredient cost for POS order" : "Posting event"} ${event.source_id} cannot be retried: ${reason}`,
+    ), { statusCode: 409 });
   }
   const rebuilt = await buildRetryLines(client, event, payload);
   const lines = rebuilt.supported ? rebuilt.lines : payload.lines;
   if (!lines) {
-    throw Object.assign(new Error(`Posting event still needs review: ${event.reason ?? "required accounting data or mapping is missing"}`), { statusCode: 409 });
+    const reason = rebuilt.reason ?? event.reason ?? "Required accounting data or mapping is missing.";
+    throw Object.assign(new Error(`Retry for ${event.source_type} ${payload.sourceNo ?? event.source_id} was not posted: ${reason}`), { statusCode: 409 });
   }
-  return createFinancePostingEvent(client, {
+  const result = await createFinancePostingEvent(client, {
     sourceType: event.source_type,
     sourceId: event.source_id,
     eventType: event.event_type,
@@ -554,6 +571,12 @@ export async function retryFinancePostingEvent(
     createdBy: actor.name,
     lines,
   }, actor);
+  if (result.status !== "Posted") {
+    throw Object.assign(new Error(
+      `Retry for ${event.source_type} ${payload.sourceNo ?? event.source_id} was not posted: ${result.reason ?? "The accounting proposal still needs review."}`,
+    ), { statusCode: 409 });
+  }
+  return result;
 }
 
 async function saveReview(
