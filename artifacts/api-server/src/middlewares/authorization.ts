@@ -113,7 +113,8 @@ const permissionRules: Array<[string, PermissionKey | null]> = [
   ["/approvals", "admin"],
   ["/dashboard", null],
   ["/config", null],
-  ["/branches", "settings"],
+  // Authenticated modules share this read-only list to populate outlet filters.
+  ["/branches", null],
   ["/units", "settings"],
 ];
 
@@ -237,6 +238,18 @@ export const requireStaffAuth: RequestHandler = async (req, res, next) => {
 };
 
 export const requireModulePermission: RequestHandler = (req, res, next) => {
+  // The payment-method catalog is read by Finance readiness and POS refund
+  // flows. Keep its writes protected by Settings, but permit these read-only
+  // consumers without granting them access to the rest of Settings.
+  if (
+    req.method === "GET" &&
+    req.path === "/settings/payment-methods" &&
+    (hasModulePermission(req.staff, "finance") || hasModulePermission(req.staff, "pos"))
+  ) {
+    next();
+    return;
+  }
+
   const required = permissionForPath(req.path);
   if (required === undefined) {
     res.status(403).json({ error: "This API route is not available for staff access.", code: "ROUTE_BLOCKED" });

@@ -11,6 +11,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { LOCATION_NAMES } from "@/context/location-context";
 import { AccountGoodsReceiptsDialog } from "./account-goods-receipts-dialog";
 import { PosAccountingReadiness } from "./pos-accounting-readiness";
 
@@ -80,14 +81,20 @@ export default function ChartOfAccounts() {
   const [selectedAccountForNotes, setSelectedAccountForNotes] = useState<any|null>(null);
   const [form, setForm] = useState(emptyForm());
 
-  const { data: raw, isLoading, isError: accountsError } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
+  const { data: raw, isLoading, isError: accountsError, error: accountsQueryError, refetch: refetchAccounts } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
   const { data: classifications = {} } = useQuery({ queryKey: ["account-classifications"], queryFn: api.accounts.classifications });
-  const { data: branches = [], isLoading: branchesLoading, isError: branchesError } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
-  const { data: mappingData, isLoading: mappingsLoading, isError: mappingsError } = useQuery({
+  const { data: branches = [], isLoading: branchesLoading, isError: branchesError, error: branchesQueryError, refetch: refetchBranches } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const {
+    data: mappingData,
+    isLoading: mappingsLoading,
+    isError: mappingsError,
+    error: mappingsQueryError,
+    refetch: refetchMappings,
+  } = useQuery({
     queryKey: ["finance-account-mappings"], queryFn: api.finance.accountMappings,
   });
   const { data: bankAccounts = [] } = useQuery({ queryKey: ["bank-accounts"], queryFn: api.finance.bankAccounts });
-  const { data: paymentMethods = [], isLoading: paymentMethodsLoading, isError: paymentMethodsError } = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
+  const { data: paymentMethods = [], isLoading: paymentMethodsLoading, isError: paymentMethodsError, error: paymentMethodsQueryError, refetch: refetchPaymentMethods } = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
   const { data: expenses = [] } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
   const { data: pettyCash = [] } = useQuery({ queryKey: ["petty-cash"], queryFn: api.pettyCash.list });
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
@@ -114,10 +121,21 @@ export default function ChartOfAccounts() {
   }, [accounts]);
   const mappingAccounts = leafAccounts.filter(account =>
     !mappingBranch || [mappingBranch, "All Branches"].includes(account.branch));
-  const mappingBranches = Array.from(new Set([
-    "Head Office", ...(Array.isArray(branches) ? branches : []).map((branch: any) => typeof branch === "string" ? branch : branch.name),
-    ...Object.keys(mappingForm.branchMappings || {}),
-  ])).filter(branch => branch && branch !== "All Branches");
+  const configuredBranchNames = (Array.isArray(branches) ? branches : [])
+    .map((branch: any) => typeof branch === "string" ? branch : branch.name);
+  const mappingBranches = LOCATION_NAMES.filter(branch => configuredBranchNames.includes(branch));
+  const readinessFailures = [
+    { label: "accounts", failed: accountsError, error: accountsQueryError },
+    { label: "account mappings", failed: mappingsError, error: mappingsQueryError },
+    { label: "branches", failed: branchesError, error: branchesQueryError },
+    { label: "payment methods", failed: paymentMethodsError, error: paymentMethodsQueryError },
+  ].filter(item => item.failed);
+  const retryReadinessQueries = () => {
+    if (accountsError) void refetchAccounts();
+    if (mappingsError) void refetchMappings();
+    if (branchesError) void refetchBranches();
+    if (paymentMethodsError) void refetchPaymentMethods();
+  };
   const mappingMutation = useMutation({
     mutationFn: api.finance.updateAccountMappings,
     onSuccess: () => {
@@ -269,9 +287,14 @@ export default function ChartOfAccounts() {
         ))}
       </div>
 
-      {(mappingsError || accountsError || paymentMethodsError || branchesError) && <p role="alert" className="text-destructive">
-        POS readiness cannot be verified until the saved accounts, mappings, branches and payment methods load successfully.
-      </p>}
+      {readinessFailures.length > 0 && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        <p>POS readiness could not load: {readinessFailures.map(item => item.label).join(", ")}.</p>
+        {readinessFailures.some(item => item.error instanceof Error) &&
+          <p className="mt-1 text-xs">{readinessFailures.map(item =>
+            item.error instanceof Error ? `${item.label}: ${item.error.message}` : null
+          ).filter(Boolean).join(" · ")}</p>}
+        <Button variant="outline" size="sm" className="mt-2" onClick={retryReadinessQueries}>Retry loading</Button>
+      </div>}
       {!isLoading && !mappingsLoading && !paymentMethodsLoading && !branchesLoading &&
         !mappingsError && !accountsError && !paymentMethodsError && !branchesError && <PosAccountingReadiness
         branches={mappingBranches} mappings={mappingData ?? {}} accounts={accounts} methods={paymentMethods}
