@@ -247,3 +247,17 @@ mtime_ms = 1793542206338
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/4141338b-b166-4000-9c11-91407d33eee8/d4b31979-52d5-40cf-82fb-a9d46e5cc0a6"
 storage_version_token = "1793542246282186"
 content_type = "text/html"
+
+[[outputs]]
+id = "uKnQpxG8ZSADVu0NvRlI9"
+uri = "file://reports/purchase-module-status-short-2026-11-01.docx"
+type = "word_document"
+title = "Purchase Module Status Report"
+description = "Short Word report: earlier issues, fixes confirmed in the current code, remaining checks, and Accounts & Finance posting flow."
+logical_id = "e8525a9b-034e-4ed8-aca4-45d6b67ef49f"
+content_hash = "sha256:9435d6992af17f1f4630092ad1d82b401654f7f8520580dd68b89d0bcb3b4134"
+size = 5140
+mtime_ms = 1793544027246
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/e8525a9b-034e-4ed8-aca4-45d6b67ef49f/0d402bbf-0b63-4eda-a147-fc48ae3ff6f3"
+storage_version_token = "1793544037720184"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
