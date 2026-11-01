@@ -51,6 +51,12 @@ const MAPPING_LABELS: Record<string, string> = {
 };
 function postingReviewGuidance(event: any, details: any) {
   const sourceType = String(event.sourceType || event.source_type || "");
+  if (details.accountCorrection) {
+    return {
+      why: "A finance-only account correction has been recorded; the original GRN and inventory remain unchanged.",
+      next: "Review the corrected account and use Retry posting to create the finance journal explicitly.",
+    };
+  }
   if (sourceType === "goods_receiving" && details.accountProblem) {
     return {
       why: details.accountProblem,
@@ -133,6 +139,9 @@ export default function ChartOfAccounts() {
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
   const postingEventsQuery = useQuery({ queryKey: ["finance-posting-events"], queryFn: api.finance.postingEvents });
   const [expandedPostingEvents, setExpandedPostingEvents] = useState<Record<string, boolean>>({});
+  const [accountCorrectionEvent, setAccountCorrectionEvent] = useState<any | null>(null);
+  const [correctionAccountId, setCorrectionAccountId] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("");
   const accounts: any[] = Array.isArray(raw) ? raw : [];
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
   const [mappingBranch, setMappingBranch] = useState("");
@@ -155,11 +164,40 @@ export default function ChartOfAccounts() {
     },
     onError: (e: any) => toast({ title: "Retry failed", description: e.message, variant: "destructive" }),
   });
+  const correctGrnAccount = useMutation({
+    mutationFn: ({ eventId, accountId, reason }: { eventId: string; accountId: string; reason: string }) =>
+      api.finance.correctGrnPostingAccount(eventId, { accountId, reason }),
+    onSuccess: (result: any) => {
+      qc.invalidateQueries({ queryKey: ["finance-posting-events"] });
+      setAccountCorrectionEvent(null);
+      setCorrectionAccountId("");
+      setCorrectionReason("");
+      toast({
+        title: "Finance correction saved",
+        description: result?.message || "Inventory was unchanged. Review the event before retrying the finance posting.",
+      });
+    },
+    onError: (error: any) => toast({
+      title: "Correction not saved",
+      description: error.message,
+      variant: "destructive",
+    }),
+  });
   useEffect(() => { if (!mappingsLoading) setMappingForm(mappingData || {}); }, [mappingsLoading, mappingData]);
   const leafAccounts = useMemo(() => {
     const parentIds = new Set(accounts.map(a => a.parentId ?? a.parent_id).filter(Boolean));
     return accounts.filter(a => a.status === "Active" && !a.is_group_account && !parentIds.has(a.id));
   }, [accounts]);
+  const receiptCorrectionAccounts = useMemo(() => {
+    const branch = accountCorrectionEvent?.reviewDetails?.branch;
+    const currentId = String(accountCorrectionEvent?.reviewDetails?.account?.id ?? "");
+    const allowedTypes = ["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"];
+    return leafAccounts.filter(account =>
+      allowedTypes.includes(account.type) &&
+      (!account.branch || account.branch === "All Branches" || account.branch === branch) &&
+      String(account.id) !== currentId,
+    );
+  }, [accountCorrectionEvent, leafAccounts]);
   const mappingAccounts = leafAccounts.filter(account =>
     !mappingBranch || [mappingBranch, "All Branches"].includes(account.branch));
   const configuredBranchNames = (Array.isArray(branches) ? branches : [])
@@ -462,6 +500,13 @@ export default function ChartOfAccounts() {
               const sourceHref = sourceType === "goods_receiving" && sourceId
                 ? `/procurement/receiving?grnId=${encodeURIComponent(String(sourceId))}&grnNo=${encodeURIComponent(String(sourceReference))}`
                 : null;
+              const canCorrectAccount =
+                (event.status === "NeedsReview" || event.status === "needs_review") &&
+                sourceType === "goods_receiving" &&
+                details.sourceStatus === "Posted" &&
+                details.amountState === "known" &&
+                Number(details.amount) > 0 &&
+                Boolean(details.accountProblem);
               const guidance = postingReviewGuidance(event, details);
               return <div key={event.id} className="rounded-xl border p-3 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -479,6 +524,21 @@ export default function ChartOfAccounts() {
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                      {canCorrectAccount && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="rounded-lg"
+                          onClick={() => {
+                            setAccountCorrectionEvent(event);
+                            setCorrectionAccountId("");
+                            setCorrectionReason("");
+                          }}
+                        >
+                          Correct finance account
+                        </Button>
+                      )}
                       {sourceHref && (
                         <a
                           href={sourceHref}
@@ -524,13 +584,22 @@ export default function ChartOfAccounts() {
                       </div>
                       {details.account && (
                         <div className="rounded-lg border px-3 py-2 text-sm">
-                          <span className="text-muted-foreground">Receipt account: </span>
+                          <span className="text-muted-foreground">{details.accountCorrection ? "Finance posting account: " : "Receipt account: "}</span>
                           <strong>{details.account.name || "Unnamed account"}</strong>
                           {details.account.code && <span> · {details.account.code}</span>}
                           {details.account.type && <span> · {details.account.type}</span>}
                           <span> · {details.account.isGroup ? "Group account" : "Posting account"}</span>
                           {details.account.status && <span> · {details.account.status}</span>}
                           {details.account.branch && <span> · {details.account.branch}</span>}
+                        </div>
+                      )}
+                      {details.originalAccount && (
+                        <div className="rounded-lg border border-muted px-3 py-2 text-sm">
+                          <span className="text-muted-foreground">Original GRN account: </span>
+                          <strong>{details.originalAccount.name || "Unnamed account"}</strong>
+                          {details.originalAccount.code && <span> · {details.originalAccount.code}</span>}
+                          {details.originalAccount.type && <span> · {details.originalAccount.type}</span>}
+                          <span> · {details.originalAccount.isGroup ? "Group account" : "Posting account"}</span>
                         </div>
                       )}
                       {items.length > 0 && (
@@ -554,6 +623,13 @@ export default function ChartOfAccounts() {
                       <div className="rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-sm">
                         <p><strong>Why it needs review: </strong>{guidance.why}</p>
                         <p className="mt-1"><strong>Suggested next step: </strong>{guidance.next}</p>
+                        {details.accountCorrection && (
+                          <p className="mt-1">
+                            <strong>Correction recorded: </strong>
+                            {details.accountCorrection.reason} · {details.accountCorrection.correctedBy}
+                            {details.accountCorrection.correctedAt ? ` · ${String(details.accountCorrection.correctedAt).slice(0, 10)}` : ""}
+                          </p>
+                        )}
                       </div>
                       {(event.journalEntryId || event.journal_id) && <p className="text-xs text-muted-foreground">Journal: {event.journalEntryId || event.journal_id}</p>}
                     </div>
@@ -563,6 +639,89 @@ export default function ChartOfAccounts() {
             })}
           </div>}
       </Card>
+
+      <Dialog
+        open={Boolean(accountCorrectionEvent)}
+        onOpenChange={open => {
+          if (open || correctGrnAccount.isPending) return;
+          setAccountCorrectionEvent(null);
+          setCorrectionAccountId("");
+          setCorrectionReason("");
+        }}
+      >
+        <DialogContent className="rounded-2xl sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>Correct GRN finance account</DialogTitle>
+            <DialogDescription>
+              {accountCorrectionEvent?.reviewDetails?.reference || "Posted GRN"} · {accountCorrectionEvent?.reviewDetails?.branch || "Branch unavailable"}
+              . This records a finance-only correction; it does not edit the GRN or change inventory.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-sm">
+              <p><strong>Current issue: </strong>{accountCorrectionEvent?.reviewDetails?.accountProblem}</p>
+              <p className="mt-1">Choose an active posting account appropriate for this branch and enter the reason for the correction.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="grn-finance-correction-account">Correct finance account</Label>
+              <select
+                id="grn-finance-correction-account"
+                className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
+                value={correctionAccountId}
+                onChange={event => setCorrectionAccountId(event.target.value)}
+                disabled={correctGrnAccount.isPending}
+              >
+                <option value="">Select a posting account…</option>
+                {receiptCorrectionAccounts.map(account => (
+                  <option key={account.id} value={account.id}>
+                    {account.code} — {account.name} · {account.type} · {account.branch || "Shared"}
+                  </option>
+                ))}
+              </select>
+              {receiptCorrectionAccounts.length === 0 && (
+                <p className="text-xs text-destructive">No eligible active posting account is available for this branch. Ask Finance to configure one first.</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="grn-finance-correction-reason">Correction reason</Label>
+              <textarea
+                id="grn-finance-correction-reason"
+                className="min-h-24 w-full rounded-lg border bg-background px-3 py-2 text-sm"
+                value={correctionReason}
+                onChange={event => setCorrectionReason(event.target.value)}
+                maxLength={1000}
+                placeholder="Explain why the finance account is being changed"
+                disabled={correctGrnAccount.isPending}
+              />
+              <p className="text-xs text-muted-foreground">This reason and the account change will be recorded in the audit log.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAccountCorrectionEvent(null)}
+              disabled={correctGrnAccount.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!correctionAccountId || correctionReason.trim().length < 8 || correctGrnAccount.isPending}
+              onClick={() => {
+                if (!accountCorrectionEvent) return;
+                correctGrnAccount.mutate({
+                  eventId: String(accountCorrectionEvent.id),
+                  accountId: correctionAccountId,
+                  reason: correctionReason.trim(),
+                });
+              }}
+            >
+              {correctGrnAccount.isPending ? "Saving…" : "Save correction"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">

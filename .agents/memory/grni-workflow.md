@@ -20,3 +20,9 @@ Physical returns reverse the original receipt accrual. A return after invoicing 
 **Why:** Inventory returns, supplier credits and payments are distinct business events; merging them creates duplicate stock, debt or refund effects.
 
 **How to apply:** Preserve original return quantities/valuations, require explicit supplier credit and settlement records, and keep source finalization, ledger event and inventory movement atomic and idempotent. Active original-journal reversals block new automatic matching/return accounting for finance review.
+
+For a posted GRN whose inventory movement succeeded but whose GRNI finance event is blocked by its selected account, use a finance-only correction: preserve the posted GRN, its captured source account, quantities, costs, and stock movement; record the replacement account, reason, actor, and time against the finance event; then require a separate explicit finance retry.
+
+**Why:** The user approved finance-only correction for this case so finance can resolve an invalid account without editing finalized purchasing or inventory history.
+
+**How to apply:** Allow this only for valued, new-flow posted GRNs with no journal already linked, after verifying the captured snapshot still matches the GRN. Require an active posting-level compatible account and branch scope. Keep the event in NeedsReview after saving; never retry automatically or alter GRN/inventory rows.

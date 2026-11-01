@@ -362,6 +362,7 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
   if (/FROM orders o\s+LEFT JOIN order_payments/i.test(sql)) {
     return [{ order_count: "0", amount: "0", total_amount: "0" }];
   }
+  if (/FROM goods_receiving gr\b/i.test(sql)) return accountGoodsReceiptRows;
   if (!fixtureMode) return [];
 
   if (/FROM accounts\b/i.test(sql)) {
@@ -469,7 +470,8 @@ setFinanceTestQueryHandler(fakeQuery);
 const app = express();
 app.use(express.json());
 app.use((req: any, _res, next) => {
-  if (req.path === "/year-end-close/draft" || req.path === "/pnl") {
+  if (req.path === "/year-end-close/draft" || req.path === "/pnl" ||
+      (req.path.startsWith("/finance/posting-events/") && req.method === "POST")) {
     req.staff = { id: "finance-test-admin", name: "Finance Test Admin", role: "Super Admin", branch: "All Branches", outlets: [] };
   }
   next();
@@ -1484,7 +1486,7 @@ test("posting review endpoint shows exact source details and only offers safe re
     const { response, body } = await getJson("/finance/posting-events");
     assert.equal(response.status, 200);
     assert.equal(body.events.length, 5);
-    assert.equal(body.events[0].retryable, true, "A valid valued receipt with an active postable account should be retryable");
+    assert.equal(body.events[0].retryable, true, `A valid valued receipt with an active postable account should be retryable: ${JSON.stringify(body.events[0].reviewDetails)}`);
     assert.equal(body.events[1].retryable, false, "An unvalued GRN must not offer an impossible retry");
     assert.equal(body.events[0].sourceNo, "GRN-2026-014");
     assert.equal(body.events[0].reviewDetails.counterparty, "Fixture Supplier");
@@ -1513,6 +1515,113 @@ test("posting review endpoint shows exact source details and only offers safe re
     fixtureMode = previousFixtureMode;
     postingEventRows = previousEvents;
     accountGoodsReceiptRows = previousReceipts;
+  }
+});
+
+test("finance-only GRN account correction is audited and leaves the posted receipt untouched", async () => {
+  const originalLines = [{ item: "Spices", receivedQty: 70, unit: "kg", unitCost: 89 }];
+  const receipt: any = {
+    source_id: "16",
+    no: "GRN-2026-006",
+    vendor: "ABC Spice Supplier",
+    branch: "Hoora",
+    date: "2026-11-01",
+    status: "Posted",
+    grni_flow: true,
+    account_id: "wrong-type-account",
+    lines: originalLines,
+  };
+  const event: any = {
+    id: "grn-review-correction",
+    source_type: "goods_receiving",
+    source_id: "16",
+    event_type: "posted",
+    journal_id: null,
+    status: "NeedsReview",
+    reason: "The receipt debit account must be an asset, inventory/cost or expense account",
+    source_payload: {
+      accountingFlow: "grni_v1",
+      branch: "Hoora",
+      accountId: "wrong-type-account",
+      receivedValue: 6230,
+      receiptLines: originalLines,
+    },
+    created_at: "2026-11-01T00:00:00.000Z",
+    updated_at: "2026-11-01T00:00:00.000Z",
+  };
+  const accounts = [
+    { id: "wrong-type-account", code: "AF-006-009", name: "Test", type: "Other Income", status: "Active", branch: "Hoora", is_group_account: true, parent_id: null },
+    { id: "inventory-hoora", code: "12000-HOORA", name: "Inventory — Hoora", type: "Assets", status: "Active", branch: "Hoora", is_group_account: false, parent_id: null },
+    { id: "grni-clearing", code: "21000-GRNI", name: "Goods Received Not Invoiced", type: "Liabilities", status: "Active", branch: "All Branches", is_group_account: false, parent_id: null },
+  ];
+  const joinedReceipt = {
+    ...receipt,
+    account_code: "AF-006-009",
+    account_name: "Test",
+    account_type: "Other Income",
+    account_status: "Active",
+    account_branch: "Hoora",
+    account_is_group: true,
+    account_has_children: false,
+  };
+  const auditRows: unknown[][] = [];
+  queryLog.length = 0;
+  const result = (rows: unknown[]) => ({ rows, rowCount: rows.length, command: "SELECT", oid: 0, fields: [] });
+  setFinanceTestQueryHandler(async (sql, params = []) => {
+    queryLog.push({ sql, params });
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(sql.trim())) return result([]);
+    if (/pg_advisory_xact_lock/i.test(sql)) return result([]);
+    if (/SELECT \* FROM finance_posting_events WHERE id=\$1/i.test(sql)) return result([event]);
+    if (/FROM goods_receiving WHERE id::text=\$1/i.test(sql)) return result([receipt]);
+    if (/SELECT \* FROM accounts FOR SHARE/i.test(sql)) return result(accounts);
+    if (/SELECT value FROM company_settings/i.test(sql)) return result([{ value: { grniClearing: "grni-clearing" } }]);
+    if (/SELECT \* FROM accounts/i.test(sql)) return result(accounts);
+    if (/SELECT id FROM journal_entries/i.test(sql)) return result([]);
+    if (/UPDATE finance_posting_events/i.test(sql)) {
+      event.source_payload = JSON.parse(String(params[1]));
+      event.reason = params[2];
+      event.updated_at = "2026-11-01T01:00:00.000Z";
+      return result([{ id: event.id, status: event.status, reason: event.reason, updated_at: event.updated_at }]);
+    }
+    if (/INSERT INTO admin_activity_logs/i.test(sql)) {
+      auditRows.push(params);
+      return result([{ id: params[0] }]);
+    }
+    if (/SELECT id,source_type,source_id,event_type,journal_id,status,reason,source_payload,created_at,updated_at\s+FROM finance_posting_events/i.test(sql)) {
+      return result([event]);
+    }
+    if (/FROM goods_receiving gr/i.test(sql)) return result([joinedReceipt]);
+    if (/FROM accounts a WHERE a\.id::text=ANY/i.test(sql)) {
+      return result(accounts.filter(account => account.id === "inventory-hoora").map(account => ({ ...account, has_children: false })));
+    }
+    return result([]);
+  });
+
+  try {
+    const { response, body } = await postJson("/finance/posting-events/grn-review-correction/correct-grn-account", {
+      accountId: "inventory-hoora",
+      reason: "Use Hoora inventory asset account for this receipt",
+    });
+    assert.equal(response.status, 200, JSON.stringify(body));
+    assert.equal(body.status, "NeedsReview", "the correction must not post the journal automatically");
+    assert.equal(event.source_payload.accountId, "inventory-hoora");
+    assert.equal(event.source_payload.financeSourceAccountId, "wrong-type-account");
+    assert.equal(event.source_payload.financeAccountCorrectionHistory.length, 1);
+    assert.equal(event.source_payload.financeAccountCorrectionHistory[0].reason, "Use Hoora inventory asset account for this receipt");
+    assert.equal(receipt.account_id, "wrong-type-account", "the posted GRN source account must remain unchanged");
+    assert.equal(auditRows.length, 1, "the finance correction must be written to the admin audit log");
+    assert.match(String(auditRows[0][5]), /GRN-2026-006.*Reason:/);
+    assert.equal(queryLog.some(({ sql }) => /UPDATE\s+(goods_receiving|inventory_movements|inventory_transactions)/i.test(sql)), false);
+
+    const review = await getJson("/finance/posting-events");
+    assert.equal(review.response.status, 200);
+    assert.equal(review.body.events[0].retryable, true, "a valid corrected account should allow a separate retry");
+    assert.equal(review.body.events[0].reviewDetails.account.name, "Inventory — Hoora");
+    assert.equal(review.body.events[0].reviewDetails.originalAccount.name, "Test");
+    assert.equal(review.body.events[0].reviewDetails.accountProblem, null);
+    assert.equal(Object.hasOwn(review.body.events[0], "source_payload"), false);
+  } finally {
+    setFinanceTestQueryHandler(fakeQuery);
   }
 });
 
