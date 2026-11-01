@@ -123,9 +123,23 @@ export default function ChartOfAccounts() {
   const [selectedAccountForNotes, setSelectedAccountForNotes] = useState<any|null>(null);
   const [form, setForm] = useState(emptyForm());
 
-  const { data: raw, isLoading, isError: accountsError, error: accountsQueryError, refetch: refetchAccounts } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
+  const { data: raw, isLoading, isError: accountsError, error: accountsQueryError, refetch: refetchAccounts } = useQuery({
+    queryKey: ["accounts"],
+    queryFn: api.accounts.list,
+    retry: 4,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: query => query.state.status === "error" ? 15_000 : false,
+  });
   const { data: classifications = {} } = useQuery({ queryKey: ["account-classifications"], queryFn: api.accounts.classifications });
-  const { data: branches = [], isLoading: branchesLoading, isError: branchesError, error: branchesQueryError, refetch: refetchBranches } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const { data: branches = [], isLoading: branchesLoading, isError: branchesError, error: branchesQueryError, refetch: refetchBranches } = useQuery({
+    queryKey: ["branches"],
+    queryFn: api.config.branches,
+    retry: 4,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: query => query.state.status === "error" ? 15_000 : false,
+  });
   const {
     data: mappingData,
     isLoading: mappingsLoading,
@@ -134,9 +148,20 @@ export default function ChartOfAccounts() {
     refetch: refetchMappings,
   } = useQuery({
     queryKey: ["finance-account-mappings"], queryFn: api.finance.accountMappings,
+    retry: 4,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: query => query.state.status === "error" ? 15_000 : false,
   });
   const { data: bankAccounts = [] } = useQuery({ queryKey: ["bank-accounts"], queryFn: api.finance.bankAccounts });
-  const { data: paymentMethods = [], isLoading: paymentMethodsLoading, isError: paymentMethodsError, error: paymentMethodsQueryError, refetch: refetchPaymentMethods } = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
+  const { data: paymentMethods = [], isLoading: paymentMethodsLoading, isError: paymentMethodsError, error: paymentMethodsQueryError, refetch: refetchPaymentMethods } = useQuery({
+    queryKey: ["payment-methods"],
+    queryFn: api.paymentMethods.list,
+    retry: 4,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: query => query.state.status === "error" ? 15_000 : false,
+  });
   const { data: expenses = [] } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
   const { data: pettyCash = [] } = useQuery({ queryKey: ["petty-cash"], queryFn: api.pettyCash.list });
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
