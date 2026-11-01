@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Search, Plus, Edit2, Trash2, Power, Eye, Download, ChevronDown, ChevronUp } from "lucide-react";
+import { Search, Plus, Edit2, Trash2, Power, Eye, Download, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +49,39 @@ const MAPPING_LABELS: Record<string, string> = {
   openingBalanceEquity:"Opening stock equity", inventoryAdjustmentGain:"Stock adjustment gain", inventoryAdjustmentLoss:"Stock adjustment loss",
   interbranchReceivable:"Due from branches (stock transfers)", interbranchPayable:"Due to branches (stock transfers)",
 };
+function postingReviewGuidance(event: any, details: any) {
+  const sourceType = String(event.sourceType || event.source_type || "");
+  if (sourceType === "goods_receiving" && details.accountProblem) {
+    return {
+      why: details.accountProblem,
+      next: details.sourceStatus === "Posted"
+        ? "This GRN is already posted to inventory. Open it to verify the saved receipt, then use an approved accounting correction before any retry. Changing a mapping alone will not correct this saved receipt."
+        : "Choose an active, branch-compatible posting account with a valid classification, then retry when the event becomes eligible.",
+    };
+  }
+  if (sourceType === "goods_receiving" && details.amountState === "zero") {
+    return {
+      why: "The saved receipt has no positive received value, so there is no valid GRNI amount to post.",
+      next: "Review the saved quantities and costs. Any source correction should be approved before retrying.",
+    };
+  }
+  if (sourceType === "goods_receiving" && details.amountState === "reference_only") {
+    return {
+      why: "This legacy receipt has no captured GRNI posting snapshot; its line total is reference-only.",
+      next: "Do not retry or backfill it automatically. Use a separately reviewed accounting adjustment only if supporting records require one.",
+    };
+  }
+  if (sourceType === "pos_order_cost" && details.amount == null) {
+    return {
+      why: "The POS event does not have a verified ingredient-cost amount.",
+      next: "Complete and verify the linked recipes and ingredient costs before retrying the cost posting.",
+    };
+  }
+  return {
+    why: details.accountProblem || event.retryReason || event.reason || "The source event does not meet posting requirements.",
+    next: "Review the source values and its account mapping. Retry only after the blocker is corrected and the event is eligible.",
+  };
+}
 const PAYMENT_METHOD_FALLBACKS = [
   ["pm-1", "Cash"], ["pm-2", "Credit / Debit Card"], ["pm-3", "Benefit Pay"],
   ["pm-4", "Online Payment"], ["pm-5", "Corporate Account"], ["pm-6", "Voucher / Gift Card"],
@@ -423,6 +456,13 @@ export default function ChartOfAccounts() {
               const eventId = String(event.id);
               const expanded = Boolean(expandedPostingEvents[eventId]);
               const detailsId = `posting-review-${eventId.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+              const sourceType = String(event.sourceType || event.source_type || "");
+              const sourceId = details.sourceId || event.sourceId || event.source_id;
+              const sourceReference = details.reference || event.sourceNo || "";
+              const sourceHref = sourceType === "goods_receiving" && sourceId
+                ? `/procurement/receiving?grnId=${encodeURIComponent(String(sourceId))}&grnNo=${encodeURIComponent(String(sourceReference))}`
+                : null;
+              const guidance = postingReviewGuidance(event, details);
               return <div key={event.id} className="rounded-xl border p-3 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -439,6 +479,15 @@ export default function ChartOfAccounts() {
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                      {sourceHref && (
+                        <a
+                          href={sourceHref}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          Open GRN
+                        </a>
+                      )}
                       <Button
                         type="button"
                         size="sm"
@@ -502,8 +551,10 @@ export default function ChartOfAccounts() {
                           </div>
                         </div>
                       )}
-                      <p className="text-sm text-muted-foreground">{event.reason || "No reason provided."}</p>
-                      {event.retryReason && <p className="text-xs text-amber-700">Retry unavailable: {event.retryReason}</p>}
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-sm">
+                        <p><strong>Why it needs review: </strong>{guidance.why}</p>
+                        <p className="mt-1"><strong>Suggested next step: </strong>{guidance.next}</p>
+                      </div>
                       {(event.journalEntryId || event.journal_id) && <p className="text-xs text-muted-foreground">Journal: {event.journalEntryId || event.journal_id}</p>}
                     </div>
                   )}

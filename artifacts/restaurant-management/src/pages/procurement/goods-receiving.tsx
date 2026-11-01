@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, Package, CheckCircle2, FileCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -89,6 +89,7 @@ export default function GoodsReceiving() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<GRNStatus | null>(null);
   const [viewGRN, setViewGRN] = useState<GRN | null>(null);
+  const sourceLinkHandled = useRef(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm());
   const { data: inventoryItems = [], isLoading: inventoryItemsLoading } = useQuery<any[]>({
@@ -117,6 +118,31 @@ export default function GoodsReceiving() {
     queryKey: ["goodsReceiving"],
     queryFn: () => api.goodsReceiving.list(),
   });
+  useEffect(() => {
+    if (sourceLinkHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedId = params.get("grnId");
+    const requestedNo = params.get("grnNo");
+    if (!requestedId && !requestedNo) {
+      sourceLinkHandled.current = true;
+      return;
+    }
+    if (isLoading) return;
+    sourceLinkHandled.current = true;
+    const requestedGRN = grns.find(grn =>
+      (requestedId && String(grn.id) === requestedId) ||
+      (requestedNo && String(grn.no) === requestedNo),
+    );
+    if (requestedGRN) setViewGRN(requestedGRN);
+    else {
+      setSearch(requestedNo || requestedId || "");
+      toast({
+        title: "GRN not found",
+        description: "The linked receipt is unavailable in your current branch or access scope.",
+        variant: "destructive",
+      });
+    }
+  }, [grns, isLoading, toast]);
 
   const { data: vendors = [], isLoading: vendorsLoading, isError: vendorsError } = useQuery<any[]>({
     queryKey: ["vendors"],
