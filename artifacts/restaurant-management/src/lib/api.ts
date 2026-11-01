@@ -434,6 +434,8 @@ export const api = {
     updateAccountMappings: (data: FinanceMappingConfiguration) => request<FinanceMappingConfiguration>("/finance/account-mappings", { method: "PUT", body: JSON.stringify(data) }),
     postingEvents: () => request<{ events: any[] }>("/finance/posting-events"),
     retryPostingEvent: (id: string) => request<any>(`/finance/posting-events/${encodeURIComponent(id)}/retry`, { method: "POST" }),
+    correctGrnPostingAccount: (id: string, data: { accountId: string; reason: string }) =>
+      request<any>(`/finance/posting-events/${encodeURIComponent(id)}/correct-grn-account`, { method: "POST", body: JSON.stringify(data) }),
     journalApprovals: () => request<any[]>("/finance/journal-approvals"),
     decideJournalApproval: (id: string, status: string, comment = "") =>
       request<any>(`/finance/journal-approvals/${id}/status`, { method: "PATCH", body: JSON.stringify({ status, comment }) }),

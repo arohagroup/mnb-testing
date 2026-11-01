@@ -21,6 +21,8 @@ import { getPosPaymentTotals } from "../lib/pos-payments";
 import { orderBalances } from "../lib/purchase-credit-policy";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import { buildGrniReceiptLines, GRNI_FLOW, receiptAccountingSnapshot } from "../lib/grni-accounting";
+import { hasModulePermission } from "../middlewares/authorization";
 import {
   listGeneralLedgerPage,
   listJournalEntriesPage,
@@ -108,11 +110,51 @@ function receiptAccountProblem(receipt: any): string | null {
   return null;
 }
 
-function postingReviewDetails(event: any, receipt?: any) {
+function accountReviewSnapshot(account: any, accounts: any[] = []) {
+  if (!account) return null;
+  return {
+    id: String(account.id),
+    code: account.code ?? null,
+    name: account.name ?? null,
+    type: account.type ?? null,
+    status: account.status ?? null,
+    branch: account.branch ?? null,
+    isGroup: Boolean(account.is_group_account ?? account.isGroupAccount) ||
+      Boolean(account.has_children ?? account.account_has_children) || isGroup(account, accounts),
+  };
+}
+
+function postingReviewDetails(event: any, receipt?: any, correctedAccounts = new Map<string, any>()) {
   const payload = reviewObject(event.source_payload);
   const sourceType = String(event.source_type ?? "");
   const isReceipt = sourceType === "goods_receiving";
   const isPosCost = sourceType === "pos_order_cost";
+  const correction = payload.financeAccountCorrection ?? null;
+  const sourceAccount = receipt?.account_id ? accountReviewSnapshot({
+    id: receipt.account_id,
+    code: receipt.account_code,
+    name: receipt.account_name,
+    type: receipt.account_type,
+    status: receipt.account_status,
+    branch: receipt.account_branch,
+    is_group_account: receipt.account_is_group,
+    has_children: receipt.account_has_children,
+  }, []) : null;
+  const correctedAccount = correction?.accountId
+    ? correctedAccounts.get(String(correction.accountId))
+    : null;
+  const effectiveAccount = correction ? accountReviewSnapshot(correctedAccount, correctedAccount ? [correctedAccount] : []) : sourceAccount;
+  const accountReceipt = isReceipt ? {
+    ...receipt,
+    account_id: correction?.accountId ?? receipt?.account_id,
+    account_code: effectiveAccount?.code,
+    account_name: effectiveAccount?.name,
+    account_type: effectiveAccount?.type,
+    account_status: effectiveAccount?.status,
+    account_branch: effectiveAccount?.branch,
+    account_is_group: effectiveAccount?.isGroup,
+    account_has_children: false,
+  } : receipt;
   const lines = isReceipt ? formatReviewLines(receipt?.lines ?? payload.receiptLines) : [];
   const lineTotal = lines.reduce((total, line) => total + (line.value ?? 0), 0);
   const capturedReceiptValue = reviewNumber(payload.receivedValue);
@@ -151,14 +193,6 @@ function postingReviewDetails(event: any, receipt?: any) {
     (isReceipt ? description.match(/\bGRN-\d{4}-\d+\b/i)?.[0] : null) ??
     event.source_id;
   const items = isReceipt ? lines : isPosCost ? missingRecipeItems(event.reason) : [];
-  const account = isReceipt && receipt?.account_id ? {
-    code: receipt.account_code ?? null,
-    name: receipt.account_name ?? null,
-    type: receipt.account_type ?? null,
-    status: receipt.account_status ?? null,
-    branch: receipt.account_branch ?? null,
-    isGroup: Boolean(receipt.account_is_group) || Boolean(receipt.account_has_children),
-  } : null;
   return {
     reference: String(reference ?? event.source_id ?? "Unknown source"),
     sourceId: String(event.source_id ?? ""),
@@ -171,8 +205,15 @@ function postingReviewDetails(event: any, receipt?: any) {
     amountState,
     amountNote,
     items,
-    account,
-    accountProblem: isReceipt ? receiptAccountProblem(receipt) : null,
+    account: effectiveAccount,
+    originalAccount: correction ? sourceAccount : null,
+    accountCorrection: correction ? {
+      reason: String(correction.reason ?? ""),
+      correctedBy: String(correction.correctedBy?.name ?? correction.correctedBy ?? "Finance user"),
+      correctedAt: correction.correctedAt ?? null,
+      fromAccount: correction.fromAccount ?? null,
+    } : null,
+    accountProblem: isReceipt ? receiptAccountProblem(accountReceipt) : null,
   };
 }
 
@@ -432,17 +473,29 @@ router.get("/finance/posting-events", async (req, res) => {
               gr.grni_flow, gr.account_id, gr.lines,
               a.code AS account_code, a.name AS account_name, a.type AS account_type,
               a.status AS account_status, a.branch AS account_branch,
-              a.is_group_account AS account_is_group
+              a.is_group_account AS account_is_group,
+              EXISTS (SELECT 1 FROM accounts child WHERE child.parent_id=a.id) AS account_has_children
        FROM goods_receiving gr
        LEFT JOIN accounts a ON a.id=gr.account_id
        WHERE gr.id::text=ANY($1::text[])`,
       [receiptIds],
     )).rows : [];
     const receiptsById = new Map(receiptRows.map((receipt: any) => [String(receipt.source_id), receipt]));
+    const correctedAccountIds = [...new Set(rows
+      .filter((event: any) => event.source_type === "goods_receiving")
+      .map((event: any) => reviewObject(event.source_payload).financeAccountCorrection?.accountId)
+      .map((id: unknown) => String(id ?? ""))
+      .filter(Boolean))];
+    const correctedAccountRows = correctedAccountIds.length ? (await q(
+      `SELECT a.*, EXISTS (SELECT 1 FROM accounts child WHERE child.parent_id=a.id) AS has_children
+       FROM accounts a WHERE a.id::text=ANY($1::text[])`,
+      [correctedAccountIds],
+    )).rows : [];
+    const correctedAccountsById = new Map(correctedAccountRows.map((account: any) => [String(account.id), account]));
     res.json({ events: rows.map((event: any) => {
       const { source_payload: _sourcePayload, ...publicEvent } = event;
       const receipt = event.source_type === "goods_receiving" ? receiptsById.get(String(event.source_id)) : undefined;
-      const reviewDetails = postingReviewDetails(event, receipt);
+      const reviewDetails = postingReviewDetails(event, receipt, correctedAccountsById);
       const retryReason = postingRetryBlockReason(event, reviewDetails, receipt);
       return {
         ...publicEvent,
@@ -455,6 +508,185 @@ router.get("/finance/posting-events", async (req, res) => {
   } catch (e: any) {
     req.log?.error({ err: e }, "General Ledger request failed");
     res.status(500).json({ error: e.message });
+  }
+});
+
+const normalizedReceiptLines = (lines: any) => Array.isArray(lines)
+  ? lines.map((line: any) => ({
+    item: String(line.itemName ?? line.item_name ?? line.item ?? line.description ?? line.name ?? "").trim(),
+    receivedQty: Number(line.receivedQty ?? line.received_qty),
+    unit: String(line.unit ?? line.unitName ?? line.unit_name ?? ""),
+    unitCost: Number(line.unitCost ?? line.unit_cost),
+  })).sort((a: any, b: any) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  : null;
+
+router.post("/finance/posting-events/:id/correct-grn-account", async (req, res) => {
+  if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  if (!hasModulePermission(req.staff, "finance")) {
+    res.status(403).json({ error: "Accounts & Finance permission is required to correct a receipt account" });
+    return;
+  }
+  const accountId = String(req.body?.accountId ?? "").trim();
+  const reason = String(req.body?.reason ?? "").trim();
+  if (!accountId) { res.status(400).json({ error: "Choose the corrected finance account" }); return; }
+  if (reason.length < 8 || reason.length > 1000) {
+    res.status(400).json({ error: "Enter a correction reason between 8 and 1000 characters" });
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const initial = (await client.query("SELECT * FROM finance_posting_events WHERE id=$1", [req.params.id])).rows[0];
+    if (!initial) throw Object.assign(new Error("Posting event not found"), { statusCode: 404 });
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      `finance_posting:${initial.source_type}:${initial.source_id}:${initial.event_type}`,
+    ]);
+    const event = (await client.query("SELECT * FROM finance_posting_events WHERE id=$1 FOR UPDATE", [req.params.id])).rows[0];
+    if (!event) throw Object.assign(new Error("Posting event not found"), { statusCode: 404 });
+    if (event.status !== "NeedsReview") throw Object.assign(new Error("Only NeedsReview events can receive a finance-account correction"), { statusCode: 409 });
+    if (event.source_type !== "goods_receiving" || event.event_type !== "posted") {
+      throw Object.assign(new Error("Finance-account correction is available only for posted GRN review events"), { statusCode: 409 });
+    }
+    if (event.journal_id) throw Object.assign(new Error("This GRN already has a linked journal; use a separate accounting adjustment instead"), { statusCode: 409 });
+
+    const receipt = (await client.query(
+      `SELECT id::text AS source_id, no, vendor, branch, date, status, grni_flow, account_id, lines
+       FROM goods_receiving WHERE id::text=$1 FOR UPDATE`,
+      [String(event.source_id)],
+    )).rows[0];
+    if (!receipt) throw Object.assign(new Error("The source GRN no longer exists"), { statusCode: 404 });
+    assertJournalScope(req.staff, { branch: receipt.branch });
+    if (receipt.status !== "Posted" || !receipt.grni_flow) {
+      throw Object.assign(new Error("Only a new-flow GRN already posted to inventory can receive a finance-only correction"), { statusCode: 409 });
+    }
+
+    const payload = reviewObject(event.source_payload);
+    if (payload.accountingFlow !== GRNI_FLOW) throw Object.assign(new Error("Legacy GRNs cannot be corrected or backfilled through this workflow"), { statusCode: 409 });
+    if (payload.valuationError) throw Object.assign(new Error(`The receipt valuation must be reviewed first: ${payload.valuationError}`), { statusCode: 409 });
+    const sourceAccountId = String(payload.financeSourceAccountId ?? payload.accountId ?? "");
+    if (!sourceAccountId || String(receipt.account_id ?? "") !== sourceAccountId) {
+      throw Object.assign(new Error("The posted GRN account no longer matches the captured source snapshot; use a separately reviewed correction"), { statusCode: 409 });
+    }
+    if (String(payload.branch ?? "") !== String(receipt.branch ?? "")) {
+      throw Object.assign(new Error("The posted GRN branch no longer matches the captured finance snapshot"), { statusCode: 409 });
+    }
+    const capturedValue = Number(payload.receivedValue);
+    const currentSnapshot = receiptAccountingSnapshot(receipt);
+    if (currentSnapshot.valuationError || !Number.isFinite(capturedValue) || capturedValue <= 0 ||
+        Math.round(Number(currentSnapshot.receivedValue) * 1000) !== Math.round(capturedValue * 1000)) {
+      throw Object.assign(new Error("The source receipt value differs from its captured finance snapshot; correct the source through an approved workflow first"), { statusCode: 409 });
+    }
+    const capturedLines = normalizedReceiptLines(payload.receiptLines);
+    const currentLines = normalizedReceiptLines(receipt.lines);
+    if (!capturedLines?.length || !currentLines?.length ||
+        JSON.stringify(capturedLines) !== JSON.stringify(currentLines)) {
+      throw Object.assign(new Error("The source receipt lines differ from the captured finance snapshot; this finance-only correction cannot change quantities or costs"), { statusCode: 409 });
+    }
+
+    const accountRows = (await client.query("SELECT * FROM accounts FOR SHARE")).rows;
+    const effectiveAccount = accountRows.find((account: any) => String(account.id) === String(payload.accountId ?? ""));
+    const currentAccountProblem = receiptAccountProblem({
+      ...receipt,
+      account_id: effectiveAccount?.id ?? payload.accountId,
+      account_code: effectiveAccount?.code,
+      account_name: effectiveAccount?.name,
+      account_type: effectiveAccount?.type,
+      account_status: effectiveAccount?.status,
+      account_branch: effectiveAccount?.branch,
+      account_is_group: effectiveAccount ? isGroup(effectiveAccount, accountRows) : false,
+      account_has_children: false,
+    });
+    if (!currentAccountProblem) {
+      throw Object.assign(new Error("The current receipt account is valid. Correct the actual remaining blocker instead of changing this account"), { statusCode: 409 });
+    }
+    if (String(payload.accountId ?? "") === accountId) {
+      throw Object.assign(new Error("Choose an account different from the currently selected finance account"), { statusCode: 400 });
+    }
+    const targetAccount = accountRows.find((account: any) => String(account.id) === accountId);
+    if (!targetAccount) throw Object.assign(new Error("The selected account was not found"), { statusCode: 404 });
+
+    const proposal = await buildGrniReceiptLines(client, { ...payload, accountId });
+    if (!proposal.lines) {
+      throw Object.assign(new Error(`The selected account cannot be used: ${proposal.reason ?? "GRNI posting validation failed"}`), { statusCode: 409 });
+    }
+    const activeJournal = (await client.query(
+      `SELECT id FROM journal_entries
+       WHERE reference_no=$1 AND status NOT IN ('Rejected','Cancelled')
+       LIMIT 1 FOR UPDATE`,
+      [`${event.source_type}:${event.source_id}:${event.event_type}`],
+    )).rows[0];
+    if (activeJournal) {
+      throw Object.assign(new Error("A journal already exists for this GRN event; no correction was saved"), { statusCode: 409 });
+    }
+
+    const actorName = String(req.staff.name ?? req.staff.username ?? "Finance user");
+    const correctedAt = new Date().toISOString();
+    const priorHistory = Array.isArray(payload.financeAccountCorrectionHistory)
+      ? payload.financeAccountCorrectionHistory
+      : [];
+    const correction = {
+      id: randomUUID(),
+      sourceAccountId,
+      previousAccount: accountReviewSnapshot(effectiveAccount, accountRows),
+      accountId,
+      account: accountReviewSnapshot(targetAccount, accountRows),
+      reason,
+      correctedBy: { id: String(req.staff.id), name: actorName, role: String(req.staff.role ?? "") },
+      correctedAt,
+      previousReviewReason: event.reason ?? null,
+    };
+    const nextPayload = {
+      ...payload,
+      financeSourceAccountId: sourceAccountId,
+      accountId,
+      financeAccountCorrection: correction,
+      financeAccountCorrectionHistory: [...priorHistory, correction],
+    };
+    const saved = (await client.query(
+      `UPDATE finance_posting_events
+       SET source_payload=$2::jsonb, reason=$3, updated_at=NOW()
+       WHERE id=$1 AND status='NeedsReview' AND journal_id IS NULL
+       RETURNING id,status,reason,updated_at`,
+      [event.id, JSON.stringify(nextPayload), "Finance account correction saved; awaiting explicit retry."],
+    )).rows[0];
+    if (!saved) throw Object.assign(new Error("The review event changed before the correction could be saved"), { statusCode: 409 });
+
+    const fromLabel = correction.previousAccount
+      ? `${correction.previousAccount.code ?? ""} ${correction.previousAccount.name ?? ""}`.trim()
+      : "missing or invalid account";
+    const toLabel = `${correction.account?.code ?? ""} ${correction.account?.name ?? ""}`.trim();
+    await client.query(
+      `INSERT INTO admin_activity_logs
+         (id,user_name,user_role,action,module,description,ip_address,status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        randomUUID(), actorName, String(req.staff.role ?? ""), "Finance-only GRN account correction",
+        "Accounts & Finance",
+        `${receipt.no}: ${fromLabel} → ${toLabel}. Reason: ${reason}`,
+        String(req.ip ?? ""), "Success",
+      ],
+    );
+    await client.query("COMMIT");
+    res.json({
+      eventId: saved.id,
+      reference: receipt.no,
+      status: saved.status,
+      reason: saved.reason,
+      correction: {
+        fromAccount: correction.previousAccount,
+        account: correction.account,
+        reason: correction.reason,
+        correctedBy: correction.correctedBy.name,
+        correctedAt: correction.correctedAt,
+      },
+      message: "The finance account correction was saved. Inventory was not changed; review the event and use Retry posting when ready.",
+    });
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
   }
 });
 
