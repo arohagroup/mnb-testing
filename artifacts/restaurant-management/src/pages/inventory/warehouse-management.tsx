@@ -23,8 +23,8 @@ const req = (url: string, opts?: RequestInit) =>
   fetch(`${BASE}${url}`, { headers: { "Content-Type": "application/json" }, ...opts }).then(r => r.json());
 
 const BRANCHES = [
-  "Manama Branch","Seef Branch","Riffa Branch","Muharraq Branch",
-  "Hoora Branch","Zallaq Branch","Isa Town Branch","Central Kitchen",
+  "Hoora","Muharraq","Juffair","Isa Town",
+  "Zallaq","Riffa","Nuwaidrat","Budaiya",
 ];
 const VENDORS = [
   "Al-Mawashi Livestock Co.","Gulf Fresh Produce LLC","Arabian Sea Fisheries",

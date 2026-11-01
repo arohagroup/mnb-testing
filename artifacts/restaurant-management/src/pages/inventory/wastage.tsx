@@ -25,7 +25,7 @@ interface WastageEntry {
   qty: number; unit: string; unitCost: number; reason: WastageReason; approvedBy: string;
 }
 
-const BRANCHES = ["Manama Branch","Seef Branch","Riffa Branch","Muharraq Branch","Hoora Branch","Zallaq Branch","Isa Town Branch","Central Kitchen"];
+const BRANCHES = ["Hoora","Muharraq","Juffair","Isa Town","Zallaq","Riffa","Nuwaidrat","Budaiya"];
 const REASONS: WastageReason[] = ["Expired","Damaged","Over-production","Spillage","Quality Reject"];
 const UNITS = ["kg","pcs","ltr","portion"];
 

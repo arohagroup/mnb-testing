@@ -17,7 +17,7 @@ import { employeeImportDefinition } from "@/lib/excel-import-master-data";
 import { averageEmployeeSalary } from "@/lib/hr-metrics";
 
 const DEPARTMENTS  = ["Store Operations", "Warehouse", "Office", "Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
-const BRANCHES     = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya", "Central Kitchen", "Al Zain Head Office", "Head Office"];
+const BRANCHES     = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"];
 const POSITIONS    = ["Chef", "Line Cook", "Dishwasher", "Waiter", "Cashier", "Delivery Driver", "Manager", "HR Manager", "Accountant", "Procurement Officer", "Barista", "Warehouse Associate", "Inventory Clerk", "HR Coordinator", "Office Administrator"];
 const NATIONALITIES = ["Bahraini", "Indian", "Pakistani", "Bangladeshi", "Filipino", "Egyptian", "Sri Lankan", "Nepalese", "Other"];
 

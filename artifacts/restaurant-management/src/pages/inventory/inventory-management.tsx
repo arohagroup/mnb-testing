@@ -44,8 +44,8 @@ const req = async (url: string, opts?: RequestInit) => {
 };
 
 const LOCATIONS = [
-  "Manama Branch","Seef Branch","Riffa Branch","Muharraq Branch",
-  "Hoora Branch","Zallaq Branch","Isa Town Branch","Central Kitchen",
+  "Hoora","Muharraq","Juffair","Isa Town",
+  "Zallaq","Riffa","Nuwaidrat","Budaiya",
 ];
 const CATEGORIES = [
   "Meat & Poultry","Seafood","Vegetables","Dairy","Dry Goods",

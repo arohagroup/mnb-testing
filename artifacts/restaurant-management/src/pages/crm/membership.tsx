@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Users, TrendingUp, CheckCircle2, AlertTriangle, XCircle, Plus, Check } from "lucide-react";
+import { LOCATION_NAMES } from "@/context/location-context";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const fetchMemberships = () => fetch(`${BASE}/api/crm/membership`).then(r => r.json());
@@ -25,7 +26,7 @@ export default function MembershipPlans() {
   const [tab, setTab] = useState<"plans"|"subscribers">("plans");
   const [newOpen, setNewOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState("all");
-  const [form, setForm] = useState({ customerName:"", phone:"", planId:"", billingCycle:"Monthly", startDate:"2026-08-11", endDate:"", amountPaid:"", branch:"Restaurant 1" });
+  const [form, setForm] = useState({ customerName:"", phone:"", planId:"", billingCycle:"Monthly", startDate:"2026-08-11", endDate:"", amountPaid:"", branch:"" });
 
   const { data, isLoading } = useQuery({ queryKey: ["memberships"], queryFn: fetchMemberships });
   const { data: plans } = useQuery({ queryKey: ["membership-plans"], queryFn: fetchPlans });
@@ -45,7 +46,7 @@ export default function MembershipPlans() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["memberships"] });
       setNewOpen(false);
-      setForm({ customerName:"", phone:"", planId:"", billingCycle:"Monthly", startDate:"2026-08-11", endDate:"", amountPaid:"", branch:"Restaurant 1" });
+      setForm({ customerName:"", phone:"", planId:"", billingCycle:"Monthly", startDate:"2026-08-11", endDate:"", amountPaid:"", branch:"" });
       toast({ title:"Member Added", description:"New membership created." });
     },
   });
@@ -58,7 +59,7 @@ export default function MembershipPlans() {
 
   const handleCreate = () => {
     const plan = plansList.find(p => p.id === form.planId);
-    if (!form.customerName || !form.planId || !form.endDate) return;
+    if (!form.customerName || !form.planId || !form.endDate || !form.branch) return;
     createMutation.mutate({
       ...form, planName: plan?.name ?? "", amountPaid: Number(form.amountPaid) || 0,
     });
@@ -246,15 +247,15 @@ export default function MembershipPlans() {
             <div>
               <label className="text-xs font-medium text-gray-600 mb-1 block">Branch</label>
               <Select value={form.branch} onValueChange={v => setForm(p => ({ ...p, branch: v }))}>
-                <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="bg-white"><SelectValue placeholder="Select branch" /></SelectTrigger>
                 <SelectContent>
-                  {["Restaurant 1","Restaurant 2","Restaurant 3"].map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+                  {LOCATION_NAMES.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="flex gap-2 pt-2">
               <Button variant="outline" className="flex-1" onClick={() => setNewOpen(false)}>Cancel</Button>
-              <Button className="flex-1 bg-blue-600 hover:bg-blue-700" disabled={createMutation.isPending || !form.customerName || !form.planId}
+              <Button className="flex-1 bg-blue-600 hover:bg-blue-700" disabled={createMutation.isPending || !form.customerName || !form.planId || !form.branch}
                 onClick={handleCreate}>Add Member</Button>
             </div>
           </div>

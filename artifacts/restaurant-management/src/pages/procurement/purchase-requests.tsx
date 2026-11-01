@@ -23,8 +23,8 @@ const req = (url: string, opts?: RequestInit) =>
   fetch(`${BASE}${url}`, { headers: { "Content-Type": "application/json" }, ...opts }).then(r => r.json());
 
 const BRANCHES = [
-  "Manama Branch","Seef Branch","Riffa Branch","Muharraq Branch",
-  "Hoora Branch","Zallaq Branch","Isa Town Branch","Central Kitchen",
+  "Hoora","Muharraq","Juffair","Isa Town",
+  "Zallaq","Riffa","Nuwaidrat","Budaiya",
 ];
 const CATEGORIES = [
   "Meat & Poultry","Seafood","Vegetables","Dairy","Dry Goods",

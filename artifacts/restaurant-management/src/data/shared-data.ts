@@ -20,7 +20,6 @@ export function fmtBHD(v: number): string {
 
 // ─── BRANCHES ───────────────────────────────────────────────────────────────
 export const BRANCHES = [
-  "Head Office",
   "Hoora",
   "Muharraq",
   "Juffair",
@@ -28,7 +27,7 @@ export const BRANCHES = [
   "Zallaq",
   "Riffa",
   "Nuwaidrat",
-  "Mohammed Noor Bukhari Restaurant",
+  "Budaiya",
 ] as const;
 export type BranchName = typeof BRANCHES[number];
 

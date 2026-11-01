@@ -26,3 +26,9 @@ Keep one-off merges manual and transactional, with protected, Git-excluded preim
 **Why:** `setval` changes survive transaction rollback, so a supposedly rolled-back rehearsal can still alter production counters. Explicit imported IDs also do not advance serial sequences automatically.
 
 **How to apply:** Preserve the greater of the existing next sequence value and imported maximum plus one; verify the committed result through a fresh read-only connection. Never attach a data-copy script to app startup or publishing.
+
+When Neon reports `snapshots limit exceeded`, do not delete or replace an existing snapshot without explicit approval. Prefer reversible production changes, such as deactivation, while preserving transaction history until a fresh rollback point is available.
+
+**Why:** The production project reached its manual snapshot limit while preparing a branch-master cleanup; the existing snapshot was older than the current production data.
+
+**How to apply:** Check the snapshot list before production writes. If a fresh snapshot cannot be created, avoid permanent deletes and record exactly which reversible changes were made.

@@ -1,13 +1,12 @@
 export const BRANCHES = [
-  "Head Office",
-  "Restaurant 1",
-  "Restaurant 2",
-  "Restaurant 3",
-  "Restaurant 4",
-  "Restaurant 5",
-  "Restaurant 6",
-  "Restaurant 7",
-  "Restaurant 8",
+  "Hoora",
+  "Muharraq",
+  "Juffair",
+  "Isa Town",
+  "Zallaq",
+  "Riffa",
+  "Nuwaidrat",
+  "Budaiya",
 ];
 
 export const VOUCHER_TYPES = [

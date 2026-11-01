@@ -10,8 +10,8 @@ export const SALES_CHANNELS = ["Dine In", "Takeaway", "QR Ordering", "Delivery"]
 export const DELIVERY_PLATFORMS = ["Talabat", "Jahez"];
 
 export const PM_BRANCHES = [
-  "Restaurant 1", "Restaurant 2", "Restaurant 3", "Restaurant 4",
-  "Restaurant 5", "Restaurant 6", "Restaurant 7", "Restaurant 8",
+  "Hoora", "Muharraq", "Juffair", "Isa Town",
+  "Zallaq", "Riffa", "Nuwaidrat", "Budaiya",
 ];
 
 export interface RawProductRow {
