@@ -1,6 +1,12 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, LoaderCircle, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { analyzePosRecipeStock } from "./pos-recipe-stock-readiness";
 
 export function posAccountingGaps(branch: string, mappings: any, accounts: any[], methods: any[]) {
   const override = mappings?.branchMappings?.[branch] ?? {};
@@ -24,44 +30,40 @@ export function posAccountingGaps(branch: string, mappings: any, accounts: any[]
   return gaps;
 }
 
-export function PosAccountingReadiness({ branches, mappings, accounts, methods, onConfigure, onCheckStock }: {
+export function PosAccountingReadiness({ branches, mappings, accounts, methods, onConfigure }: {
   branches: string[];
   mappings: any;
   accounts: any[];
   methods: any[];
   onConfigure: (branch: string) => void;
-  onCheckStock: (branch: string) => void;
 }) {
+  const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
+  const readinessQuery = useQuery({
+    queryKey: ["pos-recipe-stock-readiness", selectedBranch],
+    queryFn: async () => {
+      if (!selectedBranch) throw new Error("Select a branch to check.");
+      const [menuItems, recipes, inventory] = await Promise.all([
+        api.menu.items(),
+        api.recipes.list(),
+        api.operations.inventory(selectedBranch),
+      ]);
+      return analyzePosRecipeStock({ menuItems, recipes, inventory });
+    },
+    enabled: Boolean(selectedBranch),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+  const readinessItems = readinessQuery.data ?? [];
+  const readyCount = readinessItems.filter(item => item.status === "ready").length;
+  const needsAttentionCount = readinessItems.length - readyCount;
+
   return <Card className="p-5 space-y-4">
     <div>
       <h2 className="font-semibold">POS accounting readiness</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        This card checks finance account mappings only; it does not automatically validate live recipes, stock quantities, or ingredient costs. Complete the operational checks below before testing POS costing.
+        Finance account mappings appear below. Run a read-only recipe and stock check for a branch to see recipe coverage, ingredient shortages, and estimated portions available.
       </p>
-    </div>
-    <div className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-xl border bg-muted/20 p-4">
-        <p className="text-sm font-semibold">1. Validate recipes</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Each POS menu item needs exactly one recipe, a positive yield, and ingredients with valid names, units, and positive quantities.
-        </p>
-        <Link
-          href="/inventory/recipes"
-          data-testid="link-validate-pos-recipes"
-          className="mt-3 inline-flex h-9 items-center justify-center rounded-lg border bg-background px-3 text-sm font-medium hover:bg-muted"
-        >
-          Open Recipe Management
-        </Link>
-      </div>
-      <div className="rounded-xl border bg-muted/20 p-4">
-        <p className="text-sm font-semibold">2. Validate stock and costs</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Every recipe ingredient must match an item at the branch, use a compatible unit, have enough on-hand stock, and have a positive unit cost.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Missing recipes, stock, or costs hold the POS ingredient-cost journal for Finance Review; they do not change the sales-revenue posting.
-        </p>
-      </div>
     </div>
     {branches.map(branch => {
       const gaps = posAccountingGaps(branch, mappings, accounts, methods);
@@ -75,22 +77,117 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
           >
             {gaps.length ? `Finance accounts need setup: ${gaps.join(", ")}` : "Finance account mappings ready"}
           </p>
-          {!gaps.length && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-            Confirm recipes and stock for this branch before testing POS costing.
-          </p>}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           {gaps.length > 0 && <Button size="sm" variant="outline" onClick={() => onConfigure(branch)}>Configure finance accounts</Button>}
           <Button
             size="sm"
             variant="outline"
-            data-testid={`button-check-stock-${branchSlug}`}
-            onClick={() => onCheckStock(branch)}
+            data-testid={`button-check-pos-recipes-stock-${branchSlug}`}
+            onClick={() => setSelectedBranch(branch)}
           >
-            Check branch stock
+            Check recipes &amp; stock
           </Button>
         </div>
       </div>;
     })}
+    <Dialog open={Boolean(selectedBranch)} onOpenChange={open => { if (!open) setSelectedBranch(null); }}>
+      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto rounded-2xl">
+        <DialogHeader>
+          <DialogTitle>{selectedBranch} recipe &amp; stock check</DialogTitle>
+          <DialogDescription>
+            Read-only check of active POS menu items against their recipes and this branch’s on-hand stock. No stock or finance records are changed.
+          </DialogDescription>
+        </DialogHeader>
+        {readinessQuery.isLoading || readinessQuery.isFetching && !readinessQuery.data ? (
+          <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground" data-testid="status-pos-stock-check-loading">
+            <LoaderCircle className="h-4 w-4 animate-spin" /> Checking recipes and branch stock…
+          </div>
+        ) : readinessQuery.isError ? (
+          <div className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4" role="alert" data-testid="status-pos-stock-check-error">
+            <p className="text-sm text-destructive">
+              Could not check recipe and stock data: {readinessQuery.error instanceof Error ? readinessQuery.error.message : "Unknown error"}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => readinessQuery.refetch()}>
+              <RefreshCw className="mr-2 h-4 w-4" /> Retry check
+            </Button>
+          </div>
+        ) : readinessItems.length === 0 ? (
+          <div className="rounded-xl border p-4 text-sm text-muted-foreground" data-testid="status-pos-stock-check-empty">
+            No active POS menu items were returned for checking.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/20 p-3" data-testid="summary-pos-stock-check">
+              <Badge variant="outline" className="gap-1 border-emerald-300 text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" /> {readyCount} ready
+              </Badge>
+              <Badge variant="outline" className="gap-1 border-amber-300 text-amber-800">
+                <AlertTriangle className="h-3.5 w-3.5" /> {needsAttentionCount} need attention
+              </Badge>
+              <span className="text-xs text-muted-foreground">of {readinessItems.length} active menu items</span>
+            </div>
+            <div className="space-y-3">
+              {readinessItems.map(item => (
+                <article
+                  key={item.menuItemId}
+                  className="rounded-xl border p-4"
+                  data-testid={`result-pos-stock-${item.menuItemId}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-semibold">{item.menuItemName}</h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {item.recipeName ? `${item.recipeName} · yield ${item.yieldPortions ?? "invalid"}` : "Recipe missing"}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className={item.status === "ready"
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      : "border-amber-300 bg-amber-50 text-amber-900"}>
+                      {item.status === "ready" ? "Ready" : "Needs attention"}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                    <span>
+                      Portions possible: <strong>{item.portionsAvailable == null ? "Cannot calculate" : item.portionsAvailable}</strong>
+                    </span>
+                    <span>
+                      Ingredient cost per portion: <strong>{item.costPerPortion == null ? "Unavailable" : `BHD ${item.costPerPortion.toFixed(3)}`}</strong>
+                    </span>
+                    {item.sellingPrice != null && <span className="text-muted-foreground">Menu price: BHD {item.sellingPrice.toFixed(3)}</span>}
+                  </div>
+                  {item.issue && <p className="mt-2 text-sm text-amber-800">{item.issue}</p>}
+                  {item.ingredients.length > 0 && (
+                    <div className="mt-3 space-y-2 border-t pt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ingredients</p>
+                      {item.ingredients.map((ingredient, index) => (
+                        <div
+                          key={`${ingredient.name}-${index}`}
+                          data-testid={`ingredient-check-${item.menuItemId}-${index}`}
+                          className="grid gap-1 rounded-lg bg-muted/20 p-2 text-xs sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center"
+                        >
+                          <span className="font-medium">{ingredient.name}</span>
+                          <span>Need: {ingredient.neededPerPortion == null ? "Invalid quantity" : `${ingredient.neededPerPortion.toFixed(3)} ${ingredient.recipeUnit} / portion`}</span>
+                          <span>On hand: {ingredient.stock == null ? "No unique match" : `${ingredient.stock.toFixed(3)} ${ingredient.inventoryUnit}`}</span>
+                          <Badge variant="outline" className={ingredient.status === "ready"
+                            ? "border-emerald-300 text-emerald-700"
+                            : "border-amber-300 text-amber-800"}>
+                            {ingredient.status === "ready" ? "Ready" : ingredient.status === "short" ? "Short" : "Check"}
+                          </Badge>
+                          {ingredient.status !== "ready" && <p className="text-amber-800 sm:col-span-4">{ingredient.message}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setSelectedBranch(null)}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </Card>;
 }

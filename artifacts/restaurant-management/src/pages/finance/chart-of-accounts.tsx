@@ -12,7 +12,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
+import { LOCATION_NAMES } from "@/context/location-context";
 import { AccountGoodsReceiptsDialog } from "./account-goods-receipts-dialog";
 import { PosAccountingReadiness } from "./pos-accounting-readiness";
 
@@ -110,7 +110,6 @@ const mappingTypesFor = (field: string) => {
 
 export default function ChartOfAccounts() {
   const [, setPath] = useLocation();
-  const { setSelectedLocation } = useLocationContext();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -409,11 +408,6 @@ export default function ChartOfAccounts() {
           setMappingBranch(branch);
           mappingEditorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
         }}
-         onCheckStock={branch => {
-           const location = LOCATION_NAMES.find(name => name === branch);
-           if (location) setSelectedLocation(location);
-           setPath("/inventory");
-         }}
       />}
 
       <Card id="finance-account-mappings" ref={mappingEditorRef} className="rounded-2xl border p-5 scroll-mt-6">
