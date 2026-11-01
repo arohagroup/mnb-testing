@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Search, Plus, Edit2, Trash2, Power, Eye, Download } from "lucide-react";
+import { Search, Plus, Edit2, Trash2, Power, Eye, Download, ChevronDown, ChevronUp } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,6 +99,7 @@ export default function ChartOfAccounts() {
   const { data: pettyCash = [] } = useQuery({ queryKey: ["petty-cash"], queryFn: api.pettyCash.list });
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
   const postingEventsQuery = useQuery({ queryKey: ["finance-posting-events"], queryFn: api.finance.postingEvents });
+  const [expandedPostingEvents, setExpandedPostingEvents] = useState<Record<string, boolean>>({});
   const accounts: any[] = Array.isArray(raw) ? raw : [];
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
   const [mappingBranch, setMappingBranch] = useState("");
@@ -419,66 +420,94 @@ export default function ChartOfAccounts() {
             {postingEventsQuery.data.events.map((event: any) => {
               const details = event.reviewDetails ?? {};
               const items = Array.isArray(details.items) ? details.items : [];
+              const eventId = String(event.id);
+              const expanded = Boolean(expandedPostingEvents[eventId]);
+              const detailsId = `posting-review-${eventId.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
               return <div key={event.id} className="rounded-xl border p-3 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{event.status}</Badge>
-                    <span className="font-medium">{event.eventType || event.event_type}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {event.sourceType || event.source_type}: {details.reference || event.sourceNo || event.source_id || event.sourceId}
-                    </span>
-                  </div>
-                  <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                    <div><span className="text-muted-foreground">Source record: </span><strong>{details.reference || event.source_id || "Unknown"}</strong></div>
-                    {details.sourceId && <div><span className="text-muted-foreground">Record ID: </span>{details.sourceId}</div>}
-                    {details.counterparty && <div><span className="text-muted-foreground">Supplier: </span>{details.counterparty}</div>}
-                    {details.branch && <div><span className="text-muted-foreground">Branch: </span>{details.branch}</div>}
-                    {details.date && <div><span className="text-muted-foreground">Date: </span>{String(details.date).slice(0, 10)}</div>}
-                    {details.sourceStatus && <div><span className="text-muted-foreground">Source status: </span>{details.sourceStatus}</div>}
-                    <div>
-                      <span className="text-muted-foreground">{details.amountLabel || "Source value"}: </span>
-                      <strong>{details.amount == null ? "Not calculated" : `BHD ${Number(details.amount).toFixed(3)}`}</strong>
-                      {details.amountState === "reference_only" && <span className="ml-1 text-xs text-amber-700">(not posted)</span>}
-                    </div>
-                    {details.amountNote && <p className="text-xs text-amber-700 sm:col-span-2 lg:col-span-3">{details.amountNote}</p>}
-                  </div>
-                  {details.account && (
-                    <div className="mt-2 rounded-lg border px-3 py-2 text-sm">
-                      <span className="text-muted-foreground">Receipt account: </span>
-                      <strong>{details.account.name || "Unnamed account"}</strong>
-                      {details.account.code && <span> · {details.account.code}</span>}
-                      {details.account.type && <span> · {details.account.type}</span>}
-                      <span> · {details.account.isGroup ? "Group account" : "Posting account"}</span>
-                      {details.account.status && <span> · {details.account.status}</span>}
-                      {details.account.branch && <span> · {details.account.branch}</span>}
-                    </div>
-                  )}
-                  {items.length > 0 && (
-                    <div className="mt-2 rounded-lg border px-3 py-2">
-                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {details.account ? "Receipt line items" : "Items requiring review"}
-                      </p>
-                      <div className="space-y-1 text-sm">
-                        {items.map((item: any, index: number) => (
-                          <div key={`${item.name}-${index}`} className="flex flex-wrap items-center gap-x-2">
-                            <strong>{item.name}</strong>
-                            {item.quantity != null && <span>{Number(item.quantity)} {item.unit || ""}</span>}
-                            {item.unitCost != null && <span>× BHD {Number(item.unitCost).toFixed(3)}</span>}
-                            {item.value != null && <span>= BHD {Number(item.value).toFixed(3)}</span>}
-                            {item.note && <span className="text-xs text-amber-700">{item.note}</span>}
-                          </div>
-                        ))}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline">{event.status}</Badge>
+                        <span className="font-medium">{event.eventType || event.event_type}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {event.sourceType || event.source_type}: {details.reference || event.sourceNo || event.source_id || event.sourceId}
+                        </span>
                       </div>
+                      {!expanded && event.reason && (
+                        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{event.reason}</p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-lg"
+                        aria-expanded={expanded}
+                        aria-controls={detailsId}
+                        onClick={() => setExpandedPostingEvents(previous => ({ ...previous, [eventId]: !expanded }))}
+                      >
+                        {expanded ? <ChevronUp className="mr-1 h-4 w-4" /> : <ChevronDown className="mr-1 h-4 w-4" />}
+                        {expanded ? "Hide details" : "Show details"}
+                      </Button>
+                      {(event.status === "NeedsReview" || event.status === "needs_review") && event.retryable &&
+                        <Button size="sm" variant="outline" className="rounded-lg" disabled={postingRetry.isPending} onClick={() => postingRetry.mutate(eventId)}>
+                          {postingRetry.isPending ? "Retrying…" : "Retry posting"}
+                        </Button>}
+                    </div>
+                  </div>
+                  {expanded && (
+                    <div id={detailsId} className="mt-3 space-y-2 border-t pt-3">
+                      <div className="grid grid-cols-1 gap-2 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                        <div><span className="text-muted-foreground">Source record: </span><strong>{details.reference || event.source_id || "Unknown"}</strong></div>
+                        {details.sourceId && <div><span className="text-muted-foreground">Record ID: </span>{details.sourceId}</div>}
+                        {details.counterparty && <div><span className="text-muted-foreground">Supplier: </span>{details.counterparty}</div>}
+                        {details.branch && <div><span className="text-muted-foreground">Branch: </span>{details.branch}</div>}
+                        {details.date && <div><span className="text-muted-foreground">Date: </span>{String(details.date).slice(0, 10)}</div>}
+                        {details.sourceStatus && <div><span className="text-muted-foreground">Source status: </span>{details.sourceStatus}</div>}
+                        <div>
+                          <span className="text-muted-foreground">{details.amountLabel || "Source value"}: </span>
+                          <strong>{details.amount == null ? "Not calculated" : `BHD ${Number(details.amount).toFixed(3)}`}</strong>
+                          {details.amountState === "reference_only" && <span className="ml-1 text-xs text-amber-700">(not posted)</span>}
+                        </div>
+                        {details.amountNote && <p className="text-xs text-amber-700 sm:col-span-2 lg:col-span-3">{details.amountNote}</p>}
+                      </div>
+                      {details.account && (
+                        <div className="rounded-lg border px-3 py-2 text-sm">
+                          <span className="text-muted-foreground">Receipt account: </span>
+                          <strong>{details.account.name || "Unnamed account"}</strong>
+                          {details.account.code && <span> · {details.account.code}</span>}
+                          {details.account.type && <span> · {details.account.type}</span>}
+                          <span> · {details.account.isGroup ? "Group account" : "Posting account"}</span>
+                          {details.account.status && <span> · {details.account.status}</span>}
+                          {details.account.branch && <span> · {details.account.branch}</span>}
+                        </div>
+                      )}
+                      {items.length > 0 && (
+                        <div className="rounded-lg border px-3 py-2">
+                          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {details.account ? "Receipt line items" : "Items requiring review"}
+                          </p>
+                          <div className="space-y-1 text-sm">
+                            {items.map((item: any, index: number) => (
+                              <div key={`${item.name}-${index}`} className="flex flex-wrap items-center gap-x-2">
+                                <strong>{item.name}</strong>
+                                {item.quantity != null && <span>{Number(item.quantity)} {item.unit || ""}</span>}
+                                {item.unitCost != null && <span>× BHD {Number(item.unitCost).toFixed(3)}</span>}
+                                {item.value != null && <span>= BHD {Number(item.value).toFixed(3)}</span>}
+                                {item.note && <span className="text-xs text-amber-700">{item.note}</span>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-sm text-muted-foreground">{event.reason || "No reason provided."}</p>
+                      {event.retryReason && <p className="text-xs text-amber-700">Retry unavailable: {event.retryReason}</p>}
+                      {(event.journalEntryId || event.journal_id) && <p className="text-xs text-muted-foreground">Journal: {event.journalEntryId || event.journal_id}</p>}
                     </div>
                   )}
-                  <p className="mt-2 text-sm text-muted-foreground">{event.reason || "No reason provided."}</p>
-                  {event.retryReason && <p className="mt-1 text-xs text-amber-700">Retry unavailable: {event.retryReason}</p>}
-                  {(event.journalEntryId || event.journal_id) && <p className="mt-1 text-xs text-muted-foreground">Journal: {event.journalEntryId || event.journal_id}</p>}
                 </div>
-                {(event.status === "NeedsReview" || event.status === "needs_review") && event.retryable &&
-                  <Button size="sm" variant="outline" className="rounded-lg shrink-0" disabled={postingRetry.isPending} onClick={() => postingRetry.mutate(String(event.id))}>
-                    {postingRetry.isPending ? "Retrying…" : "Retry posting"}
-                  </Button>}
               </div>;
             })}
           </div>}
