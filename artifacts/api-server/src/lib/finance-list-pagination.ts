@@ -1,4 +1,5 @@
 import { pool } from "@workspace/db";
+import { SUPPORTED_VOUCHER_TYPES } from "./accounting-rules";
 
 export const FINANCE_PAGE_SIZE = 50;
 
@@ -134,7 +135,7 @@ WITH line_rows AS MATERIALIZED (
     j.id AS journal_id,
     j.date,
     j.no,
-    j.voucher_type,
+    COALESCE(NULLIF(BTRIM(j.voucher_type), ''), '') AS voucher_type,
     COALESCE(j.reference_no, '') AS reference_no,
     COALESCE(j.description, '') AS journal_description,
     COALESCE(j.branch, '') AS journal_branch,
@@ -164,6 +165,7 @@ movements AS MATERIALIZED (
 account_openings AS (
   SELECT
     a.id,
+    a.branch,
     CASE WHEN a.type = ANY(ARRAY['Assets','Cost of Goods Sold','Expenses','Other Expenses'])
       THEN COALESCE(a.balance, 0)::numeric
       ELSE -COALESCE(a.balance, 0)::numeric
@@ -171,28 +173,63 @@ account_openings AS (
   FROM accounts a
   LEFT JOIN movements m ON m.account_id = a.id
 ),
+scoped_openings AS (
+  SELECT
+    o.id,
+    CASE
+      WHEN $2::text IS NULL OR o.branch = $2::text THEN o.opening_balance
+      ELSE 0
+    END + COALESCE(SUM(l.debit - l.credit) FILTER (
+      WHERE $4::date IS NOT NULL
+        AND l.date::date < $4::date
+        AND ($2::text IS NULL OR l.branch = $2::text)
+    ), 0) AS opening_balance,
+    CASE
+      WHEN $2::text IS NULL THEN 'consolidated'
+      WHEN o.branch = $2::text THEN 'branch_account'
+      ELSE 'branch_activity'
+    END AS balance_scope
+  FROM account_openings o
+  LEFT JOIN line_rows l ON l.account_id = o.id
+  GROUP BY o.id, o.branch, o.opening_balance
+),
 ledger_rows AS (
   SELECT
     l.*,
     COALESCE(a.code, '') AS account_code,
     COALESCE(a.name, l.account_id) AS account_name,
     COALESCE(o.opening_balance, 0)::numeric AS opening_balance,
+    o.balance_scope,
     COALESCE(o.opening_balance, 0)::numeric +
-      SUM(l.debit - l.credit) OVER (
+      SUM(CASE
+        WHEN ($2::text IS NULL OR l.branch = $2::text)
+          AND ($4::date IS NULL OR l.date::date >= $4::date)
+          AND (
+            $3::text IS NULL
+            OR ($3::text = '__UNSPECIFIED__' AND l.voucher_type = '')
+            OR ($3::text <> '__UNSPECIFIED__' AND l.voucher_type = $3::text)
+          )
+        THEN l.debit - l.credit
+        ELSE 0
+      END) OVER (
         PARTITION BY l.account_id
         ORDER BY l.date, l.no, l.line_number
         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
       ) AS balance
   FROM line_rows l
   LEFT JOIN accounts a ON a.id = l.account_id
-  LEFT JOIN account_openings o ON o.id = l.account_id
+  LEFT JOIN scoped_openings o ON o.id = l.account_id
 ),
 filtered AS MATERIALIZED (
   SELECT *
   FROM ledger_rows l
   WHERE ($1::text IS NULL OR l.account_id = $1)
     AND ($2::text IS NULL OR l.branch = $2)
-    AND ($3::text IS NULL OR l.voucher_type = $3)
+    AND (
+      $3::text IS NULL
+      OR ($3::text = '__UNSPECIFIED__' AND l.voucher_type = '')
+      OR ($3::text <> '__UNSPECIFIED__' AND l.voucher_type = $3::text)
+    )
     AND ($4::date IS NULL OR l.date::date >= $4::date)
     AND ($5::date IS NULL OR l.date::date <= $5::date)
     AND ($6::text IS NULL OR (
@@ -214,6 +251,7 @@ page_rows AS (
     journal_id, date, no AS voucher, voucher_type, reference_no,
     journal_description, journal_branch AS journal_branch, branch,
     account_id, account_code, account_name, description, cost_center,
+    balance_scope,
     debit, credit, balance, opening_balance, created_by, created_at,
     updated_at, approval_history, status, line_number
   FROM filtered
@@ -222,18 +260,32 @@ page_rows AS (
 ),
 selected_summary AS (
   SELECT
-    o.opening_balance +
-      COALESCE(SUM(l.debit - l.credit) FILTER (
-        WHERE $4::date IS NOT NULL AND l.date::date < $4::date
-      ), 0) AS opening_balance,
-    COALESCE(SUM(l.debit - l.credit) FILTER (
-      WHERE ($4::date IS NULL OR l.date::date >= $4::date)
+    o.opening_balance,
+    o.balance_scope,
+    COALESCE(SUM(l.debit) FILTER (
+      WHERE ($2::text IS NULL OR l.branch = $2::text)
+        AND ($4::date IS NULL OR l.date::date >= $4::date)
         AND ($5::date IS NULL OR l.date::date <= $5::date)
-    ), 0) AS period_movement
-  FROM account_openings o
+        AND (
+          $3::text IS NULL
+          OR ($3::text = '__UNSPECIFIED__' AND l.voucher_type = '')
+          OR ($3::text <> '__UNSPECIFIED__' AND l.voucher_type = $3::text)
+        )
+    ), 0) AS period_debit,
+    COALESCE(SUM(l.credit) FILTER (
+      WHERE ($2::text IS NULL OR l.branch = $2::text)
+        AND ($4::date IS NULL OR l.date::date >= $4::date)
+        AND ($5::date IS NULL OR l.date::date <= $5::date)
+        AND (
+          $3::text IS NULL
+          OR ($3::text = '__UNSPECIFIED__' AND l.voucher_type = '')
+          OR ($3::text <> '__UNSPECIFIED__' AND l.voucher_type = $3::text)
+        )
+    ), 0) AS period_credit
+  FROM scoped_openings o
   LEFT JOIN line_rows l ON l.account_id = o.id
   WHERE o.id = $1
-  GROUP BY o.opening_balance
+  GROUP BY o.opening_balance, o.balance_scope
 )
 SELECT
   summary.total_count,
@@ -246,7 +298,10 @@ SELECT
   (
     SELECT jsonb_build_object(
       'openingBalance', opening_balance,
-      'closingBalance', opening_balance + period_movement
+      'periodDebit', period_debit,
+      'periodCredit', period_credit,
+      'closingBalance', opening_balance + period_debit - period_credit,
+      'balanceScope', balance_scope
     )
     FROM selected_summary
   ) AS selected_account_summary
@@ -254,7 +309,7 @@ FROM summary
 `;
 
 export async function listGeneralLedgerPage(request: LedgerPageRequest) {
-  const accountResult = await pool.query(`
+  const [accountResult, voucherTypeResult] = await Promise.all([pool.query(`
     SELECT
       a.*,
       COALESCE(m.debit, 0) AS movement_debit,
@@ -273,7 +328,13 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
       GROUP BY 1
     ) m ON m.account_id = a.id
     ORDER BY a.code
-  `);
+  `), pool.query(`
+    SELECT COALESCE(NULLIF(BTRIM(voucher_type), ''), '') AS voucher_type,
+           COUNT(*)::int AS count
+    FROM journal_entries
+    WHERE status = 'Posted'
+    GROUP BY 1
+  `)]);
   const accounts = accountResult.rows.map((account: any) => {
     const movementDebit = numeric(account.movement_debit);
     const movementCredit = numeric(account.movement_credit);
@@ -295,6 +356,19 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
       closing_credit: Math.max(-closingBalance, 0),
     };
   });
+  const storedVoucherTypes = voucherTypeResult.rows
+    .map((row: any) => String(row.voucher_type ?? "").trim())
+    .filter(Boolean);
+  const voucherTypes = [
+    ...SUPPORTED_VOUCHER_TYPES,
+    ...[...new Set(storedVoucherTypes)]
+      .filter((voucherType) => !SUPPORTED_VOUCHER_TYPES.includes(voucherType))
+      .sort((a, b) => a.localeCompare(b)),
+  ];
+  const unspecifiedVoucherTypeCount = voucherTypeResult.rows.reduce(
+    (sum: number, row: any) => String(row.voucher_type ?? "").trim() ? sum : sum + numeric(row.count),
+    0,
+  );
 
   const pageSize = FINANCE_PAGE_SIZE;
   const page = request.page;
@@ -349,13 +423,17 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
       credit: numeric(line.credit),
       balance: round3(numeric(line.balance)),
       opening_balance: round3(numeric(line.opening_balance)),
+      balance_scope: line.balance_scope,
       journal_lines: details(journal),
     };
   });
   const selectedSummary = row.selected_account_summary
     ? {
         openingBalance: round3(numeric(row.selected_account_summary.openingBalance)),
+        periodDebit: round3(numeric(row.selected_account_summary.periodDebit)),
+        periodCredit: round3(numeric(row.selected_account_summary.periodCredit)),
         closingBalance: round3(numeric(row.selected_account_summary.closingBalance)),
+        balanceScope: String(row.selected_account_summary.balanceScope ?? "consolidated"),
       }
     : null;
   return {
@@ -368,5 +446,7 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
     totalDebit: round3(numeric(row.total_debit)),
     totalCredit: round3(numeric(row.total_credit)),
     selectedAccountSummary: selectedSummary,
+    voucherTypes,
+    unspecifiedVoucherTypeCount,
   };
 }

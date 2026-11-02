@@ -281,6 +281,9 @@ export const listGeneralLedgerPageResponseTotalCountMultipleOf = 1;
 export const listGeneralLedgerPageResponseTotalPagesMin = 0;
 export const listGeneralLedgerPageResponseTotalPagesMultipleOf = 1;
 
+export const listGeneralLedgerPageResponseUnspecifiedVoucherTypeCountMin = 0;
+export const listGeneralLedgerPageResponseUnspecifiedVoucherTypeCountMultipleOf = 1;
+
 
 
 export const ListGeneralLedgerPageResponse = zod.object({
@@ -292,9 +295,14 @@ export const ListGeneralLedgerPageResponse = zod.object({
   "totalPages": zod.number().min(listGeneralLedgerPageResponseTotalPagesMin).multipleOf(listGeneralLedgerPageResponseTotalPagesMultipleOf),
   "totalDebit": zod.number(),
   "totalCredit": zod.number(),
+  "voucherTypes": zod.array(zod.string()).describe('Supported voucher types plus any legacy types found on posted entries.'),
+  "unspecifiedVoucherTypeCount": zod.number().min(listGeneralLedgerPageResponseUnspecifiedVoucherTypeCountMin).multipleOf(listGeneralLedgerPageResponseUnspecifiedVoucherTypeCountMultipleOf),
   "selectedAccountSummary": zod.object({
   "openingBalance": zod.number().optional(),
-  "closingBalance": zod.number().optional()
+  "periodDebit": zod.number().optional(),
+  "periodCredit": zod.number().optional(),
+  "closingBalance": zod.number().optional(),
+  "balanceScope": zod.enum(['consolidated', 'branch_account', 'branch_activity']).optional()
 }).nullish()
 })
 

@@ -571,6 +571,13 @@ test("finance journals and ledger expose 50-row pages with pagination metadata",
   queryLog.length = 0;
   setFinanceTestQueryHandler(async (sql, params = []) => {
     queryLog.push({ sql, params });
+    if (/SELECT COALESCE\(NULLIF\(BTRIM\(voucher_type\), ''\), ''\) AS voucher_type/i.test(sql)) {
+      return result([
+        { voucher_type: "", count: 2 },
+        { voucher_type: "JV", count: 57 },
+        { voucher_type: "LEGACY", count: 1 },
+      ]);
+    }
     if (/SELECT COUNT\(\*\)::int AS total_count FROM journal_entries j/i.test(sql)) {
       return result([{ total_count: sampleJournals.length }]);
     }
@@ -616,7 +623,28 @@ test("finance journals and ledger expose 50-row pages with pagination metadata",
     assert.equal(ledger.response.status, 200);
     assert.equal(ledger.body.lines.length, 0);
     assert.equal(ledger.body.pageSize, 50);
+    assert.deepEqual(ledger.body.voucherTypes, ["JV", "PV", "RV", "BPV", "BRV", "CN", "DN", "LEGACY"]);
+    assert.equal(ledger.body.unspecifiedVoucherTypeCount, 2);
+    const allTypesQuery = queryLog.find(({ sql }) => sql.includes("WITH line_rows AS MATERIALIZED"));
+    assert.deepEqual(allTypesQuery?.params, [null, null, null, null, null, null, 50, 0]);
     assert.ok(queryLog.some(({ params }) => params.at(-2) === 50 && params.at(-1) === 50));
+
+    queryLog.length = 0;
+    const scopedLedger = await getJson("/general-ledger?page=1&accountId=cash&branch=Hoora&voucherType=BPV&dateFrom=2026-08-28&dateTo=2026-10-31&search=sample");
+    assert.equal(scopedLedger.response.status, 200);
+    const scopedQuery = queryLog.find(({ sql }) => sql.includes("WITH line_rows AS MATERIALIZED"));
+    assert.deepEqual(scopedQuery?.params, ["cash", "Hoora", "BPV", "2026-08-28", "2026-10-31", "sample", 50, 0]);
+    assert.ok(scopedQuery?.sql.includes("scoped_openings") && scopedQuery.sql.includes("balance_scope"));
+    assert.ok(scopedQuery?.sql.includes("__UNSPECIFIED__"));
+    assert.match(scopedQuery?.sql ?? "", /WHERE j\.status = 'Posted'/);
+    const openingSql = scopedQuery?.sql.slice(
+      scopedQuery.sql.indexOf("scoped_openings AS"),
+      scopedQuery.sql.indexOf("ledger_rows AS"),
+    ) ?? "";
+    assert.match(openingSql, /l\.date::date < \$4::date/);
+    assert.doesNotMatch(openingSql, /voucher_type/);
+    assert.match(scopedQuery?.sql ?? "", /openingBalance', opening_balance[\s\S]*period_debit[\s\S]*period_credit/);
+    assert.match(scopedQuery?.sql ?? "", /CASE[\s\S]*WHEN \$2::text IS NULL OR o\.branch = \$2::text[\s\S]*ELSE 0/);
   } finally {
     setFinanceTestQueryHandler(fakeQuery);
   }

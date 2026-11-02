@@ -68,8 +68,8 @@ vi.mock("@/context/auth-context", () => ({
 }));
 
 const accounts = [
-  { id: "cash", code: "1000", name: "Cash", opening_balance: 100, closing_balance: 200 },
-  { id: "sales", code: "4000", name: "Sales", opening_balance: 0, closing_balance: 100 },
+  { id: "cash", code: "1000", name: "Cash", branch: "Main", opening_balance: 100, closing_balance: 200 },
+  { id: "sales", code: "4000", name: "Sales", branch: "Main", opening_balance: 0, closing_balance: 100 },
 ];
 
 const journalLines = [
@@ -158,6 +158,7 @@ const ledgerLines = [
     voucher_type: "BPV",
     date: "2026-09-04",
     account_id: "cash",
+    branch: "Main",
     account_code: "1000",
     account_name: "Cash",
     description: "Bank payment",
@@ -255,7 +256,7 @@ function mockLedger() {
     const filtered = ledgerLines.filter((line) =>
       (!params?.accountId || line.account_id === params.accountId) &&
       (!params?.branch || line.branch === params.branch) &&
-      (!params?.voucherType || line.voucher_type === params.voucherType) &&
+      (!params?.voucherType || (params.voucherType === "__UNSPECIFIED__" ? !line.voucher_type : line.voucher_type === params.voucherType)) &&
       (!params?.dateFrom || line.date >= params.dateFrom) &&
       (!params?.dateTo || line.date <= params.dateTo) &&
       (!params?.search || [
@@ -267,12 +268,21 @@ function mockLedger() {
     );
     const selected = accounts.find((account) => account.id === params?.accountId);
     const selectedLines = ledgerLines.filter((line) => line.account_id === params?.accountId);
-    const openingBalance = Number(selected?.opening_balance ?? 0) + selectedLines
-      .filter((line) => params?.dateFrom && line.date < params.dateFrom)
+    const balanceScope = !params?.branch
+      ? "consolidated"
+      : selected?.branch === params.branch ? "branch_account" : "branch_activity";
+    const openingBalance = (balanceScope === "branch_activity" ? 0 : Number(selected?.opening_balance ?? 0)) + selectedLines
+      .filter((line) => (!params?.branch || line.branch === params.branch) && params?.dateFrom && line.date < params.dateFrom)
       .reduce((sum, line) => sum + Number(line.debit) - Number(line.credit), 0);
-    const closingBalance = openingBalance + selectedLines
-      .filter((line) => (!params?.dateFrom || line.date >= params.dateFrom) && (!params?.dateTo || line.date <= params.dateTo))
-      .reduce((sum, line) => sum + Number(line.debit) - Number(line.credit), 0);
+    const scopedPeriodLines = selectedLines.filter((line) =>
+      (!params?.branch || line.branch === params.branch) &&
+      (!params?.dateFrom || line.date >= params.dateFrom) &&
+      (!params?.dateTo || line.date <= params.dateTo) &&
+      (!params?.voucherType || (params.voucherType === "__UNSPECIFIED__" ? !line.voucher_type : line.voucher_type === params.voucherType)),
+    );
+    const periodDebit = scopedPeriodLines.reduce((sum, line) => sum + Number(line.debit), 0);
+    const periodCredit = scopedPeriodLines.reduce((sum, line) => sum + Number(line.credit), 0);
+    const closingBalance = openingBalance + periodDebit - periodCredit;
     return {
       accounts,
       lines: filtered.slice(((params?.page ?? 1) - 1) * 50, (params?.page ?? 1) * 50),
@@ -282,7 +292,9 @@ function mockLedger() {
       totalPages: Math.ceil(filtered.length / 50),
       totalDebit: filtered.reduce((sum, line) => sum + Number(line.debit), 0),
       totalCredit: filtered.reduce((sum, line) => sum + Number(line.credit), 0),
-      selectedAccountSummary: selected ? { openingBalance, closingBalance } : null,
+      selectedAccountSummary: selected ? { openingBalance, periodDebit, periodCredit, closingBalance, balanceScope } : null,
+      voucherTypes: ["JV", "PV", "RV", "BPV", "BRV", "CN", "DN", "LEGACY"],
+      unspecifiedVoucherTypeCount: 1,
     } as Awaited<ReturnType<typeof api.finance.generalLedger>>;
   });
   vi.mocked(api.journalEntries.list).mockImplementation(async (params?: any) => {
@@ -330,7 +342,7 @@ describe("finance report interactions", () => {
     vi.clearAllMocks();
   });
 
-  it("filters ledger rows by JV and RV and restores all rows when filters are cleared", async () => {
+  it("filters ledger rows by supported voucher types and restores all rows when filters are cleared", async () => {
     const user = userEvent.setup();
     renderWithQuery(<GeneralLedger />);
     const voucherType = screen.getByRole("combobox", { name: "Filter by voucher type" });
@@ -351,11 +363,53 @@ describe("finance report interactions", () => {
     expect(screen.queryByRole("button", { name: "JV-100" })).toBeNull();
     expect(screen.queryByRole("button", { name: "BPV-300" })).toBeNull();
 
+    await user.selectOptions(voucherType, "BPV");
+    expect(screen.getByRole("button", { name: "BPV-300" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "JV-100" })).toBeNull();
+
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByRole("button", { name: "JV-100" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "JV-101" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "RV-200" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "BPV-300" })).toBeTruthy();
+  });
+
+  it("offers all supported and discovered voucher types, including unspecified legacy rows", async () => {
+    renderWithQuery(<GeneralLedger />);
+    const voucherType = await screen.findByRole("combobox", { name: "Filter by voucher type" });
+    await screen.findByRole("option", { name: /^LEGACY/ });
+    for (const type of ["JV", "PV", "RV", "BPV", "BRV", "CN", "DN", "LEGACY"]) {
+      expect(within(voucherType).getByRole("option", { name: new RegExp(`^${type}`) })).toBeTruthy();
+    }
+    expect(within(voucherType).getByRole("option", { name: "Unspecified / Legacy" })).toBeTruthy();
+    expect(await screen.findByText(/1 posted journal entry has no voucher type/)).toBeTruthy();
+  });
+
+  it("reconciles the selected account summary for date, branch, and voucher filters", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<GeneralLedger />);
+    await screen.findByRole("option", { name: "1000 — Cash" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by account" }), "cash");
+    await screen.findByRole("option", { name: "Main" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by voucher type" }), "BPV");
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-09-02" } });
+    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-09-04" } });
+
+    await waitFor(() => {
+      const summaryValue = (label: string) => screen.getByText(label).parentElement?.textContent ?? "";
+      expect(summaryValue("Opening Balance")).toContain("BHD 200.000");
+      expect(summaryValue("Period Debit")).toContain("BHD 0.000");
+      expect(summaryValue("Period Credit")).toContain("BHD 20.000");
+      expect(summaryValue("Filtered Closing Balance")).toContain("BHD 180.000");
+    });
+    await waitFor(() => expect(api.finance.generalLedger).toHaveBeenLastCalledWith(expect.objectContaining({
+      accountId: "cash",
+      branch: "Main",
+      voucherType: "BPV",
+      dateFrom: "2026-09-02",
+      dateTo: "2026-09-04",
+    })));
   });
 
   it("collapses and expands Trial Balance groups and links each account to its ledger", async () => {
@@ -382,6 +436,7 @@ describe("finance report interactions", () => {
     xlsxMocks.aoaToSheet.mockClear();
     xlsxMocks.writeFile.mockClear();
     renderWithQuery(<TrialBalance />);
+    const reportMonth = (await screen.findByLabelText("Month for PTD and YTD") as HTMLInputElement).value;
 
     const search = await screen.findByRole("searchbox", { name: "Search accounts" });
     await user.type(search, "Zero Balance Expense");
@@ -393,7 +448,7 @@ describe("finance report interactions", () => {
     expect(screen.getByText("1 matching account")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Download Excel/ }));
-    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), "trial-balance-2026-10.xlsx");
+    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `trial-balance-${reportMonth}.xlsx`);
     const searchExport = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
     expect(searchExport.some((row) => row[0] === "5000")).toBe(true);
     expect(searchExport.some((row) => row[0] === "1000")).toBe(false);
@@ -408,10 +463,11 @@ describe("finance report interactions", () => {
     xlsxMocks.aoaToSheet.mockClear();
     xlsxMocks.writeFile.mockClear();
     renderWithQuery(<TrialBalance />);
+    const reportMonth = (await screen.findByLabelText("Month for PTD and YTD") as HTMLInputElement).value;
 
     await user.click(await screen.findByRole("button", { name: /Download Excel/ }));
 
-    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), "trial-balance-2026-10.xlsx");
+    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `trial-balance-${reportMonth}.xlsx`);
     const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
     expect(rows.some((row) => row[0] === "1000")).toBe(true);
     expect(rows.some((row) => row[0] === "5000")).toBe(true);

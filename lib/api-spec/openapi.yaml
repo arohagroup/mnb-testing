@@ -157,7 +157,7 @@ paths:
           schema: { type: string, format: date }
       responses:
         "200":
-          description: General-ledger accounts, filtered line page, and exact filtered totals
+          description: General-ledger accounts, filtered line page, exact filtered totals, and supported voucher types
           content:
             application/json:
               schema:
@@ -627,7 +627,7 @@ components:
           items: { type: string }
     GeneralLedgerPage:
       type: object
-      required: [accounts, lines, page, pageSize, totalCount, totalPages, totalDebit, totalCredit]
+      required: [accounts, lines, page, pageSize, totalCount, totalPages, totalDebit, totalCredit, voucherTypes, unspecifiedVoucherTypeCount]
       properties:
         accounts:
           type: array
@@ -641,11 +641,24 @@ components:
         totalPages: { type: number, minimum: 0, multipleOf: 1 }
         totalDebit: { type: number }
         totalCredit: { type: number }
+        voucherTypes:
+          type: array
+          description: Supported voucher types plus any legacy types found on posted entries.
+          items: { type: string }
+        unspecifiedVoucherTypeCount:
+          type: number
+          minimum: 0
+          multipleOf: 1
         selectedAccountSummary:
           type: ["object", "null"]
           properties:
             openingBalance: { type: number }
+            periodDebit: { type: number }
+            periodCredit: { type: number }
             closingBalance: { type: number }
+            balanceScope:
+              type: string
+              enum: [consolidated, branch_account, branch_activity]
     DemoDatasetStatus:
       type: object
       required: [isDemo, label, from, to]

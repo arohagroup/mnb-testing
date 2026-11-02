@@ -42,12 +42,24 @@ export type GeneralLedgerPageAccountsItem = { [key: string]: unknown };
 
 export type GeneralLedgerPageLinesItem = { [key: string]: unknown };
 
+export type GeneralLedgerPageSelectedAccountSummaryBalanceScope = typeof GeneralLedgerPageSelectedAccountSummaryBalanceScope[keyof typeof GeneralLedgerPageSelectedAccountSummaryBalanceScope];
+
+
+export const GeneralLedgerPageSelectedAccountSummaryBalanceScope = {
+  consolidated: 'consolidated',
+  branch_account: 'branch_account',
+  branch_activity: 'branch_activity',
+} as const;
+
 /**
  * @nullable
  */
 export type GeneralLedgerPageSelectedAccountSummary = {
   openingBalance?: number;
+  periodDebit?: number;
+  periodCredit?: number;
   closingBalance?: number;
+  balanceScope?: GeneralLedgerPageSelectedAccountSummaryBalanceScope;
 } | null;
 
 export interface GeneralLedgerPage {
@@ -63,6 +75,10 @@ export interface GeneralLedgerPage {
   totalPages: number;
   totalDebit: number;
   totalCredit: number;
+  /** Supported voucher types plus any legacy types found on posted entries. */
+  voucherTypes: string[];
+  /** @minimum 0 */
+  unspecifiedVoucherTypeCount: number;
   /** @nullable */
   selectedAccountSummary?: GeneralLedgerPageSelectedAccountSummary;
 }

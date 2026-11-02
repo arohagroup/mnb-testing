@@ -40,6 +40,7 @@ export * from './generalLedgerPage';
 export * from './generalLedgerPageAccountsItem';
 export * from './generalLedgerPageLinesItem';
 export * from './generalLedgerPageSelectedAccountSummary';
+export * from './generalLedgerPageSelectedAccountSummaryBalanceScope';
 export * from './getAccountClassifications200';
 export * from './getBalanceSheetParams';
 export * from './getExecutiveOverviewGranularity';

@@ -22,6 +22,10 @@ export interface GeneralLedgerPage {
   totalPages: number;
   totalDebit: number;
   totalCredit: number;
+  /** Supported voucher types plus any legacy types found on posted entries. */
+  voucherTypes: string[];
+  /** @minimum 0 */
+  unspecifiedVoucherTypeCount: number;
   /** @nullable */
   selectedAccountSummary?: GeneralLedgerPageSelectedAccountSummary;
 }

@@ -5,11 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { GeneralLedgerPageSelectedAccountSummaryBalanceScope } from './generalLedgerPageSelectedAccountSummaryBalanceScope';
 
 /**
  * @nullable
  */
 export type GeneralLedgerPageSelectedAccountSummary = {
   openingBalance?: number;
+  periodDebit?: number;
+  periodCredit?: number;
   closingBalance?: number;
+  balanceScope?: GeneralLedgerPageSelectedAccountSummaryBalanceScope;
 } | null;

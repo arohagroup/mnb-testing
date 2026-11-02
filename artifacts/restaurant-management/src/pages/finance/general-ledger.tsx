@@ -11,6 +11,22 @@ import { FinanceListPagination } from "@/components/finance-list-pagination";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const SUPPORTED_VOUCHER_TYPES = ["JV", "PV", "RV", "BPV", "BRV", "CN", "DN"];
+const UNSPECIFIED_VOUCHER_TYPE = "__UNSPECIFIED__";
+const voucherTypeLabels: Record<string, string> = {
+  JV: "Journal Voucher",
+  RV: "Receipt Voucher",
+  PV: "Payment Voucher",
+  BPV: "Bank Payment Voucher",
+  BRV: "Bank Receipt Voucher",
+  CN: "Credit Note",
+  DN: "Debit Note",
+};
+
+function voucherTypeLabel(type: string) {
+  if (!type) return "Unspecified / Legacy";
+  return voucherTypeLabels[type] ? `${type} — ${voucherTypeLabels[type]}` : `${type} — Legacy / custom`;
+}
 
 export default function GeneralLedger() {
   const [search, setSearch] = useState("");
@@ -49,6 +65,8 @@ export default function GeneralLedger() {
   const accounts: any[] = (data as any)?.accounts ?? [];
   const allLines: any[] = (data as any)?.lines ?? [];
   const filtered = allLines;
+  const voucherTypes: string[] = (data as any)?.voucherTypes ?? SUPPORTED_VOUCHER_TYPES;
+  const unspecifiedVoucherTypeCount = Number((data as any)?.unspecifiedVoucherTypeCount ?? 0);
   const totalCount = Number((data as any)?.totalCount ?? allLines.length);
   const totalPages = Number((data as any)?.totalPages ?? (totalCount ? 1 : 0));
   const pageSize = Number((data as any)?.pageSize ?? 50);
@@ -56,10 +74,10 @@ export default function GeneralLedger() {
   const totalCredit = Number((data as any)?.totalCredit ?? allLines.reduce((sum, line) => sum + Number(line.credit ?? 0), 0));
   const selectedAccount = accounts.find((account) => String(account.id) === filterAccount);
   const selectedSummary = (data as any)?.selectedAccountSummary;
-  const opening = Number(selectedSummary?.openingBalance ?? selectedAccount?.opening_balance ?? 0);
+  const opening = Number(selectedSummary?.openingBalance ?? 0);
   const closing = Number(selectedSummary?.closingBalance ?? opening);
-  const selectedAccountDebit = totalDebit;
-  const selectedAccountCredit = totalCredit;
+  const selectedAccountDebit = Number(selectedSummary?.periodDebit ?? 0);
+  const selectedAccountCredit = Number(selectedSummary?.periodCredit ?? 0);
   const hasFilters = Boolean(search || filterAccount || filterBranch || filterVoucherType || dateFrom || dateTo);
   const journalLines: any[] = Array.isArray(selectedLine?.journal_lines) ? selectedLine.journal_lines : [];
   const approvalHistory: any[] = Array.isArray(selectedLine?.approval_history) ? selectedLine.approval_history : [];
@@ -77,15 +95,15 @@ export default function GeneralLedger() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="rounded-2xl border p-5 bg-muted/30">
-          <p className="text-sm text-muted-foreground">Total Lines</p>
+          <p className="text-sm text-muted-foreground">{appliedSearch ? "Matching Lines" : "Filtered Lines"}</p>
           <p className="text-2xl font-bold mt-1">{totalCount}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20">
-          <p className="text-sm text-muted-foreground">Total Debit</p>
+          <p className="text-sm text-muted-foreground">{appliedSearch ? "Matching Debit" : "Filtered Debit"}</p>
           <p className="text-2xl font-bold text-blue-700 mt-1">{fmtBHD(totalDebit)}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20">
-          <p className="text-sm text-muted-foreground">Total Credit</p>
+          <p className="text-sm text-muted-foreground">{appliedSearch ? "Matching Credit" : "Filtered Credit"}</p>
           <p className="text-2xl font-bold text-emerald-700 mt-1">{fmtBHD(totalCredit)}</p>
         </Card>
       </div>
@@ -110,9 +128,11 @@ export default function GeneralLedger() {
         <label className="grid w-[190px] gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Voucher type</span>
           <select aria-label="Filter by voucher type" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterVoucherType} onChange={e=>{setPage(1);setFilterVoucherType(e.target.value);}}>
-            <option value="">All Voucher Types</option>
-            <option value="JV">JV — Journal Voucher</option>
-            <option value="RV">RV — Receipt Voucher</option>
+            <option value="">All Types</option>
+            {voucherTypes.map((type) => <option key={type} value={type}>{voucherTypeLabel(type)}</option>)}
+            {(unspecifiedVoucherTypeCount > 0 || filterVoucherType === UNSPECIFIED_VOUCHER_TYPE) && (
+              <option value={UNSPECIFIED_VOUCHER_TYPE}>Unspecified / Legacy</option>
+            )}
           </select>
         </label>
         <label className="grid w-[220px] gap-1.5 text-xs font-medium text-muted-foreground">
@@ -134,19 +154,35 @@ export default function GeneralLedger() {
         )}
       </div>
 
-      {selectedAccount && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            ["Period Opening Balance", opening],
-            ["Filtered Debit", selectedAccountDebit],
-            ["Filtered Credit", selectedAccountCredit],
-            ["Period Closing Balance", closing],
-          ].map(([label, value]) => (
-            <Card key={String(label)} className="rounded-xl border p-4">
-              <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="mt-1 font-semibold tabular-nums">{fmtBHD(Number(value))}</p>
-            </Card>
-          ))}
+      {unspecifiedVoucherTypeCount > 0 && (
+        <p role="note" className="text-xs rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-amber-900">
+          {unspecifiedVoucherTypeCount} posted journal {unspecifiedVoucherTypeCount === 1 ? "entry has" : "entries have"} no voucher type. They remain included in All Types and can be viewed under Unspecified / Legacy.
+        </p>
+      )}
+
+      {selectedAccount && selectedSummary && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              ["Opening Balance", opening],
+              ["Period Debit", selectedAccountDebit],
+              ["Period Credit", selectedAccountCredit],
+              ["Filtered Closing Balance", closing],
+            ].map(([label, value]) => (
+              <Card key={String(label)} className="rounded-xl border p-4">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="mt-1 font-semibold tabular-nums">{fmtBHD(Number(value))}</p>
+              </Card>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Opening includes all posted voucher types before the start date; period debit, credit, and closing use the selected branch and voucher type. Text search narrows listed rows and matching totals only.
+          </p>
+          {selectedSummary.balanceScope === "branch_activity" && filterBranch && (
+            <p role="note" className="text-xs rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-amber-900">
+              This is {filterBranch}’s posted movement on a shared or other-branch account. No branch-specific opening allocation is stored, so this view does not claim to show that branch’s share of the consolidated opening balance.
+            </p>
+          )}
         </div>
       )}
 
@@ -183,7 +219,7 @@ export default function GeneralLedger() {
                       </button>
                     </td>
                     <td className="px-4 py-2.5">
-                      <Badge variant="outline" className="text-xs">{l.voucherType ?? l.voucher_type}</Badge>
+                      <Badge variant="outline" className="text-xs">{voucherTypeLabel(String(l.voucherType ?? l.voucher_type ?? ""))}</Badge>
                     </td>
                     <td className="px-4 py-2.5">
                       <p className="font-medium text-xs">{l.accountName ?? l.account_name}</p>
