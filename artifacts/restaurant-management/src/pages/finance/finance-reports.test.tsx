@@ -412,6 +412,29 @@ describe("finance report interactions", () => {
     })));
   });
 
+  it("does not allocate a shared account opening balance to a branch", async () => {
+    const user = userEvent.setup();
+    const previousBranch = accounts[0].branch;
+    accounts[0].branch = "Head Office";
+    try {
+      renderWithQuery(<GeneralLedger />);
+      await screen.findByRole("option", { name: "1000 — Cash" });
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by account" }), "cash");
+      await screen.findByRole("option", { name: "Main" });
+      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
+      fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-09-02" } });
+
+      await waitFor(() => {
+        const summaryValue = (label: string) => screen.getByText(label).parentElement?.textContent ?? "";
+        expect(summaryValue("Opening Balance")).toContain("BHD 100.000");
+        expect(summaryValue("Filtered Closing Balance")).toContain("BHD 180.000");
+      });
+      expect(screen.getAllByRole("note").some((note) => note.textContent?.includes("No branch-specific opening allocation is stored"))).toBe(true);
+    } finally {
+      accounts[0].branch = previousBranch;
+    }
+  });
+
   it("collapses and expands Trial Balance groups and links each account to its ledger", async () => {
     const user = userEvent.setup();
     renderWithQuery(<TrialBalance />);

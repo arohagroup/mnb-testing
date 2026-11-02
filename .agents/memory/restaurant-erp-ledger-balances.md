@@ -38,3 +38,9 @@ Year-end closing is branch-specific: create a separate Draft JV for each branch,
 **Why:** The user chose branch-specific closing drafts and had already approved the existing JV approval-then-Post workflow.
 
 **How to apply:** Never post a year-end close automatically or consolidate branch journals. Keep closing and reversal entries out of P&L period totals, while allowing a posted close to update Trial Balance and equity on the Balance Sheet.
+
+For General Ledger date filtering, opening balance includes all posted voucher types before the selected start date; the voucher-type filter applies only to movement inside the selected period. For a selected branch on a shared or differently assigned account, do not allocate the consolidated opening balance without an explicit branch allocation; show only that branch's posted movement and label the limitation.
+
+**Why:** The user specified that historical opening must remain the account's full posted history and that shared-account branch reports must not imply an unsupported opening allocation.
+
+**How to apply:** Keep account, branch, date, and voucher filters consistent across GL totals and running balances. Preserve consolidated behavior with no branch selected, and distinguish branch-account balances from branch activity on shared accounts.
