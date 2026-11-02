@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Plus, Receipt } from "lucide-react";
+import { Search, Plus, Receipt, Pencil, Trash2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,9 @@ const APPROVAL_COLORS: Record<string, string> = {
   Approved: "bg-emerald-100 text-emerald-700 border-emerald-200",
   Rejected: "bg-red-100 text-red-700 border-red-200",
   Returned: "bg-blue-100 text-blue-700 border-blue-200",
+  Cancelled: "bg-slate-100 text-slate-600 border-slate-200",
 };
+const EDITABLE_STATUSES = new Set(["Pending", "Returned", "Rejected"]);
 
 export default function Expenses() {
   const { toast } = useToast();
@@ -40,6 +42,8 @@ export default function Expenses() {
   const [search, setSearch]         = useState("");
   const [catFilter, setCatFilter]   = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+  const [expenseToDelete, setExpenseToDelete] = useState<any>(null);
   const [form, setForm] = useState<any>({ category: "Rent", method: "Bank Transfer", branch: "Head Office" });
 
   const { data: expenses, isLoading, isError } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
@@ -49,30 +53,87 @@ export default function Expenses() {
     mutationFn: api.expenses.create,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["expenses"] });
+      qc.invalidateQueries({ queryKey: ["staff-dashboard-expense-summary"] });
       toast({ title: "Expense Submitted", description: "The expense is awaiting approval." });
       setCreateOpen(false);
+      setEditingExpenseId(null);
       setForm({ category: "Rent", method: "Bank Transfer", branch: "Head Office" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => api.expenses.update(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["expenses"] });
+      qc.invalidateQueries({ queryKey: ["staff-dashboard-expense-summary"] });
+      qc.invalidateQueries({ queryKey: ["approvals"] });
+      toast({ title: "Expense updated", description: "The approval request now shows the updated details." });
+      setCreateOpen(false);
+      setEditingExpenseId(null);
+    },
+    onError: (e: any) => toast({ title: "Update failed", description: e.message, variant: "destructive" }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: api.expenses.delete,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["expenses"] });
+      qc.invalidateQueries({ queryKey: ["staff-dashboard-expense-summary"] });
+      qc.invalidateQueries({ queryKey: ["approvals"] });
+      toast({ title: "Expense cancelled", description: "It remains in the approval history and is excluded from active totals." });
+      setExpenseToDelete(null);
+    },
+    onError: (e: any) => toast({ title: "Could not remove expense", description: e.message, variant: "destructive" }),
+  });
+
   const items: any[] = Array.isArray(expenses) ? expenses : [];
+  const activeItems = items.filter(e => e.approvalStatus !== "Cancelled");
   const filtered = items.filter(e => {
     const q = search.toLowerCase();
     const matchQ = (e.description||"").toLowerCase().includes(q) || (e.supplier||"").toLowerCase().includes(q) || (e.no||"").toLowerCase().includes(q);
     return matchQ && (!catFilter || e.category === catFilter);
   });
+  const activeFiltered = filtered.filter(e => e.approvalStatus !== "Cancelled");
 
   const totalByCategory = (cat: string) =>
-    items.filter(e => e.category === cat).reduce((s: number, e: any) => s + Number(e.amount), 0);
-  const grandTotal = items.reduce((s: number, e: any) => s + Number(e.amount), 0);
+    activeItems.filter(e => e.category === cat).reduce((s: number, e: any) => s + Number(e.amount), 0);
+  const grandTotal = activeItems.reduce((s: number, e: any) => s + Number(e.amount), 0);
 
   const handleSave = () => {
     if (!form.description || !form.amount || !form.supplier) {
       toast({ title: "Validation Error", description: "Description, amount, and supplier are required.", variant: "destructive" });
       return;
     }
-    createMutation.mutate({ ...form, amount: Number(form.amount), date: form.date || new Date().toISOString().slice(0,10) });
+    const amount = Number(form.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 1000 - Math.round(amount * 1000)) > 1e-7) {
+      toast({ title: "Validation Error", description: "Enter a positive amount with no more than three decimal places.", variant: "destructive" });
+      return;
+    }
+    const payload = { ...form, amount, date: form.date || new Date().toISOString().slice(0,10) };
+    if (editingExpenseId) updateMutation.mutate({ id: editingExpenseId, data: payload });
+    else createMutation.mutate(payload);
+  };
+
+  const openNewExpense = () => {
+    setEditingExpenseId(null);
+    setForm({ category: "Rent", method: "Bank Transfer", branch: branches[0] ?? "Head Office" });
+    setCreateOpen(true);
+  };
+
+  const openEditExpense = (expense: any) => {
+    setEditingExpenseId(expense.id);
+    setForm({
+      category: expense.category,
+      method: expense.method,
+      branch: expense.branch,
+      description: expense.description,
+      supplier: expense.supplier,
+      amount: String(expense.amount),
+      date: expense.date,
+      reference: expense.reference ?? "",
+    });
+    setCreateOpen(true);
   };
 
   return (
@@ -87,7 +148,7 @@ export default function Expenses() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search expenses…" className="pl-9 w-full rounded-xl" />
           </div>
-          <Button onClick={() => setCreateOpen(true)} className="rounded-xl gap-2 flex-1 sm:flex-none">
+          <Button onClick={openNewExpense} className="rounded-xl gap-2 flex-1 sm:flex-none">
             <Plus className="w-4 h-4" /> Add Expense
           </Button>
         </div>
@@ -113,10 +174,10 @@ export default function Expenses() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={catFilter === null ? "default" : "outline"} onClick={() => setCatFilter(null)} className="rounded-full">All ({items.length})</Button>
+        <Button size="sm" variant={catFilter === null ? "default" : "outline"} onClick={() => setCatFilter(null)} className="rounded-full">All ({activeItems.length})</Button>
         {CATEGORIES.map(c => (
           <Button key={c} size="sm" variant={catFilter === c ? "default" : "outline"} onClick={() => setCatFilter(c === catFilter ? null : c)} className="rounded-full">
-            {c} ({items.filter((e:any) => e.category===c).length})
+            {c} ({activeItems.filter((e:any) => e.category===c).length})
           </Button>
         ))}
       </div>
@@ -133,14 +194,14 @@ export default function Expenses() {
             <table className="w-full text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                  {["Expense No","Category","Description","Supplier","Branch","Date","Method","Amount","Approval"].map(h => (
+                  {["Expense No","Category","Description","Supplier","Branch","Date","Method","Amount","Approval","Actions"].map(h => (
                     <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No expenses found</td></tr>
+                  <tr><td colSpan={10} className="text-center py-8 text-muted-foreground">No expenses found</td></tr>
                 ) : filtered.map((e: any) => (
                   <tr key={e.id} className="hover:bg-muted/20 transition-colors">
                     <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{e.no}</td>
@@ -154,15 +215,31 @@ export default function Expenses() {
                     <td className="px-4 py-3 text-muted-foreground">{e.method}</td>
                     <td className="px-4 py-3 font-semibold">{fmtBHD(Number(e.amount))}</td>
                     <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${APPROVAL_COLORS[e.approvalStatus] ?? ""}`}>{e.approvalStatus ?? "Approved"}</Badge></td>
+                    <td className="px-4 py-3">
+                      {EDITABLE_STATUSES.has(e.approvalStatus) ? (
+                        <div className="flex items-center gap-1">
+                          <Button type="button" variant="ghost" size="sm" onClick={() => openEditExpense(e)} aria-label={`Edit expense ${e.no}`}>
+                            <Pencil className="mr-1 h-3.5 w-3.5" />Edit
+                          </Button>
+                          <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setExpenseToDelete(e)} aria-label={`Delete expense ${e.no}`}>
+                            <Trash2 className="mr-1 h-3.5 w-3.5" />Delete
+                          </Button>
+                        </div>
+                      ) : e.approvalStatus === "Cancelled" ? (
+                        <span className="text-xs text-muted-foreground">Cancelled · kept for audit</span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground" title="Approved expenses are locked to preserve accounting history">Locked after approval</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
               {filtered.length > 0 && (
                 <tfoot className="bg-muted/20 border-t">
                   <tr>
-                    <td colSpan={7} className="px-4 py-3 font-semibold text-right">Total</td>
-                    <td className="px-4 py-3 font-bold">{fmtBHD(filtered.reduce((s:number,e:any)=>s+Number(e.amount),0))}</td>
-                    <td />
+                    <td colSpan={7} className="px-4 py-3 font-semibold text-right">Active total</td>
+                    <td className="px-4 py-3 font-bold">{fmtBHD(activeFiltered.reduce((s:number,e:any)=>s+Number(e.amount),0))}</td>
+                    <td colSpan={2} />
                   </tr>
                 </tfoot>
               )}
@@ -174,11 +251,18 @@ export default function Expenses() {
         <p role="status" className="text-sm text-amber-700">Could not refresh expenses. Showing the last loaded data.</p>
       )}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={createOpen} onOpenChange={(open) => {
+        setCreateOpen(open);
+        if (!open) setEditingExpenseId(null);
+      }}>
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Receipt className="w-5 h-5"/>Add Expense</DialogTitle>
-            <DialogDescription>Record a new operational expense.</DialogDescription>
+            <DialogTitle className="flex items-center gap-2"><Receipt className="w-5 h-5"/>{editingExpenseId ? "Edit Expense" : "Add Expense"}</DialogTitle>
+            <DialogDescription>
+              {editingExpenseId
+                ? "Update the details while this expense is pending, returned, or rejected."
+                : "Record a new operational expense."}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">
@@ -190,7 +274,7 @@ export default function Expenses() {
             <div className="space-y-1.5">
               <Label>Branch</Label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.branch} onChange={e => setForm((f:any)=>({...f,branch:e.target.value}))}>
-                {branches.map(b => <option key={b}>{b}</option>)}
+                {[...new Set([...branches, form.branch].filter(Boolean))].map(b => <option key={b}>{b}</option>)}
               </select>
             </div>
             <div className="col-span-2 space-y-1.5">
@@ -222,8 +306,35 @@ export default function Expenses() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} disabled={createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Submitting…" : "Submit Expense"}
+            <Button onClick={handleSave} disabled={createMutation.isPending || updateMutation.isPending} className="rounded-xl">
+              {createMutation.isPending || updateMutation.isPending
+                ? editingExpenseId ? "Saving…" : "Submitting…"
+                : editingExpenseId ? "Save Changes" : "Submit Expense"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(expenseToDelete)} onOpenChange={(open) => !open && setExpenseToDelete(null)}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Delete this expense?</DialogTitle>
+            <DialogDescription>
+              {expenseToDelete
+                ? `${expenseToDelete.no} will be marked Cancelled and removed from active totals. Its approval history will be kept; it will not be permanently erased.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setExpenseToDelete(null)} className="rounded-xl">Keep Expense</Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleteMutation.isPending}
+              onClick={() => expenseToDelete && deleteMutation.mutate(expenseToDelete.id)}
+              className="rounded-xl"
+            >
+              {deleteMutation.isPending ? "Cancelling…" : "Delete Expense"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -35,7 +35,7 @@ export const pool = {
   },
 };
 
-export const expenses = { date: "date", amount: "amount", branch: "branch" };
+export const expenses = { date: "date", amount: "amount", branch: "branch", approvalStatus: "approval_status" };
 export const backOfficeInvoices = { date: "date" };
 export const invoiceLines = { invoiceId: "invoiceId" };
 export const purchaseOrders = {};

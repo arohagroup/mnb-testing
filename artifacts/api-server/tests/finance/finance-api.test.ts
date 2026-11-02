@@ -321,6 +321,7 @@ const posInvoiceRows = [{
 }];
 let postingEventRows: any[] = posFinanceEvents;
 let accountGoodsReceiptRows: any[] = [];
+let expenseLifecycleFixture: { expense: any; approval: any; hasPosting: boolean } | null = null;
 
 const purchaseEntries = [
   { id: 1, no: "PUR-VAT-SENTINEL", date: "2026-09-14", vendor_name: "Supplier", item: "Produce",
@@ -328,6 +329,34 @@ const purchaseEntries = [
 ];
 
 function rowsFor(sql: string, params: unknown[] = []): unknown[] {
+  if (expenseLifecycleFixture && /SELECT \* FROM approvals WHERE source_type='expense'/i.test(sql)) {
+    return [expenseLifecycleFixture.approval];
+  }
+  if (expenseLifecycleFixture && /SELECT \* FROM expenses WHERE id=\$1 FOR UPDATE/i.test(sql)) {
+    return [expenseLifecycleFixture.expense];
+  }
+  if (expenseLifecycleFixture && /SELECT id FROM finance_posting_events WHERE source_type='expense'/i.test(sql)) {
+    return expenseLifecycleFixture.hasPosting ? [{ id: "expense-posting" }] : [];
+  }
+  if (expenseLifecycleFixture && /UPDATE expenses\s+SET approval_status='Cancelled'/i.test(sql)) {
+    expenseLifecycleFixture.expense.approval_status = "Cancelled";
+    return [expenseLifecycleFixture.expense];
+  }
+  if (expenseLifecycleFixture && /UPDATE expenses\s+SET date=\$1, branch=\$2/i.test(sql)) {
+    const [date, branch, category, description, amount, method, supplier, reference] = params as any[];
+    Object.assign(expenseLifecycleFixture.expense, { date, branch, category, description, amount, method, supplier, reference });
+    return [expenseLifecycleFixture.expense];
+  }
+  if (expenseLifecycleFixture && /UPDATE approvals\s+SET status='Cancelled'/i.test(sql)) {
+    const [note, decidedById, decidedBy] = params as any[];
+    Object.assign(expenseLifecycleFixture.approval, { status: "Cancelled", comment: note, decided_by_id: decidedById, decided_by: decidedBy });
+    return [expenseLifecycleFixture.approval];
+  }
+  if (expenseLifecycleFixture && /UPDATE approvals\s+SET date=\$1, amount=\$2/i.test(sql)) {
+    const [date, amount, description] = params as any[];
+    Object.assign(expenseLifecycleFixture.approval, { date, amount, description });
+    return [expenseLifecycleFixture.approval];
+  }
   if (/SELECT COUNT\(\*\) FROM cash_closings/i.test(sql)) return [{ count: "0" }];
   if (/INSERT INTO cash_closings/i.test(sql)) {
     const p = params;
@@ -471,7 +500,8 @@ const app = express();
 app.use(express.json());
 app.use((req: any, _res, next) => {
   if (req.path === "/year-end-close/draft" || req.path === "/pnl" ||
-      (req.path.startsWith("/finance/posting-events/") && req.method === "POST")) {
+      (req.path.startsWith("/finance/posting-events/") && req.method === "POST") ||
+      (req.path.startsWith("/expenses/") && ["PUT", "DELETE"].includes(req.method))) {
     req.staff = { id: "finance-test-admin", name: "Finance Test Admin", role: "Super Admin", branch: "All Branches", outlets: [] };
   }
   next();
@@ -512,6 +542,87 @@ async function postJson(path: string, payload: unknown) {
   });
   return { response, body: await response.json() as any };
 }
+
+async function putJson(path: string, payload: unknown) {
+  const response = await fetch(`${origin}${path}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return { response, body: await response.json() as any };
+}
+
+async function deleteJson(path: string) {
+  const response = await fetch(`${origin}${path}`, { method: "DELETE" });
+  return { response, body: await response.json() as any };
+}
+
+function makeExpenseLifecycleFixture(status: string, hasPosting = false) {
+  const expense = {
+    id: "expense-lifecycle-test", no: "EXP-TEST-001", date: "2026-10-01", branch: "Hoora",
+    category: "Rent", description: "Test rent", amount: "25.000", method: "Cash",
+    supplier: "Test supplier", reference: null, approval_status: status,
+  };
+  return {
+    expenseLifecycleFixture: {
+      expense,
+      approval: {
+        id: "APR-EXP-TEST-001", source_type: "expense", source_id: expense.id,
+        source_no: expense.no, status, date: expense.date, amount: expense.amount,
+        description: `${expense.description} — ${expense.supplier}`,
+      },
+      hasPosting,
+    },
+  };
+}
+
+test("pending expense edits update the source and its approval summary together", async () => {
+  expenseLifecycleFixture = makeExpenseLifecycleFixture("Pending").expenseLifecycleFixture;
+  try {
+    const { response, body } = await putJson("/expenses/expense-lifecycle-test", {
+      date: "2026-10-02", branch: "Hoora", category: "Utilities", description: "Water bill",
+      amount: 30.125, method: "Bank Transfer", supplier: "Water Supplier", reference: "INV-15",
+    });
+    assert.equal(response.status, 200);
+    assert.equal(body.description, "Water bill");
+    assert.equal(body.amount, 30.125);
+    assert.equal(expenseLifecycleFixture.expense.approval_status, "Pending");
+    assert.equal(expenseLifecycleFixture.approval.amount, 30.125);
+    assert.equal(expenseLifecycleFixture.approval.description, "Water bill — Water Supplier");
+  } finally {
+    expenseLifecycleFixture = null;
+  }
+});
+
+test("approved or finance-posted expenses cannot be edited or deleted", async () => {
+  expenseLifecycleFixture = makeExpenseLifecycleFixture("Approved").expenseLifecycleFixture;
+  try {
+    const payload = {
+      date: "2026-10-02", branch: "Hoora", category: "Rent", description: "Changed rent",
+      amount: 30, method: "Cash", supplier: "Test supplier",
+    };
+    const edited = await putJson("/expenses/expense-lifecycle-test", payload);
+    const deleted = await deleteJson("/expenses/expense-lifecycle-test");
+    assert.equal(edited.response.status, 409);
+    assert.equal(deleted.response.status, 409);
+    assert.equal(expenseLifecycleFixture.expense.approval_status, "Approved");
+  } finally {
+    expenseLifecycleFixture = null;
+  }
+});
+
+test("deleting a pending expense cancels it and preserves its approval history", async () => {
+  expenseLifecycleFixture = makeExpenseLifecycleFixture("Pending").expenseLifecycleFixture;
+  try {
+    const { response, body } = await deleteJson("/expenses/expense-lifecycle-test");
+    assert.equal(response.status, 200);
+    assert.equal(body.approvalStatus, "Cancelled");
+    assert.equal(expenseLifecycleFixture.expense.approval_status, "Cancelled");
+    assert.equal(expenseLifecycleFixture.approval.status, "Cancelled");
+  } finally {
+    expenseLifecycleFixture = null;
+  }
+});
 
 test("all finance list and report endpoints respond from read-only database queries", async () => {
   const endpoints: Array<[string, "array" | "object"]> = [
