@@ -11,6 +11,12 @@ On 2026-10-24, the user temporarily chose to have the development preview and pr
 
 **How to apply:** Check `USE_PRODUCTION_DATABASE` before any preview operation that could write; with it set to `true`, treat the preview as production and do not run demo seeders or unreviewed schema changes. Reconfirm the flag before future work because the user may change the database choice.
 
+For the current setup, the user explicitly requested that both the Replit preview and production use the same Neon database.
+
+**Why:** The user asked to connect their production Neon database to both environments.
+
+**How to apply:** Use the shared `NEON_DATABASE_URL` secret for development and production unless `PRODUCTION_NEON_DATABASE_URL` is explicitly configured. Treat all preview actions as production writes and do not seed or run unreviewed schema changes.
+
 For the 2026-10-02 clean-slate reset, remove non-POS sample business rows and prevent their reseeding. Preserve POS orders, order lines and payments, menu/catalog, restaurant tables, payment methods, tax setup, and access/operational setup. Finance reports and the Executive Overview must exclude pre-cutover POS orders, legacy invoices, and back-office invoices without filtering POS-terminal queries.
 
 **Why:** The user explicitly asked for non-POS modules to show no sample data while keeping POS Terminal and Menu Management intact. Existing POS orders are needed by the terminal but had been leaking into sales and finance reports.
