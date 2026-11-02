@@ -2,10 +2,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, LoaderCircle, RefreshCw } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, LoaderCircle, RefreshCw, Utensils } from "lucide-react";
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 import { analyzePosRecipeStock } from "./pos-recipe-stock-readiness";
 
 export function posAccountingGaps(branch: string, mappings: any, accounts: any[], methods: any[]) {
@@ -37,7 +40,13 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
   methods: any[];
   onConfigure: (branch: string) => void;
 }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
+  const [linkingMenuItem, setLinkingMenuItem] = useState<{ id: string; name: string } | null>(null);
+  const [selectedRecipeId, setSelectedRecipeId] = useState("");
+  const [confirmRecipeMove, setConfirmRecipeMove] = useState(false);
   const readinessQuery = useQuery({
     queryKey: ["pos-recipe-stock-readiness", selectedBranch],
     queryFn: async () => {
@@ -47,14 +56,61 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
         api.recipes.list(),
         api.operations.inventory(selectedBranch),
       ]);
-      return analyzePosRecipeStock({ menuItems, recipes, inventory });
+      return {
+        checks: analyzePosRecipeStock({ menuItems, recipes, inventory }),
+        recipes,
+      };
     },
     enabled: Boolean(selectedBranch),
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
-  const readinessItems = readinessQuery.data ?? [];
+  const readinessItems = readinessQuery.data?.checks ?? [];
+  const recipes = readinessQuery.data?.recipes ?? [];
+  const selectedRecipe = recipes.find(recipe => String(recipe.id) === selectedRecipeId);
+  const currentRecipeMenuItem = String(selectedRecipe?.menuItem ?? selectedRecipe?.menu_item ?? "").trim();
+  const isMovingRecipe = Boolean(
+    linkingMenuItem &&
+    currentRecipeMenuItem &&
+    currentRecipeMenuItem.trim().toLowerCase().replace(/\s+/g, " ") !==
+      linkingMenuItem.name.trim().toLowerCase().replace(/\s+/g, " "),
+  );
+
+  const linkRecipeMutation = useMutation({
+    mutationFn: async () => {
+      if (!linkingMenuItem || !selectedRecipe) throw new Error("Choose a recipe to link.");
+      return api.recipes.update(String(selectedRecipe.id), {
+        name: selectedRecipe.name,
+        menu_item: linkingMenuItem.name,
+        prep_time_mins: selectedRecipe.prepTimeMins ?? selectedRecipe.prep_time_mins ?? 15,
+        yield_portions: selectedRecipe.yieldPortions ?? selectedRecipe.yield_portions ?? 1,
+        selling_price: selectedRecipe.sellingPrice ?? selectedRecipe.selling_price ?? 0,
+        ingredients: selectedRecipe.ingredients ?? [],
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["recipes"] });
+      queryClient.invalidateQueries({ queryKey: ["pos-recipe-stock-readiness"] });
+      setLinkingMenuItem(null);
+      setSelectedRecipeId("");
+      setConfirmRecipeMove(false);
+      toast({ title: "Recipe linked.", description: "The branch readiness check will refresh with the saved recipe." });
+    },
+    onError: error => {
+      toast({
+        title: "Could not link recipe",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const closeRecipeLinker = () => {
+    setLinkingMenuItem(null);
+    setSelectedRecipeId("");
+    setConfirmRecipeMove(false);
+  };
   const readyCount = readinessItems.filter(item => item.status === "ready").length;
   const needsAttentionCount = readinessItems.length - readyCount;
 
@@ -156,7 +212,112 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
                     </span>
                     {item.sellingPrice != null && <span className="text-muted-foreground">Menu price: BHD {item.sellingPrice.toFixed(3)}</span>}
                   </div>
-                  {item.issue && <p className="mt-2 text-sm text-amber-800">{item.issue}</p>}
+                  {item.issue && (
+                    <div className="mt-2 space-y-2">
+                      <p className="text-sm text-amber-800">{item.issue}</p>
+                      {item.issue === "No recipe is linked to this menu item." && (
+                        <div className="space-y-2">
+                          {linkingMenuItem?.id === item.menuItemId ? (
+                            <div className="max-w-xl space-y-2 rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">
+                                Choose the recipe whose ingredients and yield belong to <strong>{item.menuItemName}</strong>.
+                                Linking changes the recipe’s menu-item assignment and applies across branches.
+                              </p>
+                              {recipes.length > 0 ? (
+                                <>
+                                  <Select
+                                    value={selectedRecipeId}
+                                    onValueChange={value => {
+                                      setSelectedRecipeId(value);
+                                      setConfirmRecipeMove(false);
+                                    }}
+                                  >
+                                    <SelectTrigger
+                                      data-testid={`select-recipe-link-${item.menuItemId}`}
+                                      aria-label={`Recipe to link to ${item.menuItemName}`}
+                                    >
+                                      <SelectValue placeholder="Choose a recipe…" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {recipes.map(recipe => {
+                                        const assignedMenuItem = String(recipe.menuItem ?? recipe.menu_item ?? "").trim();
+                                        return (
+                                          <SelectItem key={recipe.id} value={String(recipe.id)}>
+                                            {recipe.name} {assignedMenuItem ? `· currently linked to ${assignedMenuItem}` : "· unlinked"}
+                                          </SelectItem>
+                                        );
+                                      })}
+                                    </SelectContent>
+                                  </Select>
+                                  {isMovingRecipe && (
+                                    <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                                      <p>
+                                        This will unlink the recipe from <strong>{currentRecipeMenuItem}</strong>. POS costing and
+                                        ingredient consumption for that menu item will no longer find this recipe unless another
+                                        recipe is linked to it.
+                                      </p>
+                                      <label className="mt-2 flex items-start gap-2">
+                                        <input
+                                          type="checkbox"
+                                          data-testid={`checkbox-confirm-recipe-move-${item.menuItemId}`}
+                                          checked={confirmRecipeMove}
+                                          onChange={event => setConfirmRecipeMove(event.target.checked)}
+                                          className="mt-0.5"
+                                        />
+                                        <span>I understand and want to move this recipe.</span>
+                                      </label>
+                                    </div>
+                                  )}
+                                  <div className="flex flex-wrap gap-2">
+                                    <Button
+                                      size="sm"
+                                      data-testid={`button-save-recipe-link-${item.menuItemId}`}
+                                      disabled={!selectedRecipe || linkRecipeMutation.isPending || (isMovingRecipe && !confirmRecipeMove)}
+                                      onClick={() => linkRecipeMutation.mutate()}
+                                    >
+                                      {linkRecipeMutation.isPending ? "Linking…" : "Save recipe link"}
+                                    </Button>
+                                    <Button size="sm" variant="ghost" onClick={closeRecipeLinker}>Cancel</Button>
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="space-y-2">
+                                  <p className="text-sm text-muted-foreground">
+                                    No recipes exist yet. Create a recipe with the menu item name, yield, and ingredients first.
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    <Button
+                                      size="sm"
+                                      onClick={() => {
+                                        closeRecipeLinker();
+                                        setLocation("/inventory/recipes");
+                                      }}
+                                    >
+                                      <Utensils className="mr-2 h-4 w-4" /> Open Recipe Management
+                                    </Button>
+                                    <Button size="sm" variant="ghost" onClick={closeRecipeLinker}>Cancel</Button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              data-testid={`button-link-recipe-${item.menuItemId}`}
+                              onClick={() => {
+                                setLinkingMenuItem({ id: item.menuItemId, name: item.menuItemName });
+                                setSelectedRecipeId("");
+                                setConfirmRecipeMove(false);
+                              }}
+                            >
+                              Link recipe
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {item.ingredients.length > 0 && (
                     <div className="mt-3 space-y-2 border-t pt-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ingredients</p>
