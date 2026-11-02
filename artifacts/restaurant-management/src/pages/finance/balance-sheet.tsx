@@ -40,21 +40,21 @@ export default function BalanceSheet() {
   const matchingCount = visibleAssets.length + visibleLiabilities.length + visibleEquity.length;
 
   const statementBalance = (r: any) => Number(r.statementBalance ?? r.statement_balance) || 0;
-  const totalAssets      = assets.reduce((s,r)      => s + statementBalance(r), 0);
-  const totalLiabilities = liabilities.reduce((s,r) => s + statementBalance(r), 0);
-  const totalEquity      = equity.reduce((s,r)      => s + statementBalance(r), 0);
+  const totalAssets      = visibleAssets.reduce((s,r)      => s + statementBalance(r), 0);
+  const totalLiabilities = visibleLiabilities.reduce((s,r) => s + statementBalance(r), 0);
+  const totalEquity      = visibleEquity.reduce((s,r)      => s + statementBalance(r), 0);
   const isBalanced       = Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 0.001;
   const downloadBalanceSheet = () => {
     const sections = [
-      { title: "Assets", rows: assets, total: totalAssets },
-      { title: "Liabilities", rows: liabilities, total: totalLiabilities },
-      { title: "Equity", rows: equity, total: totalEquity },
+      { title: "Assets", rows: visibleAssets, total: totalAssets },
+      { title: "Liabilities", rows: visibleLiabilities, total: totalLiabilities },
+      { title: "Equity", rows: visibleEquity, total: totalEquity },
     ];
     const worksheet = XLSX.utils.aoa_to_sheet([
       ["Balance Sheet"],
-      ["Statement of financial position"],
+      [normalizedSearch ? "Filtered statement of financial position" : "Statement of financial position"],
       ["As of date", asOfDate],
-      ["Balance Check", isBalanced ? "Balanced" : "Check figures"],
+      [normalizedSearch ? "Filtered balance check" : "Balance Check", isBalanced ? "Balanced" : "Check figures"],
       [],
       ["Section", "Account Code", "Account Name", "Balance (BHD)"],
       ...sections.flatMap((section) => [
@@ -68,7 +68,7 @@ export default function BalanceSheet() {
         [`Total ${section.title}`, "", "", section.total],
         [],
       ]),
-      ["Balance Check", "", "", isBalanced ? "Balanced" : "Check figures"],
+      [normalizedSearch ? "Filtered balance check" : "Balance Check", "", "", isBalanced ? "Balanced" : "Check figures"],
       ["Total Assets", "", "", totalAssets],
       ["Total Liabilities", "", "", totalLiabilities],
       ["Total Equity", "", "", totalEquity],
@@ -129,7 +129,9 @@ export default function BalanceSheet() {
           </Button>
           {!isLoading && items.length > 0 && (
             <div className={`px-4 py-2 rounded-xl text-sm font-medium ${isBalanced?"bg-emerald-100 text-emerald-700":"bg-amber-100 text-amber-700"}`}>
-              {isBalanced ? "✓ Balanced" : "⚠ Check figures"}
+              {normalizedSearch
+                ? isBalanced ? "Filtered view · Balanced" : "Filtered view · Difference"
+                : isBalanced ? "✓ Balanced" : "⚠ Check figures"}
             </div>
           )}
         </div>
@@ -162,7 +164,9 @@ export default function BalanceSheet() {
             </span>
           </label>
           <p className="pb-2 text-xs text-muted-foreground">
-            {normalizedSearch ? `${matchingCount} matching account${matchingCount === 1 ? "" : "s"}; totals remain for the full statement.` : `${items.length} accounts`}
+            {normalizedSearch
+              ? `${matchingCount} matching account${matchingCount === 1 ? "" : "s"}; totals reflect these results only.`
+              : `${items.length} accounts`}
           </p>
         </div>
       </Card>
@@ -201,7 +205,9 @@ export default function BalanceSheet() {
       {!isLoading && !isError && items.length > 0 && (
         <Card className="rounded-2xl border p-6 bg-muted/20">
           <div className="flex justify-between items-center">
-            <p className="font-bold text-lg">Assets = Liabilities + Equity</p>
+            <p className="font-bold text-lg">
+              {normalizedSearch ? "Filtered Assets = Liabilities + Equity" : "Assets = Liabilities + Equity"}
+            </p>
             <div className="text-right">
               <p className="font-bold text-lg">{fmtBHD(totalAssets)} = {fmtBHD(totalLiabilities + totalEquity)}</p>
               {!isBalanced && <p className="text-xs text-amber-600">Difference: {fmtBHD(Math.abs(totalAssets - totalLiabilities - totalEquity))}</p>}
