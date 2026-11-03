@@ -6,7 +6,7 @@ import InventoryLedger from "./reports/inventory-ledger";
 import StockValuation from "./reports/stock-valuation";
 import { DemoDatasetNotice } from "@/components/demo-dataset-notice";
 
-const mocks = vi.hoisted(() => ({ selectedLocation: "all" }));
+const mocks = vi.hoisted(() => ({ selectedLocation: "all" as string }));
 
 vi.mock("@/lib/api", () => ({ api: {
   operations: { inventoryAll: vi.fn(), inventory: vi.fn() },
@@ -28,9 +28,11 @@ const rows = [
     currentStock: "10", minStock: "2", unitCost: "1", unit: "kg", status: "OK" },
   { id: "2", item: "DEMO Chicken", category: "Raw Materials", location: "Juffair Square",
     currentStock: "5", minStock: "1", unitCost: "2", unit: "kg", status: "OK" },
-  { id: "3", item: "DEMO Hoora Rice", category: "Raw Materials", location: "Hoora",
-    currentStock: "8", minStock: "2", unitCost: "1", unit: "kg", status: "OK" },
 ];
+const hooraRow = {
+  id: "3", item: "DEMO Hoora Rice", category: "Raw Materials", location: "Hoora",
+  currentStock: "8", minStock: "2", unitCost: "1", unit: "kg", status: "OK",
+};
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.selectedLocation = "all";
@@ -53,6 +55,9 @@ describe("Demo dataset visibility", () => {
   });
   it("filters the inventory register to the globally selected branch", async () => {
     mocks.selectedLocation = "Hoora";
+    vi.mocked(api.operations.inventoryAll).mockImplementation(async location =>
+      location === "Hoora" ? [hooraRow] : rows,
+    );
     wrap(<InventoryLedger />);
     expect(await screen.findByText("DEMO Hoora Rice")).toBeTruthy();
     expect(screen.queryByText("DEMO Basmati Rice")).toBeNull();
