@@ -481,12 +481,18 @@ export async function createFinancePostingEvent(
   const accounts = await client.query(`SELECT * FROM accounts FOR UPDATE`);
   const validation = validateJournalLines(lines, accounts.rows, true);
   if (!validation.ok) return saveReview(client, eventId, request, payload, validation.error);
-  const wrongBranch = validation.lines.find(line => {
+  const postingBranch = request.branch ?? "Head Office";
+  const wrongBranchAccounts = validation.lines.map(line => {
     const account = accounts.rows.find((a: any) => a.id === line.accountId);
-    return account?.branch && ![request.branch ?? "Head Office", "All Branches"].includes(account.branch);
-  });
-  if (wrongBranch) return saveReview(client, eventId, request, payload,
-    "An account mapping is not available to this branch; configure a matching or explicitly shared account");
+    return account?.branch && ![postingBranch, "All Branches"].includes(account.branch) ? account : null;
+  }).filter(Boolean);
+  if (wrongBranchAccounts.length) {
+    const blocked = [...new Map(wrongBranchAccounts.map(account => [account.id, account])).values()]
+      .map(account => `${account.code ? `${account.code} — ` : ""}${account.name ?? account.id} (assigned to ${account.branch})`)
+      .join("; ");
+    return saveReview(client, eventId, request, payload,
+      `Cannot post for ${postingBranch}: ${blocked}. Configure matching ${postingBranch} accounts or explicitly shared accounts in finance mappings. No journal was posted.`);
+  }
 
   const journalId = randomUUID();
   const no = `AUTO-${Date.now()}-${journalId.slice(0, 8)}`;

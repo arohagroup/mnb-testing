@@ -162,7 +162,7 @@ import financeRouter from "../../src/routes/finance";
 import invoicingRouter from "../../src/routes/invoicing";
 import { setFinanceTestQueryHandler, setInvoiceTestFixtures } from "./finance-test-db";
 import { postJournalEntry, reverseJournalLines, validateJournalLines } from "../../src/lib/approval-links";
-import { isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
+import { createFinancePostingEvent, isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
 import { validateAccountMappings } from "../../src/routes/finance";
 import { resolveFinanceMappings } from "../../src/lib/finance-account-mappings";
 import { mapPosOrderToEInvoice } from "../../src/lib/pos-einvoice";
@@ -1486,6 +1486,40 @@ test("posting review retries rebuild lines from current mappings and post once",
   assert.equal(state.accounts[1].balance, 25.5);
   await assert.rejects(() => retryFinancePostingEvent(client, event.id), /Only NeedsReview/);
   assert.equal(state.accounts[0].balance, 25.5);
+});
+
+test("branch mismatch names every blocked account and never creates a journal", async () => {
+  const accounts = [
+    { id: "grni", code: "13050", name: "GRNI", type: "Liabilities", branch: "All Branches", status: "Active" },
+    { id: "vat", code: "12250", name: "Input VAT", type: "Assets", branch: "Head Office", status: "Active" },
+    { id: "ap", code: "13040", name: "Account Payable", type: "Liabilities", branch: "Head Office", status: "Active" },
+  ];
+  const client = {
+    async query(sql: string, params: any[] = []) {
+      if (/pg_advisory_xact_lock/.test(sql)) return { rows: [] };
+      if (/SELECT \* FROM finance_posting_events/.test(sql)) return { rows: [] };
+      if (/SELECT \* FROM accounts/.test(sql)) return { rows: accounts };
+      if (/INSERT INTO finance_posting_events/.test(sql)) {
+        return { rows: [{ status: "NeedsReview", reason: params[4] }] };
+      }
+      throw new Error(`Unexpected SQL; no journal or balance mutation is allowed: ${sql}`);
+    },
+  };
+  const result = await createFinancePostingEvent(client, {
+    sourceType: "purchase_entry", sourceId: "test-invoice", eventType: "received",
+    description: "Matched invoice", branch: "Isa Town",
+    lines: [
+      { accountId: "grni", debit: 55, credit: 0 },
+      { accountId: "vat", debit: 5.5, credit: 0 },
+      { accountId: "ap", debit: 0, credit: 60.5 },
+    ],
+  });
+  assert.equal(result.status, "NeedsReview");
+  assert.match(result.reason, /Cannot post for Isa Town/);
+  assert.match(result.reason, /12250 — Input VAT \(assigned to Head Office\)/);
+  assert.match(result.reason, /13040 — Account Payable \(assigned to Head Office\)/);
+  assert.match(result.reason, /No journal was posted/);
+  assert.doesNotMatch(result.reason, /13050/);
 });
 
 test("posting review endpoint shows exact source details and only offers safe retries", async () => {
