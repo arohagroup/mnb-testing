@@ -43,6 +43,14 @@ On 2026-11-03, the user authorized removing one Riffa over-production wastage en
 
 **How to apply:** For any future wastage cleanup, inspect exact source links and item mapping first; do not infer that deleting a wastage row is safe for stock or finance just because this record had no postings.
 
+## One-time posted-ledger and source cleanup
+
+On 2026-11-03, the user approved deleting 39 Posted journals (83 lines), their 25 linked finance events and 10 journal approvals, plus the linked PO-2026-001 and its approval/line, PUR-0001, GRN-2026-001, PC-2026-002, and two receipt stock movements. The shared Neon balances were reversed across 36 accounts. Nineteen payroll source rows, PUR-0002, and GRN-2026-004 were already absent; their posted finance events and journals were removed, but no payroll, employee, or other master rows were deleted. Central Kitchen Spices became 5 kg (Low); Isa Town Spices became 0 kg (Critical). The two Approved journals and their approvals, five NeedsReview events, chart accounts, branches, and other records were preserved.
+
+**Why:** The user wanted a clean ledger for a client demo and explicitly approved the shared-database deletion after reviewing its account, stock, and purchase-order effects.
+
+**How to apply:** Do not restore or recreate these posted entries or missing source rows from event payloads. Keep the two Approved journals and five NeedsReview events unless the user separately authorizes a new scope.
+
 Large atomic demo resets can exhaust PostgreSQL shared lock memory because posting engines acquire distinct transaction advisory locks for each source document.
 
 **Why:** A full-history rehearsal exhausted shared lock memory even though table data itself fit comfortably; its transaction rolled back and original table hashes were verified unchanged.
