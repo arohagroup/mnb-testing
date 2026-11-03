@@ -41,6 +41,14 @@ test("all finance menu pages read through the API, not static finance fixtures",
   }
 });
 
+test("startup does not repopulate retired sample branches", async () => {
+  const settings = await readFile(path.join(root, "artifacts/api-server/src/routes/settings.ts"), "utf8");
+  assert.match(settings, /SELECT 1 FROM branches LIMIT 1/);
+  assert.match(settings, /if \(!existingBranches\.rows\.length\)/);
+  assert.match(settings, /RESTAURANT_OUTLETS\.entries\(\)/);
+  assert.doesNotMatch(settings, /Al Zain Head Office|Seef Mall Branch|Adliya Block 338|Amwaj Lagoon|Sitra Mall/);
+});
+
 test("finance API client endpoints are present in the server routes", async () => {
   const client = await readFile(
     path.join(root, "artifacts/restaurant-management/src/lib/api.ts"),

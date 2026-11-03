@@ -23,7 +23,7 @@ router.get("/config/demo-dataset", async (_req, res) => {
   }
 });
 
-// Returns all branch/location names from restaurant_tables + Central Kitchen
+// Current choices use the eight active outlets, not historical location labels.
 router.get("/branches", async (_req, res) => {
   const { rows } = await pool.query(BRANCH_LOCATION_NAMES_SQL);
   res.json(rows.map(r => r.name));

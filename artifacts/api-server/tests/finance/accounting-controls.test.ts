@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { validateAccount, canApproveJournal, canDecideJournal, assertJournalScope } from "../../src/lib/accounting-rules";
-import { accountBranchOptions } from "../../src/lib/branch-options";
+import { accountBranchOptions, BRANCH_LOCATION_NAMES_SQL } from "../../src/lib/branch-options";
 import { validateJournalLines, postJournalEntry, submitForApproval, decideApproval } from "../../src/lib/approval-links";
 import { setFinanceTestQueryHandler } from "./finance-test-db";
 
@@ -21,14 +21,24 @@ test("account hierarchy and classification controls", () => {
   assert.throws(()=>validateAccount({...body,parentId:"cash"},accounts,["Head Office"],"group"),/Circular/);
   assert.throws(()=>validateAccount({...body,parentId:null},accounts,["Head Office"],"group"),/children/);
 });
-test("account branch validation includes the same operational locations as the selector", () => {
-  const branchOptions = accountBranchOptions(["Central Kitchen", "Isa Town"]);
-  assert.deepEqual(branchOptions, ["Head Office", "All Branches", "Central Kitchen", "Isa Town"]);
+test("new accounts allow only eight outlets and shared scope while legacy edits retain their branch", () => {
+  const branchOptions = accountBranchOptions();
+  assert.equal(branchOptions.length, 9);
+  assert(branchOptions.includes("All Branches"));
+  assert(branchOptions.includes("Isa Town"));
+  assert(!branchOptions.includes("Head Office"));
+  assert(!branchOptions.includes("Central Kitchen"));
   const body = {
     code: "12120", name: "Inventory", type: "Assets", classification: "Current Assets",
     branch: "Central Kitchen", parentId: null, isGroupAccount: false, status: "Active",
   };
-  assert.equal(validateAccount(body, accounts, branchOptions).branch, "Central Kitchen");
+  assert.throws(() => validateAccount(body, accounts, branchOptions), /Choose a valid branch/);
+  assert.equal(validateAccount(body, accounts, accountBranchOptions("Central Kitchen")).branch, "Central Kitchen");
+  assert.equal(validateAccount({ ...body, branch: "Isa Town" }, accounts, branchOptions).branch, "Isa Town");
+  assert.equal(validateAccount({ ...body, branch: "All Branches" }, accounts, branchOptions).branch, "All Branches");
+  assert.match(BRANCH_LOCATION_NAMES_SQL, /status='Active'/);
+  assert.match(BRANCH_LOCATION_NAMES_SQL, /'Isa Town'/);
+  assert.doesNotMatch(BRANCH_LOCATION_NAMES_SQL, /restaurant_tables|Central Kitchen|Head Office/);
 });
 test("double entry rejects groups, inactive, missing, zero, negative, precision and unbalanced values", () => {
   assert.equal(validateJournalLines(lines,accounts).ok,true);

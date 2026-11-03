@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
+import { RESTAURANT_OUTLETS } from "../lib/outlets";
 
 const router = Router();
 
@@ -45,24 +46,16 @@ async function ensureTables() {
     );
   }
 
-  // Seed branches
-  const branchSeed = [
-    { id:"1", code:"HO-001", name:"Al Zain Head Office",   type:"Head Office", manager:"Ahmed Al-Dosari",  address:"Seef District, Manama",              contact:"+973 1755 0000", vat:"200011122200002", status:"Active"   },
-    { id:"2", code:"BR-001", name:"Seef Mall Branch",      type:"Restaurant",  manager:"Sarah Johnson",     address:"Seef Mall, 1st Floor",               contact:"+973 1755 1111", vat:"200011122200002", status:"Active"   },
-    { id:"3", code:"BR-002", name:"Juffair Square",        type:"Restaurant",  manager:"Mohammed Ali",      address:"Juffair Square, Al Shabab Ave",       contact:"+973 1722 2222", vat:"200011122200002", status:"Active"   },
-    { id:"4", code:"BR-003", name:"Riffa Views",           type:"Restaurant",  manager:"Hassan Khalid",     address:"Riffa Views, East Riffa",             contact:"+973 1733 3333", vat:"200011122200002", status:"Active"   },
-    { id:"5", code:"BR-004", name:"Muharraq Souq",         type:"Restaurant",  manager:"Fatima Noor",       address:"Near Bab Al Bahrain, Muharraq",       contact:"+973 1744 4444", vat:"-",               status:"Active"   },
-    { id:"6", code:"BR-005", name:"Adliya Block 338",      type:"Restaurant",  manager:"Raj Patel",         address:"Block 338, Adliya",                   contact:"+973 1766 6666", vat:"200011122200002", status:"Active"   },
-    { id:"7", code:"BR-006", name:"Amwaj Lagoon",          type:"Restaurant",  manager:"Elena Rodriguez",   address:"The Lagoon, Amwaj Islands",           contact:"+973 1777 7777", vat:"200011122200002", status:"Inactive" },
-    { id:"8", code:"BR-007", name:"Sitra Mall",            type:"Restaurant",  manager:"Omar Hassan",       address:"Sitra Mall, Ground Floor",            contact:"+973 1788 8888", vat:"-",               status:"Active"   },
-    { id:"9", code:"BR-008", name:"Isa Town",              type:"Restaurant",  manager:"Yusuf Al-Farsi",    address:"Isa Town Educational Area",           contact:"+973 1799 9999", vat:"200011122200002", status:"Active"   },
-  ];
-  for (const b of branchSeed) {
-    await pool.query(
-      `INSERT INTO branches (id, code, name, type, manager, address, contact, vat, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
-      [b.id, b.code, b.name, b.type, b.manager, b.address, b.contact, b.vat, b.status]
-    );
+  // Initialize only an empty registry. Never resurrect retired sample branches.
+  const existingBranches = await pool.query("SELECT 1 FROM branches LIMIT 1");
+  if (!existingBranches.rows.length) {
+    for (const [index, name] of RESTAURANT_OUTLETS.entries()) {
+      await pool.query(
+        `INSERT INTO branches (id,code,name,type,status)
+         VALUES ($1,$2,$3,'Restaurant','Active') ON CONFLICT (id) DO NOTHING`,
+        [`outlet-${name.toLowerCase().replaceAll(" ", "-")}`, `BR-${String(index + 1).padStart(3, "0")}`, name],
+      );
+    }
   }
 }
 

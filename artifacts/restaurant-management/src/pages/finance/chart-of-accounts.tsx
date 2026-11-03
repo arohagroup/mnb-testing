@@ -29,7 +29,8 @@ const TYPE_COLORS: Record<string,string> = {
   "Other Expenses":     "bg-red-100 text-red-700 border-red-200",
 };
 
-const emptyForm = () => ({ code:"", name:"", type:"Assets", classification:"", isGroupAccount:false, status:"Active", parentId:"", branch:"Head Office" });
+const ACCOUNT_BRANCHES: readonly string[] = ["All Branches", ...LOCATION_NAMES];
+const emptyForm = () => ({ code:"", name:"", type:"Assets", classification:"", isGroupAccount:false, status:"Active", parentId:"", branch:"All Branches" });
 const MAPPING_TYPES: Record<string, string> = {
   accountsReceivable:"Assets", accountsPayable:"Liabilities", cashOnHand:"Assets", pettyCash:"Assets",
   vatControl:"Liabilities", salesRevenue:"Revenue", serviceChargeRevenue:"Revenue", operatingExpense:"Expenses", payrollExpense:"Expenses", payrollPayable:"Liabilities", fixedAssets:"Assets",
@@ -380,6 +381,11 @@ export default function ChartOfAccounts() {
       </div>
 
       {/* Summary cards */}
+      {accounts.some(account => account.branch && !ACCOUNT_BRANCHES.includes(account.branch)) &&
+        <p className="rounded-xl border bg-muted/30 p-3 text-sm text-muted-foreground">
+          New account setup uses the eight restaurant branches or All Branches. Other branch labels below
+          are retained linked accounts needed to preserve existing records and balances.
+        </p>}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {summaryCards.map(c => (
           <Card
@@ -883,9 +889,9 @@ export default function ChartOfAccounts() {
             <div className="space-y-1.5 col-span-2">
               <Label>Branch</Label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.branch} onChange={e=>setForm(f=>({...f,branch:e.target.value}))}>
-                <option>Head Office</option>
-                {!branches.includes("All Branches") && <option>All Branches</option>}
-                {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
+                {editAccount && !ACCOUNT_BRANCHES.includes(editAccount.branch) &&
+                  <option value={editAccount.branch}>{editAccount.branch} (retained linked account)</option>}
+                {ACCOUNT_BRANCHES.map(branch => <option key={branch} value={branch}>{branch}</option>)}
               </select>
             </div>
           </div>
