@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 type Unit = "g" | "kg" | "ml" | "L" | "pcs";
 
 interface Ingredient {
-  id: string; name: string; quantity: number; unit: Unit; unitCost: number; stockOnHand: number;
+  id: string; name: string; quantity: number; unit: Unit; unitCost: number; stockOnHand?: number;
 }
 interface Recipe {
   id: string; name: string; menuItem: string; prepTimeMins: number;
@@ -215,9 +215,15 @@ export default function Recipes() {
                           <span className="text-right text-muted-foreground tabular-nums">BHD {Number(ing.unitCost).toFixed(3)}</span>
                           <span className="text-right font-medium tabular-nums">BHD {(ing.quantity * Number(ing.unitCost)).toFixed(3)}</span>
                           <div className="text-right flex justify-end">
-                            <Badge variant="secondary" className={`tabular-nums bg-transparent border-0 px-0 font-mono ${ing.stockOnHand < ing.quantity * 5 ? "text-red-500" : "text-muted-foreground"}`}>
-                              {ing.stockOnHand} {ing.unit}
-                            </Badge>
+                            {typeof ing.stockOnHand === "number" ? (
+                              <Badge variant="secondary" className={`tabular-nums bg-transparent border-0 px-0 font-mono ${ing.stockOnHand < ing.quantity * 5 ? "text-red-500" : "text-muted-foreground"}`}>
+                                {ing.stockOnHand} {ing.unit}
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="bg-transparent border-0 px-0 text-muted-foreground">
+                                Branch-specific
+                              </Badge>
+                            )}
                           </div>
                         </div>
                       ))}

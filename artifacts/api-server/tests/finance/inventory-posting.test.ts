@@ -154,3 +154,66 @@ test("invoice dispatch cannot reduce stock below zero", async () => {
   assert.match(result.reason, /Insufficient stock/);
   assert.equal(client.updated.length, 0);
 });
+
+test("holds every POS ingredient line when any branch ingredient is unmapped", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [item("rice", "Basmati Rice", "10")];
+
+  const [rice, bread] = await postInventoryMovement(client, {
+    ...request([
+      { itemName: "Basmati Rice", quantity: -0.2, unit: "kg" },
+      { itemName: "Pita Bread", quantity: -1, unit: "pcs" },
+    ]),
+    sourceType: "pos_order",
+    sourceId: "ORD-TEST",
+    eventType: "served",
+    requireAllLinesPosted: true,
+  });
+
+  assert.equal(rice.status, "NeedsReview");
+  assert.match(rice.reason, /Full ingredient movement held/);
+  assert.equal(bread.status, "NeedsReview");
+  assert.match(bread.reason, /No inventory item named "Pita Bread"/);
+  assert.equal(client.updated.length, 0);
+});
+
+test("posts all POS ingredient lines when every branch ingredient is resolvable", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [item("rice", "Basmati Rice", "10"), item("bread", "Pita Bread", "5")];
+
+  const results = await postInventoryMovement(client, {
+    ...request([
+      { itemName: "Basmati Rice", quantity: -0.2, unit: "kg" },
+      { itemName: "Pita Bread", quantity: -1, unit: "kg" },
+    ]),
+    sourceType: "pos_order",
+    sourceId: "ORD-TEST",
+    eventType: "served",
+    requireAllLinesPosted: true,
+  });
+
+  assert.deepEqual(results.map(row => row.status), ["Posted", "Posted"]);
+  assert.equal(client.updated.length, 2);
+});
+
+test("holds all POS ingredient lines when any mapped ingredient has insufficient stock", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [item("rice", "Basmati Rice", "10"), item("bread", "Pita Bread", "0")];
+
+  const [rice, bread] = await postInventoryMovement(client, {
+    ...request([
+      { itemName: "Basmati Rice", quantity: -0.2, unit: "kg" },
+      { itemName: "Pita Bread", quantity: -1, unit: "kg" },
+    ]),
+    sourceType: "pos_order",
+    sourceId: "ORD-TEST",
+    eventType: "served",
+    requireAllLinesPosted: true,
+  });
+
+  assert.equal(rice.status, "NeedsReview");
+  assert.match(rice.reason, /Full ingredient movement held/);
+  assert.equal(bread.status, "NeedsReview");
+  assert.match(bread.reason, /Insufficient stock/);
+  assert.equal(client.updated.length, 0);
+});

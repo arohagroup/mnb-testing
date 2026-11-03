@@ -20,3 +20,9 @@ Keep POS accounts separate by branch; do not make Head Office accounts shared to
 **Why:** The user explicitly chose separate branch accounts and approved adding missing zero-balance accounts in development, while preserving existing balances and history.
 
 **How to apply:** Reuse explicitly configured compatible posting accounts, use branch-specific overrides for missing POS roles, and leave uncertain corporate-credit/voucher treatment for accountant review. Development approval is not permission to change production.
+
+POS recipe consumption must be all-or-nothing for each new served order. If any ingredient is unmapped or stock is insufficient, hold all not-yet-posted ingredient lines for review rather than deducting a partial recipe. Retries must not duplicate lines already posted.
+
+**Why:** Provisional recipes include ingredients not yet represented in every branch's inventory, and partial deductions would misstate both stock and cost.
+
+**How to apply:** Keep the all-lines guard in POS inventory posting; resolve recipe mappings and branch stock before retrying, and never use today's recipes to backfill historical orders.

@@ -32,6 +32,7 @@ export async function postPosConsumption(client: FinancePostingClient, order: {
   const movements = issues.length ? [] : await postInventoryMovement(client, {
     sourceType: "pos_order", sourceId: order.id, eventType: "served",
     branch: order.branch, lines, createdBy: order.createdBy,
+    requireAllLinesPosted: true,
   });
   if (!lines.length && !issues.length) issues.push("Itemized recipes are required to calculate the cost of this sale");
   if (movements.some(row => row.status !== "Posted")) issues.push("Some ingredient movements require inventory review");

@@ -26,6 +26,8 @@ export interface InventoryMovementRequest {
   branch?: string;
   lines: InventoryMovementLine[];
   createdBy?: string;
+  /** Hold every line for review instead of applying only the matched subset. */
+  requireAllLinesPosted?: boolean;
 }
 
 const normalize = (value: unknown) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -182,6 +184,24 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
       status: "NeedsReview",
       reason,
     });
+  }
+
+  if (request.requireAllLinesPosted && rowsToUpsert.some(row => row.status !== "Posted")) {
+    const blockers = [...new Set(rowsToUpsert
+      .filter(row => row.status !== "Posted")
+      .map(row => row.reason)
+      .filter(Boolean))].join("; ");
+    const alreadyPostedCount = [...existingByLine.values()].filter(row => row.status === "Posted").length;
+    const holdReason = alreadyPostedCount
+      ? "Some ingredient lines were already posted; remaining lines are held for review to avoid extending a partial movement."
+      : `Full ingredient movement held because ${blockers || "one or more lines require review"}.`;
+    changedItems.clear();
+    for (const row of rowsToUpsert) {
+      if (row.status === "Posted") {
+        row.status = "NeedsReview";
+        row.reason = holdReason;
+      }
+    }
   }
 
   if (changedItems.size) {
