@@ -27,6 +27,14 @@ The user authorized a one-time recost of the explicitly synthetic October 2026 P
 
 **How to apply:** Keep the Head Office journals untouched unless separately reviewed and authorized. Before live operations, reconcile these temporary synthetic cost, opening-stock/equity, and payroll postings against real source records and restore or replace them through the normal accounting workflow.
 
+## One-time opening-stock removal
+
+On 2026-11-03, the user explicitly authorized removing the eight posted August 27 Opening Stock adjustments for the eight restaurant branches and their linked inventory movements, approvals, finance events, and journals. Their stock and account-balance effects were reversed while inventory item master records and unrelated receiving, production, and sales history were preserved. Do not recreate those opening quantities or postings without new authorization.
+
+**Why:** The user requested this specific client-demo cleanup after being told it would reverse stock quantities and financial balances.
+
+**How to apply:** Keep this exception limited to those opening-stock records. Review any synthetic October cost corrections that had been paired with the opening-stock/equity entries before changing them; they are separate records and were not part of this deletion.
+
 Large atomic demo resets can exhaust PostgreSQL shared lock memory because posting engines acquire distinct transaction advisory locks for each source document.
 
 **Why:** A full-history rehearsal exhausted shared lock memory even though table data itself fit comfortably; its transaction rolled back and original table hashes were verified unchanged.
