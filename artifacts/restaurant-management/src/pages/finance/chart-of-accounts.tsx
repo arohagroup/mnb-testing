@@ -116,6 +116,7 @@ export default function ChartOfAccounts() {
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [showRetainedAccounts, setShowRetainedAccounts] = useState(false);
   const [typeCardFilter, setTypeCardFilter] = useState<string|null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<any|null>(null);
@@ -278,22 +279,26 @@ export default function ChartOfAccounts() {
     onError: (e:any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const filtered = useMemo(() => accounts.filter(a => {
+  const retainedAccounts = useMemo(() => accounts.filter(account =>
+    account.branch && !ACCOUNT_BRANCHES.includes(account.branch)), [accounts]);
+  const visibleAccounts = useMemo(() => showRetainedAccounts ? accounts : accounts.filter(account =>
+    !account.branch || ACCOUNT_BRANCHES.includes(account.branch)), [accounts, showRetainedAccounts]);
+  const filtered = useMemo(() => visibleAccounts.filter(a => {
     const q = search.toLowerCase();
     if (q && !(a.code||"").toLowerCase().includes(q) && !(a.name||"").toLowerCase().includes(q)) return false;
     if (typeCardFilter && a.type !== typeCardFilter) return false;
     if (filterType   && a.type   !== filterType)   return false;
     if (filterStatus && a.status !== filterStatus) return false;
     return true;
-  }).sort((a,b)=>(a.code||"").localeCompare(b.code)), [accounts, search, typeCardFilter, filterType, filterStatus]);
+  }).sort((a,b)=>(a.code||"").localeCompare(b.code)), [visibleAccounts, search, typeCardFilter, filterType, filterStatus]);
 
   const stats = {
-    total: accounts.length,
-    active: accounts.filter(a=>a.status==="Active").length,
-    assets: accounts.filter(a=>a.type==="Assets").length,
-    liabilities: accounts.filter(a=>a.type==="Liabilities").length,
-    revenue: accounts.filter(a=>a.type==="Revenue").length,
-    expenses: accounts.filter(a=>a.type==="Expenses").length,
+    total: visibleAccounts.length,
+    active: visibleAccounts.filter(a=>a.status==="Active").length,
+    assets: visibleAccounts.filter(a=>a.type==="Assets").length,
+    liabilities: visibleAccounts.filter(a=>a.type==="Liabilities").length,
+    revenue: visibleAccounts.filter(a=>a.type==="Revenue").length,
+    expenses: visibleAccounts.filter(a=>a.type==="Expenses").length,
   };
 
   const openCreate = () => { setForm(emptyForm()); setCreateOpen(true); };
@@ -336,7 +341,7 @@ export default function ChartOfAccounts() {
   };
 
   const summaryCards = [
-    { label:"Total Accounts", value:stats.total,      filter:null,         color:"text-foreground" },
+    { label:"Accounts in this view", value:stats.total, filter:null,       color:"text-foreground" },
     { label:"Active",         value:stats.active,     filter:null,         color:"text-emerald-600" },
     { label:"Assets",         value:stats.assets,     filter:"Assets",     color:"text-blue-600" },
     { label:"Liabilities",    value:stats.liabilities,filter:"Liabilities",color:"text-rose-600" },
@@ -381,11 +386,21 @@ export default function ChartOfAccounts() {
       </div>
 
       {/* Summary cards */}
-      {accounts.some(account => account.branch && !ACCOUNT_BRANCHES.includes(account.branch)) &&
-        <p className="rounded-xl border bg-muted/30 p-3 text-sm text-muted-foreground">
-          New account setup uses the eight restaurant branches or All Branches. Other branch labels below
-          are retained linked accounts needed to preserve existing records and balances.
-        </p>}
+      {retainedAccounts.length > 0 &&
+        <div className="rounded-xl border bg-muted/30 p-3 text-sm text-muted-foreground space-y-2">
+          <p>
+            {showRetainedAccounts
+              ? "Retained linked accounts from retired branches are included in this view."
+              : `${retainedAccounts.length} retained linked accounts from retired branches are hidden from this list. Only the eight branches and shared accounts are shown.`}
+            {" "}Financial reports still include their balances; no records or mappings are changed.
+          </p>
+          <label className="flex items-center gap-2 cursor-pointer text-foreground">
+            <input type="checkbox" className="h-4 w-4 accent-primary"
+              checked={showRetainedAccounts}
+              onChange={event => setShowRetainedAccounts(event.target.checked)} />
+            Show retained linked accounts ({retainedAccounts.length})
+          </label>
+        </div>}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {summaryCards.map(c => (
           <Card

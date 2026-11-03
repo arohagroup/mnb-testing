@@ -86,6 +86,12 @@ describe("Chart of Accounts GRN links", () => {
         is_group_account: false,
         created_date: "2026-10-20",
       },
+      { id: "account-isa", code: "12250-ISA-TOWN", name: "Isa Town Input VAT",
+        type: "Assets", status: "Active", branch: "Isa Town", balance: 0 },
+      { id: "account-ck", code: "12120", name: "Kitchen inventory",
+        type: "Assets", status: "Active", branch: "Central Kitchen", balance: 0 },
+      { id: "account-adliya", code: "STI-AD", name: "Adliya inventory",
+        type: "Assets", status: "Active", branch: "Adliya Block 338", balance: 0 },
     ] as any);
     vi.mocked(api.accounts.classifications).mockResolvedValue({} as any);
     vi.mocked(api.config.branches).mockResolvedValue([] as any);
@@ -125,6 +131,15 @@ describe("Chart of Accounts GRN links", () => {
 
     renderWithQuery(<ChartOfAccounts />);
 
+    await screen.findByRole("button", { name: "View goods receipt notes for Isa Town Input VAT" });
+    expect(screen.queryByRole("button", { name: "View goods receipt notes for Furniture & Fixture" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View goods receipt notes for Kitchen inventory" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View goods receipt notes for Adliya inventory" })).toBeNull();
+    expect(screen.getByRole("button", { name: "View goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
+    const retainedToggle = screen.getByRole("checkbox", { name: "Show retained linked accounts (4)" });
+    await user.click(retainedToggle);
+    expect(screen.getByRole("button", { name: "View goods receipt notes for Kitchen inventory" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View goods receipt notes for Adliya inventory" })).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: "View goods receipt notes for Furniture & Fixture" }));
     expect(await screen.findByText("GRN-2026-007")).toBeTruthy();
     expect(screen.getByText("North Supplies")).toBeTruthy();
@@ -142,6 +157,11 @@ describe("Chart of Accounts GRN links", () => {
     expect(await screen.findByText("GRN-2026-004")).toBeTruthy();
     expect(screen.getByText("ABC Spice Supplier")).toBeTruthy();
     expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-grni");
+    await user.click(screen.getByRole("button", { name: "Close GRN notes" }));
+    await user.click(retainedToggle);
+    expect(screen.queryByRole("button", { name: "View goods receipt notes for Cash in Hand" })).toBeNull();
+    expect(screen.getByRole("button", { name: "View goods receipt notes for Isa Town Input VAT" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
   });
 
   it("edits a branch's mapping without replacing base or other branch mappings", async () => {
@@ -165,7 +185,7 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.pettyCash.list).mockResolvedValue([{ category: "Fuel" }] as any);
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([]);
     renderWithQuery(<ChartOfAccounts />);
-    await screen.findByRole("button", { name: "View goods receipt notes for Head Office cash" });
+    await screen.findByRole("button", { name: "View goods receipt notes for Riffa cash" });
     await user.selectOptions(screen.getByLabelText("Mapping scope"), "Riffa");
     const petty = screen.getByLabelText("Petty cash", { exact: false });
     expect(within(petty).queryByRole("option", { name: "12000 — Head Office cash" })).toBeNull();

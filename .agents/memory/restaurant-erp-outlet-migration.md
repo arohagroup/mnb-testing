@@ -13,7 +13,9 @@ Current Chart of Accounts branch configuration must use only these eight outlets
 
 **Why:** The user explicitly rejected extra configured branches in Chart of Accounts.
 
-**How to apply:** Delete only records exclusively belonging to extra branches after dependency checks. The user explicitly approved preserving accounts used by the eight branches. Keep their dependent history whenever deletion would change retained balances or break source links; do not silently migrate protected journals, change balances, broaden account scope, or delete required shared accounts. New branch choices are restricted to the eight outlets plus shared scope, while retained legacy labels remain visible on their existing records.
+**How to apply:** Delete only records exclusively belonging to extra branches after dependency checks. The user explicitly approved preserving accounts used by the eight branches. Keep their dependent history whenever deletion would change retained balances or break source links; do not silently migrate protected journals, change balances, broaden account scope, or delete required shared accounts. New branch choices are restricted to the eight outlets plus shared scope. The default Chart of Accounts list must exclude retained extra-branch accounts; expose them through an explicit retained-linked-accounts option without excluding them from financial reports.
+
+**Why this display distinction matters:** The user objected to Head Office, Central Kitchen, and Adliya still appearing in the main account list even after approving preservation of their linked accounts. Preservation does not mean mixing those legacy records into the default eight-branch setup view.
 
 Do not infer a mapping from legacy `Restaurant 1`, `Restaurant 2`, or `Restaurant 3` staff assignments to the eight named outlets. Preserve those assignments as legacy access until a Super Admin explicitly selects the correct outlet or outlets for each staff member.
 
