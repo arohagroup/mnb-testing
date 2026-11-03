@@ -24,14 +24,24 @@ function camelize(obj: any): any {
   return obj;
 }
 
-async function loadChartAccountOptions() {
+async function loadChartAccountOptions(branch?: string) {
+  const branchClause = branch
+    ? `WHERE (
+         a.branch IS NULL
+         OR BTRIM(a.branch) = ''
+         OR LOWER(BTRIM(a.branch)) = 'all branches'
+         OR LOWER(BTRIM(a.branch)) = LOWER(BTRIM($1))
+       )`
+    : "";
   const { rows } = await pool.query(
     `SELECT a.id, a.code, a.name, a.type, a.status, a.branch,
             (COALESCE(a.is_group_account, false) OR EXISTS (
               SELECT 1 FROM accounts child WHERE child.parent_id = a.id
             )) AS is_group_account
      FROM accounts a
+     ${branchClause}
      ORDER BY a.code, a.name`,
+    branch ? [branch] : [],
   );
   return camelize(rows);
 }
@@ -60,9 +70,10 @@ router.use(vendorInvoiceWorkflowRouter);
 
 // ─── Goods Receiving Notes ──────────────────────────────────────────────────
 
-router.get("/goods-receiving/account-options", async (_req, res) => {
+router.get("/goods-receiving/account-options", async (req, res) => {
+  const branch = typeof req.query.branch === "string" ? req.query.branch.trim() : "";
   try {
-    res.json(await loadChartAccountOptions());
+    res.json(await loadChartAccountOptions(branch || undefined));
   } catch {
     res.status(500).json({ error: "Failed to load chart of accounts." });
   }
@@ -131,11 +142,16 @@ router.post("/goods-receiving", async (req, res) => {
 
   if (accountId) {
     const { rows: matchingAccounts } = await pool.query(
-      "SELECT id FROM accounts WHERE id=$1",
+      "SELECT id, branch FROM accounts WHERE id=$1",
       [accountId],
     );
     if (!matchingAccounts.length) {
       res.status(400).json({ error: "Choose an account from the chart of accounts." });
+      return;
+    }
+    const accountBranch = String(matchingAccounts[0].branch ?? "").trim().toLowerCase();
+    if (accountBranch && accountBranch !== "all branches" && accountBranch !== branch.trim().toLowerCase()) {
+      res.status(400).json({ error: "Choose an account assigned to the selected branch or All Branches." });
       return;
     }
   }

@@ -5,6 +5,12 @@ description: User-approved receipt accrual and full-value invoice matching polic
 
 New posted GRNs accrue their valued goods: debit the explicitly selected asset/cost/expense account and credit a separately configured GRNI liability. Draft/Verified notes are document links only. Missing mappings, inactive/group accounts, invalid valuation or incompatible account branches stay in Finance Review; never guess or silently broaden an account's branch.
 
+The GRN account picker must show only accounts compatible with the selected branch: accounts assigned to that branch plus shared accounts. Changing the branch clears the prior account selection.
+
+**Why:** The user explicitly asked for the GRN account list to follow its selected branch, and the existing Finance branch-compatibility policy permits shared accounts but not accounts assigned to another branch.
+
+**How to apply:** Filter choices by the current branch and reject a branch-specific account from another branch on save.
+
 Purchase Order VAT is an estimate carried to the GRN and then suggested on the supplier invoice. It never creates a journal or supplier debt by itself. Keep net goods value separate from estimated VAT/gross totals, and do not infer VAT on older orders.
 
 **Why:** The user approved VAT visibility throughout purchasing while requiring the existing accounting flow and historical balances to remain unchanged.

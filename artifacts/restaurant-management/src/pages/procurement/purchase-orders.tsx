@@ -14,6 +14,7 @@ import { fmtBHD, type PurchaseOrder, type POStatus } from "@/data/shared-data";
 import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseOrderImportDefinition } from "@/lib/excel-import-transactions";
+import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 
 const STATUS_COLORS: Record<POStatus, string> = {
   Draft:     "bg-slate-100 text-slate-600 border-slate-200",
@@ -54,8 +55,7 @@ export default function PurchaseOrders() {
 
   const { data: orders = [] } = useQuery({ queryKey: ["purchase-orders"], queryFn: api.purchaseOrders.list });
   const { data: vendors = [], isLoading: vendorsLoading, isError: vendorsError } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
-  const { data: branches = [], isLoading: branchesLoading, isError: branchesError } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
-  const branchOptions = [...new Set(["Head Office", ...branches])].filter(branch => branch && branch !== "All Branches");
+  const branchOptions = [...RESTAURANT_BRANCH_OPTIONS];
   const approvedVendors = vendors.filter(vendor => vendor.status === "Active");
   const {
     data: inventoryItems = [],
@@ -147,7 +147,7 @@ export default function PurchaseOrders() {
       toast({ title: "VAT settings unavailable", description: "Load VAT settings before saving the order.", variant: "destructive" });
       return;
     }
-    if (branchesLoading || branchesError || !branchOptions.includes(form.branch)) {
+    if (!branchOptions.includes(form.branch)) {
       toast({ title: "Branch required", description: "Choose the outlet receiving this order.", variant: "destructive" });
       return;
     }
@@ -198,12 +198,12 @@ export default function PurchaseOrders() {
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search POs…" className="pl-9 rounded-xl" />
           </div>
           <ExcelBulkImport
-            {...purchaseOrderImportDefinition(vendors, branches as string[])}
+            {...purchaseOrderImportDefinition(vendors, branchOptions)}
             title="Import Purchase Orders"
             description="Use one Import Group value for all lines belonging to the same purchase order."
             filename="purchase-orders-sample"
             notice="Imported purchase orders are Draft only. They are not submitted for approval, sent to a vendor, or received into stock."
-            disabled={vendorsLoading || branchesLoading}
+            disabled={vendorsLoading}
             onImport={data => api.purchaseOrders.create(data)}
             onComplete={() => queryClient.invalidateQueries({ queryKey: ["purchase-orders"] })}
           />
@@ -353,13 +353,12 @@ export default function PurchaseOrders() {
                 </select>
               </div>
               <div className="space-y-2 col-span-2"><Label htmlFor="po-branch">Branch *</Label>
-                <select id="po-branch" value={form.branch} disabled={branchesLoading || branchesError}
+                <select id="po-branch" value={form.branch}
                   onChange={event => setForm(previous => ({ ...previous, branch: event.target.value }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
-                  <option value="">{branchesLoading ? "Loading branches…" : branchesError ? "Branches unavailable" : "Select receiving branch…"}</option>
+                  <option value="">Select receiving branch…</option>
                   {branchOptions.map(branch => <option key={branch} value={branch}>{branch}</option>)}
                 </select>
-                {branchesError && <p role="alert" className="text-xs text-destructive">Branches could not be loaded. Refresh before creating an order.</p>}
               </div>
               <div className="space-y-2"><Label>Expected Delivery</Label><Input type="date" value={form.deliveryDate} onChange={e => setForm(p => ({ ...p, deliveryDate: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Notes</Label><Input value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes…" className="rounded-xl" /></div>
@@ -426,7 +425,7 @@ export default function PurchaseOrders() {
           </div>
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreate} disabled={createMutation.isPending || taxLoading || taxError || !taxSettings || branchesLoading || branchesError || vendorsLoading || vendorsError || !form.branch || !form.vendorId} className="rounded-xl bg-primary hover:bg-primary/90">Create PO</Button>
+            <Button onClick={handleCreate} disabled={createMutation.isPending || taxLoading || taxError || !taxSettings || vendorsLoading || vendorsError || !form.branch || !form.vendorId} className="rounded-xl bg-primary hover:bg-primary/90">Create PO</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

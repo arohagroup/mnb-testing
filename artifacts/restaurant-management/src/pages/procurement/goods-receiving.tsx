@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { listInventoryUnits } from "@workspace/api-client-react";
+import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -50,16 +51,6 @@ const STATUS_COLORS: Record<GRNStatus, string> = {
 const emptyLine = (): GRNLine => ({ item: "", orderedQty: 0, receivedQty: 0, unit: "kg", unitCost: 0 });
 const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", accountId: "", date: "", remarks: "", vatRate: "", lines: [emptyLine()] });
 const NO_ACCOUNT_OPTION = "__no_account_selected__";
-const RESTAURANT_BRANCH_OPTIONS = [
-  "Hoora",
-  "Muharraq",
-  "Juffair",
-  "Isa Town",
-  "Zallaq",
-  "Riffa",
-  "Nuwaidrat",
-  "Budaiya",
-];
 
 function uniqueOptions(values: Array<string | null | undefined>) {
   const options = new Map<string, string>();
@@ -163,15 +154,26 @@ export default function GoodsReceiving() {
     queryFn: () => api.config.branches(),
   });
   const grnBranchOptions = RESTAURANT_BRANCH_OPTIONS;
-  const {
-    data: accountOptions = [],
-    isLoading: accountOptionsLoading,
-    isError: accountOptionsError,
-  } = useQuery<AccountOption[]>({
+  const { data: accountOptions = [] } = useQuery<AccountOption[]>({
     queryKey: ["grn-account-options"],
     queryFn: () => api.goodsReceiving.accountOptions(),
   });
+  const {
+    data: branchAccountOptionsData = [],
+    isLoading: branchAccountOptionsLoading,
+    isError: branchAccountOptionsError,
+  } = useQuery<AccountOption[]>({
+    queryKey: ["grn-account-options", form.branch],
+    queryFn: () => api.goodsReceiving.accountOptions(form.branch),
+    enabled: createOpen && Boolean(form.branch),
+  });
   const accountById = new Map(accountOptions.map(account => [account.id, account]));
+  const branchAccountOptions = form.branch
+    ? branchAccountOptionsData.filter(account => {
+        const accountBranch = account.branch?.trim().toLowerCase();
+        return !accountBranch || accountBranch === "all branches" || accountBranch === form.branch.trim().toLowerCase();
+      })
+    : [];
 
   const { data: purchaseOrders = [] } = useQuery<any[]>({
     queryKey: ["purchase-orders"],
@@ -530,7 +532,7 @@ export default function GoodsReceiving() {
                   required
                   value={form.branch}
                   disabled={branchesLoading || branchesError || branches.length === 0}
-                  onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
+                   onChange={e => setForm(p => ({ ...p, branch: e.target.value, accountId: "" }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                   <option value="">
                     {branchesLoading ? "Loading branches…" : branchesError ? "Branches unavailable" : branches.length ? "Select branch…" : "No branches available"}
@@ -546,13 +548,13 @@ export default function GoodsReceiving() {
                 <Select
                   value={form.accountId || NO_ACCOUNT_OPTION}
                   onValueChange={value => setForm(p => ({ ...p, accountId: value === NO_ACCOUNT_OPTION ? "" : value }))}
-                  disabled={accountOptionsLoading || accountOptionsError || accountOptions.length === 0}>
+                   disabled={!form.branch || branchAccountOptionsLoading || branchAccountOptionsError || branchAccountOptions.length === 0}>
                   <SelectTrigger id="grn-account" className="w-full rounded-xl border border-input bg-background">
-                    <SelectValue placeholder={accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : "Select receipt account"} />
+                     <SelectValue placeholder={branchAccountOptionsLoading ? "Loading accounts…" : branchAccountOptionsError ? "Accounts unavailable" : "Select receipt account"} />
                   </SelectTrigger>
                   <SelectContent align="start" side="bottom" className="max-h-72 w-[var(--radix-select-trigger-width)]">
                     <SelectItem value={NO_ACCOUNT_OPTION}>No account selected</SelectItem>
-                  {accountOptions.map(account => {
+                  {branchAccountOptions.map(account => {
                     const flags = [
                       account.status === "Inactive" ? "Inactive" : "",
                       account.isGroupAccount ? "Group" : "",
@@ -565,7 +567,11 @@ export default function GoodsReceiving() {
                   })}
                   </SelectContent>
                 </Select>
-                {accountOptionsError && (
+                {!form.branch && <p className="text-xs text-muted-foreground">Select a branch to load its accounts.</p>}
+                {form.branch && !branchAccountOptionsLoading && !branchAccountOptionsError && branchAccountOptions.length === 0 && (
+                  <p className="text-xs text-muted-foreground">No accounts are assigned to this branch.</p>
+                )}
+                {branchAccountOptionsError && (
                   <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
                 )}
                 <p className="text-xs text-muted-foreground">For new GRNs, posting debits this asset/cost/expense account and credits the configured GRNI liability. The invoice later clears GRNI.</p>
