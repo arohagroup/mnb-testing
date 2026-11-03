@@ -233,7 +233,7 @@ describe("E-Invoices", () => {
 
   it("fits the create dialog to the viewport and links to customer setup when no active customers exist", async () => {
     const { queryClient } = renderPage();
-    const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
+    const newInvoiceButton = await screen.findByRole("button", { name: "New Customer Invoice" });
     await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(newInvoiceButton);
     queryClient.setQueryData(["customers"], []);
@@ -254,7 +254,7 @@ describe("E-Invoices", () => {
       { id: "customer-2", name: "Testing Spice Supplier", status: "Active", phone: "+973 3333 4567", email: "testing@example.test" },
     ]);
     renderPage();
-    const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
+    const newInvoiceButton = await screen.findByRole("button", { name: "New Customer Invoice" });
     await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(newInvoiceButton);
     const customerPicker = await screen.findByLabelText("Customer *");
@@ -305,7 +305,7 @@ describe("E-Invoices", () => {
 
   it("creates a draft E-Invoice with item lines and VAT-derived values", async () => {
     renderPage();
-    const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
+    const newInvoiceButton = await screen.findByRole("button", { name: "New Customer Invoice" });
     await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(newInvoiceButton);
 
@@ -340,7 +340,7 @@ describe("E-Invoices", () => {
     mocks.branchesList.mockResolvedValue(["Riffa", "Central Kitchen"]);
     renderPage();
 
-    const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
+    const newInvoiceButton = await screen.findByRole("button", { name: "New Customer Invoice" });
     await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(newInvoiceButton);
 

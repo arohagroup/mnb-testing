@@ -595,7 +595,7 @@ export default function EInvoices() {
             <Download className="h-4 w-4" />Download Excel
           </Button>
           <Button onClick={openCreate} disabled={customersQuery.isLoading || branchesQuery.isLoading || taxQuery.isLoading} className="h-10 w-full justify-center gap-2 rounded-xl xl:w-auto">
-            <Plus className="h-4 w-4" /> New E-Invoice
+            <Plus className="h-4 w-4" /> New Customer Invoice
           </Button>
         </div>
       </div>
@@ -721,8 +721,10 @@ export default function EInvoices() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-x-hidden overflow-y-auto rounded-2xl p-4 sm:max-w-[760px] sm:p-6">
           <DialogHeader>
-            <DialogTitle>New E-Invoice</DialogTitle>
-            <DialogDescription>Save as a draft first. Issuing it creates the accounting entry.</DialogDescription>
+            <DialogTitle>New Customer Invoice</DialogTitle>
+            <DialogDescription>
+              For direct, corporate, or catering invoices. Use POS Terminal for dine-in and takeaway; completed POS bills appear here automatically. Save as a draft first; issuing creates the accounting entry.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-5 py-2">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -836,7 +838,7 @@ export default function EInvoices() {
               <div className="flex items-center justify-between">
                 <div>
                   <Label>Invoice lines *</Label>
-                  <p className="mt-1 text-xs text-muted-foreground">Link physical goods to stock. Service and non-stock lines can stay unlinked; stock changes only when dispatched.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Link inventory only for physical goods being sent out. Leave services unlinked; stock changes only when you record dispatch.</p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => setForm(current => ({
                   ...current, lines: [...current.lines, { description: "", qty: 1, unit: "unit", unitPrice: 0, inventoryItemId: "" }],
