@@ -81,6 +81,8 @@ describe("Vendor Invoice account selector", () => {
 
     fireEvent.change(screen.getByPlaceholderText("e.g. Gulf Fresh Produce"), { target: { value: "Test Vendor" } });
     fireEvent.change(screen.getByPlaceholderText("e.g. Tomatoes & Cucumbers"), { target: { value: "Tomatoes" } });
+    fireEvent.change(screen.getByLabelText("Invoice Date *"), { target: { value: "2026-11-04" } });
+    fireEvent.change(screen.getByLabelText("Category *"), { target: { value: "Produce" } });
     fireEvent.change(screen.getByPlaceholderText("0"), { target: { value: "2" } });
     fireEvent.change(screen.getByPlaceholderText("0.000"), { target: { value: "1.25" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Entry" }));
@@ -93,8 +95,9 @@ describe("Vendor Invoice account selector", () => {
   it("fills a full GRN match and keeps the vendor, value and original account fixed", async () => {
     mocks.taxSettings.mockResolvedValue({ categories: {}, vat: { vatRegistered: true, vatRate: 5 } });
     mocks.grnOptions.mockResolvedValue([{ id: 72, no: "GRN-TEST", vendor: "Test Vendor",
-      branch: "Muharraq", accountId: "acct-cash", remainingValue: 50, originalValue: 50,
-      vatRate: 10, item: "Goods from GRN-TEST" }]);
+      branch: "Muharraq", accountId: "acct-cash", remainingValue: 55, originalValue: 55,
+      date: "2026-11-04", vatRate: 10, item: "Spices", category: "Food Ingredients",
+      quantity: 5, unit: "kg", unitPrice: 11 }]);
     renderPage();
     const user = userEvent.setup();
     const button = screen.getByRole("button", { name: /New Purchase/ }) as HTMLButtonElement;
@@ -103,13 +106,19 @@ describe("Vendor Invoice account selector", () => {
     const grnSelect = await screen.findByRole("combobox", { name: "Match Posted GRN (optional)" });
     await user.click(grnSelect);
     await user.click(await screen.findByRole("option", { name: /GRN-TEST/ }));
+    expect((screen.getByLabelText("Invoice Date *") as HTMLInputElement).value).toBe("2026-11-04");
+    expect((screen.getByLabelText("Category *") as HTMLSelectElement).value).toBe("Food Ingredients");
+    expect((screen.getByLabelText("Category *") as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Quantity (kg) *") as HTMLInputElement).value).toBe("5");
+    expect((screen.getByLabelText("Invoice Date *") as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByLabelText("VAT (%)") as HTMLSelectElement).value).toBe("10");
     expect((screen.getByPlaceholderText("e.g. Gulf Fresh Produce") as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByPlaceholderText("0.000") as HTMLInputElement).value).toBe("50.000");
+    expect((screen.getByPlaceholderText("0.000") as HTMLInputElement).value).toBe("11.000");
     expect((screen.getByRole("combobox", { name: "Account" }) as HTMLSelectElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Save Entry" }));
     await waitFor(() => expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ goodsReceiptId: 72, vendor: "Test Vendor", quantity: 1, unitPrice: 50, accountId: "acct-cash" }),
+      expect.objectContaining({ goodsReceiptId: 72, vendor: "Test Vendor", date: "2026-11-04",
+        item: "Spices", category: "Food Ingredients", quantity: 5, unitPrice: 11, accountId: "acct-cash" }),
     ));
     expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(expect.objectContaining({ vat: 10 }));
   });

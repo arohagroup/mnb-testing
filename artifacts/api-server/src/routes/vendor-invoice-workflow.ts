@@ -12,6 +12,16 @@ import { GRNI_FLOW, milli, buildMatchedInvoiceLines, receiptMatchDetails, valida
 const router = Router();
 const camelize = (row: any) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
 const error = (message: string, statusCode = 409) => Object.assign(new Error(message), { statusCode });
+const parseReceiptLines = (value: unknown): any[] => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+  return [];
+};
 
 router.get("/purchase-entries/grn-options", async (req, res) => {
   const client = await pool.connect();
@@ -28,23 +38,77 @@ router.get("/purchase-entries/grn-options", async (req, res) => {
        AND NOT EXISTS (SELECT 1 FROM purchase_entries p WHERE p.goods_receipt_id=g.id AND p.id<>$1)
        ORDER BY g.date DESC,g.id DESC`, [invoiceId],
     );
-    const options = [];
+    const options: any[] = [];
     for (const source of sources.rows) {
       try {
         const match = await receiptMatchDetails(client, Number(source.id), invoiceId);
         assertProcurementBranch(req.staff, match.receipt.branch);
         options.push({
           id: Number(source.id), no: match.receipt.no, vendor: match.receipt.vendor,
-          branch: match.receipt.branch, accountId: match.debitAccountId,
+          branch: match.receipt.branch, date: match.receipt.date, accountId: match.debitAccountId,
           remainingValue: match.remainingValue, originalValue: match.originalValue, vatRate: match.vatRate,
+          lines: parseReceiptLines(match.receipt.lines),
           item: `Goods received — ${match.receipt.no}`,
         });
       } catch (e: any) {
         if (![404, 409].includes(e.statusCode)) throw e;
       }
     }
+    const receiptIds = options.map(option => String(option.id));
+    const inventoryCategories = receiptIds.length
+      ? await client.query(
+        `SELECT it.source_id, it.line_no, i.category
+         FROM inventory_transactions it
+         JOIN inventory_items i ON i.id=it.inventory_item_id
+         WHERE it.source_type='goods_receiving'
+           AND it.source_id=ANY($1::text[])
+           AND it.event_type='posted'
+           AND it.status='Posted'`,
+        [receiptIds],
+      )
+      : { rows: [] };
+    const categoryByReceiptLine = new Map(
+      inventoryCategories.rows.map((row: any) => [`${row.source_id}:${row.line_no}`, String(row.category ?? "").trim()]),
+    );
+    const enrichedOptions = options.map(option => {
+      const receivedLines = option.lines
+        .map((line: any, lineNo: number) => {
+          const quantity = Number(line.receivedQty ?? line.received_qty ?? 0);
+          const item = String(line.itemName ?? line.item_name ?? line.item ?? line.description ?? line.name ?? "").trim();
+          const lineCategory = String(
+            line.purchaseCategory ?? line.purchase_category ?? line.category ??
+            categoryByReceiptLine.get(`${option.id}:${lineNo}`) ?? "",
+          ).trim();
+          return { line, quantity, item, category: lineCategory };
+        })
+        .filter((entry: any) => entry.item && Number.isFinite(entry.quantity) && entry.quantity > 0);
+      const singleLine = receivedLines.length === 1 ? receivedLines[0] : null;
+      const categories = receivedLines.map((entry: any) => entry.category).filter(Boolean);
+      const category = singleLine?.category ||
+        (categories.length === receivedLines.length && new Set(categories).size === 1 ? categories[0] : "");
+      const quantity = singleLine?.quantity ?? 1;
+      const unitPrice = singleLine
+        ? Number((option.remainingValue / singleLine.quantity).toFixed(3))
+        : Number(option.remainingValue);
+      return {
+        id: option.id,
+        no: option.no,
+        vendor: option.vendor,
+        branch: option.branch,
+        date: option.date,
+        accountId: option.accountId,
+        remainingValue: option.remainingValue,
+        originalValue: option.originalValue,
+        vatRate: option.vatRate,
+        item: singleLine?.item ?? option.item,
+        category: category || null,
+        quantity,
+        unit: singleLine ? String(singleLine.line.unit ?? singleLine.line.unitName ?? "") : "",
+        unitPrice,
+      };
+    });
     await client.query("COMMIT");
-    res.json(options);
+    res.json(enrichedOptions);
   } catch (e: any) {
     await client.query("ROLLBACK");
     req.log.error({ err: e }, "Could not load matchable GRNs");
@@ -81,6 +145,7 @@ async function saveInvoice(req: any, res: any, editing: boolean) {
     let branch = current?.branch ?? req.staff?.branch ?? "Head Office";
     if (branch === "All Branches") branch = "Head Office";
     let matchedValue: number | null = null;
+    let matchedReceiptDate: string | null = null;
     if (input.goodsReceiptId) {
       const match = await validateInvoiceMatch(client, input.goodsReceiptId, vendor, net, current?.id ?? 0);
       assertProcurementBranch(req.staff, match.receipt.branch);
@@ -88,11 +153,13 @@ async function saveInvoice(req: any, res: any, editing: boolean) {
       accountId = match.debitAccountId;
       branch = match.receipt.branch;
       matchedValue = match.remainingValue;
+      matchedReceiptDate = match.receipt.date ?? null;
     } else {
       assertProcurementBranch(req.staff, branch);
       if (accountId && !(await client.query("SELECT id FROM accounts WHERE id=$1", [accountId])).rows.length) throw error("Choose an account from Chart of Accounts", 400);
     }
-    const values = [vendor, input.date || new Date().toISOString().slice(0, 10), input.invoiceNo || "",
+    const invoiceDate = input.date || current?.date || matchedReceiptDate || new Date().toISOString().slice(0, 10);
+    const values = [vendor, invoiceDate, input.invoiceNo || "",
       item, category, qty, price, vat, total, accountId, input.goodsReceiptId ?? null, matchedValue, branch];
     let saved: any;
     if (editing) {

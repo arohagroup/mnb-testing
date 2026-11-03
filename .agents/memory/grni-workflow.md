@@ -17,6 +17,12 @@ Purchase Order VAT is an estimate carried to the GRN and then suggested on the s
 
 **How to apply:** Save the estimate with new orders, allow explicit rate overrides, and recognize actual Input VAT only from the finalized supplier invoice. Do not add estimated VAT to values used for GRN accrual or legacy order-payable calculations.
 
+When a supplier invoice is matched to a GRN, prefill the invoice date from the receipt date but keep it editable because the supplier's document date may differ. Prefill a single received line's item, actual received quantity, and category from the posted inventory movement; if category data is missing, require an explicit choice rather than defaulting to an unrelated category.
+
+**Why:** Matching must not silently replace a five-unit receipt with quantity one, use a generic category, or mistake the receipt date for the supplier invoice date.
+
+**How to apply:** Read the posted GRN lines and linked inventory item for prefill; keep invoice date editable and preserve full-value GRNI matching before VAT.
+
 **Why:** After asking for the standard purchasing flow, the user approved posted-GRN accrual and later invoice matching. They approved new records only, not historical reposting.
 
 **How to apply:** Preserve legacy notes/invoices without backfill. A new GRN may store VAT as an estimate and carry its rate into the matched invoice as an editable suggestion; never include that estimate in goods value/GRNI or Input VAT reports. Match one full-value vendor invoice to one finance-posted new GRN, with matching vendor and goods value before VAT. Partial invoices and price differences need a separate policy, not inferred variance entries. Draft matches may be corrected/released before finalization. On invoice finalization, debit the original GRNI account, debit configured Input VAT when applicable, credit Accounts Payable, and never receive stock a second time. Use the receipt's original posted journal accounts, not mappings that may have since changed.

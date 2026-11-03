@@ -51,7 +51,7 @@ const fmtDate = (d: string) => {
   return `${day} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m)-1]} ${y}`;
 };
 
-const emptyForm = () => ({ vendor: "", date: "", invoiceNo: "", item: "", category: "Produce", accountId: "", goodsReceiptId: "", quantity: "", unitPrice: "", vat: "" });
+const emptyForm = () => ({ vendor: "", date: "", invoiceNo: "", item: "", category: "", accountId: "", goodsReceiptId: "", quantity: "", unitPrice: "", vat: "" });
 
 export default function PurchaseEntry() {
   const { toast } = useToast();
@@ -67,6 +67,10 @@ export default function PurchaseEntry() {
     queryFn: () => api.purchaseEntries.grnOptions(editingId),
     enabled: createOpen,
   });
+  const selectedGrn = grnOptions.find(grn => String(grn.id) === form.goodsReceiptId);
+  const categoryOptions = form.category && !CATEGORIES.includes(form.category)
+    ? [form.category, ...CATEGORIES]
+    : CATEGORIES;
 
   const { data: purchases = [], isLoading } = useQuery<PurchaseEntry[]>({
     queryKey: ["purchaseEntries"],
@@ -154,8 +158,8 @@ export default function PurchaseEntry() {
     }
     const qty = parseFloat(form.quantity) || 0;
     const price = parseFloat(form.unitPrice) || 0;
-    if (!form.vendor.trim() || !form.item.trim() || qty <= 0 || price <= 0) {
-      toast({ title: "Validation Error", description: "Vendor, item, quantity, and unit price are required.", variant: "destructive" });
+    if (!form.vendor.trim() || !form.date || !form.item.trim() || !form.category || qty <= 0 || price <= 0) {
+      toast({ title: "Validation Error", description: "Vendor, invoice date, item, category, quantity, and unit price are required.", variant: "destructive" });
       return;
     }
     createMutation.mutate({
@@ -286,7 +290,7 @@ export default function PurchaseEntry() {
                 <div><p className="text-xs text-muted-foreground mb-0.5">Account</p><p className="font-medium">
                   {selected.accountId ? accountById.get(selected.accountId)?.name ?? "Account not found in chart" : "Not selected"}
                 </p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Purchase Date</p><p className="font-medium">{fmtDate(selected.date)}</p></div>
+                <div><p className="text-xs text-muted-foreground mb-0.5">Invoice Date</p><p className="font-medium">{fmtDate(selected.date)}</p></div>
                 <div><p className="text-xs text-muted-foreground mb-0.5">Invoice No</p><p className="font-medium">{selected.invoiceNo || "—"}</p></div>
                 <div className="col-span-2 text-xs text-muted-foreground">
                   <p>GRN match: {selected.goodsReceiptNo || (selected.goodsReceiptId ? `GRN #${selected.goodsReceiptId}` : "Direct invoice — no GRN match")}</p>
@@ -355,10 +359,22 @@ export default function PurchaseEntry() {
                   onValueChange={value => {
                     const id = value === DIRECT_INVOICE_GRN_VALUE ? "" : value;
                     const match = grnOptions.find(g => String(g.id) === id);
-                    setForm(p => ({ ...p, goodsReceiptId: id, vat: match?.vatRate != null ? String(match.vatRate) : "", ...(match ? {
-                      vendor: match.vendor, accountId: match.accountId, item: match.item,
-                      quantity: "1", unitPrice: Number(match.remainingValue).toFixed(3),
-                    } : {}) }));
+                    if (!match) {
+                      setForm(p => ({ ...p, vendor: "", date: "", item: "", category: "", accountId: "", goodsReceiptId: "", quantity: "", unitPrice: "", vat: "" }));
+                      return;
+                    }
+                    setForm(p => ({
+                      ...p,
+                      goodsReceiptId: id,
+                      vendor: match.vendor,
+                      date: match.date ?? "",
+                      item: match.item,
+                      category: match.category ?? "",
+                      accountId: match.accountId,
+                      quantity: String(match.quantity ?? 1),
+                      unitPrice: Number(match.unitPrice ?? match.remainingValue).toFixed(3),
+                      vat: match.vatRate != null ? String(match.vatRate) : "",
+                    }));
                   }}
                 >
                   <SelectTrigger
@@ -407,8 +423,9 @@ export default function PurchaseEntry() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label>Purchase Date</Label>
-                <Input type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="rounded-xl" />
+                <Label htmlFor="vendor-invoice-date">Invoice Date *</Label>
+                <Input id="vendor-invoice-date" type="date" required value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="rounded-xl" />
+                {form.goodsReceiptId && <p className="text-xs text-muted-foreground">Prefilled from the GRN; change it if the supplier invoice shows a different date.</p>}
               </div>
               <div className="space-y-2">
                 <Label>Invoice No (optional)</Label>
@@ -419,15 +436,17 @@ export default function PurchaseEntry() {
                 <Input placeholder="e.g. Tomatoes & Cucumbers" value={form.item} onChange={e => setForm(p => ({ ...p, item: e.target.value }))} className="rounded-xl" />
               </div>
               <div className="space-y-2">
-                <Label>Category</Label>
-                <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}
+                <Label htmlFor="vendor-invoice-category">Category *</Label>
+                <select id="vendor-invoice-category" required value={form.category} disabled={!!form.goodsReceiptId && !!selectedGrn?.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                  <option value="">Select category…</option>
+                  {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
+                {form.goodsReceiptId && !selectedGrn?.category && <p className="text-xs text-amber-700">No category is linked to this GRN item. Select the correct category before saving.</p>}
               </div>
               <div className="space-y-2">
-                <Label>Quantity *</Label>
-                <Input type="number" min="0" step="1" placeholder="0" disabled={!!form.goodsReceiptId} value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: e.target.value }))} className="rounded-xl" />
+                <Label htmlFor="vendor-invoice-quantity">{selectedGrn?.unit ? `Quantity (${selectedGrn.unit}) *` : "Quantity *"}</Label>
+                <Input id="vendor-invoice-quantity" type="number" min="0" step="0.001" placeholder="0" disabled={!!form.goodsReceiptId} value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: e.target.value }))} className="rounded-xl" />
               </div>
               <div className="space-y-2">
                 <Label>Unit Price (BHD) *</Label>
