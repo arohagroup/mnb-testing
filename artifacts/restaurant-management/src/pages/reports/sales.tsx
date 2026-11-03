@@ -5,8 +5,10 @@ import { Input } from "@/components/ui/input";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
 import { TrendingUp, ShoppingBag, CheckCircle2, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
+import { bahrainToday } from "@/lib/dashboard-date-ranges";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+const SALES_REPORT_START_DATE = "2026-11-03";
 const fetch$ = (from: string, to: string) =>
   fetch(`${BASE}/api/reports/sales?from=${from}&to=${to}`).then(r => r.json());
 
@@ -16,8 +18,8 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 export default function SalesReports() {
-  const [from, setFrom] = useState("2026-08-01");
-  const [to,   setTo]   = useState("2026-08-11");
+  const [from, setFrom] = useState(SALES_REPORT_START_DATE);
+  const [to, setTo] = useState(bahrainToday);
 
   const { data, isLoading } = useQuery({
     queryKey: ["report-sales", from, to],
@@ -29,7 +31,7 @@ export default function SalesReports() {
     isError: paymentReportError,
   } = useQuery({
     queryKey: ["report-payment-totals", from, to, "all"],
-    queryFn: () => api.paymentReports.totals(from, to),
+    queryFn: () => api.paymentReports.salesTotals(from, to),
   });
 
   const summary   = data?.summary   ?? {};
@@ -47,11 +49,14 @@ export default function SalesReports() {
         </div>
         <div className="flex items-center gap-2 text-sm">
           <span className="text-gray-500">From</span>
-          <Input type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-36 bg-white" />
+          <Input aria-label="From date" type="date" min={SALES_REPORT_START_DATE} value={from} onChange={e => setFrom(e.target.value)} className="w-36 bg-white" />
           <span className="text-gray-500">to</span>
-          <Input type="date" value={to}   onChange={e => setTo(e.target.value)}   className="w-36 bg-white" />
+          <Input aria-label="To date" type="date" min={SALES_REPORT_START_DATE} value={to} onChange={e => setTo(e.target.value)} className="w-36 bg-white" />
         </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        This report includes POS sales from 03 Nov 2026 onward. Older transactions remain in POS, inventory, and finance history.
+      </p>
 
       {isLoading ? (
         <div className="flex justify-center py-16"><div className="animate-spin h-8 w-8 border-4 border-blue-500 border-t-transparent rounded-full" /></div>

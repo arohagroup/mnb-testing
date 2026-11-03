@@ -582,6 +582,13 @@ paths:
           required: false
           schema:
             type: string
+        - name: scope
+          in: query
+          required: false
+          description: Use sales-report to apply the Sales Reports history cutoff without changing other tender summaries.
+          schema:
+            type: string
+            enum: [sales-report]
       responses:
         "200":
           description: POS tender totals and orders without payment records

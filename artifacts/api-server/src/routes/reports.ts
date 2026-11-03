@@ -2,12 +2,13 @@ import { Router } from "express";
 import { pool } from "@workspace/db";
 import { assignedBranch } from "../middlewares/authorization";
 import { getPosPaymentTotals } from "../lib/pos-payments";
+import { getSalesReportStartDate, SALES_REPORT_START_DATE } from "../lib/sales-report-cutoff";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
 
 router.get("/reports/payment-totals", async (req, res): Promise<void> => {
-  const { from, to, location: requestedLocation = "all" } = req.query as Record<string, string>;
+  const { from, to, location: requestedLocation = "all", scope } = req.query as Record<string, string>;
   const validDate = (value: string | undefined) => {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -22,7 +23,8 @@ router.get("/reports/payment-totals", async (req, res): Promise<void> => {
   try {
     const assignedLocation = assignedBranch(req);
     const location = assignedLocation ?? (requestedLocation === "all" ? null : requestedLocation);
-    const totals = await getPosPaymentTotals(from, to, location);
+    const reportFrom = scope === "sales-report" ? getSalesReportStartDate(from) : from;
+    const totals = await getPosPaymentTotals(reportFrom, to, location);
     res.json(totals);
   } catch (error: any) {
     req.log.error({ err: error }, "Unable to load POS payment totals");
@@ -35,7 +37,8 @@ router.get("/reports/payment-totals", async (req, res): Promise<void> => {
 // order_items: id, order_id, item_name, quantity, unit_price
 router.get("/reports/sales", async (req, res) => {
   try {
-    const { from = "2026-08-01", to = "2026-08-11" } = req.query as Record<string, string>;
+    const { from: requestedFrom = SALES_REPORT_START_DATE, to = SALES_REPORT_START_DATE } = req.query as Record<string, string>;
+    const from = getSalesReportStartDate(requestedFrom);
     const { rows: itemTableCheck } = await q(
       "SELECT to_regclass('public.order_items') IS NOT NULL AS available",
     );

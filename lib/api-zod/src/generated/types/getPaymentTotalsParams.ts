@@ -5,9 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { GetPaymentTotalsScope } from './getPaymentTotalsScope';
 
 export type GetPaymentTotalsParams = {
 from: Date;
 to: Date;
 location?: string;
+/**
+ * Use sales-report to apply the Sales Reports history cutoff without changing other tender summaries.
+ */
+scope?: GetPaymentTotalsScope;
 };

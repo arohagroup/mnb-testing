@@ -2032,7 +2032,8 @@ export const ListPaymentMethodsResponse = zod.array(ListPaymentMethodsResponseIt
 export const GetPaymentTotalsQueryParams = zod.object({
   "from": zod.date(),
   "to": zod.date(),
-  "location": zod.coerce.string().optional()
+  "location": zod.coerce.string().optional(),
+  "scope": zod.enum(['sales-report']).optional().describe('Use sales-report to apply the Sales Reports history cutoff without changing other tender summaries.')
 })
 
 export const GetPaymentTotalsResponse = zod.object({

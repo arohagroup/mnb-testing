@@ -338,6 +338,8 @@ export const api = {
   paymentReports: {
     totals: (from: string, to: string, location = "all") =>
       request<any>(`/reports/payment-totals?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&location=${encodeURIComponent(location)}`),
+    salesTotals: (from: string, to: string, location = "all") =>
+      request<any>(`/reports/payment-totals?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&location=${encodeURIComponent(location)}&scope=sales-report`),
   },
   // Table mutations
   tables: {

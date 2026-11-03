@@ -46,6 +46,7 @@ export * from './getBalanceSheetParams';
 export * from './getExecutiveOverviewGranularity';
 export * from './getExecutiveOverviewParams';
 export * from './getPaymentTotalsParams';
+export * from './getPaymentTotalsScope';
 export * from './getProcurementWorkspaceParams';
 export * from './getProcurementWorkspaceView';
 export * from './getPublicQrMenuParams';

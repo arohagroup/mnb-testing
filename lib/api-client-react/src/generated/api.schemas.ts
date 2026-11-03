@@ -1362,5 +1362,16 @@ export type GetPaymentTotalsParams = {
 from: string;
 to: string;
 location?: string;
+/**
+ * Use sales-report to apply the Sales Reports history cutoff without changing other tender summaries.
+ */
+scope?: GetPaymentTotalsScope;
 };
+
+export type GetPaymentTotalsScope = typeof GetPaymentTotalsScope[keyof typeof GetPaymentTotalsScope];
+
+
+export const GetPaymentTotalsScope = {
+  'sales-report': 'sales-report',
+} as const;
 

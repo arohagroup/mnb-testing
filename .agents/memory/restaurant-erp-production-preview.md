@@ -29,6 +29,12 @@ On 2026-10-26, the user authorized Sales Reports and Revenue Analytics to includ
 
 **How to apply:** Include the preserved POS source rows in Sales Reports and Revenue Analytics only; keep the finance and Executive Overview cutoff unchanged, and do not create accounting or inventory records for the historical rows.
 
+On 2026-11-03, the user requested that the Reports > Sales Reports page exclude POS sales dated before 2026-11-03 while retaining the new sale POS-ORD-00035. This is a report-only cutoff: preserve the underlying POS orders, payment records, journals, and inventory history. Apply it to that page's sales metrics and tender panel, not to shared cash-closing or other finance consumers.
+
+**Why:** The user wants the new POS sale visible without older history cluttering this report, while preserving linked operational and accounting records.
+
+**How to apply:** Enforce the 2026-11-03 lower date bound in the Sales Reports UI and API. Keep the report date filter from moving earlier, and do not delete source records to make the report appear clean.
+
 Financial discrepancies must be investigated read-only and reported with affected accounts or transactions before proposing a correction. Do not automatically modify, delete, reverse, or repost transactions, or conceal negative values.
 
 **Why:** The user explicitly required a read-only investigation and a root-cause report before financial corrections.
