@@ -102,6 +102,32 @@ test("does not reapply an already-posted line", async () => {
   assert.equal(client.saved.length, 0);
 });
 
+test("retries a NeedsReview GRN line after the separate inventory item exists exactly once", async () => {
+  const client = new FakeInventoryClient();
+  const spices = item("spices-isa", "Spices", "0");
+  spices.location = "Isa Town";
+  spices.min_stock = "0";
+  client.items = [spices];
+  client.existing = [{ id: "grn-event", line_no: 0, status: "NeedsReview" }];
+  const grnRequest = {
+    ...request([{ itemName: "Spices", quantity: 5, unit: "kg", unitCost: 11 }]),
+    sourceType: "goods_receiving",
+    sourceId: "grn-2026-001",
+    branch: "Isa Town",
+  };
+
+  const [retried] = await postInventoryMovement(client, grnRequest);
+  assert.equal(retried.status, "Posted");
+  assert.deepEqual(client.updated, [{ id: "spices-isa", current_stock: "5.000", status: "OK" }]);
+  assert.equal(client.saved.length, 1);
+
+  client.existing = client.saved;
+  const [repeated] = await postInventoryMovement(client, grnRequest);
+  assert.equal(repeated, client.saved[0]);
+  assert.equal(client.updated.length, 1);
+  assert.equal(client.saved.length, 1);
+});
+
 test("a stable inventory item ID resolves a duplicate-name item without ambiguity", async () => {
   const client = new FakeInventoryClient();
   client.items = [item("tea-1", "Tea", "4"), item("tea-2", "Tea", "7")];

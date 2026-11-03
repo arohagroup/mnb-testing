@@ -81,9 +81,24 @@ router.get("/goods-receiving/account-options", async (req, res) => {
 
 router.get("/goods-receiving", async (_req, res) => {
   const { rows } = await pool.query(
-    `SELECT g.*, f.status AS finance_status, f.reason AS finance_reason
+    `SELECT g.*, f.status AS finance_status, f.reason AS finance_reason,
+       inventory.inventory_status, inventory.inventory_reason
      FROM goods_receiving g LEFT JOIN finance_posting_events f
        ON f.source_type='goods_receiving' AND f.source_id=g.id::text AND f.event_type='posted'
+     LEFT JOIN LATERAL (
+       SELECT
+         CASE
+           WHEN COUNT(*) = 0 THEN 'NotPosted'
+           WHEN bool_and(i.status='Posted') THEN 'Posted'
+           ELSE 'NeedsReview'
+         END AS inventory_status,
+         string_agg(DISTINCT NULLIF(i.reason, ''), '; ')
+           FILTER (WHERE i.status='NeedsReview') AS inventory_reason
+       FROM inventory_transactions i
+       WHERE i.source_type='goods_receiving'
+         AND i.source_id=g.id::text
+         AND i.event_type='posted'
+     ) inventory ON TRUE
      ORDER BY g.date DESC,g.id DESC`
   );
   res.json(camelize(rows));
@@ -392,6 +407,9 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
       throw Object.assign(new Error("Verify the GRN before posting; posted receipts cannot be reset"), { statusCode: 409 });
     }
     let financePosting;
+    let inventoryPosting: any[] = [];
+    let inventoryStatus: string | null = null;
+    let inventoryReason: string | null = null;
     if (req.body.status === "Posted") {
       const sourcePayload = row.grni_flow ? receiptAccountingSnapshot(row) : { manualReviewOnly: true };
       const valuationError = "valuationError" in sourcePayload ? sourcePayload.valuationError : undefined;
@@ -405,7 +423,7 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
         sourcePayload, ...proposal, branch: row.branch, createdBy: req.staff?.name,
         description: `Goods receiving ${row.no}`, date: row.date,
       }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
-      await postInventoryMovement(client, {
+      inventoryPosting = await postInventoryMovement(client, {
         sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
         branch: row.branch, createdBy: req.staff?.name,
         lines: (Array.isArray(row.lines) ? row.lines : []).map((line: any) => ({
@@ -413,15 +431,91 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
           unit: line.unit, unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
         })).filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0),
       });
+      inventoryStatus = inventoryPosting.length > 0 && inventoryPosting.every((event: any) => event.status === "Posted")
+        ? "Posted"
+        : "NeedsReview";
+      inventoryReason = inventoryPosting
+        .filter((event: any) => event.status !== "Posted" && event.reason)
+        .map((event: any) => String(event.reason))
+        .join("; ") || null;
     }
     const saved = (await client.query("UPDATE goods_receiving SET status=$1 WHERE id=$2 RETURNING *", [req.body.status, row.id])).rows[0];
     await client.query("COMMIT");
-    res.json({ ...camelize(saved), financePosting });
+    res.json({ ...camelize(saved), financePosting, inventoryPosting: camelize(inventoryPosting), inventoryStatus, inventoryReason });
   } catch (e: any) {
     await client.query("ROLLBACK");
     req.log.error({ err: e }, "Could not change GRN status");
     res.status(e.statusCode ?? 500).json({ error: e.statusCode ? e.message : "Could not change GRN status" });
   } finally { client.release(); }
+});
+
+router.post("/goods-receiving/:id/retry-inventory", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const row = (await client.query(
+      "SELECT * FROM goods_receiving WHERE id=$1 FOR UPDATE",
+      [req.params.id],
+    )).rows[0];
+    if (!row) throw Object.assign(new Error("GRN not found"), { statusCode: 404 });
+    assertProcurementBranch(req.staff, row.branch);
+    if (row.status !== "Posted") {
+      throw Object.assign(new Error("Only a posted GRN can retry its inventory movement"), { statusCode: 409 });
+    }
+    if (!row.grni_flow) {
+      throw Object.assign(new Error("Legacy GRNs are not backfilled automatically"), { statusCode: 409 });
+    }
+
+    let sourceLines = row.lines;
+    if (typeof sourceLines === "string") {
+      try { sourceLines = JSON.parse(sourceLines); }
+      catch { sourceLines = []; }
+    }
+    const lines = (Array.isArray(sourceLines) ? sourceLines : [])
+      .map((line: any) => ({
+        itemName: String(line.item ?? ""),
+        quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
+        unit: line.unit,
+        unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
+      }))
+      .filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0);
+    if (!lines.length) {
+      throw Object.assign(new Error("This GRN has no valid received lines to post"), { statusCode: 409 });
+    }
+
+    const inventoryPosting = await postInventoryMovement(client, {
+      sourceType: "goods_receiving",
+      sourceId: String(row.id),
+      eventType: "posted",
+      branch: row.branch,
+      createdBy: req.staff?.name,
+      lines,
+    });
+    const unresolved = inventoryPosting.filter((event: any) => event.status !== "Posted");
+    if (unresolved.length) {
+      const reason = unresolved.map((event: any) => event.reason).filter(Boolean).join("; ");
+      throw Object.assign(
+        new Error(reason || "Inventory movement still needs review"),
+        { statusCode: 409 },
+      );
+    }
+
+    await client.query("COMMIT");
+    res.json({
+      inventoryStatus: "Posted",
+      inventoryReason: null,
+      inventoryPosting: camelize(inventoryPosting),
+    });
+  } catch (error: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    const statusCode = error?.statusCode ?? 500;
+    if (statusCode === 500) req.log.error({ err: error }, "Failed to retry GRN inventory posting");
+    res.status(statusCode).json({
+      error: statusCode === 500 ? "Could not retry the GRN inventory movement." : error.message,
+    });
+  } finally {
+    client.release();
+  }
 });
 
 // ─── Purchase Requests ──────────────────────────────────────────────────────

@@ -397,6 +397,7 @@ export const api = {
     accountOptions: (branch?: string)          => request<any[]>(`/goods-receiving/account-options${branch ? `?branch=${encodeURIComponent(branch)}` : ""}`),
     create:       (data: any)                  => request<any>("/goods-receiving", { method: "POST", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/goods-receiving/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+    retryInventory: (id: string)              => request<any>(`/goods-receiving/${id}/retry-inventory`, { method: "POST", body: JSON.stringify({}) }),
     returns: {
       list:   ()        => request<GoodsReceiptReturn[]>("/goods-receiving/returns"),
       create: (data: GoodsReceiptReturnInput) => request<GoodsReceiptReturn>("/goods-receiving/returns", { method: "POST", body: JSON.stringify(data) }),

@@ -29,6 +29,7 @@ interface GRN {
   id: string; no: string; date: string; poRef: string; vendor: string;
   branch: string; accountId?: string | null; status: GRNStatus; lines: GRNLine[]; remarks: string;
   grniFlow?: boolean; financeStatus?: string | null; financeReason?: string | null;
+  inventoryStatus?: "Posted" | "NeedsReview" | "NotPosted" | null; inventoryReason?: string | null;
 }
 interface InventoryItemOption { item: string; unit: string; }
 interface AccountOption {
@@ -213,10 +214,24 @@ export default function GoodsReceiving() {
         financeStatus: updated.financePosting?.status ?? prev.financeStatus,
         financeReason: updated.financePosting?.reason ?? prev.financeReason,
       } : prev);
-      toast({ title: updated.financePosting?.status === "NeedsReview" ? "GRN posted — finance review needed" : "Status Updated",
-        description: updated.financePosting?.reason ?? `GRN is now ${updated.status}.` });
+      const needsInventoryReview = updated.inventoryStatus === "NeedsReview";
+      const needsFinanceReview = updated.financePosting?.status === "NeedsReview";
+      toast({
+        title: needsInventoryReview ? "GRN posted — inventory needs review" : needsFinanceReview ? "GRN posted — finance review needed" : "Status Updated",
+        description: updated.inventoryReason ?? updated.financePosting?.reason ?? `GRN is now ${updated.status}.`,
+      });
     },
     onError: (error: Error) => toast({ title: "Status not changed", description: error.message, variant: "destructive" }),
+  });
+
+  const inventoryRetryMutation = useMutation({
+    mutationFn: (id: string) => api.goodsReceiving.retryInventory(id),
+    onSuccess: (updated) => {
+      qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
+      setViewGRN(prev => prev ? { ...prev, ...updated } : prev);
+      toast({ title: "Inventory updated", description: "The GRN stock movement was applied without reposting finance." });
+    },
+    onError: (error: Error) => toast({ title: "Inventory was not updated", description: error.message, variant: "destructive" }),
   });
 
   const filtered = grns.filter(g => {
@@ -445,9 +460,26 @@ export default function GoodsReceiving() {
                     <FileCheck className="w-3.5 h-3.5" /> Post to Inventory
                   </Button>
                 )}
-                {viewGRN.status === "Posted" && (
+                {viewGRN.status === "Posted" && viewGRN.inventoryStatus === "Posted" && (
                   <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                     <FileCheck className="w-3.5 h-3.5 text-emerald-600" /> Posted — inventory has been updated.
+                  </p>
+                )}
+                {viewGRN.status === "Posted" && viewGRN.grniFlow && viewGRN.inventoryStatus !== "Posted" && (
+                  <div className="w-full rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                    <p role="alert">
+                      Inventory movement needs review{viewGRN.inventoryReason ? `: ${viewGRN.inventoryReason}` : "."}
+                    </p>
+                    <Button size="sm" variant="outline" className="mt-2 border-amber-400"
+                      onClick={() => inventoryRetryMutation.mutate(viewGRN.id)}
+                      disabled={inventoryRetryMutation.isPending}>
+                      {inventoryRetryMutation.isPending ? "Retrying…" : "Retry Inventory Update"}
+                    </Button>
+                  </div>
+                )}
+                {viewGRN.status === "Posted" && !viewGRN.grniFlow && (
+                  <p className="text-xs text-muted-foreground">
+                    This legacy GRN has no automatic inventory posting; it was not backfilled.
                   </p>
                 )}
               </div>
