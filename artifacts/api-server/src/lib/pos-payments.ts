@@ -196,7 +196,7 @@ export async function getPosPaymentTotals(
        JOIN orders o ON o.id = p.order_id
        WHERE o.date BETWEEN $1 AND $2 ${locationClause}
        GROUP BY p.payment_method_id, p.method_type
-       ORDER BY p.method_name`,
+        ORDER BY MAX(p.method_name)`,
       params,
     ),
     pool.query(
