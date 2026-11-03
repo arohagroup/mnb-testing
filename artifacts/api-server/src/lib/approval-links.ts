@@ -115,8 +115,8 @@ async function setSourceStatus(
       `UPDATE fixed_assets
        SET approval_status=$1,
            history=COALESCE(history, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
-             'id', $2, 'date', TO_CHAR(CURRENT_DATE, 'DD Mon YYYY'),
-             'description', $3, 'user', $4
+             'id', $2::text, 'date', TO_CHAR(CURRENT_DATE, 'DD Mon YYYY'),
+             'description', $3::text, 'user', $4::text
            )),
            updated_at=NOW()
        WHERE id=$5`,

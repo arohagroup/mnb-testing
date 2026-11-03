@@ -14,7 +14,7 @@ import {
   ListJournalRegisterPageResponse,
 } from "@workspace/api-zod";
 import type { FinanceMappingConfiguration } from "@workspace/api-zod";
-import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, validateJournalLines } from "../lib/approval-links";
+import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, submitForApprovalInTransaction, validateJournalLines } from "../lib/approval-links";
 import { ACCOUNT_CLASSIFICATIONS, assertJournalScope, canApproveJournal, canDecideJournal, isGroup, nextVoucherNumber, validateJournalHeader } from "../lib/accounting-rules";
 import { maintainAccount } from "../lib/account-maintenance";
 import { getPosPaymentTotals } from "../lib/pos-payments";
@@ -2790,30 +2790,41 @@ router.get("/fixed-assets", async (_req, res) => {
 
 router.post("/fixed-assets", async (req, res) => {
   try {
-    const b = req.body;
-    const { rows: cnt } = await q(`SELECT COUNT(*) FROM fixed_assets`);
-    const code = `FA-${String(Number(cnt[0].count)+1).padStart(4,"0")}`;
-    const id = `fa-${Date.now()}`;
-    const history = [{ id: `h-${Date.now()}`, date: new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}), description: "Asset purchased and registered", user: b.createdBy || "Admin" }];
-    const { rows } = await q(
-      `INSERT INTO fixed_assets (id,code,name,category,purchase_date,purchase_value,vendor,warranty_expiry,branch,assigned_to,status,history)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [id, code, b.name, b.category, b.purchaseDate, num(b.purchaseValue),
-       b.vendor, b.warrantyExpiry || "", b.branch, b.assignedTo || "", "Active", JSON.stringify(history)]
-    );
-    await submitForApproval({
-      type: "Asset Purchase",
-      sourceType: "asset_purchase",
-      sourceId: id,
-      sourceNo: code,
-      sourcePath: "/finance/fixed-assets",
-      submittedById: req.staff!.id,
-      submittedBy: req.staff!.name,
-      date: b.purchaseDate,
-      amount: num(b.purchaseValue),
-      description: `${b.name} from ${b.vendor} for ${b.branch}`,
-    });
-    res.status(201).json(rows[0]);
+    await ensureApprovalLinkSchema();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const b = req.body;
+      const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM fixed_assets`);
+      const code = `FA-${String(Number(cnt[0].count)+1).padStart(4,"0")}`;
+      const id = `fa-${Date.now()}`;
+      const history = [{ id: `h-${Date.now()}`, date: new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}), description: "Asset purchased and registered", user: b.createdBy || "Admin" }];
+      const { rows } = await client.query(
+        `INSERT INTO fixed_assets (id,code,name,category,purchase_date,purchase_value,vendor,warranty_expiry,branch,assigned_to,status,history)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        [id, code, b.name, b.category, b.purchaseDate, num(b.purchaseValue),
+         b.vendor, b.warrantyExpiry || "", b.branch, b.assignedTo || "", "Active", JSON.stringify(history)]
+      );
+      await submitForApprovalInTransaction(client, {
+        type: "Asset Purchase",
+        sourceType: "asset_purchase",
+        sourceId: id,
+        sourceNo: code,
+        sourcePath: "/finance/fixed-assets",
+        submittedById: req.staff!.id,
+        submittedBy: req.staff!.name,
+        date: b.purchaseDate,
+        amount: num(b.purchaseValue),
+        description: `${b.name} from ${b.vendor} for ${b.branch}`,
+      });
+      await client.query("COMMIT");
+      res.status(201).json(rows[0]);
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
