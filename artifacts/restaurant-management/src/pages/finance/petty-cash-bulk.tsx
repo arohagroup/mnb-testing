@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FileText, Plus, Search, Trash2, Wallet } from "lucide-react";
+import { FileText, Pencil, Plus, Search, Trash2, Wallet } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,6 +89,8 @@ export default function PettyCashBulk() {
   const [activeTab, setActiveTab] = useState<"details" | "attachments">("details");
   const [form, setForm] = useState<VoucherForm>(() => blankForm());
   const [refillForm, setRefillForm] = useState<RefillForm>(() => blankRefillForm());
+  const [editingVoucherId, setEditingVoucherId] = useState<string | null>(null);
+  const [editingVoucherNo, setEditingVoucherNo] = useState<string | null>(null);
 
   const { data: rawVouchers, isLoading, isError } = useQuery({
     queryKey: ["petty-cash"],
@@ -158,14 +160,31 @@ export default function PettyCashBulk() {
     account.id !== refillBranchMappings.pettyCash &&
     mappedFundingIds.includes(String(account.id)));
 
-  const createMutation = useMutation({
-    mutationFn: api.pettyCash.create,
-    onSuccess: async (result: any) => {
+  const saveMutation = useMutation({
+    mutationFn: async ({ id, action, data }: { id: string | null; action: "draft" | "submit"; data: any }) => {
+      if (!id) return api.pettyCash.create(data);
+      const saved = await api.pettyCash.update(id, { ...data, action: "draft" });
+      if (action === "submit") {
+        try {
+          return await api.pettyCash.submit(id);
+        } catch (error: any) {
+          throw new Error(`${saved.no} was updated as a draft but could not be submitted. It remains editable. ${error.message}`);
+        }
+      }
+      return saved;
+    },
+    onSuccess: async (result: any, variables) => {
       await queryClient.invalidateQueries({ queryKey: ["petty-cash"] });
       setCreateOpen(false);
       setActiveTab("details");
       setForm(blankForm(branches[0] ?? "", hasStandardVat ? "STANDARD" : "NO_VAT"));
-      if (result.status === "Draft") {
+      setEditingVoucherId(null);
+      setEditingVoucherNo(null);
+      if (variables.action === "submit") {
+        toast({ title: "Submitted for approval", description: `${result.no} is waiting for an authorized approver. Finance can post it after approval.` });
+      } else if (variables.id) {
+        toast({ title: "Draft updated", description: `${result.no} was saved. The ledger is unchanged.` });
+      } else if (result.status === "Draft") {
         toast({ title: "Draft saved", description: `${result.no} is saved and has not changed the ledger.` });
       } else {
         toast({ title: "Submitted for approval", description: `${result.no} is waiting for an authorized approver. Finance can post it after approval.` });
@@ -280,9 +299,42 @@ export default function PettyCashBulk() {
   const openNewVoucher = () => {
     const branch = branches.includes(form.branch) ? form.branch : (branches[0] ?? "");
     const defaultPettyCashId = branchMappings.pettyCash ?? "";
+    setEditingVoucherId(null);
+    setEditingVoucherNo(null);
     setForm({
       ...blankForm(branch, hasStandardVat ? "STANDARD" : "NO_VAT"),
       pettyCashAccountId: defaultPettyCashId,
+    });
+    setActiveTab("details");
+    setCreateOpen(true);
+  };
+  const openEditVoucher = (voucher: any) => {
+    const date = String(voucher.date ?? today()).slice(0, 10);
+    const savedLines = Array.isArray(voucher.lines) ? voucher.lines : [];
+    const lines = savedLines.map((line: any, index: number) => {
+      const lineDate = String(line.date ?? date).slice(0, 10);
+      const savedVatCode = String(line.vatCode ?? line.vat_code ?? "").toUpperCase();
+      return {
+        id: String(line.id ?? `${voucher.id}-line-${index + 1}`),
+        date: lineDate,
+        expenseAccountId: String(line.expenseAccountId ?? line.expense_account_id ?? ""),
+        description: String(line.description ?? ""),
+        reference: String(line.reference ?? ""),
+        outlet: String(line.outlet ?? ""),
+        vatCode: (savedVatCode === "NO_VAT" ? "NO_VAT" : "STANDARD") as VoucherLine["vatCode"],
+        amount: String(line.amount ?? ""),
+      };
+    });
+    setEditingVoucherId(String(voucher.id));
+    setEditingVoucherNo(String(voucher.no));
+    setForm({
+      branch: String(voucher.branch ?? ""),
+      date,
+      pettyCashAccountId: String(voucher.petty_cash_account_id ?? voucher.pettyCashAccountId ?? ""),
+      reference: String(voucher.reference ?? ""),
+      description: String(voucher.description ?? ""),
+      narration: String(voucher.narration ?? ""),
+      lines: lines.length ? lines : [makeLine(date, hasStandardVat ? "STANDARD" : "NO_VAT")],
     });
     setActiveTab("details");
     setCreateOpen(true);
@@ -360,24 +412,28 @@ export default function PettyCashBulk() {
       setActiveTab("details");
       return;
     }
-    createMutation.mutate({
+    saveMutation.mutate({
+      id: editingVoucherId,
       action,
-      branch: form.branch,
-      date: form.date,
-      pettyCashAccountId: form.pettyCashAccountId,
-      reference: form.reference,
-      description: form.description.trim(),
-      narration: form.narration.trim(),
-      currency: "BHD",
-      lines: form.lines.map((line) => ({
-        date: line.date,
-        expenseAccountId: line.expenseAccountId,
-        description: line.description.trim(),
-        reference: line.reference.trim(),
-        outlet: line.outlet.trim(),
-        vatCode: line.vatCode,
-        amount: Number(line.amount),
-      })),
+      data: {
+        action,
+        branch: form.branch,
+        date: form.date,
+        pettyCashAccountId: form.pettyCashAccountId,
+        reference: form.reference,
+        description: form.description.trim(),
+        narration: form.narration.trim(),
+        currency: "BHD",
+        lines: form.lines.map((line) => ({
+          date: line.date,
+          expenseAccountId: line.expenseAccountId,
+          description: line.description.trim(),
+          reference: line.reference.trim(),
+          outlet: line.outlet.trim(),
+          vatCode: line.vatCode,
+          amount: Number(line.amount),
+        })),
+      },
     });
   };
 
@@ -503,11 +559,19 @@ export default function PettyCashBulk() {
                     </td>
                     <td className="px-4 py-3">
                       {voucher.status === "Draft" ? (
-                        <div className="flex gap-1">
+                        <div className="flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openEditVoucher(voucher)}
+                            disabled={saveMutation.isPending || submitDraftMutation.isPending || deleteDraftMutation.isPending}
+                          >
+                            <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                          </Button>
                           <Button
                             size="sm"
                             onClick={() => submitDraftMutation.mutate(voucher.id)}
-                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending}
+                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending || saveMutation.isPending}
                           >
                             Submit
                           </Button>
@@ -519,7 +583,7 @@ export default function PettyCashBulk() {
                                 deleteDraftMutation.mutate(voucher.id);
                               }
                             }}
-                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending}
+                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending || saveMutation.isPending}
                           >
                             Delete
                           </Button>
@@ -561,25 +625,31 @@ export default function PettyCashBulk() {
         <p role="status" className="text-sm text-amber-700">Could not refresh vouchers; showing the last loaded data.</p>
       )}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={createOpen} onOpenChange={(open) => {
+        setCreateOpen(open);
+        if (!open) {
+          setEditingVoucherId(null);
+          setEditingVoucherNo(null);
+        }
+      }}>
         <DialogContent className="max-h-[94vh] max-w-[1450px] overflow-y-auto p-0">
           <DialogHeader className="sticky top-0 z-20 flex flex-col gap-4 border-b bg-background px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-7">
             <div>
-              <DialogTitle className="flex items-center gap-2 text-xl">
-                <Wallet className="h-5 w-5" /> Petty Cash Voucher — Bulk Entry
+                <DialogTitle className="flex items-center gap-2 text-xl">
+                  <Wallet className="h-5 w-5" /> {editingVoucherId ? `Edit Draft ${editingVoucherNo ?? ""}` : "Petty Cash Voucher — Bulk Entry"}
               </DialogTitle>
               <DialogDescription className="mt-1">
                 Save a draft or send it to an approver. Finance can post the voucher after approval.
               </DialogDescription>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
-                {createMutation.isPending ? "Saving..." : "Save Draft"}
+              <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={saveMutation.isPending || vatConfigLoading || vatConfigError}>
+                {saveMutation.isPending ? "Saving..." : editingVoucherId ? "Save Changes" : "Save Draft"}
               </Button>
-              <Button onClick={() => saveVoucher("submit")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
-                {createMutation.isPending ? "Submitting..." : "Submit for Approval"}
+              <Button onClick={() => saveVoucher("submit")} disabled={saveMutation.isPending || vatConfigLoading || vatConfigError}>
+                {saveMutation.isPending ? "Submitting..." : "Submit for Approval"}
               </Button>
-              <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={createMutation.isPending}>Cancel</Button>
+              <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={saveMutation.isPending}>Cancel</Button>
             </div>
           </DialogHeader>
 
@@ -592,7 +662,7 @@ export default function PettyCashBulk() {
             <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2 xl:grid-cols-4">
               <div className="space-y-1.5">
                 <Label>Voucher No.</Label>
-                <Input readOnly value="Generated when saved" className="bg-muted/40" />
+                <Input readOnly value={editingVoucherNo ?? "Generated when saved"} className="bg-muted/40" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pc-date">Voucher Date *</Label>
@@ -795,12 +865,12 @@ export default function PettyCashBulk() {
             )}
 
             <div className="flex justify-end gap-2 border-t pt-4">
-              <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={createMutation.isPending}>Cancel</Button>
-              <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
-                {createMutation.isPending ? "Saving..." : "Save Draft"}
+              <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={saveMutation.isPending}>Cancel</Button>
+              <Button variant="outline" onClick={() => saveVoucher("draft")} disabled={saveMutation.isPending || vatConfigLoading || vatConfigError}>
+                {saveMutation.isPending ? "Saving..." : editingVoucherId ? "Save Changes" : "Save Draft"}
               </Button>
-              <Button onClick={() => saveVoucher("submit")} disabled={createMutation.isPending || vatConfigLoading || vatConfigError}>
-                {createMutation.isPending ? "Submitting..." : "Submit for Approval"}
+              <Button onClick={() => saveVoucher("submit")} disabled={saveMutation.isPending || vatConfigLoading || vatConfigError}>
+                {saveMutation.isPending ? "Submitting..." : "Submit for Approval"}
               </Button>
             </div>
           </div>

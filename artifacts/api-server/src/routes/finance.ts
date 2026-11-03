@@ -2289,7 +2289,25 @@ router.get("/petty-cash", async (_req, res) => {
   try {
     const { rows } = await q(`
       SELECT v.*,
-        (SELECT COUNT(*)::int FROM petty_cash_voucher_lines l WHERE l.voucher_id=v.id) AS line_count
+        (SELECT COUNT(*)::int FROM petty_cash_voucher_lines l WHERE l.voucher_id=v.id) AS line_count,
+        COALESCE((
+          SELECT json_agg(json_build_object(
+            'id', l.id,
+            'lineNo', l.line_no,
+            'date', l.date,
+            'expenseAccountId', l.expense_account_id,
+            'description', l.description,
+            'reference', l.reference,
+            'outlet', l.outlet,
+            'vatCode', CASE WHEN l.vat_code='NO_VAT' THEN 'NO_VAT' ELSE 'STANDARD' END,
+            'vatRate', l.vat_rate,
+            'amount', l.amount,
+            'vatAmount', l.vat_amount,
+            'total', l.total
+          ) ORDER BY l.line_no)
+          FROM petty_cash_voucher_lines l
+          WHERE l.voucher_id=v.id
+        ), '[]'::json) AS lines
       FROM petty_cash_vouchers v
       ORDER BY v.date DESC, v.no DESC
     `);
@@ -2438,6 +2456,137 @@ router.post("/petty-cash", async (req, res) => {
   } catch (e: any) {
     if (client) await client.query("ROLLBACK").catch(() => undefined);
     res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client?.release();
+  }
+});
+
+router.put("/petty-cash/:id", async (req, res): Promise<void> => {
+  const b = req.body ?? {};
+  let client: any;
+  try {
+    if (!req.staff?.id) throw Object.assign(new Error("Sign in before editing a petty-cash draft."), { statusCode: 401 });
+    if (b.action && b.action !== "draft") {
+      throw Object.assign(new Error("Save the edited voucher as a draft before submitting it."), { statusCode: 400 });
+    }
+
+    const branch = typeof b.branch === "string" ? b.branch.trim() : "";
+    const description = typeof b.description === "string" ? b.description.trim() : "";
+    const reference = typeof b.reference === "string" ? b.reference.trim() : "";
+    const narration = typeof b.narration === "string" ? b.narration.trim() : "";
+    const pettyCashAccountId = typeof b.pettyCashAccountId === "string" ? b.pettyCashAccountId.trim() : "";
+    if (!isPettyCashDate(b.date)) throw Object.assign(new Error("Choose a valid voucher date."), { statusCode: 400 });
+    if (!branch) throw Object.assign(new Error("Choose a branch/outlet."), { statusCode: 400 });
+    if (!description || description.length > 240) throw Object.assign(new Error("Enter a voucher description (maximum 240 characters)."), { statusCode: 400 });
+    if (reference.length > 100 || narration.length > 2000) throw Object.assign(new Error("Reference or narration is too long."), { statusCode: 400 });
+    if ((b.currency ?? "BHD") !== "BHD") throw Object.assign(new Error("Petty cash vouchers currently support BHD only."), { statusCode: 400 });
+    if (!pettyCashAccountId) throw Object.assign(new Error("Choose the petty-cash account."), { statusCode: 400 });
+    if (!Array.isArray(b.lines) || b.lines.length === 0 || b.lines.length > 50) {
+      throw Object.assign(new Error("Add between 1 and 50 expense lines."), { statusCode: 400 });
+    }
+    assertJournalScope(req.staff, { branch });
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const currentResult = await client.query(
+      "SELECT * FROM petty_cash_vouchers WHERE id=$1 FOR UPDATE",
+      [req.params.id],
+    );
+    const current = currentResult.rows[0];
+    if (!current) throw Object.assign(new Error("Petty-cash voucher not found."), { statusCode: 404 });
+    assertJournalScope(req.staff, current);
+    if (current.status !== "Draft") {
+      throw Object.assign(new Error("Only an unsubmitted draft can be edited."), { statusCode: 409 });
+    }
+
+    const vatSettings = await readPettyCashVatRate(client);
+    const lines = b.lines.map((line: any, index: number) =>
+      normalizePettyCashLine(line, index, vatSettings.vatRate));
+    const totalNetMilli = lines.reduce((sum: number, line: any) => sum + line.amountMilli, 0);
+    const totalVatMilli = lines.reduce((sum: number, line: any) => sum + line.vatMilli, 0);
+    const totalMilli = lines.reduce((sum: number, line: any) => sum + line.totalMilli, 0);
+    if (!Number.isSafeInteger(totalMilli) || totalMilli > 999999999999) {
+      throw Object.assign(new Error("Voucher total exceeds the BHD limit."), { statusCode: 400 });
+    }
+
+    const accountResult = await client.query("SELECT * FROM accounts FOR SHARE");
+    const allAccounts = accountResult.rows;
+    const accountsById = new Map<string, any>(
+      allAccounts.map((account: any) => [String(account.id), account] as [string, any]),
+    );
+    const canUseAccount = (account: any) => account &&
+      account.status === "Active" && !isGroup(account, allAccounts) &&
+      [branch, "All Branches"].includes(String(account.branch));
+    const pettyCashAccount = accountsById.get(pettyCashAccountId);
+    if (!canUseAccount(pettyCashAccount) || pettyCashAccount.type !== "Assets" ||
+        !/petty\s*cash/i.test(String(pettyCashAccount.name ?? ""))) {
+      throw Object.assign(new Error("Choose an active, branch-compatible petty-cash asset account."), { statusCode: 400 });
+    }
+    for (const [index, line] of lines.entries()) {
+      const account = accountsById.get(line.expenseAccountId);
+      if (!canUseAccount(account) || !["Expenses", "Cost of Goods Sold"].includes(String(account.type))) {
+        throw Object.assign(new Error(`Line ${index + 1}: choose an active expense account available to ${branch}.`), { statusCode: 400 });
+      }
+    }
+
+    const expenseNames = [...new Set<string>(lines.map((line: any) =>
+      String(accountsById.get(line.expenseAccountId)?.name ?? "")))];
+    const category = expenseNames.length === 1 ? expenseNames[0] : "Multiple";
+    const updatedResult = await client.query(
+      `UPDATE petty_cash_vouchers
+       SET date=$1, category=$2, amount=$3, description=$4, branch=$5, currency='BHD',
+           reference=$6, petty_cash_account_id=$7, narration=$8, net_amount=$9,
+           vat_amount=$10, updated_at=NOW()
+       WHERE id=$11 AND status='Draft'
+       RETURNING *`,
+      [
+        b.date, category, fromPettyCashMilli(totalMilli), description, branch,
+        reference, pettyCashAccountId, narration, fromPettyCashMilli(totalNetMilli),
+        fromPettyCashMilli(totalVatMilli), current.id,
+      ],
+    );
+    if (!updatedResult.rows[0]) {
+      throw Object.assign(new Error("This voucher is no longer an editable draft."), { statusCode: 409 });
+    }
+
+    await client.query("DELETE FROM petty_cash_voucher_lines WHERE voucher_id=$1", [current.id]);
+    for (const [index, line] of lines.entries()) {
+      await client.query(
+        `INSERT INTO petty_cash_voucher_lines
+          (id,voucher_id,line_no,date,expense_account_id,description,reference,outlet,vat_code,vat_rate,amount,vat_amount,total)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          randomUUID(), current.id, index + 1, line.date, line.expenseAccountId,
+          line.description, line.reference, line.outlet, line.vatCode, line.vatRate,
+          fromPettyCashMilli(line.amountMilli), fromPettyCashMilli(line.vatMilli),
+          fromPettyCashMilli(line.totalMilli),
+        ],
+      );
+    }
+
+    await client.query("COMMIT");
+    res.json({
+      ...updatedResult.rows[0],
+      lines: lines.map((line: any, index: number) => ({
+        lineNo: index + 1,
+        date: line.date,
+        expenseAccountId: line.expenseAccountId,
+        description: line.description,
+        reference: line.reference,
+        outlet: line.outlet,
+        vatCode: line.vatCode === "NO_VAT" ? "NO_VAT" : "STANDARD",
+        vatRate: line.vatRate,
+        amount: fromPettyCashMilli(line.amountMilli),
+        vatAmount: fromPettyCashMilli(line.vatMilli),
+        total: fromPettyCashMilli(line.totalMilli),
+      })),
+    });
+  } catch (e: any) {
+    if (client) await client.query("ROLLBACK").catch(() => undefined);
+    const statusCode = e.statusCode ?? 500;
+    if (statusCode === 500) req.log.error({ err: e }, "Could not update petty-cash draft");
+    res.status(statusCode).json({ error: e.message });
+    return;
   } finally {
     client?.release();
   }

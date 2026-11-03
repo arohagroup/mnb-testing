@@ -480,6 +480,7 @@ export const api = {
     config:  ()           => request<{ vatRegistered: boolean; vatRate: number }>("/petty-cash/config"),
     list:   ()           => request<any[]>("/petty-cash"),
     create: (data: any)  => request<any>("/petty-cash", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: any) => request<any>(`/petty-cash/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(data) }),
     submit: (id: string) => request<any>(`/petty-cash/${encodeURIComponent(id)}/submit`, { method: "POST", body: JSON.stringify({}) }),
     postApproved: (id: string) => request<any>(`/petty-cash/${encodeURIComponent(id)}/post`, { method: "POST", body: JSON.stringify({}) }),
     delete: (id: string) => request<any>(`/petty-cash/${id}`, { method: "DELETE" }),
