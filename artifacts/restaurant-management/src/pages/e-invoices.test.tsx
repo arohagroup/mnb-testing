@@ -258,7 +258,9 @@ describe("E-Invoices", () => {
     await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(newInvoiceButton);
     const customerPicker = await screen.findByLabelText("Customer *");
+    expect(customerPicker.tagName).toBe("BUTTON");
     fireEvent.click(customerPicker);
+    expect(customerPicker.getAttribute("aria-expanded")).toBe("true");
 
     const customerSearch = await screen.findByRole("combobox", { name: "Search customers" });
     fireEvent.change(customerSearch, { target: { value: "testing@example.test" } });
@@ -308,7 +310,7 @@ describe("E-Invoices", () => {
     fireEvent.click(newInvoiceButton);
 
     fireEvent.click(await screen.findByLabelText("Customer *"));
-    fireEvent.click(await screen.findByRole("option", { name: "ABC Customer" }));
+    fireEvent.click(await screen.findByRole("option", { name: /ABC Customer/ }));
     fireEvent.change(screen.getByLabelText("Branch *"), { target: { value: "Hoora" } });
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Catering" } });
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });

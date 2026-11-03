@@ -728,7 +728,7 @@ export default function EInvoices() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="einvoice-customer">Customer *</Label>
-                <Popover modal open={customerPickerOpen} onOpenChange={setCustomerPickerOpen}>
+                <Popover open={customerPickerOpen} onOpenChange={setCustomerPickerOpen}>
                   <PopoverTrigger asChild>
                     <Button id="einvoice-customer" type="button" variant="outline" role="combobox"
                       aria-label="Customer *" aria-expanded={customerPickerOpen} aria-haspopup="listbox"
@@ -751,7 +751,7 @@ export default function EInvoices() {
                   </PopoverTrigger>
                   <PopoverContent align="start" aria-label="Choose customer"
                     className="w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-xl p-0 shadow-lg">
-                    <Command>
+                    <Command label="Search customers">
                       <CommandInput placeholder="Search by name, phone, or email…" aria-label="Search customers" data-testid="search-customers" />
                       <CommandList>
                         <CommandEmpty>No customers match that search.</CommandEmpty>
