@@ -59,6 +59,14 @@ On 2026-11-03, the user approved deleting all 6,200 rows from the standalone Pro
 
 **How to apply:** Keep this dataset empty unless the user explicitly approves repopulation. To clear an analytics view, remove only its verified source data; do not delete POS, menu, stock, or finance records merely because a report reads them.
 
+## One-time approval workflow cleanup
+
+On 2026-11-03, the user approved clearing all eight remaining approval records and their two linked pending finance sources, including the petty-cash voucher line. The six active approved suppliers were explicitly preserved in Supplier Master. Neither pending source had a finance posting or journal, so balances did not change. Approval seeding remains disabled.
+
+**Why:** The user wanted the approval workflow cleared while keeping supplier master records.
+
+**How to apply:** Do not restore the removed pending expense or petty-cash voucher, and do not delete approved supplier records solely because their approval history was cleared.
+
 Large atomic demo resets can exhaust PostgreSQL shared lock memory because posting engines acquire distinct transaction advisory locks for each source document.
 
 **Why:** A full-history rehearsal exhausted shared lock memory even though table data itself fit comfortably; its transaction rolled back and original table hashes were verified unchanged.
