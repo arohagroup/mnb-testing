@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { inventoryImportDefinition } from "@/lib/excel-import-master-data";
 import { api } from "@/lib/api";
+import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
 import {
   createInventoryCategory,
@@ -43,10 +44,10 @@ const req = async (url: string, opts?: RequestInit) => {
   return data;
 };
 
-const LOCATIONS = [
-  "Hoora","Muharraq","Juffair","Isa Town",
-  "Zallaq","Riffa","Nuwaidrat","Budaiya",
-];
+const LOCATIONS: string[] = [...RESTAURANT_BRANCH_OPTIONS];
+const RESTAURANT_BRANCHES = new Set(LOCATIONS.map(location => location.trim().toLowerCase()));
+const isRestaurantBranch = (location: unknown) =>
+  typeof location === "string" && RESTAURANT_BRANCHES.has(location.trim().toLowerCase());
 const CATEGORIES = [
   "Meat & Poultry","Seafood","Vegetables","Dairy","Dry Goods",
   "Spices","Oils & Sauces","Beverages","Bakery","Packaging",
@@ -107,10 +108,12 @@ export default function InventoryManagement() {
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
   const [unitDeleteOpen, setUnitDeleteOpen] = useState(false);
   const [unitPendingDelete, setUnitPendingDelete] = useState<string | null>(null);
-  const effectiveLocationFilter = selectedLocation === "all" ? locFilter : selectedLocation;
-  const globalLocationLocked = selectedLocation !== "all";
+  const effectiveLocationFilter = selectedLocation === "all"
+    ? locFilter
+    : isRestaurantBranch(selectedLocation) ? selectedLocation : "all";
+  const globalLocationLocked = isRestaurantBranch(selectedLocation);
 
-  const { data: items = [], isLoading } = useQuery<InvItem[]>({
+  const { data: fetchedItems = [], isLoading } = useQuery<InvItem[]>({
     queryKey: ["inv-items", effectiveLocationFilter, catFilter, statFilter],
     queryFn: () => {
       const p = new URLSearchParams({ full: "1" });
@@ -121,15 +124,14 @@ export default function InventoryManagement() {
     },
     staleTime: 30_000,
   });
+  const items = fetchedItems.filter(item => isRestaurantBranch(item.location));
   const { data: importItems = [], isLoading: importItemsLoading } = useQuery({
     queryKey: ["inv-items", "import-reference"],
     queryFn: () => api.operations.inventory("all"),
     staleTime: 30_000,
   });
-  const inventoryLocationOptions = Array.from(new Set([
-    ...((importItems as any[]).map(item => String(item.location ?? "").trim()).filter(Boolean)),
-    ...(selectedLocation === "all" ? [] : [selectedLocation]),
-  ])).sort((a, b) => a.localeCompare(b));
+  const branchImportItems = (importItems as InvItem[]).filter(item => isRestaurantBranch(item.location));
+  const inventoryLocationOptions = LOCATIONS;
   const { data: savedUnitOptions = [] } = useQuery<string[]>({
     queryKey: ["inventory-units"],
     queryFn: () => listInventoryUnits(),
@@ -386,12 +388,12 @@ export default function InventoryManagement() {
             <Package className="h-6 w-6 text-primary" /> Inventory Management
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Track, update and manage all stock items across branches
+            Track and manage stock across the eight restaurant branches
           </p>
         </div>
         <div className="flex items-center gap-2">
           <ExcelBulkImport
-            {...inventoryImportDefinition(importItems as any[])}
+            {...inventoryImportDefinition(branchImportItems)}
             title="Import Inventory Items"
             description="Upload new inventory catalog items with opening stock and reorder levels. Every row is validated before it can be saved."
             filename="inventory-items-sample"
