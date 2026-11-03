@@ -308,7 +308,7 @@ export const api = {
     locationPerformance: ()                 => request<any[]>(`/operations/location-performance`),
     tables:              (location: string) => request<any[]>(`/restaurant-tables?location=${encodeURIComponent(location)}`),
     inventory:           (location = "all") => request<any[]>(`/inventory-items?location=${encodeURIComponent(location)}`),
-    inventoryAll:        ()                 => request<any[]>("/inventory-items?location=all&full=1"),
+    inventoryAll:        (location = "all") => request<any[]>(`/inventory-items?location=${encodeURIComponent(location)}&full=1`),
     createInventoryItem:  (data: any) => request<any>("/inventory-items", { method: "POST", body: JSON.stringify(data) }),
   },
   // Quotations

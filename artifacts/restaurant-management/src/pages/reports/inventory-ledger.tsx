@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useLocationContext } from "@/context/location-context";
 import { Search, Package, AlertTriangle, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,14 +23,18 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 export default function InventoryLedger() {
+  const { selectedLocation } = useLocationContext();
   const [search, setSearch] = useState("");
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
-  // Request the full register, including configured locations and healthy stock.
+  useEffect(() => {
+    setSelectedItem(null);
+  }, [selectedLocation]);
+
   const { data: items = [], isLoading, isError } = useQuery({
-    queryKey: ["inventory-ledger"],
-    queryFn: () => api.operations.inventoryAll(),
+    queryKey: ["inventory-ledger", selectedLocation],
+    queryFn: () => api.operations.inventoryAll(selectedLocation),
   });
 
   if (isError) return <div role="alert" className="p-8 text-destructive">Inventory Ledger could not be loaded. No stock totals are available. Please reload.</div>;
@@ -52,7 +57,11 @@ export default function InventoryLedger() {
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Inventory Ledger</h1>
-        <p className="text-muted-foreground text-sm mt-0.5">Complete stock register — all items, all locations, live from database</p>
+        <p className="text-muted-foreground text-sm mt-0.5">
+          {selectedLocation === "all"
+            ? "Complete stock register — all items, all locations, live from database"
+            : `Stock register for ${selectedLocation} — live from database`}
+        </p>
       </div>
 
       {/* KPIs */}

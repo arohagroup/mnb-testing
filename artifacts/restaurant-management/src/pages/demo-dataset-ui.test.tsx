@@ -6,10 +6,15 @@ import InventoryLedger from "./reports/inventory-ledger";
 import StockValuation from "./reports/stock-valuation";
 import { DemoDatasetNotice } from "@/components/demo-dataset-notice";
 
+const mocks = vi.hoisted(() => ({ selectedLocation: "all" }));
+
 vi.mock("@/lib/api", () => ({ api: {
   operations: { inventoryAll: vi.fn(), inventory: vi.fn() },
   config: { demoDataset: vi.fn() },
 } }));
+vi.mock("@/context/location-context", () => ({
+  useLocationContext: () => ({ selectedLocation: mocks.selectedLocation }),
+}));
 vi.mock("@/context/auth-context", () => ({
   useStaffAuth: () => ({ staff: { id: "test-staff" }, can: () => false }),
 }));
@@ -23,10 +28,15 @@ const rows = [
     currentStock: "10", minStock: "2", unitCost: "1", unit: "kg", status: "OK" },
   { id: "2", item: "DEMO Chicken", category: "Raw Materials", location: "Juffair Square",
     currentStock: "5", minStock: "1", unitCost: "2", unit: "kg", status: "OK" },
+  { id: "3", item: "DEMO Hoora Rice", category: "Raw Materials", location: "Hoora",
+    currentStock: "8", minStock: "2", unitCost: "1", unit: "kg", status: "OK" },
 ];
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(api.operations.inventoryAll).mockResolvedValue(rows);
+  mocks.selectedLocation = "all";
+  vi.mocked(api.operations.inventoryAll).mockImplementation(async (location = "all") =>
+    location === "all" ? rows : rows.filter(item => item.location === location),
+  );
   vi.mocked(api.config.demoDataset).mockResolvedValue({
     isDemo: true, label: "DEMO DATA — NOT REAL BUSINESS PERFORMANCE", from: "2025-10-01", to: "2026-10-27",
   });
@@ -40,6 +50,14 @@ describe("Demo dataset visibility", () => {
     expect(screen.getByText(/Seef Mall Branch/)).toBeTruthy();
     expect(api.operations.inventoryAll).toHaveBeenCalledTimes(1);
     expect(api.operations.inventory).not.toHaveBeenCalled();
+  });
+  it("filters the inventory register to the globally selected branch", async () => {
+    mocks.selectedLocation = "Hoora";
+    wrap(<InventoryLedger />);
+    expect(await screen.findByText("DEMO Hoora Rice")).toBeTruthy();
+    expect(screen.queryByText("DEMO Basmati Rice")).toBeNull();
+    expect(screen.queryByText("DEMO Chicken")).toBeNull();
+    expect(api.operations.inventoryAll).toHaveBeenCalledWith("Hoora");
   });
   it("values stock at the configured locations, including healthy stock", async () => {
     wrap(<StockValuation />);
