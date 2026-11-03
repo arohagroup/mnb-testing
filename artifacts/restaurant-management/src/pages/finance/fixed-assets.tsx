@@ -135,72 +135,97 @@ export default function FixedAssets() {
             const Icon = CAT_ICON(a.category);
             const history = getHistory(a);
             return (
-              <Card key={a.id} className="rounded-2xl border p-5 hover:shadow-md transition-shadow">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center">
+              <Card key={a.id} data-testid={`card-fixed-asset-${a.id}`} className="flex h-full flex-col rounded-2xl border p-5 transition-shadow hover:shadow-md">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted">
                       <Icon className="w-5 h-5 text-muted-foreground"/>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-mono text-xs text-muted-foreground">{a.code}</p>
-                      <p className="font-semibold text-sm">{a.name}</p>
+                      <p className="break-words text-sm font-semibold">{a.name}</p>
                     </div>
                   </div>
-                  <Badge variant="outline" className={`text-xs ${STATUS_COLORS[a.status]||""}`}>{a.status}</Badge>
+                  <Badge variant="outline" className={`shrink-0 text-xs ${STATUS_COLORS[a.status]||""}`}>{a.status}</Badge>
                 </div>
-                <Badge variant="outline" className={`mb-3 text-[10px] ${APPROVAL_COLORS[a.approvalStatus] ?? ""}`}>
+                <Badge variant="outline" className={`mb-3 w-fit text-[10px] ${APPROVAL_COLORS[a.approvalStatus] ?? ""}`}>
                   Purchase: {a.approvalStatus ?? "Approved"}
                 </Badge>
                 <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Category</span>
-                    <span>{a.category}</span>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="shrink-0 text-muted-foreground">Category</span>
+                    <span className="min-w-0 break-words text-right">{a.category}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Branch</span>
-                    <span>{a.branch}</span>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="shrink-0 text-muted-foreground">Branch</span>
+                    <span className="min-w-0 break-words text-right">{a.branch}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Vendor</span>
-                    <span className="truncate max-w-[120px]">{a.vendor}</span>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="shrink-0 text-muted-foreground">Vendor</span>
+                    <span className="max-w-[65%] min-w-0 break-words text-right">{a.vendor}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Purchase Date</span>
-                    <span>{a.purchaseDate ?? a.purchase_date}</span>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="shrink-0 text-muted-foreground">Purchase Date</span>
+                    <span className="min-w-0 break-words text-right">{a.purchaseDate ?? a.purchase_date}</span>
                   </div>
-                  <div className="flex justify-between font-semibold">
-                    <span className="text-muted-foreground">Value</span>
-                    <span>{fmtBHD(Number(a.purchaseValue ?? a.purchase_value ?? 0))}</span>
+                  <div className="flex items-start justify-between gap-3 font-semibold">
+                    <span className="shrink-0 text-muted-foreground">Value</span>
+                    <span className="min-w-0 text-right">{fmtBHD(Number(a.purchaseValue ?? a.purchase_value ?? 0))}</span>
                   </div>
                   {(a.warrantyExpiry ?? a.warranty_expiry) && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Warranty</span>
-                      <span className="text-xs">{a.warrantyExpiry ?? a.warranty_expiry}</span>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="shrink-0 text-muted-foreground">Warranty</span>
+                      <span className="min-w-0 break-words text-right text-xs">{a.warrantyExpiry ?? a.warranty_expiry}</span>
                     </div>
                   )}
                   {(a.assignedTo ?? a.assigned_to) && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Assigned To</span>
-                      <span className="text-xs">{a.assignedTo ?? a.assigned_to}</span>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="shrink-0 text-muted-foreground">Assigned To</span>
+                      <span className="min-w-0 break-words text-right text-xs">{a.assignedTo ?? a.assigned_to}</span>
                     </div>
                   )}
                 </div>
-                <div className="flex gap-2 mt-4 pt-3 border-t">
-                  <Button size="sm" variant="outline" onClick={()=>setViewAsset(a)} className="flex-1 rounded-lg gap-1 text-xs h-8">
+                <div className="mt-auto grid grid-cols-2 gap-2 border-t pt-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid={`button-fixed-asset-history-${a.id}`}
+                    onClick={()=>setViewAsset(a)}
+                    className={`h-9 w-full min-w-0 justify-center rounded-lg text-xs ${a.status === "Disposed" ? "col-span-2" : ""}`}
+                  >
                     <History className="w-3.5 h-3.5"/>History ({history.length})
                   </Button>
                   {a.status === "Active" && (
-                    <Button size="sm" variant="outline" onClick={()=>setStatusDialog({asset:a,status:"Under Maintenance"})} className="flex-1 rounded-lg gap-1 text-xs h-8 text-amber-600">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid={`button-fixed-asset-maintenance-${a.id}`}
+                      onClick={()=>setStatusDialog({asset:a,status:"Under Maintenance"})}
+                      className="h-9 w-full min-w-0 justify-center gap-1 rounded-lg text-xs text-amber-600"
+                    >
                       <Wrench className="w-3.5 h-3.5"/>Maintenance
                     </Button>
                   )}
                   {a.status !== "Disposed" && (
-                    <Button size="sm" variant="outline" onClick={()=>setStatusDialog({asset:a,status:"Disposed"})} className="rounded-lg text-xs h-8 text-destructive px-2">
-                      <PackageX className="w-3.5 h-3.5"/>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid={`button-fixed-asset-dispose-${a.id}`}
+                      aria-label={`Dispose ${a.name}`}
+                      onClick={()=>setStatusDialog({asset:a,status:"Disposed"})}
+                      className="h-9 w-full min-w-0 justify-center gap-1 rounded-lg text-xs text-destructive"
+                    >
+                      <PackageX className="w-3.5 h-3.5"/>Dispose
                     </Button>
                   )}
                   {a.status === "Under Maintenance" && (
-                    <Button size="sm" variant="outline" onClick={()=>statusMutation.mutate({id:a.id,data:{status:"Active",note:"Returned to active after maintenance"}})} className="flex-1 rounded-lg gap-1 text-xs h-8 text-emerald-600">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid={`button-fixed-asset-activate-${a.id}`}
+                      onClick={()=>statusMutation.mutate({id:a.id,data:{status:"Active",note:"Returned to active after maintenance"}})}
+                      className="h-9 w-full min-w-0 justify-center gap-1 rounded-lg text-xs text-emerald-600"
+                    >
                       <CheckCircle2 className="w-3.5 h-3.5"/>Activate
                     </Button>
                   )}
