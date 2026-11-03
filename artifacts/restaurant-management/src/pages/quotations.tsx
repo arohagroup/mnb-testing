@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 
 const STATUS_COLORS: Record<string, string> = {
   Accepted: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400",
@@ -20,13 +21,14 @@ const ALL_STATUSES = ["Accepted", "Pending", "Rejected", "Draft"];
 
 export default function Quotations() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ customer: "", subject: "", amount: "" });
   const [selected, setSelected] = useState<any | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
-  const { data: quotations = [], isLoading } = useQuery({
+  const { data: quotations = [], isLoading, isError } = useQuery({
     queryKey: ["quotations"],
     queryFn: api.quotations.list,
   });
@@ -34,12 +36,20 @@ export default function Quotations() {
   const createMutation = useMutation({
     mutationFn: (data: any) => api.quotations.create(data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["quotations"] }); setCreateOpen(false); setForm({ customer: "", subject: "", amount: "" }); },
+    onError: (error: Error) => toast({ title: "Quotation not saved", description: error.message, variant: "destructive" }),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.quotations.updateStatus(id, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["quotations"] }),
+    onSuccess: (saved) => {
+      setSelected((previous: any) => previous?.id === saved.id ? { ...previous, ...saved } : previous);
+      qc.invalidateQueries({ queryKey: ["quotations"] });
+    },
+    onError: (error: Error) => toast({ title: "Status not changed", description: error.message, variant: "destructive" }),
   });
+  const amount = Number(form.amount);
+  const validAmount = form.amount.trim() !== "" && Number.isFinite(amount) && amount >= 0 &&
+    amount <= 999_999_999.999 && Number(amount.toFixed(3)) === amount;
 
   const filtered = quotations.filter((q: any) => {
     const matchSearch = q.no.toLowerCase().includes(search.toLowerCase()) ||
@@ -102,7 +112,7 @@ export default function Quotations() {
       </div>
 
       {/* List */}
-      {isLoading ? (
+      {isError ? <div role="alert" className="py-8 text-destructive">Quotations could not be loaded. Please retry.</div> : isLoading ? (
         <div className="py-16 text-center text-muted-foreground">Loading quotations…</div>
       ) : (
         <div className="space-y-3">
@@ -153,7 +163,8 @@ export default function Quotations() {
                 <div className="grid grid-cols-2 gap-2">
                   {ALL_STATUSES.map(s => (
                     <button key={s}
-                      onClick={() => { statusMutation.mutate({ id: selected.id, status: s }); setSelected((p: any) => p ? { ...p, status: s } : null); }}
+                      disabled={statusMutation.isPending || selected.status === s}
+                      onClick={() => statusMutation.mutate({ id: selected.id, status: s })}
                       className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${selected.status === s ? `${STATUS_COLORS[s]} border-current scale-[1.02]` : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
                       {selected.status === s && <div className="w-1.5 h-1.5 rounded-full bg-current" />}
                       {s}
@@ -173,22 +184,24 @@ export default function Quotations() {
           <DialogHeader><DialogTitle>Create Quotation</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label>Customer Name</Label>
-              <Input placeholder="e.g. Al Rashid Group" value={form.customer} onChange={e => setForm(p => ({ ...p, customer: e.target.value }))} className="rounded-xl" />
+              <Label htmlFor="quotation-customer">Customer Name</Label>
+              <Input id="quotation-customer" maxLength={200} placeholder="e.g. Al Rashid Group" value={form.customer} onChange={e => setForm(p => ({ ...p, customer: e.target.value }))} className="rounded-xl" />
             </div>
             <div className="space-y-2">
-              <Label>Subject</Label>
-              <Input placeholder="e.g. Corporate Catering — July" value={form.subject} onChange={e => setForm(p => ({ ...p, subject: e.target.value }))} className="rounded-xl" />
+              <Label htmlFor="quotation-subject">Subject</Label>
+              <Input id="quotation-subject" maxLength={500} placeholder="e.g. Corporate Catering — July" value={form.subject} onChange={e => setForm(p => ({ ...p, subject: e.target.value }))} className="rounded-xl" />
             </div>
             <div className="space-y-2">
-              <Label>Amount (BHD)</Label>
-              <Input type="number" placeholder="0.000" value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} className="rounded-xl" />
+              <Label htmlFor="quotation-amount">Amount (BHD)</Label>
+              <Input id="quotation-amount" type="number" min="0" max="999999999.999" step="0.001" placeholder="0.000" value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} className="rounded-xl" />
+              <p className="text-xs text-muted-foreground">Use up to three decimal places. Enter 0 for a no-charge quotation.</p>
+              {form.amount !== "" && !validAmount && <p role="alert" className="text-xs text-destructive">Enter a non-negative amount with at most three decimal places.</p>}
             </div>
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button disabled={!form.customer.trim() || !form.subject.trim() || createMutation.isPending}
-              onClick={() => createMutation.mutate({ customer: form.customer, subject: form.subject, amount: form.amount })}
+            <Button disabled={!form.customer.trim() || !form.subject.trim() || !validAmount || createMutation.isPending}
+              onClick={() => createMutation.mutate({ customer: form.customer.trim(), subject: form.subject.trim(), amount })}
               className="rounded-xl bg-primary hover:bg-primary/90">
               {createMutation.isPending ? "Creating…" : "Create Quotation"}
             </Button>

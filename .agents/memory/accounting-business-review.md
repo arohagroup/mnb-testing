@@ -16,3 +16,9 @@ Journal decisions are authorized for Super Admins and staff with Accounts & Fina
 **Why:** The user explicitly decided that Super Admins and staff granted Accounts & Finance access must be able to approve, return, or reject journal entries, including a Super Admin's own submission.
 
 **How to apply:** Use the journal-approval permission check for decisions, keep posting authorization separate, and preserve journal branch-scope checks. Do not restore maker-checker rejection for authorized finance approvers.
+
+Sales mapping audits must check an account's business purpose, not only its branch, active status, and posting eligibility.
+
+**Why:** Corporate and voucher tenders passed branch-only checks while pointing to inventory, cash, or Benefit clearing accounts. A same-branch account can still be the wrong accounting control.
+
+**How to apply:** Confirm customer credit uses a customer-receivable control rather than supplier payable or inventory. Distinguish prepaid gift-card redemption from promotional discounts before configuring voucher accounting; obtain the user's choice instead of assuming those treatments are interchangeable. Preserve historic balances and supplier-side mappings.

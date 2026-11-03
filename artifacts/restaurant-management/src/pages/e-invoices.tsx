@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { useToast } from "@/hooks/use-toast";
-import { useLocationContext } from "@/context/location-context";
+import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 import { api } from "@/lib/api";
 import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
 
@@ -152,9 +152,8 @@ export default function EInvoices() {
   const invoices = invoicesQuery.data ?? [];
   const customers = (customersQuery.data ?? []).filter((customer: any) => customer.status !== "Inactive");
   const branches = [...new Set([
-    "Head Office",
     ...(branchesQuery.data ?? []).filter((branch: string) =>
-      branch && branch !== "All Branches" && branch !== "All Locations"),
+      (LOCATION_NAMES as readonly string[]).includes(branch)),
   ])];
   const paymentMethods = (paymentMethodsQuery.data ?? []).filter((method: any) => method.enabled !== false);
   const stockItems = stockItemsQuery.data ?? [];

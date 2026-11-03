@@ -44,6 +44,7 @@ vi.mock("@/hooks/use-toast", () => ({
 }));
 
 vi.mock("@/context/location-context", () => ({
+  LOCATION_NAMES: ["Budaiya", "Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat"],
   useLocationContext: () => ({ selectedLocation: mocks.selectedLocation }),
 }));
 
@@ -92,7 +93,7 @@ describe("E-Invoices", () => {
     });
     mocks.invoiceReceiptCreate.mockResolvedValue({ status: "Posted" });
     mocks.customersList.mockResolvedValue([{ id: "customer-1", name: "ABC Customer", status: "Active" }]);
-    mocks.branchesList.mockResolvedValue(["Central Kitchen", "All Branches"]);
+    mocks.branchesList.mockResolvedValue(["Hoora", "Isa Town", "All Branches"]);
     mocks.taxSettings.mockResolvedValue({ vat: { vatRegistered: true, vatRate: 10, vatInclusive: false } });
     mocks.paymentMethodsList.mockResolvedValue([{ id: "method-1", name: "Cash", enabled: true }]);
   });
@@ -228,7 +229,7 @@ describe("E-Invoices", () => {
     fireEvent.click(uploadButton);
     const csv = [
       "Import Group,Customer,Invoice Date,Due Date,Branch,Notes,Line Description,Quantity,Unit,Unit Price (BHD)",
-      "BATCH-001,ABC Customer,2026-10-21,2026-11-20,Head Office,Uploaded draft,Lunch service,2,meal,10",
+      "BATCH-001,ABC Customer,2026-10-21,2026-11-20,Hoora,Uploaded draft,Lunch service,2,meal,10",
     ].join("\n");
     const file = new File([csv], "e-invoices.csv", { type: "text/csv" });
     Object.defineProperty(file, "arrayBuffer", {
@@ -244,7 +245,7 @@ describe("E-Invoices", () => {
       documentType: "EInvoice",
       customerId: "customer-1",
       customerName: "ABC Customer",
-      branch: "Head Office",
+      branch: "Hoora",
       status: "Draft",
       lines: [{ description: "Lunch service", qty: 2, unit: "meal", unitPrice: 10 }],
     });
@@ -258,7 +259,7 @@ describe("E-Invoices", () => {
     fireEvent.click(newInvoiceButton);
 
     fireEvent.change(await screen.findByLabelText("Customer *"), { target: { value: "customer-1" } });
-    fireEvent.change(screen.getByLabelText("Branch *"), { target: { value: "Head Office" } });
+    fireEvent.change(screen.getByLabelText("Branch *"), { target: { value: "Hoora" } });
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Catering" } });
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "service" } });
@@ -273,7 +274,7 @@ describe("E-Invoices", () => {
       documentType: "EInvoice",
       customerId: "customer-1",
       customerName: "ABC Customer",
-      branch: "Head Office",
+      branch: "Hoora",
       status: "Draft",
       lines: [{ description: "Catering", qty: 2, unit: "service", unitPrice: 10 }],
     });

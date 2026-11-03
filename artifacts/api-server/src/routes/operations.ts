@@ -36,14 +36,14 @@ const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // ── /api/operations/stats?location=all|<name> ─────────────────────────
 router.get("/operations/stats", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
-  const loc = (req.query.location as string) ?? "all";
+  const loc = assignedBranch(req) ?? (req.query.location as string) ?? "all";
   const isAll = loc === "all";
   const today = getTodayDate();
 
   // Today's revenue + order count
   const revenueRows = await db
     .select({
-      revenue: sql<string>`COALESCE(SUM(${orders.amount}), 0)`,
+      revenue: sql<string>`COALESCE(SUM(CASE WHEN ${orders.status} = 'Served' THEN ${orders.amount} ELSE 0 END), 0)`,
       totalOrders: sql<number>`COUNT(*)`,
     })
     .from(orders)
@@ -77,7 +77,7 @@ router.get("/operations/stats", async (req, res) => {
     );
 
   res.json({
-    revenue: Math.round(Number(revenueRows[0]?.revenue ?? 0)),
+    revenue: Math.round(Number(revenueRows[0]?.revenue ?? 0) * 1000) / 1000,
     totalOrders: Number(revenueRows[0]?.totalOrders ?? 0),
     activeTables: occupied + reserved,
     occupiedTables: occupied,
@@ -89,7 +89,7 @@ router.get("/operations/stats", async (req, res) => {
 // ── /api/operations/revenue-trend?location=all|<name> ────────────────
 router.get("/operations/revenue-trend", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
-  const loc = (req.query.location as string) ?? "all";
+  const loc = assignedBranch(req) ?? (req.query.location as string) ?? "all";
   const isAll = loc === "all";
 
   const rows = await db
@@ -100,13 +100,13 @@ router.get("/operations/revenue-trend", async (req, res) => {
     .from(orders)
     .where(
       isAll
-        ? gte(orders.date, REPORT_START_DATE)
-        : and(gte(orders.date, REPORT_START_DATE), eq(orders.location, loc))
+        ? and(gte(orders.date, REPORT_START_DATE), eq(orders.status, "Served"))
+        : and(gte(orders.date, REPORT_START_DATE), eq(orders.location, loc), eq(orders.status, "Served"))
     )
     .groupBy(orders.dayOfWeek);
 
   const map: Record<string, number> = {};
-  for (const r of rows) map[r.dayOfWeek] = Math.round(Number(r.revenue));
+  for (const r of rows) map[r.dayOfWeek] = Math.round(Number(r.revenue) * 1000) / 1000;
 
   const trend = rows.length
     ? DAY_ORDER.map(name => ({ name, revenue: map[name] ?? 0 }))
@@ -117,7 +117,7 @@ router.get("/operations/revenue-trend", async (req, res) => {
 // ── /api/operations/orders?location=all|<name> ───────────────────────
 router.get("/operations/orders", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
-  const loc = (req.query.location as string) ?? "all";
+  const loc = assignedBranch(req) ?? (req.query.location as string) ?? "all";
   const isAll = loc === "all";
   const today = getTodayDate();
 
@@ -145,7 +145,8 @@ router.get("/operations/orders", async (req, res) => {
 // ── /api/operations/location-performance ─────────────────────────────
 router.get("/operations/location-performance", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
-  const branch = assignedBranch(req);
+  const requestedLocation = String(req.query.location ?? "all");
+  const branch = assignedBranch(req) ?? (requestedLocation !== "all" ? requestedLocation : null);
   const rows = await db
     .select({
       name: orders.location,
@@ -154,13 +155,13 @@ router.get("/operations/location-performance", async (req, res) => {
     .from(orders)
     .where(
       branch
-        ? and(gte(orders.date, REPORT_START_DATE), eq(orders.location, branch))
-        : gte(orders.date, REPORT_START_DATE)
+        ? and(gte(orders.date, REPORT_START_DATE), eq(orders.location, branch), eq(orders.status, "Served"))
+        : and(gte(orders.date, REPORT_START_DATE), eq(orders.status, "Served"))
     )
     .groupBy(orders.location)
     .orderBy(sql`SUM(${orders.amount}) DESC`);
 
-  res.json(rows.map(r => ({ name: r.name, revenue: Math.round(Number(r.revenue)) })));
+  res.json(rows.map(r => ({ name: r.name, revenue: Math.round(Number(r.revenue) * 1000) / 1000 })));
 });
 
 // ── /api/restaurant-tables?location=<name> ───────────────────────────

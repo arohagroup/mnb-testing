@@ -147,7 +147,7 @@ export default function PurchaseOrders() {
       toast({ title: "VAT settings unavailable", description: "Load VAT settings before saving the order.", variant: "destructive" });
       return;
     }
-    if (!branchOptions.includes(form.branch)) {
+    if (!(branchOptions as readonly string[]).includes(form.branch)) {
       toast({ title: "Branch required", description: "Choose the outlet receiving this order.", variant: "destructive" });
       return;
     }

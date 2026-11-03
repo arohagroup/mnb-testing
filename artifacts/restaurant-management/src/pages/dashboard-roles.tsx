@@ -70,8 +70,8 @@ const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function formatBhd(value: number) {
   return `BHD ${value.toLocaleString("en-US", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
   })}`;
 }
 
@@ -216,7 +216,7 @@ export default function RoleDashboards() {
         {
           title: "Today's Revenue",
           value: operationsQuery.isPending ? "…" : formatBhd(stats.revenue),
-          sub: "Live from operations",
+          sub: "Completed sales, including VAT · before credits",
           icon: Wallet,
           tone: "text-emerald-500",
         },

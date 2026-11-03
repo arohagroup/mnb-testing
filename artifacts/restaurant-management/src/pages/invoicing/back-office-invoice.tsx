@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
 import { Search, Plus, Eye, FileText, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { fmtBHD, type BackOfficeInvoice, type InvoiceStatus } from "@/data/share
 import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
+import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 
 const STATUS_COLORS: Record<InvoiceStatus, string> = {
   Draft:    "bg-slate-100 text-slate-600 border-slate-200",
@@ -26,6 +28,7 @@ const STATUS_COLORS: Record<InvoiceStatus, string> = {
 };
 
 export default function BackOfficeInvoice() {
+  const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch]       = useState("");
@@ -33,12 +36,13 @@ export default function BackOfficeInvoice() {
   const [createOpen, setCreateOpen] = useState(false);
   const [viewInv, setViewInv]       = useState<BackOfficeInvoice | null>(null);
 
-  const { data: invoices = [] } = useQuery({
+  const { data: invoices = [], isError: invoicesError } = useQuery({
     queryKey: ["invoices", "BackOffice"],
     queryFn: () => api.invoices.listByType("BackOffice"),
   });
   const { data: importCustomers = [], isLoading: customersLoading } = useQuery({ queryKey: ["customers"], queryFn: api.customers.list });
   const { data: importBranches = [], isLoading: branchesLoading } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const branches = (importBranches as string[]).filter(branch => (LOCATION_NAMES as readonly string[]).includes(branch));
   const { data: taxSettings, isLoading: taxLoading, isError: taxError } = useQuery({
     queryKey: ["tax-settings"],
     queryFn: api.settings.tax,
@@ -54,7 +58,7 @@ export default function BackOfficeInvoice() {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       toast({ title: "Invoice Created", description: `${saved.invoiceNumber ?? ""} created.` });
       setCreateOpen(false);
-      setForm({ customerId: (importCustomers as any[])[0]?.id ?? "", dueDate: "", notes: "", lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }] });
+      setForm({ customerId: "", branch: selectedLocation === "all" ? "" : selectedLocation, dueDate: "", notes: "", lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }] });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -92,16 +96,24 @@ export default function BackOfficeInvoice() {
   });
 
   const [form, setForm] = useState<{
-    customerId: string; dueDate: string; notes: string;
+    customerId: string; branch: string; dueDate: string; notes: string;
     lines: { description: string; qty: number; unit: string; unitPrice: number }[];
   }>({
     customerId: (importCustomers as any[])[0]?.id ?? "",
+    branch: selectedLocation === "all" ? "" : selectedLocation,
     dueDate: "",
     notes: "",
     lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }],
   });
 
-  const filtered = (invoices as BackOfficeInvoice[]).filter(inv => {
+  useEffect(() => {
+    if (selectedLocation !== "all") {
+      setForm(previous => ({ ...previous, branch: selectedLocation }));
+      setViewInv(previous => previous && previous.branch !== selectedLocation ? null : previous);
+    }
+  }, [selectedLocation]);
+  const scopedInvoices = (invoices as BackOfficeInvoice[]).filter(inv => selectedLocation === "all" || inv.branch === selectedLocation);
+  const filtered = scopedInvoices.filter(inv => {
     const q = search.toLowerCase();
     const matchQ =
       (inv.invoiceNo ?? inv.no ?? "").toLowerCase().includes(q) ||
@@ -132,15 +144,19 @@ export default function BackOfficeInvoice() {
       toast({ title: "Tax settings unavailable", description: "Load saved tax settings before creating an invoice.", variant: "destructive" });
       return;
     }
-    if (!form.customerId || form.lines.every(l => !l.description)) {
-      toast({ title: "Validation Error", description: "Select a customer and add at least one line.", variant: "destructive" });
+    if (!form.customerId || !branches.includes(form.branch) ||
+        (selectedLocation !== "all" && form.branch !== selectedLocation) ||
+        !form.lines.length || form.lines.some(l => !l.description.trim() || !Number.isFinite(l.qty) || l.qty <= 0 ||
+          !Number.isFinite(l.unitPrice) || l.unitPrice < 0)) {
+      toast({ title: "Validation Error", description: "Select a customer and branch, and complete every line with a positive quantity and valid price.", variant: "destructive" });
       return;
     }
     const customer = (importCustomers as any[]).find(c => String(c.id) === String(form.customerId));
     createMutation.mutate({
       customerId:   form.customerId,
       customerName: customer?.name ?? "",
-      branch:       "Head Office",
+      branch:       form.branch,
+      documentType: "BackOffice",
       status:       "Draft",
       dueDate:      form.dueDate,
       notes:        form.notes,
@@ -156,11 +172,29 @@ export default function BackOfficeInvoice() {
     statusMutation.mutate({ id, status: "Sent" });
   };
 
-  const totalRevenue = (invoices as BackOfficeInvoice[]).filter(inv => inv.status === "Paid").reduce((s, inv) => s + Number(inv.total), 0);
-  const totalPending = (invoices as BackOfficeInvoice[]).filter(inv => ["Sent","Partial","Overdue"].includes(inv.status)).reduce((s, inv) => s + Number(inv.amountDue), 0);
+  const totalRevenue = scopedInvoices.filter(inv => inv.status === "Paid").reduce((s, inv) => s + Number(inv.total), 0);
+  const totalPending = scopedInvoices.filter(inv => ["Sent","Partial","Overdue"].includes(inv.status)).reduce((s, inv) => s + Number(inv.amountDue), 0);
+  const openCreate = () => {
+    setForm({ customerId: "", branch: selectedLocation !== "all" && branches.includes(selectedLocation) ? selectedLocation : "",
+      dueDate: "", notes: "", lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }] });
+    setCreateOpen(true);
+  };
+  const exportInvoices = () => {
+    const rows = filtered.map(invoice => ({
+      "Invoice": invoice.invoiceNo ?? invoice.no, "Customer": invoice.customerName, "Branch": invoice.branch,
+      "Issue date": invoice.issueDate, "Due date": invoice.dueDate, "Status": invoice.status,
+      "Subtotal (BHD)": Number(invoice.subtotal), "VAT (BHD)": Number(invoice.vat),
+      "Total (BHD)": Number(invoice.total), "Due (BHD)": Number(invoice.amountDue),
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(rows, { header: ["Invoice", "Customer", "Branch", "Issue date", "Due date", "Status", "Subtotal (BHD)", "VAT (BHD)", "Total (BHD)", "Due (BHD)"] });
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Back Office Invoices");
+    XLSX.writeFile(workbook, "back-office-invoices.xlsx");
+  };
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
+      {invoicesError && <div role="alert" className="text-destructive">Invoices could not be loaded. Please retry.</div>}
       {taxLoading && <div data-testid="status-tax-loading" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">Loading tax settings…</div>}
       {taxError && <div data-testid="status-tax-error" role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Tax settings could not be loaded. Invoice creation is disabled until saved tax settings are available.</div>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -174,7 +208,7 @@ export default function BackOfficeInvoice() {
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search invoices…" className="pl-9 rounded-xl" />
           </div>
           <ExcelBulkImport
-            {...invoiceImportDefinition(importCustomers as any[], importBranches as string[])}
+            {...invoiceImportDefinition(importCustomers as any[], selectedLocation === "all" ? branches : branches.filter(branch => branch === selectedLocation))}
             title="Import Back-Office Invoices"
             description="Use an Import Group value to combine spreadsheet lines into one invoice. Customer and branch names must match existing records."
             filename="back-office-invoices-sample"
@@ -183,14 +217,14 @@ export default function BackOfficeInvoice() {
             onImport={data => api.invoices.create(data)}
             onComplete={() => queryClient.invalidateQueries({ queryKey: ["invoices"] })}
           />
-          <Button onClick={() => setCreateOpen(true)} disabled={taxLoading || taxError || !taxSettings} className="rounded-xl gap-2 flex-1 sm:flex-none"><Plus className="w-4 h-4" /> New Invoice</Button>
-          <Button variant="outline" className="rounded-xl gap-2"><Download className="w-4 h-4" /> Export</Button>
+          <Button onClick={openCreate} disabled={taxLoading || taxError || !taxSettings || branchesLoading} className="rounded-xl gap-2 flex-1 sm:flex-none"><Plus className="w-4 h-4" /> New Invoice</Button>
+          <Button variant="outline" onClick={exportInvoices} disabled={invoicesError} className="rounded-xl gap-2"><Download className="w-4 h-4" /> Export</Button>
         </div>
       </div>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="rounded-2xl border p-5 bg-muted/30"><p className="text-sm text-muted-foreground">Total Invoices</p><p className="text-2xl font-bold mt-1">{invoices.length}</p></Card>
+        <Card className="rounded-2xl border p-5 bg-muted/30"><p className="text-sm text-muted-foreground">Total Invoices</p><p className="text-2xl font-bold mt-1">{scopedInvoices.length}</p></Card>
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200/60"><p className="text-sm text-muted-foreground">Collected</p><p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">{fmtBHD(totalRevenue)}</p></Card>
         <Card className="rounded-2xl border p-5 bg-amber-50 dark:bg-amber-900/20 border-amber-200/60"><p className="text-sm text-muted-foreground">Outstanding</p><p className="text-xl font-bold text-amber-700 dark:text-amber-400 mt-1">{fmtBHD(totalPending)}</p></Card>
         <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20 border-blue-200/60"><p className="text-sm text-muted-foreground">Total Value</p><p className="text-xl font-bold text-blue-700 dark:text-blue-400 mt-1">{fmtBHD(invoices.reduce((s, i) => s + i.total, 0))}</p></Card>
@@ -198,10 +232,10 @@ export default function BackOfficeInvoice() {
 
       {/* Status filter */}
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => setStatusFilter(null)} className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${!statusFilter ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}>All ({invoices.length})</button>
+        <button onClick={() => setStatusFilter(null)} className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${!statusFilter ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}>All ({scopedInvoices.length})</button>
         {(["Draft","Sent","Paid","Overdue","Partial","Cancelled"] as InvoiceStatus[]).map(s => (
           <button key={s} onClick={() => setStatusFilter(s)} className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${statusFilter === s ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}>
-            {s} ({invoices.filter(inv => inv.status === s).length})
+            {s} ({scopedInvoices.filter(inv => inv.status === s).length})
           </button>
         ))}
       </div>
@@ -316,9 +350,16 @@ export default function BackOfficeInvoice() {
           <DialogHeader><DialogTitle>New Back-Office Invoice</DialogTitle><DialogDescription>Create an invoice for a corporate or catering customer.</DialogDescription></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2 col-span-2"><Label>Customer *</Label>
-                <select value={form.customerId} onChange={e => setForm(p => ({ ...p, customerId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+              <div className="space-y-2 col-span-2"><Label htmlFor="boi-customer">Customer *</Label>
+                <select id="boi-customer" value={form.customerId} onChange={e => setForm(p => ({ ...p, customerId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">Select customer…</option>
                   {(importCustomers as any[]).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2 col-span-2"><Label htmlFor="boi-branch">Branch *</Label>
+                <select id="boi-branch" value={form.branch} disabled={branchesLoading || selectedLocation !== "all"} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">Select branch…</option>
+                  {branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
                 </select>
               </div>
               <div className="space-y-2"><Label>Due Date</Label><Input type="date" value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="rounded-xl" /></div>

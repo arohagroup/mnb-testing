@@ -40,21 +40,21 @@ export default function BalanceSheet() {
   const matchingCount = visibleAssets.length + visibleLiabilities.length + visibleEquity.length;
 
   const statementBalance = (r: any) => Number(r.statementBalance ?? r.statement_balance) || 0;
-  const totalAssets      = visibleAssets.reduce((s,r)      => s + statementBalance(r), 0);
-  const totalLiabilities = visibleLiabilities.reduce((s,r) => s + statementBalance(r), 0);
-  const totalEquity      = visibleEquity.reduce((s,r)      => s + statementBalance(r), 0);
+  const totalAssets      = assets.reduce((s,r)      => s + statementBalance(r), 0);
+  const totalLiabilities = liabilities.reduce((s,r) => s + statementBalance(r), 0);
+  const totalEquity      = equity.reduce((s,r)      => s + statementBalance(r), 0);
   const isBalanced       = Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 0.001;
   const downloadBalanceSheet = () => {
     const sections = [
-      { title: "Assets", rows: visibleAssets, total: totalAssets },
-      { title: "Liabilities", rows: visibleLiabilities, total: totalLiabilities },
-      { title: "Equity", rows: visibleEquity, total: totalEquity },
+      { title: "Assets", rows: assets, total: totalAssets },
+      { title: "Liabilities", rows: liabilities, total: totalLiabilities },
+      { title: "Equity", rows: equity, total: totalEquity },
     ];
     const worksheet = XLSX.utils.aoa_to_sheet([
       ["Balance Sheet"],
-      [normalizedSearch ? "Filtered statement of financial position" : "Statement of financial position"],
+      ["Statement of financial position — full statement; text search affects screen rows only"],
       ["As of date", asOfDate],
-      [normalizedSearch ? "Filtered balance check" : "Balance Check", isBalanced ? "Balanced" : "Check figures"],
+      ["Balance Check", isBalanced ? "Balanced" : "Check figures"],
       [],
       ["Section", "Account Code", "Account Name", "Balance (BHD)"],
       ...sections.flatMap((section) => [
@@ -68,7 +68,7 @@ export default function BalanceSheet() {
         [`Total ${section.title}`, "", "", section.total],
         [],
       ]),
-      [normalizedSearch ? "Filtered balance check" : "Balance Check", "", "", isBalanced ? "Balanced" : "Check figures"],
+      ["Balance Check", "", "", isBalanced ? "Balanced" : "Check figures"],
       ["Total Assets", "", "", totalAssets],
       ["Total Liabilities", "", "", totalLiabilities],
       ["Total Equity", "", "", totalEquity],
@@ -130,7 +130,7 @@ export default function BalanceSheet() {
           {!isLoading && items.length > 0 && (
             <div className={`px-4 py-2 rounded-xl text-sm font-medium ${isBalanced?"bg-emerald-100 text-emerald-700":"bg-amber-100 text-amber-700"}`}>
               {normalizedSearch
-                ? isBalanced ? "Filtered view · Balanced" : "Filtered view · Difference"
+                ? isBalanced ? "Full statement · Balanced" : "Full statement · Difference"
                 : isBalanced ? "✓ Balanced" : "⚠ Check figures"}
             </div>
           )}
@@ -165,7 +165,7 @@ export default function BalanceSheet() {
           </label>
           <p className="pb-2 text-xs text-muted-foreground">
             {normalizedSearch
-              ? `${matchingCount} matching account${matchingCount === 1 ? "" : "s"}; totals reflect these results only.`
+              ? `${matchingCount} matching account${matchingCount === 1 ? "" : "s"}; totals remain for the full statement.`
               : `${items.length} accounts`}
           </p>
         </div>
@@ -206,7 +206,7 @@ export default function BalanceSheet() {
         <Card className="rounded-2xl border p-6 bg-muted/20">
           <div className="flex justify-between items-center">
             <p className="font-bold text-lg">
-              {normalizedSearch ? "Filtered Assets = Liabilities + Equity" : "Assets = Liabilities + Equity"}
+              Assets = Liabilities + Equity
             </p>
             <div className="text-right">
               <p className="font-bold text-lg">{fmtBHD(totalAssets)} = {fmtBHD(totalLiabilities + totalEquity)}</p>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import SalesReturnRefundDialog from "@/components/sales-return-refund-dialog";
@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { LOCATION_NAMES } from "@/context/location-context";
+import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 
@@ -28,6 +28,7 @@ const REASONS: ReturnReason[] = ["Wrong Order", "Poor Quality", "Duplicate Charg
 const ALL_STATUSES: ReturnStatus[] = ["Pending", "Approved", "Refunded", "Rejected"];
 
 export default function SalesReturns() {
+  const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -40,7 +41,7 @@ export default function SalesReturns() {
     reason: ReturnReason; date: string; notes: string;
     lines: { item: string; qty: number; unitPrice: number }[];
   }>({
-    invoiceRef: "", customer: "", branch: LOCATION_NAMES[0] as string,
+    invoiceRef: "", customer: "", branch: selectedLocation === "all" ? "" : selectedLocation,
     reason: "Wrong Order", date: "", notes: "",
     lines: [{ item: "", qty: 1, unitPrice: 0 }],
   });
@@ -55,9 +56,10 @@ export default function SalesReturns() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-returns"] });
       setCreateOpen(false);
-      setForm({ invoiceRef: "", customer: "", branch: LOCATION_NAMES[0], reason: "Wrong Order", date: "", notes: "", lines: [{ item: "", qty: 1, unitPrice: 0 }] });
+      setForm({ invoiceRef: "", customer: "", branch: selectedLocation === "all" ? "" : selectedLocation, reason: "Wrong Order", date: "", notes: "", lines: [{ item: "", qty: 1, unitPrice: 0 }] });
       toast({ title: "Return Created", description: "Sales return submitted successfully." });
     },
+    onError: (error: Error) => toast({ title: "Return not created", description: error.message, variant: "destructive" }),
   });
 
   const statusMutation = useMutation({
@@ -71,7 +73,15 @@ export default function SalesReturns() {
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, { item: "", qty: 1, unitPrice: 0 }] }));
   const updateLine = (i: number, f: any) => setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, ...f } : l) }));
 
-  const filtered = returns.filter((r: any) => {
+  useEffect(() => {
+    if (selectedLocation !== "all") {
+      setForm(previous => ({ ...previous, branch: selectedLocation }));
+      setViewReturn((previous: any) => previous && previous.branch !== selectedLocation ? null : previous);
+      setRefundReturnId(null);
+    }
+  }, [selectedLocation]);
+  const scopedReturns = returns.filter((row: any) => selectedLocation === "all" || row.branch === selectedLocation);
+  const filtered = scopedReturns.filter((r: any) => {
     const q = search.toLowerCase();
     return (r.no.toLowerCase().includes(q) || r.customer.toLowerCase().includes(q) || (r.invoiceRef || r.invoice_ref || "").toLowerCase().includes(q))
       && (!statusFilter || r.status === statusFilter);
@@ -83,14 +93,18 @@ export default function SalesReturns() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Sales Returns</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">{returns.length} total returns</p>
+          <p className="text-muted-foreground text-sm mt-0.5">{scopedReturns.length} total returns</p>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
           <div className="relative w-full sm:w-56">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search returns…" className="pl-9 rounded-xl" />
           </div>
-          <Button onClick={() => setCreateOpen(true)} className="gap-2 rounded-xl shrink-0">
+          <Button onClick={() => {
+            setForm({ invoiceRef: "", customer: "", branch: selectedLocation === "all" ? "" : selectedLocation,
+              reason: "Wrong Order", date: "", notes: "", lines: [{ item: "", qty: 1, unitPrice: 0 }] });
+            setCreateOpen(true);
+          }} className="gap-2 rounded-xl shrink-0">
             <Plus className="w-4 h-4" /> New Return
           </Button>
         </div>
@@ -221,10 +235,11 @@ export default function SalesReturns() {
                 <Input value={form.customer} onChange={e => setForm(p => ({ ...p, customer: e.target.value }))} placeholder="Customer name" className="rounded-xl" />
               </div>
               <div className="space-y-2">
-                <Label>Branch</Label>
-                <select value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
+                <Label htmlFor="sales-return-branch">Branch</Label>
+                <select id="sales-return-branch" value={form.branch} disabled={selectedLocation !== "all"} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {LOCATION_NAMES.map(b => <option key={b}>{b}</option>)}
+                  <option value="">Select the original sale's branch…</option>
+                  {LOCATION_NAMES.map(b => <option key={b} value={b}>{b}</option>)}
                 </select>
               </div>
               <div className="space-y-2">

@@ -624,7 +624,7 @@ export default function Tables() {
 
       {/* Table Detail Sheet */}
       <Sheet open={!!selectedTable} onOpenChange={(open) => !open && setSelectedTable(null)}>
-        <SheetContent className="sm:max-w-md border-l-0 shadow-2xl p-0 flex flex-col bg-card" closeIcon={false}>
+        <SheetContent className="sm:max-w-md border-l-0 shadow-2xl p-0 flex flex-col bg-card [&>button]:hidden">
           {selectedTable && (
             <>
               <div className="relative p-6 pb-8 bg-sidebar text-sidebar-foreground overflow-hidden">

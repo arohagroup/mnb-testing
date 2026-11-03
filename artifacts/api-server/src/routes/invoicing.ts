@@ -328,7 +328,6 @@ router.post("/invoices", async (req, res) => {
     transactionOpen = true;
     const { rows: branchRows } = await client.query(BRANCH_LOCATION_NAMES_SQL);
     const allowedBranches = new Set([
-      "Head Office",
       ...branchRows
         .map((row: any) => String(row.name))
         .filter((name: string) => name && name !== "All Branches" && name !== "All Locations"),
@@ -336,7 +335,7 @@ router.post("/invoices", async (req, res) => {
     if (!allowedBranches.has(branch)) {
       await client.query("ROLLBACK");
       transactionOpen = false;
-      res.status(400).json({ error: "Choose Head Office or a current restaurant location." });
+      res.status(400).json({ error: "Choose an active restaurant branch." });
       return;
     }
     try {

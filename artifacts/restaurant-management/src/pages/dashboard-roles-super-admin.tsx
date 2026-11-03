@@ -557,7 +557,7 @@ export default function SuperAdminRoleDashboards() {
               <KpiCard title="Today's Orders" value={String(opsStats?.totalOrders ?? 0)} sub="All branches" icon={<ChefHat className="w-5 h-5 text-orange-500" />} />
               <KpiCard title="Active Tables" value={String(opsStats?.activeTables ?? 0)} sub={`${opsStats?.occupiedTables ?? 0} occupied`} icon={<Activity className="w-5 h-5 text-emerald-500" />} />
               <KpiCard title="Stock Alerts" value={String(opsStats?.inventoryAlerts ?? 0)} sub="Items to reorder" icon={<Clock className="w-5 h-5 text-amber-500" />} />
-              <KpiCard title="Revenue Today" value={`BHD ${opsStats?.revenue ?? 0}`} sub="All locations" icon={<Activity className="w-5 h-5 text-blue-500" />} />
+              <KpiCard title="Revenue Today" value={`BHD ${Number(opsStats?.revenue ?? 0).toFixed(3)}`} sub="Completed sales incl. VAT · before credits" icon={<Activity className="w-5 h-5 text-blue-500" />} />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card className="p-6 rounded-2xl border-border/50 shadow-sm">
