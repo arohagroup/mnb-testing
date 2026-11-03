@@ -35,6 +35,14 @@ On 2026-11-03, the user explicitly authorized removing the eight posted August 2
 
 **How to apply:** Keep this exception limited to those opening-stock records. Review any synthetic October cost corrections that had been paired with the opening-stock/equity entries before changing them; they are separate records and were not part of this deletion.
 
+## One-time wastage-entry removal
+
+On 2026-11-03, the user authorized removing one Riffa over-production wastage entry for 12 kg of BISHAWER RICE. It had no matching inventory item, stock movement, approval, finance event, or journal, so only the wastage row was removed; no stock or account balance changed. Preserve other wastage records and do not recreate this entry without new authorization.
+
+**Why:** The user requested removal of this specific client-demo entry and its linked data.
+
+**How to apply:** For any future wastage cleanup, inspect exact source links and item mapping first; do not infer that deleting a wastage row is safe for stock or finance just because this record had no postings.
+
 Large atomic demo resets can exhaust PostgreSQL shared lock memory because posting engines acquire distinct transaction advisory locks for each source document.
 
 **Why:** A full-history rehearsal exhausted shared lock memory even though table data itself fit comfortably; its transaction rolled back and original table hashes were verified unchanged.
