@@ -52,11 +52,14 @@ function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <EInvoices />
-    </QueryClientProvider>,
-  );
+  return {
+    queryClient,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <EInvoices />
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 const sampleInvoice = (overrides: Record<string, unknown> = {}) => ({
@@ -220,6 +223,35 @@ describe("E-Invoices", () => {
     expect(await screen.findByText("EINV-HOORA")).toBeTruthy();
     expect(screen.queryByText("EINV-JUFFAIR")).toBeNull();
     expect(screen.queryByLabelText("Location")).toBeNull();
+  });
+
+  it("fits the create dialog to the viewport and links to customer setup when no active customers exist", async () => {
+    const { queryClient } = renderPage();
+    const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
+    await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(newInvoiceButton);
+    queryClient.setQueryData(["customers"], []);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.className).toContain("w-[calc(100vw-1.5rem)]");
+    expect(dialog.className).toContain("overflow-x-hidden");
+    expect(dialog.className).toContain("max-h-[calc(100dvh-1.5rem)]");
+    const customerLink = await screen.findByRole("link", { name: /add or activate one in Customer Management/i });
+    expect(customerLink.getAttribute("href")).toBe("/crm/customers");
+    expect(customerLink.getAttribute("target")).toBe("_blank");
+    expect((screen.getByRole("button", { name: "Save draft" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("lets the user select an existing customer and open Customer Management to add another", async () => {
+    renderPage();
+    const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
+    await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(newInvoiceButton);
+    const customerSelect = await screen.findByLabelText("Customer *") as HTMLSelectElement;
+    expect(screen.getByRole("option", { name: "ABC Customer" })).toBeTruthy();
+    fireEvent.change(customerSelect, { target: { value: "customer-1" } });
+    expect(customerSelect.value).toBe("customer-1");
+    expect(screen.getByRole("link", { name: "add a customer" }).getAttribute("href")).toBe("/crm/customers");
   });
 
   it("imports CSV invoices as E-Invoice drafts without issuing them", async () => {

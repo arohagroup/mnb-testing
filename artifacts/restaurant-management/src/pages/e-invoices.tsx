@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 import { api } from "@/lib/api";
 import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
+import { Link } from "wouter";
 
 type InvoiceLine = {
   description: string;
@@ -714,7 +715,7 @@ export default function EInvoices() {
       </Card>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-[760px]">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-x-hidden overflow-y-auto rounded-2xl p-4 sm:max-w-[760px] sm:p-6">
           <DialogHeader>
             <DialogTitle>New E-Invoice</DialogTitle>
             <DialogDescription>Save as a draft first. Issuing it creates the accounting entry.</DialogDescription>
@@ -728,7 +729,21 @@ export default function EInvoices() {
                   <option value="">Select customer</option>
                   {customers.map((customer: any) => <option key={customer.id} value={String(customer.id)}>{customer.name ?? customer.customerName}</option>)}
                 </select>
-                {customers.length === 0 && !customersQuery.isLoading && <p className="text-xs text-amber-700">Add a customer in Customer Management before creating an invoice.</p>}
+                {customersQuery.isLoading && <p className="text-xs text-muted-foreground" role="status">Loading customers…</p>}
+                {customersQuery.isError && (
+                  <p className="text-xs text-rose-700" role="alert">
+                    Could not load customers. <button type="button" className="underline underline-offset-2" onClick={() => customersQuery.refetch()}>Retry</button>
+                  </p>
+                )}
+                {!customersQuery.isLoading && !customersQuery.isError && (
+                  <p className={`text-xs ${customers.length === 0 ? "text-amber-700" : "text-muted-foreground"}`}>
+                    {customers.length === 0 ? "No active customers are available. " : "Choose an existing customer, or "}
+                    <Link href="/crm/customers" target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      {customers.length === 0 ? "add or activate one in Customer Management" : "add a customer"}
+                    </Link>
+                    {customers.length === 0 ? " in a new tab, then return here." : "."}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="einvoice-branch">Branch *</Label>
@@ -771,12 +786,12 @@ export default function EInvoices() {
                 }))}>Add line</Button>
               </div>
               {form.lines.map((line, index) => (
-                <div key={index} className="grid gap-2 rounded-xl border p-3 lg:grid-cols-[minmax(150px,1.5fr)_minmax(150px,1.5fr)_80px_90px_110px_auto] lg:items-end">
-                  <div className="space-y-1">
+                <div key={index} className="grid min-w-0 grid-cols-2 gap-3 rounded-xl border p-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(3.5rem,0.6fr)_minmax(4rem,0.7fr)_minmax(5rem,0.85fr)_auto] lg:items-end">
+                  <div className="min-w-0 space-y-1">
                     <Label htmlFor={`einvoice-line-stock-${index}`} className="text-xs">Stock item (optional)</Label>
                     <select id={`einvoice-line-stock-${index}`} value={line.inventoryItemId ?? ""} onChange={event => selectStockItem(index, event.target.value)}
                       disabled={!form.branch || stockItemsQuery.isLoading}
-                      className="w-full rounded-xl border border-input bg-background px-2 py-2 text-sm">
+                      className="w-full min-w-0 rounded-xl border border-input bg-background px-2 py-2 text-sm">
                       <option value="">{form.branch ? "Service / non-stock" : "Select branch first"}</option>
                       {stockItems.map((item: any) => (
                         <option key={item.id} value={String(item.id)}>
@@ -788,10 +803,10 @@ export default function EInvoices() {
                     </select>
                     {stockItemsQuery.isError && form.branch && <p className="text-xs text-rose-700">Could not load this branch’s stock items.</p>}
                   </div>
-                  <div className="space-y-1"><Label htmlFor={`einvoice-line-description-${index}`} className="text-xs">Description</Label><Input id={`einvoice-line-description-${index}`} value={line.description} readOnly={Boolean(line.inventoryItemId)} onChange={event => updateLine(index, "description", event.target.value)} placeholder="Product or service" /></div>
-                  <div className="space-y-1"><Label htmlFor={`einvoice-line-qty-${index}`} className="text-xs">Quantity</Label><Input id={`einvoice-line-qty-${index}`} type="number" min="0.001" step="0.001" value={line.qty} onChange={event => updateLine(index, "qty", Number(event.target.value))} /></div>
-                  <div className="space-y-1"><Label htmlFor={`einvoice-line-unit-${index}`} className="text-xs">Unit</Label><Input id={`einvoice-line-unit-${index}`} value={line.unit} readOnly={Boolean(line.inventoryItemId)} onChange={event => updateLine(index, "unit", event.target.value)} /></div>
-                  <div className="space-y-1"><Label htmlFor={`einvoice-line-price-${index}`} className="text-xs">Unit price (BHD)</Label><Input id={`einvoice-line-price-${index}`} type="number" min="0" step="0.001" value={line.unitPrice} onChange={event => updateLine(index, "unitPrice", Number(event.target.value))} /></div>
+                  <div className="min-w-0 space-y-1"><Label htmlFor={`einvoice-line-description-${index}`} className="text-xs">Description</Label><Input id={`einvoice-line-description-${index}`} value={line.description} readOnly={Boolean(line.inventoryItemId)} onChange={event => updateLine(index, "description", event.target.value)} placeholder="Product or service" /></div>
+                  <div className="min-w-0 space-y-1"><Label htmlFor={`einvoice-line-qty-${index}`} className="text-xs">Quantity</Label><Input id={`einvoice-line-qty-${index}`} type="number" min="0.001" step="0.001" value={line.qty} onChange={event => updateLine(index, "qty", Number(event.target.value))} /></div>
+                  <div className="min-w-0 space-y-1"><Label htmlFor={`einvoice-line-unit-${index}`} className="text-xs">Unit</Label><Input id={`einvoice-line-unit-${index}`} value={line.unit} readOnly={Boolean(line.inventoryItemId)} onChange={event => updateLine(index, "unit", event.target.value)} /></div>
+                  <div className="min-w-0 space-y-1"><Label htmlFor={`einvoice-line-price-${index}`} className="text-xs">Unit price (BHD)</Label><Input id={`einvoice-line-price-${index}`} type="number" min="0" step="0.001" value={line.unitPrice} onChange={event => updateLine(index, "unitPrice", Number(event.target.value))} /></div>
                   <Button type="button" variant="ghost" disabled={form.lines.length === 1} aria-label={`Remove line ${index + 1}`}
                     onClick={() => setForm(current => ({ ...current, lines: current.lines.filter((_, lineIndex) => lineIndex !== index) }))}>Remove</Button>
                 </div>
