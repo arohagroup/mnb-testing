@@ -34,3 +34,9 @@ Financial discrepancies must be investigated read-only and reported with affecte
 **Why:** The user explicitly required a read-only investigation and a root-cause report before financial corrections.
 
 **How to apply:** Distinguish mathematical reconciliation with posted records from the business correctness and completeness of those records. Keep unresolved mapping and valuation issues explicit and require approval for corrections.
+
+The client-demo cleanup must preserve POS Terminal, Menu Management, Table Management, Recipe Management, Inventory Management, Warehouse Management, Supplier Master, every Accounts & Finance module, User Management, Roles and Permissions, System Settings, Company and Branches, and Restaurant Configuration. This explicit keep list supersedes the narrower historical cleanup scope above.
+
+**Why:** The user repeated that none of these modules' data may be removed, including when deleting linked records from other modules.
+
+**How to apply:** Keep protected records even when an unprotected source is cleared. If a screen appears empty, verify the saved rows, the active database target, the exact query, and outlet scope before attempting restoration. Never reseed, overwrite, or duplicate existing protected data to make an empty screen look populated.
