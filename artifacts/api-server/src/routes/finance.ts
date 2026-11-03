@@ -2101,7 +2101,7 @@ router.get("/vat-reports", async (_req, res) => {
     const outputLines = [...invoiceOutputLines, ...backOfficeOutputLines, ...posOutputLines];
     // Input VAT from purchase entries
     const { rows: pes } = await q(
-      `SELECT pe.*, v.name as vendor_name FROM purchase_entries pe LEFT JOIN vendors v ON pe.vendor_id=v.id
+      `SELECT pe.*, pe.vendor AS vendor_name FROM purchase_entries pe
        WHERE (
          (COALESCE(pe.grni_flow, false)=false AND pe.status NOT IN ('Draft','Cancelled'))
          OR (pe.grni_flow=true AND pe.status IN ('Received','Paid') AND EXISTS (
