@@ -5,6 +5,12 @@ description: User-approved receipt accrual and full-value invoice matching polic
 
 New posted GRNs accrue their valued goods: debit the explicitly selected asset/cost/expense account and credit a separately configured GRNI liability. Draft/Verified notes are document links only. Missing mappings, inactive/group accounts, invalid valuation or incompatible account branches stay in Finance Review; never guess or silently broaden an account's branch.
 
+Purchase Input VAT and Accounts Payable controls use branch-specific mappings across the eight restaurant outlets. Shared GRNI is intentional and remains valid; do not require separate GRNI accounts merely because the other controls are branch-specific.
+
+**Why:** The user requested extending the Isa Town control-account correction to every other restaurant branch while preserving existing accounts, balances, and historical activity.
+
+**How to apply:** Reuse valid existing controls; create missing branch controls with zero opening balances and valid classifications, changing only the relevant branch overrides. Do not broaden Head Office accounts or automatically retry/post blocked invoices.
+
 The GRN account picker must show only accounts compatible with the selected branch: accounts assigned to that branch plus shared accounts. Changing the branch clears the prior account selection.
 
 **Why:** The user explicitly asked for the GRN account list to follow its selected branch, and the existing Finance branch-compatibility policy permits shared accounts but not accounts assigned to another branch.
