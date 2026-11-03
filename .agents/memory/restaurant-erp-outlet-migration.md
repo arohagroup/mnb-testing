@@ -9,11 +9,11 @@ The eight restaurant branches are Hoora, Muharraq, Juffair, Isa Town, Zallaq, Ri
 
 **How to apply:** Use these eight choices for current restaurant selectors and access; keep historical records and legacy staff assignments under their original labels until the administrator confirms a specific migration. Consolidated finance may still include Head Office, Central Kitchen, and historical entries; do not relabel them as one of the eight or silently discard their amounts.
 
-Current Chart of Accounts branch configuration must use only these eight outlets; the user asked to remove other branch setups and their associated configuration.
+Current Chart of Accounts branch configuration must use only these eight outlets. The user authorized deleting extra-branch setups and their history, but explicitly prohibited touching any data belonging to the eight outlets. Keep the shared "All Branches" scope.
 
 **Why:** The user explicitly rejected extra configured branches in Chart of Accounts.
 
-**How to apply:** Separate retiring extra current configuration from deleting historical financial records. Explain affected balances, posted journals, shared control accounts, and inherited mappings before destructive cleanup; do not silently remove historical amounts or shared accounts needed by the eight outlets.
+**How to apply:** Delete only records exclusively belonging to extra branches after dependency checks. An extra-branch account referenced by a protected outlet's journal or inherited configuration is not safe to delete under this authorization. Explain such conflicts and obtain a specific decision; do not silently migrate protected journals, change balances, broaden account scope, or delete required shared accounts.
 
 Do not infer a mapping from legacy `Restaurant 1`, `Restaurant 2`, or `Restaurant 3` staff assignments to the eight named outlets. Preserve those assignments as legacy access until a Super Admin explicitly selects the correct outlet or outlets for each staff member.
 
