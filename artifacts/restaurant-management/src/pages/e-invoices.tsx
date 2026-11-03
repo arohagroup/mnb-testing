@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Download, LoaderCircle, Plus, Receipt, Search, Send } from "lucide-react";
+import { AlertCircle, Check, ChevronsUpDown, Download, LoaderCircle, Plus, Receipt, Search, Send, UserRound } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { useToast } from "@/hooks/use-toast";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
@@ -119,6 +121,7 @@ export default function EInvoices() {
   const [issueDateFrom, setIssueDateFrom] = useState("");
   const [issueDateTo, setIssueDateTo] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [dispatchInvoice, setDispatchInvoice] = useState<any | null>(null);
   const [dispatchDate, setDispatchDate] = useState(today());
@@ -152,6 +155,7 @@ export default function EInvoices() {
 
   const invoices = invoicesQuery.data ?? [];
   const customers = (customersQuery.data ?? []).filter((customer: any) => customer.status !== "Inactive");
+  const selectedCustomer = customers.find((customer: any) => String(customer.id) === form.customerId);
   const branches = [...new Set([
     ...(branchesQuery.data ?? []).filter((branch: string) =>
       (LOCATION_NAMES as readonly string[]).includes(branch)),
@@ -724,11 +728,64 @@ export default function EInvoices() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="einvoice-customer">Customer *</Label>
-                <select id="einvoice-customer" value={form.customerId} onChange={event => setForm(current => ({ ...current, customerId: event.target.value }))}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
-                  <option value="">Select customer</option>
-                  {customers.map((customer: any) => <option key={customer.id} value={String(customer.id)}>{customer.name ?? customer.customerName}</option>)}
-                </select>
+                <Popover modal open={customerPickerOpen} onOpenChange={setCustomerPickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button id="einvoice-customer" type="button" variant="outline" role="combobox"
+                      aria-label="Customer *" aria-expanded={customerPickerOpen} aria-haspopup="listbox"
+                      data-testid="select-customer"
+                      disabled={customersQuery.isLoading || customersQuery.isError || customers.length === 0}
+                      className="h-11 w-full justify-between rounded-xl border-input bg-background px-3 text-left font-normal hover:bg-accent/40">
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                          <UserRound className="size-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 text-left">
+                          <span className={`block truncate text-sm ${selectedCustomer ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+                            {selectedCustomer?.name ?? selectedCustomer?.customerName ?? "Search and select a customer"}
+                          </span>
+                          {selectedCustomer?.phone && <span className="block truncate text-xs text-muted-foreground">{selectedCustomer.phone}</span>}
+                        </span>
+                      </span>
+                      <ChevronsUpDown className="ml-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" aria-label="Choose customer"
+                    className="w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-xl p-0 shadow-lg">
+                    <Command>
+                      <CommandInput placeholder="Search by name, phone, or email…" aria-label="Search customers" data-testid="search-customers" />
+                      <CommandList>
+                        <CommandEmpty>No customers match that search.</CommandEmpty>
+                        <CommandGroup>
+                          {customers.map((customer: any) => {
+                            const customerName = String(customer.name ?? customer.customerName ?? "Unnamed customer");
+                            const secondary = [customer.phone, customer.email].filter(Boolean).join(" · ");
+                            const searchValue = [customerName, customer.phone, customer.email, customer.customerNo, customer.customerCode]
+                              .filter(Boolean).join(" ");
+                            const isSelected = String(customer.id) === form.customerId;
+                            return (
+                              <CommandItem key={customer.id} value={searchValue}
+                                data-testid={`option-customer-${customer.id}`}
+                                onSelect={() => {
+                                  setForm(current => ({ ...current, customerId: String(customer.id) }));
+                                  setCustomerPickerOpen(false);
+                                }}
+                                className="mx-1 my-0.5 min-h-12 cursor-pointer rounded-lg px-3 py-2">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
+                                  {customerName.split(/\s+/).slice(0, 2).map((part: string) => part[0]).join("").toUpperCase()}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-medium">{customerName}</span>
+                                  {secondary && <span className="block truncate text-xs text-muted-foreground">{secondary}</span>}
+                                </span>
+                                <Check className={`ml-auto size-4 shrink-0 text-primary ${isSelected ? "opacity-100" : "opacity-0"}`} aria-hidden="true" />
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
                 {customersQuery.isLoading && <p className="text-xs text-muted-foreground" role="status">Loading customers…</p>}
                 {customersQuery.isError && (
                   <p className="text-xs text-rose-700" role="alert">

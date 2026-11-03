@@ -82,6 +82,12 @@ const sampleInvoice = (overrides: Record<string, unknown> = {}) => ({
 describe("E-Invoices", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal("ResizeObserver", class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    HTMLElement.prototype.scrollIntoView = vi.fn();
     mocks.selectedLocation = "all";
     mocks.xlsxWriteFile.mockClear();
     mocks.invoicesList.mockResolvedValue([]);
@@ -242,15 +248,26 @@ describe("E-Invoices", () => {
     expect((screen.getByRole("button", { name: "Save draft" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("lets the user select an existing customer and open Customer Management to add another", async () => {
+  it("searches customers by email and selects the matching customer", async () => {
+    mocks.customersList.mockResolvedValue([
+      { id: "customer-1", name: "ABC Customer", status: "Active", email: "accounts@abc.test" },
+      { id: "customer-2", name: "Testing Spice Supplier", status: "Active", phone: "+973 3333 4567", email: "testing@example.test" },
+    ]);
     renderPage();
     const newInvoiceButton = await screen.findByRole("button", { name: "New E-Invoice" });
     await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(newInvoiceButton);
-    const customerSelect = await screen.findByLabelText("Customer *") as HTMLSelectElement;
-    expect(screen.getByRole("option", { name: "ABC Customer" })).toBeTruthy();
-    fireEvent.change(customerSelect, { target: { value: "customer-1" } });
-    expect(customerSelect.value).toBe("customer-1");
+    const customerPicker = await screen.findByLabelText("Customer *");
+    fireEvent.click(customerPicker);
+
+    const customerSearch = await screen.findByRole("combobox", { name: "Search customers" });
+    fireEvent.change(customerSearch, { target: { value: "testing@example.test" } });
+    expect(await screen.findByRole("option", { name: /Testing Spice Supplier/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /ABC Customer/ })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: /Testing Spice Supplier/ }));
+
+    expect(customerPicker.textContent).toContain("Testing Spice Supplier");
+    expect(customerPicker.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByRole("link", { name: "add a customer" }).getAttribute("href")).toBe("/crm/customers");
   });
 
@@ -290,7 +307,8 @@ describe("E-Invoices", () => {
     await waitFor(() => expect((newInvoiceButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(newInvoiceButton);
 
-    fireEvent.change(await screen.findByLabelText("Customer *"), { target: { value: "customer-1" } });
+    fireEvent.click(await screen.findByLabelText("Customer *"));
+    fireEvent.click(await screen.findByRole("option", { name: "ABC Customer" }));
     fireEvent.change(screen.getByLabelText("Branch *"), { target: { value: "Hoora" } });
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Catering" } });
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
