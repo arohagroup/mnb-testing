@@ -20,3 +20,15 @@ Imported database numeric precision can be stricter than the application's schem
 **Why:** A weighted stock-cost restoration calculated more precision than the live database could store, even though the model did not declare that restriction. PostgreSQL rounded the value on UPDATE.
 
 **How to apply:** Read live column precision before maintenance calculations and verify the stored result against that precision. Preserve raw PostgreSQL JSON in recovery copies so serialization does not lose numeric precision. For destructive cleanups, test actual deletion and restoration in one rollback-only transaction and compare retained and restored table fingerprints before committing the real operation.
+
+Finance-flow fixtures with fixed reporting dates must use a matching test-process clock when POS creation stamps the current business date.
+
+**Why:** A refund/reconciliation audit initially showed negative October revenue because November POS sales were excluded while October-dated credits were included. Aligning only the isolated test clock made the ledger, P&L, and Balance Sheet reconcile; production reporting code did not need a sign change.
+
+**How to apply:** Check source dates against report windows before treating a failed period-total assertion as an accounting bug. Freeze time only within the isolated test process, never in the running application.
+
+Do not assume the local PostgreSQL database has the application schema just because the shared Neon database does.
+
+**Why:** The local audit runner stopped before testing because its public account table was absent. Schema-only metadata from Neon allowed rollback-only local temporary fixtures without copying or changing live records.
+
+**How to apply:** Verify the local target, use authoritative column types/defaults and required fixture dependencies, isolate sequences, and roll back all local test/schema changes. Keep remote access read-only; do not redirect transaction-producing tests to the shared database.
