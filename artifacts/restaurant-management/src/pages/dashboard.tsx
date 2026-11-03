@@ -24,7 +24,7 @@ const POSTING_REVIEWS_VISIBILITY_KEY = "executive-dashboard:show-posting-reviews
 
 export default function Dashboard() {
   const { selectedLocation, setSelectedLocation } = useLocationContext();
-  const [preset, setPreset] = useState<DashboardPreset>("7d");
+  const [preset, setPreset] = useState<Exclude<DashboardPreset, "custom" | "fytd">>("7d");
   const [range, setRange] = useState<DashboardDateRange>(() => periodRange("7d"));
   const [location, setLocation] = useState<string>(selectedLocation);
   const [showPostingReviews, setShowPostingReviews] = useState(() => {
@@ -57,8 +57,7 @@ export default function Dashboard() {
     <div className="mx-auto max-w-[1580px] space-y-4 sm:space-y-5">
       {filtersValid && data && <QuickSummary data={data} showPostingReviews={showPostingReviews} />}
       <DashboardFilters location={location} branches={branches} onLocation={v => { setLocation(v); setSelectedLocation(v as typeof selectedLocation); }}
-        preset={preset} onPreset={next => { setPreset(next); setRange(periodRange(next)); }} onCustomPreset={() => setPreset("custom")}
-        range={range} onRange={(k, v) => { setPreset("custom"); setRange(r => ({ ...r, [k]: v })); }}
+        preset={preset} onPreset={next => { setPreset(next); setRange(periodRange(next)); }}
         fetching={isFetching} onRefresh={() => { if (filtersValid) void refetch(); }} />
 
       {filtersValid && isError && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" /><div><p className="text-sm font-semibold text-rose-900">Overview data unavailable</p><p className="mt-1 text-xs text-rose-800">{safeError(error)}</p></div></div><Button variant="outline" size="sm" onClick={() => void refetch()} className="border-rose-200 bg-white text-rose-800">Try again</Button></div>}

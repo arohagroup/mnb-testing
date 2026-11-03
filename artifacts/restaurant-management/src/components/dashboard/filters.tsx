@@ -1,21 +1,19 @@
 import { CalendarDays, ChevronDown, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { validRange } from "@/lib/dashboard-metrics";
-import type { DashboardDateRange, DashboardPreset } from "@/lib/dashboard-date-ranges";
+import type { DashboardPreset } from "@/lib/dashboard-date-ranges";
 
-const PRESETS = [["today", "Today"], ["7d", "Last 7 days"], ["wtd", "This week"], ["mtd", "This month"], ["ytd", "This year"], ["fytd", "Financial year"]] as const;
+const PRESETS = [["today", "Today"], ["7d", "Last 7 days"], ["wtd", "This week"], ["mtd", "This month"], ["ytd", "This year"]] as const;
 
 type Props = {
   location: string; branches: string[]; onLocation: (v: string) => void;
-  preset: DashboardPreset; onPreset: (p: Exclude<DashboardPreset, "custom">) => void; onCustomPreset: () => void;
-  range: DashboardDateRange; onRange: (k: keyof DashboardDateRange, v: string) => void;
+  preset: Exclude<DashboardPreset, "custom" | "fytd">;
+  onPreset: (p: Exclude<DashboardPreset, "custom" | "fytd">) => void;
   fetching: boolean; onRefresh: () => void;
 };
 
 const btn = (on: boolean) => `rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${on ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"}`;
 
 export function DashboardFilters(p: Props) {
-  const badCurrent = !validRange(p.range);
   return <section className="exec-filters rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-3.5" aria-label="Dashboard filters">
     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 lg:flex-1">
@@ -29,17 +27,10 @@ export function DashboardFilters(p: Props) {
         </label>
         <span className="mr-1 flex items-center gap-2 pr-1 text-xs font-semibold text-slate-500"><CalendarDays className="h-4 w-4 text-indigo-500" aria-hidden="true" />Period</span>
         {PRESETS.map(([id, label]) => <button type="button" key={id} onClick={() => p.onPreset(id)} data-testid={`button-period-${id}`} className={btn(p.preset === id)}>{label}</button>)}
-        <button type="button" onClick={p.onCustomPreset} data-testid="button-period-custom" className={btn(p.preset === "custom")}>Custom</button>
       </div>
       <div className="flex w-full flex-wrap items-center gap-2.5 sm:justify-end lg:w-auto lg:shrink-0 lg:flex-nowrap">
-        <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5">
-          <input type="date" aria-label="Period start date" data-testid="input-range-from" value={p.range.from} onChange={e => e.target.value && p.onRange("from", e.target.value)} className="w-[130px] bg-transparent text-xs font-medium text-slate-700 outline-none" />
-          <span className="text-xs text-slate-400">to</span>
-          <input type="date" aria-label="Period end date" data-testid="input-range-to" value={p.range.to} onChange={e => e.target.value && p.onRange("to", e.target.value)} className="w-[130px] bg-transparent text-xs font-medium text-slate-700 outline-none" />
-        </div>
-        <Button variant="outline" size="sm" disabled={badCurrent} onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
+        <Button variant="outline" size="sm" onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
       </div>
     </div>
-    {badCurrent && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Enter a valid period in chronological order, no longer than ten years. Results are paused until corrected.</p>}
   </section>;
 }
