@@ -529,23 +529,7 @@ export default function PettyCashBulk() {
                   <tr><td colSpan={9} className="py-10 text-center text-muted-foreground">No vouchers found.</td></tr>
                 ) : filtered.map((voucher: any) => (
                   <tr key={voucher.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-primary">
-                      <div className="flex items-center gap-2">
-                        <span>{voucher.no}</span>
-                        {String(voucher.status ?? "").trim().toLowerCase() === "draft" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 font-sans text-xs"
-                            aria-label={`Edit draft ${voucher.no}`}
-                            onClick={() => openEditVoucher(voucher)}
-                            disabled={saveMutation.isPending || submitDraftMutation.isPending || deleteDraftMutation.isPending}
-                          >
-                            <Pencil className="mr-1 h-3 w-3" /> Edit
-                          </Button>
-                        )}
-                      </div>
-                    </td>
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{voucher.no}</td>
                     <td className="px-4 py-3 text-muted-foreground">{voucher.date}</td>
                     <td className="px-4 py-3">{voucher.branch}</td>
                     <td className="max-w-[320px] px-4 py-3">
@@ -576,6 +560,15 @@ export default function PettyCashBulk() {
                     <td className="px-4 py-3">
                       {String(voucher.status ?? "").trim().toLowerCase() === "draft" ? (
                         <div className="flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Edit draft ${voucher.no}`}
+                            onClick={() => openEditVoucher(voucher)}
+                            disabled={saveMutation.isPending || submitDraftMutation.isPending || deleteDraftMutation.isPending}
+                          >
+                            <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                          </Button>
                           <Button
                             size="sm"
                             onClick={() => submitDraftMutation.mutate(voucher.id)}
