@@ -148,11 +148,11 @@ describe("Chart of Accounts GRN links", () => {
     const user = userEvent.setup();
     vi.mocked(api.accounts.list).mockResolvedValue([
       { id: "ho-cash", code: "12000", name: "Head Office cash", type: "Assets", status: "Active", branch: "Head Office" },
-      { id: "ck-cash", code: "12000-CK", name: "Central Kitchen cash", type: "Assets", status: "Active", branch: "Central Kitchen" },
+      { id: "ck-cash", code: "12000-RF", name: "Riffa cash", type: "Assets", status: "Active", branch: "Riffa" },
       { id: "hoora-cash", code: "12000-HOORA", name: "Hoora cash", type: "Assets", status: "Active", branch: "Hoora" },
     ] as any);
     vi.mocked(api.accounts.classifications).mockResolvedValue({});
-    vi.mocked(api.config.branches).mockResolvedValue(["Central Kitchen", "Hoora"] as any);
+    vi.mocked(api.config.branches).mockResolvedValue(["Riffa", "Hoora"] as any);
     vi.mocked(api.finance.accountMappings).mockResolvedValue({
       pettyCash: "ho-cash",
       branchMappings: { Hoora: { pettyCash: "hoora-cash" } },
@@ -166,7 +166,7 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([]);
     renderWithQuery(<ChartOfAccounts />);
     await screen.findByRole("button", { name: "View goods receipt notes for Head Office cash" });
-    await user.selectOptions(screen.getByLabelText("Mapping scope"), "Central Kitchen");
+    await user.selectOptions(screen.getByLabelText("Mapping scope"), "Riffa");
     const petty = screen.getByLabelText("Petty cash", { exact: false });
     expect(within(petty).queryByRole("option", { name: "12000 — Head Office cash" })).toBeNull();
     await user.selectOptions(petty, "ck-cash");
@@ -174,7 +174,7 @@ describe("Chart of Accounts GRN links", () => {
     await user.click(screen.getByRole("button", { name: "Save mappings" }));
     await waitFor(() => expect(vi.mocked(api.finance.updateAccountMappings).mock.calls[0]?.[0]).toEqual({
       pettyCash: "ho-cash",
-      branchMappings: { Hoora: { pettyCash: "hoora-cash" }, "Central Kitchen": { pettyCash: "ck-cash" } },
+      branchMappings: { Hoora: { pettyCash: "hoora-cash" }, Riffa: { pettyCash: "ck-cash" } },
     }));
   });
 });

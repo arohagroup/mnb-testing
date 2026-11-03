@@ -53,8 +53,10 @@ export default function PurchaseOrders() {
   const [viewPO, setViewPO]         = useState<PurchaseOrder | null>(null);
 
   const { data: orders = [] } = useQuery({ queryKey: ["purchase-orders"], queryFn: api.purchaseOrders.list });
-  const { data: vendors = [], isLoading: vendorsLoading } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
-  const { data: branches = [], isLoading: branchesLoading } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const { data: vendors = [], isLoading: vendorsLoading, isError: vendorsError } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
+  const { data: branches = [], isLoading: branchesLoading, isError: branchesError } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const branchOptions = [...new Set(["Head Office", ...branches])].filter(branch => branch && branch !== "All Branches");
+  const approvedVendors = vendors.filter(vendor => vendor.status === "Active");
   const {
     data: inventoryItems = [],
     isLoading: inventoryItemsLoading,
@@ -77,25 +79,29 @@ export default function PurchaseOrders() {
   const createMutation = useMutation({
     mutationFn: (data: any) => api.purchaseOrders.create(data),
     onSuccess: (saved) => {
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      queryClient.invalidateQueries();
       toast({ title: "Purchase Order Created", description: `${saved.poNumber} submitted as Draft.` });
       setCreateOpen(false);
-      setForm({ vendorId: "", deliveryDate: "", notes: "", vatRate: "", lines: [{ description: "", qty: 1, unit: "kg", unitPrice: 0 }] });
+      setForm({ vendorId: "", branch: "", deliveryDate: "", notes: "", vatRate: "", lines: [{ description: "", qty: 1, unit: "kg", unitPrice: 0 }] });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.purchaseOrders.updateStatus(id, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["purchase-orders"] }),
+    onSuccess: (saved) => {
+      queryClient.invalidateQueries();
+      setViewPO(previous => previous && previous.id === saved.id ? { ...previous, status: saved.status } : previous);
+    },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
   const [form, setForm] = useState<{
-    vendorId: string; deliveryDate: string; notes: string; vatRate: string;
+    vendorId: string; branch: string; deliveryDate: string; notes: string; vatRate: string;
     lines: { description: string; qty: number; unit: string; unitPrice: number }[];
   }>({
-    vendorId: (vendors as any[])[0]?.id ?? "",
+    vendorId: "",
+    branch: "",
     deliveryDate: "",
     notes: "",
     vatRate: "",
@@ -141,15 +147,24 @@ export default function PurchaseOrders() {
       toast({ title: "VAT settings unavailable", description: "Load VAT settings before saving the order.", variant: "destructive" });
       return;
     }
-    if (!form.vendorId || form.lines.every(l => !l.description)) {
-      toast({ title: "Validation Error", description: "Select a vendor and add at least one item.", variant: "destructive" });
+    if (branchesLoading || branchesError || !branchOptions.includes(form.branch)) {
+      toast({ title: "Branch required", description: "Choose the outlet receiving this order.", variant: "destructive" });
+      return;
+    }
+    if (vendorsLoading || vendorsError || !approvedVendors.some(vendor => vendor.id === form.vendorId)) {
+      toast({ title: "Supplier required", description: "Choose an approved, active supplier.", variant: "destructive" });
+      return;
+    }
+    if (!form.lines.length || form.lines.some(line => !line.description.trim() || !line.unit.trim() ||
+      !Number.isFinite(line.qty) || line.qty <= 0 || !Number.isFinite(line.unitPrice) || line.unitPrice < 0)) {
+      toast({ title: "Validation Error", description: "Every order line needs an item, unit, positive quantity, and non-negative price.", variant: "destructive" });
       return;
     }
     const vendor = (vendors as any[]).find(v => v.id === form.vendorId);
     createMutation.mutate({
       vendorId:     form.vendorId,
       vendorName:   vendor?.name ?? "",
-      branch:       (vendors as any[]).find(v => v.id === form.vendorId)?.name ?? "",
+      branch:       form.branch,
       deliveryDate: form.deliveryDate,
       status:       "Draft",
       notes:        form.notes,
@@ -175,7 +190,7 @@ export default function PurchaseOrders() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Purchase Order - LPO</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Procurement — July 2026</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Supplier orders and estimated goods value — no finance posting until receipt or invoice finalization</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <div className="relative w-full sm:w-60">
@@ -272,6 +287,7 @@ export default function PurchaseOrders() {
               <div className="grid grid-cols-2 gap-3 text-sm py-2">
                 {[
                   { label: "Vendor",        value: viewPO.vendorName      },
+                  { label: "Receiving Branch", value: "branch" in viewPO ? String(viewPO.branch || "Unassigned") : "Unassigned" },
                   { label: "Issue Date",    value: viewPO.issueDate       },
                   { label: "Delivery Date", value: viewPO.deliveryDate || "—" },
                   { label: "Total",         value: fmtBHD(viewPO.total)   },
@@ -333,8 +349,17 @@ export default function PurchaseOrders() {
               <div className="space-y-2 col-span-2"><Label htmlFor="po-vendor">Vendor *</Label>
                 <select id="po-vendor" value={form.vendorId} onChange={e => setForm(p => ({ ...p, vendorId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                   <option value="">Select vendor…</option>
-                  {(vendors as any[]).map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  {approvedVendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </select>
+              </div>
+              <div className="space-y-2 col-span-2"><Label htmlFor="po-branch">Branch *</Label>
+                <select id="po-branch" value={form.branch} disabled={branchesLoading || branchesError}
+                  onChange={event => setForm(previous => ({ ...previous, branch: event.target.value }))}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">{branchesLoading ? "Loading branches…" : branchesError ? "Branches unavailable" : "Select receiving branch…"}</option>
+                  {branchOptions.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+                </select>
+                {branchesError && <p role="alert" className="text-xs text-destructive">Branches could not be loaded. Refresh before creating an order.</p>}
               </div>
               <div className="space-y-2"><Label>Expected Delivery</Label><Input type="date" value={form.deliveryDate} onChange={e => setForm(p => ({ ...p, deliveryDate: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Notes</Label><Input value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes…" className="rounded-xl" /></div>
@@ -401,7 +426,7 @@ export default function PurchaseOrders() {
           </div>
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleCreate} disabled={createMutation.isPending || taxLoading || taxError || !taxSettings} className="rounded-xl bg-primary hover:bg-primary/90">Create PO</Button>
+            <Button onClick={handleCreate} disabled={createMutation.isPending || taxLoading || taxError || !taxSettings || branchesLoading || branchesError || vendorsLoading || vendorsError || !form.branch || !form.vendorId} className="rounded-xl bg-primary hover:bg-primary/90">Create PO</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

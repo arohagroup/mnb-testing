@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import GoodsReceiving from "./goods-receiving";
 
@@ -48,6 +49,10 @@ function renderPage() {
 
 describe("Goods Receiving branch selector", () => {
   beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    HTMLElement.prototype.hasPointerCapture = () => false;
+    HTMLElement.prototype.setPointerCapture = () => {};
+    HTMLElement.prototype.releasePointerCapture = () => {};
     mocks.branches.mockResolvedValue(["Adliya Block 338", "Isa Town", "Central Kitchen", "All Branches"]);
     mocks.accountOptions.mockResolvedValue([
       { id: "acct-cash", code: "12000", name: "Cash in Hand", type: "Assets", status: "Active", isGroupAccount: false },
@@ -66,37 +71,36 @@ describe("Goods Receiving branch selector", () => {
     mocks.taxSettings.mockResolvedValue({ vat: { vatRegistered: true, vatRate: 10 }, categories: {} });
   });
 
-  it("shows Head Office and actual locations, excludes All Branches, and requires a deliberate selection", async () => {
+  it("shows the restaurant outlets, excludes All Branches, and requires a deliberate selection", async () => {
+    const user = userEvent.setup();
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
 
-    await screen.findByRole("option", { name: "Adliya Block 338" });
+    await screen.findByRole("option", { name: "Hoora" });
     const branchSelect = await screen.findByRole("combobox", { name: "Branch *" }) as HTMLSelectElement;
     expect(branchSelect.value).toBe("");
     expect(branchSelect.options[0].textContent).toBe("Select branch…");
     expect(Array.from(branchSelect.options).map(option => option.value)).toEqual([
-      "", "Head Office", "Adliya Block 338", "Isa Town", "Central Kitchen",
+      "", "Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya",
     ]);
     expect(screen.queryByRole("option", { name: "All Branches" })).toBeNull();
 
     const createButton = screen.getByRole("button", { name: "Create GRN" });
     expect((createButton as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(branchSelect, { target: { value: "Adliya Block 338" } });
-    expect(branchSelect.value).toBe("Adliya Block 338");
+    fireEvent.change(branchSelect, { target: { value: "Hoora" } });
+    expect(branchSelect.value).toBe("Hoora");
     const vendorSelect = await screen.findByRole("combobox", { name: "Vendor *" });
     await screen.findByRole("option", { name: "Approved Supplier" });
     fireEvent.change(vendorSelect, { target: { value: "Approved Supplier" } });
     expect((createButton as HTMLButtonElement).disabled).toBe(false);
 
-    const accountSelect = await screen.findByRole("combobox", { name: "Account" }) as HTMLSelectElement;
-    expect(Array.from(accountSelect.options).map(option => option.textContent)).toEqual([
-      "No account selected",
-      "12000 — Cash in Hand",
-      "13000 — Old Bank Account (Inactive, Group)",
-    ]);
-    fireEvent.change(accountSelect, { target: { value: "acct-cash" } });
-    expect(accountSelect.value).toBe("acct-cash");
+    const accountSelect = await screen.findByRole("combobox", { name: "Account" });
+    await user.click(accountSelect);
+    expect(await screen.findByRole("option", { name: "No account selected" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /13000 — Old Bank Account.*Inactive, Group/ })).toBeTruthy();
+    await user.click(screen.getByRole("option", { name: /^12000 — Cash in Hand/ }));
+    expect(accountSelect.textContent).toContain("12000 — Cash in Hand");
   });
 
   it("shows only approved active suppliers", async () => {

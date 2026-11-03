@@ -15,11 +15,14 @@ export const pool = {
   async query(sql: string) {
     state.queries.push(sql);
     if (sql.includes("FROM tax_settings")) return { rows: [{ data: state.vat }] };
+    if (sql.includes("FROM vendors")) return { rows: [{ id: "v1", name: "ABC Spice Supplier", status: "Active" }] };
+    if (sql.includes("FROM restaurant_tables")) return { rows: [{ name: "Central Kitchen" }] };
     if (sql.includes("FROM purchase_returns") || sql.includes("FROM vendor_payments")) return { rows: [] };
     throw new Error(`Unexpected SQL: ${sql}`);
   },
 };
 export const db: any = {
+  async execute() { return { rows: [] }; },
   select() {
     return { from(table: unknown) {
       return {

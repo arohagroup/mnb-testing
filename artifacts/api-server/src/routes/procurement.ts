@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
 import { pool } from "@workspace/db";
 import { purchaseOrders, purchaseOrderLines, vendorPayments } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { submitForApproval } from "../lib/approval-links";
 import { orderBalances } from "../lib/purchase-credit-policy";
@@ -12,7 +12,8 @@ import { allocateInvoicePayment, invoiceBalance } from "../lib/supplier-payables
 import { assertProcurementBranch } from "../lib/procurement-access";
 import { supplierPayableReport } from "../lib/supplier-payables";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
-import { PurchaseOrderVatError, purchaseOrderNet, purchaseOrderVatSummary, resolvePurchaseOrderVatRate } from "../lib/purchase-order-vat";
+import { purchaseOrderNet, purchaseOrderVatSummary, resolvePurchaseOrderVatRate } from "../lib/purchase-order-vat";
+import { orderErrorStatus, validateOrderContext, validateOrderLines, validateOrderTransition } from "../lib/purchase-order-policy";
 
 const router = Router();
 
@@ -141,25 +142,30 @@ router.get("/purchase-orders", async (req, res) => {
 router.get("/purchase-orders/:id", async (req, res) => {
   try {
     const [order] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
-    if (!order) return res.status(404).json({ error: "Not found" });
+    if (!order) { res.status(404).json({ error: "Not found" }); return; }
+    assertProcurementBranch(req.staff, order.branch);
     const lines = await db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, order.id));
     res.json({ ...order, ...purchaseOrderVatSummary(order), lines });
   } catch (e: any) {
-    res.status(500).json({ error: e.message });
+    res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
 
 router.post("/purchase-orders", async (req, res) => {
   try {
     const { id, lines = [], vatRate: requestedRate, total: _total, estimatedVat: _vat, estimatedGrossTotal: _gross, ...body } = req.body;
+    const context = await validateOrderContext(pool, req.staff, body);
+    const total = validateOrderLines(lines);
     const vatRate = await resolvePurchaseOrderVatRate(pool, requestedRate);
-    const count = await db.select().from(purchaseOrders);
-    const no = body.no || `PO-${new Date().getFullYear()}-${String(count.length + 1).padStart(3, "0")}`;
-    const newId = id || no;
-    const total = purchaseOrderNet(lines);
     const result = await db.transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('purchase_order_number'))`);
+    const year = new Date().getFullYear();
+    const existing = await tx.select().from(purchaseOrders);
+    const next = Math.max(0, ...existing.map(order => Number(order.no.match(new RegExp(`^PO-${year}-(\\d+)$`))?.[1] ?? 0))) + 1;
+    const no = body.no || `PO-${year}-${String(next).padStart(3, "0")}`;
+    const newId = id || no;
     const [order] = await tx.insert(purchaseOrders).values({
-      ...body, id: newId, no, date: body.date || new Date().toISOString().slice(0, 10),
+      ...body, ...context, status: "Draft", id: newId, no, date: body.date || new Date().toISOString().slice(0, 10),
       total: String(total), vatRate: String(vatRate),
     }).returning();
     if (lines.length > 0) {
@@ -175,18 +181,25 @@ router.post("/purchase-orders", async (req, res) => {
     });
     res.status(201).json(result);
   } catch (e: any) {
-    res.status(e instanceof PurchaseOrderVatError ? e.status : 500).json({ error: e.message });
+    res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
 
 router.put("/purchase-orders/:id", async (req, res) => {
   try {
     const { id, lines, createdAt, updatedAt, vatRate: requestedRate, total: _total, estimatedVat: _vat, estimatedGrossTotal: _gross, ...body } = req.body;
+    const [current] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
+    if (!current) { res.status(404).json({ error: "Not found" }); return; }
+    assertProcurementBranch(req.staff, current.branch);
+    if (current.status !== "Draft") { res.status(409).json({ error: "Only Draft orders can be edited. Finalized orders retain their original details." }); return; }
+    const context = await validateOrderContext(pool, req.staff, {
+      branch: body.branch ?? current.branch, vendorId: body.vendorId ?? current.vendorId,
+    });
     const vatFields = requestedRate === undefined ? {} : { vatRate: String(await resolvePurchaseOrderVatRate(pool, requestedRate)) };
-    const totalFields = lines === undefined ? {} : { total: String(purchaseOrderNet(lines)) };
+    const totalFields = lines === undefined ? {} : { total: String(validateOrderLines(lines)) };
     const result = await db.transaction(async tx => {
     const [order] = await tx.update(purchaseOrders)
-      .set({ ...body, ...vatFields, ...totalFields, updatedAt: new Date() })
+      .set({ ...body, ...context, status: "Draft", ...vatFields, ...totalFields, updatedAt: new Date() })
       .where(eq(purchaseOrders.id, req.params.id)).returning();
     if (!order) return null;
     if (lines !== undefined) {
@@ -206,21 +219,28 @@ router.put("/purchase-orders/:id", async (req, res) => {
     if (!result) { res.status(404).json({ error: "Not found" }); return; }
     res.json(result);
   } catch (e: any) {
-    res.status(e instanceof PurchaseOrderVatError ? e.status : 500).json({ error: e.message });
+    res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
 
 router.patch("/purchase-orders/:id/status", async (req, res) => {
   try {
+    const [current] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
+    if (!current) { res.status(404).json({ error: "Not found" }); return; }
+    assertProcurementBranch(req.staff, current.branch);
+    validateOrderTransition(current.status, req.body.status);
+    if (current.status === req.body.status) { res.json(current); return; }
     if (req.body.status === "Pending") {
-      const [order] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
-      if (!order) return res.status(404).json({ error: "Not found" });
+      const order = current;
+      await validateOrderContext(pool, req.staff, order);
+      const lines = await db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, order.id));
+      if (validateOrderLines(lines) <= 0) { res.status(400).json({ error: "Enter a positive order value before submitting for approval." }); return; }
       await submitForApproval({
         type: "Purchase Order",
         sourceType: "purchase_order",
         sourceId: order.id,
         sourceNo: order.no,
-        sourcePath: "/procurement/purchase-orders",
+        sourcePath: "/procurement/orders",
         submittedById: req.staff!.id,
         submittedBy: req.staff!.name,
         date: order.date,
@@ -228,17 +248,17 @@ router.patch("/purchase-orders/:id/status", async (req, res) => {
         description: `Purchase order for ${order.vendorName}${order.notes ? `: ${order.notes}` : ""}`,
       });
       const [updated] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
-      return res.json(updated);
+      res.json(updated); return;
     }
     if (["Approved", "Cancelled"].includes(req.body.status)) {
-      return res.status(400).json({ error: "Use Approval Workflow to approve or reject this purchase order" });
+      res.status(400).json({ error: "Use Approval Workflow to approve or reject this purchase order" }); return;
     }
     const [order] = await db.update(purchaseOrders)
       .set({ status: req.body.status, updatedAt: new Date() })
       .where(eq(purchaseOrders.id, req.params.id)).returning();
     res.json(order);
   } catch (e: any) {
-    res.status(500).json({ error: e.message });
+    res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
 

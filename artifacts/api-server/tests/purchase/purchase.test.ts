@@ -8,8 +8,29 @@ import { attachConnection } from "./test-db";
 import router from "../../src/routes/purchase-workspace";
 import { creditAmounts, orderBalances, reverseInvoiceJournal } from "../../src/lib/purchase-credit-policy";
 import { buildLedger } from "../../../restaurant-management/src/lib/procurement-utils";
+import { validateOrderContext, validateOrderLines, validateOrderTransition } from "../../src/lib/purchase-order-policy";
 
 const root = process.env.PURCHASE_REPO_ROOT!;
+
+test("LPO context and lifecycle use real branches, active suppliers and complete lines", async () => {
+  const client = { query: async (text: string) => ({ rows: text.includes("FROM vendors")
+    ? [{ id: "v1", name: "Test Supplier", status: "Active" }] : [{ name: "Hoora" }] }) };
+  const staff = { role: "Super Admin" };
+  assert.deepEqual(await validateOrderContext(client, staff, { branch: "Hoora", vendorId: "v1" }),
+    { branch: "Hoora", vendorId: "v1", vendorName: "Test Supplier" });
+  await assert.rejects(validateOrderContext(client, staff, { branch: "Test Supplier", vendorId: "v1" }), /configured receiving branch/);
+  await assert.rejects(validateOrderContext(client, staff, { branch: "All Branches", vendorId: "v1" }), /receiving branch/);
+  await assert.rejects(validateOrderContext(client, { role: "Buyer", outlets: ["Juffair"] }, { branch: "Hoora", vendorId: "v1" }), /your branch/);
+  assert.throws(() => validateOrderLines([]), /order lines/);
+  assert.throws(() => validateOrderLines([{ item: "", qty: 1, unit: "kg", unitPrice: 1 }]), /order lines/);
+  assert.equal(validateOrderLines([{ item: "Rice", qty: 2, unit: "kg", unitPrice: 4 }]), 8);
+  validateOrderTransition("Draft", "Pending");
+  validateOrderTransition("Approved", "Sent");
+  validateOrderTransition("Sent", "Received");
+  assert.throws(() => validateOrderTransition("Draft", "Received"), /order sequence/);
+  assert.throws(() => validateOrderTransition("Received", "Draft"), /order sequence/);
+  assert.throws(() => validateOrderTransition("Pending", "Approved"), /Approval Workflow/);
+});
 
 test("purchase policy rounding, identity matching and ledger opening", () => {
   const invoice = { quantity: 3, unit_price: 0.333, vat: 10, total: 1.099 };
@@ -92,6 +113,10 @@ test("real PostgreSQL purchase API with session-local temporary records only", a
       (4,'TEST-I4','Test Supplier','2026-01-01','TEST-INV4','Rice',5,20,0,100,'Paid')`);
     await client.query(`INSERT INTO vendor_payments (id,no,date,vendor_id,vendor_name,po_ref,amount,method,reference,status,currency)
       VALUES ('payment1','TEST-PAY','2026-01-05','v1','Test Supplier','p1',30,'Cash','TEST','Completed','BHD')`);
+    await client.query("UPDATE purchase_entries SET branch='Hoora' WHERE id=4");
+    await client.query(`INSERT INTO vendor_payments
+      (id,no,date,vendor_id,vendor_name,purchase_invoice_id,amount,method,reference,status,currency)
+      VALUES ('payment2','TEST-INVOICE-PAY','2026-01-05','v1','Test Supplier',4,20,'Cash','TEST','Completed','BHD')`);
     const goodsLines = JSON.stringify([{ item: "Rice", sourceLineIndex: 0, orderedQty: 10, receivedQty: 10,
       returnedQty: 4, unit: "kg", unitCost: 10, returnValue: 40 }]);
     await client.query(`INSERT INTO goods_receiving (id,no,date,po_ref,vendor,branch,status,lines)
@@ -128,6 +153,15 @@ test("real PostgreSQL purchase API with session-local temporary records only", a
     const body = { sourceInvoiceId: 1, purchaseOrderId: "p1", date: "2026-01-10", quantity: 4, reason: "Damaged", receiptReturnId: 1 };
     let first: any;
     let second: any;
+    await t.test("branch-assigned invoices and invoice payments appear before any supplier credit", async () => {
+      const scoped = await request("/procurement/workspace?view=supplier-activity", "GET", undefined, "limited");
+      assert.equal(scoped.status, 200);
+      assert.ok(scoped.data.invoices.some((invoice: any) => invoice.id === 4));
+      assert.ok(scoped.data.payments.some((payment: any) => payment.id === "payment2"));
+      assert.equal(scoped.data.activity.find((row: any) => row.reference === "TEST-I4").balanceImpact, 100);
+      assert.equal(scoped.data.activity.find((row: any) => row.reference === "TEST-INVOICE-PAY").balanceImpact, -20);
+      assert.ok(scoped.data.activity.filter((row: any) => row.kind === "PurchaseOrder").every((row: any) => row.balanceImpact === 0));
+    });
     await t.test("draft create/edit, input validation, supplier and version checks", async () => {
       assert.equal((await request("/procurement/purchase-returns", "POST", { ...body, date: "2026-02-30" })).status, 400);
       assert.equal((await request("/procurement/purchase-returns", "POST", { ...body, sourceInvoiceId: 3 })).status, 409);
@@ -166,17 +200,25 @@ test("real PostgreSQL purchase API with session-local temporary records only", a
       assert.equal(balances.outstanding, 0);
       assert.equal(balances.supplierCredit, 30);
     });
-    await t.test("invoice/LPO mismatch stays draft; cancellation has no financial effect", async () => {
+    await t.test("supplier credits compare net goods values rather than rejecting valid VAT", async () => {
       const created = await request("/procurement/purchase-returns", "POST", {
         ...body, sourceInvoiceId: 2, receiptReturnId: undefined, quantity: 1, purchaseOrderId: "p2" });
       assert.equal(created.status, 201);
       assert.equal(created.data.vatRate, 10);
       assert.equal(created.data.vatAmount, 1);
       const path = `/procurement/purchase-returns/${created.data.id}/status`;
-      const failed = await request(path, "POST", { status: "Confirmed", version: 1 });
+      const confirmed = await request(path, "POST", { status: "Confirmed", version: 1 });
+      assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
+      assert.equal(confirmed.data.total, 11);
+      await client.query(`INSERT INTO purchase_orders (id,no,date,vendor_id,vendor_name,branch,status,total)
+        VALUES ('p4','TEST-PO4','2026-01-01','v1','Test Supplier','Juffair','Received',90)`);
+      const mismatch = await request("/procurement/purchase-returns", "POST", {
+        ...body, sourceInvoiceId: 2, receiptReturnId: undefined, quantity: 1, purchaseOrderId: "p4" });
+      const mismatchPath = `/procurement/purchase-returns/${mismatch.data.id}/status`;
+      const failed = await request(mismatchPath, "POST", { status: "Confirmed", version: 1 });
       assert.equal(failed.status, 409);
       assert.match(failed.data.error, /exceeds.*LPO/i);
-      assert.equal((await request(path, "POST", { status: "Cancelled", version: 1 })).data.status, "Cancelled");
+      assert.equal((await request(mismatchPath, "POST", { status: "Cancelled", version: 1 })).data.status, "Cancelled");
     });
     await t.test("verified source journal is reversed once with real account balances", async () => {
       await client.query(`INSERT INTO accounts (id,code,name,type,branch,status,created_date,balance) VALUES
@@ -199,9 +241,12 @@ test("real PostgreSQL purchase API with session-local temporary records only", a
     await t.test("workspace reports do not double count; exact page and branch scoping", async () => {
       const payable = await request("/procurement/workspace?view=payable");
       assert.equal(payable.status, 200, JSON.stringify(payable.data));
-      assert.ok(payable.data.activity.every((a: any) => ["PurchaseOrder", "Payment", "PurchaseReturn"].includes(a.kind)));
+      assert.ok(payable.data.activity.every((a: any) => ["Invoice", "Payment", "PurchaseReturn"].includes(a.kind)));
       const p1 = payable.data.activity.filter((a: any) => a.branch === "Hoora" && (a.reference === "TEST-PO1" || a.reference === "TEST-PAY" || [first.no, second.no].includes(a.reference)));
-      assert.equal(p1.reduce((sum: number, a: any) => sum + a.balanceImpact, 0), -30);
+      assert.equal(p1.reduce((sum: number, a: any) => sum + a.balanceImpact, 0), -100);
+      assert.ok(payable.data.activity.some((a: any) => a.kind === "Invoice" && a.balanceImpact > 0));
+      assert.equal(payable.data.activity.find((a: any) => a.reference === "TEST-PAY").balanceImpact, 0,
+        "PO-only payments must remain unallocated rather than guessed against an invoice");
       assert.equal((await request("/procurement/workspace?view=payable", "GET", undefined, "supplier-only")).status, 403);
       const scoped = await request("/procurement/workspace?view=supplier-activity", "GET", undefined, "limited");
       assert.equal(scoped.status, 200);

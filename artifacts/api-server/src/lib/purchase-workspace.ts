@@ -1,7 +1,7 @@
 import { pool } from "@workspace/db";
 import type { StaffPrincipal } from "../middlewares/authorization";
 import { RESTAURANT_OUTLETS, recordBranchesForOutlets } from "./outlets";
-import { allocatedPayment, money, normalizedName, sameSupplier } from "./purchase-credit-policy";
+import { money, normalizedName, sameSupplier } from "./purchase-credit-policy";
 
 export const purchaseViewPaths = {
   "purchase-returns": "/procurement/purchase-returns",
@@ -81,13 +81,16 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
   const creditsRaw = creditResult.rows.filter(c => purchaseBranchAllowed(staff, c.branch));
   const mappedInvoices = new Set(creditsRaw.map(c => Number(c.source_invoice_id)));
   // Legacy invoice rows have no branch. Do not expose them across outlets based on supplier name.
-  const invoicesRaw = invoiceResult.rows.filter(i => globalPurchaseScope(staff) || mappedInvoices.has(Number(i.id)));
+  const invoicesRaw = invoiceResult.rows.filter(i => globalPurchaseScope(staff)
+    || (i.branch ? purchaseBranchAllowed(staff, i.branch) : mappedInvoices.has(Number(i.id))));
   const receiptsRaw = receiptResult.rows.filter(r => purchaseBranchAllowed(staff, r.branch));
   const goodsRaw = goodsResult.rows.filter(r => purchaseBranchAllowed(staff, r.branch));
   const paymentOrder = (p: any) => allOrders.find(o => [String(o.id), String(o.no)].includes(String(p.po_ref ?? "")) && sameSupplier(p, o));
+  const paymentInvoice = (p: any) => invoicesRaw.find(i => String(i.id) === String(p.purchase_invoice_id)
+    && normalizedName(i.vendor) === normalizedName(p.vendor_name));
   const paymentsRaw = paymentResult.rows.filter(p => {
     const order = paymentOrder(p);
-    return globalPurchaseScope(staff) || (order && visibleOrderIds.has(order.id));
+    return globalPurchaseScope(staff) || Boolean(paymentInvoice(p)) || (order && visibleOrderIds.has(order.id));
   });
   const vendorIdFor = (name: string) => {
     const candidates = suppliers.filter(v => normalizedName(v.name) === normalizedName(name));
@@ -104,7 +107,7 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
   const invoices = invoicesRaw.map(i => ({
     id: num(i.id), no: str(i.no), invoiceNo: str(i.invoice_no), vendor: str(i.vendor), date: str(i.date),
     item: str(i.item), category: str(i.category), quantity: num(i.quantity), unitPrice: num(i.unit_price),
-    vat: num(i.vat), total: num(i.total), status: str(i.status),
+    vat: num(i.vat), total: num(i.total), status: str(i.status), branch: str(i.branch),
   }));
   const receipts = receiptsRaw.map(r => ({
     id: num(r.id), no: str(r.no), date: str(r.date), vendor: str(r.vendor), branch: str(r.branch),
@@ -124,7 +127,7 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
     id: str(p.id), no: str(p.no), date: str(p.date), vendorId: p.vendor_id ?? vendorIdFor(p.vendor_name),
     vendorName: str(p.vendor_name), poRef: str(p.po_ref), amount: num(p.amount),
     method: str(p.method), status: str(p.status), currency: str(p.currency ?? "BHD"), reference: str(p.reference),
-    branch: str(paymentOrder(p)?.branch),
+    branch: str(paymentInvoice(p)?.branch ?? paymentOrder(p)?.branch),
   }));
   const credits = creditsRaw.map(serializePurchaseCredit);
   const activity: any[] = [];
@@ -134,16 +137,17 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
       status: row.status ?? "Recorded", amount: money(amount), balanceImpact: money(impact),
       sourcePath, description, currency: row.currency ?? "BHD" });
   };
-  for (const o of orders) event("PurchaseOrder", o, o.total, o.status === "Received" ? o.total : 0, "/procurement/orders", "LPO payable; invoices and GRNs are not added again");
-  for (const i of invoices) event("Invoice", i, i.total, 0, "/procurement/purchase-entry", `${i.invoiceNo || i.no} — ${i.item}; informational invoice, no additional liability`);
+  for (const o of orders) event("PurchaseOrder", o, o.total, 0, "/procurement/orders", "Order commitment only; supplier debt is recognized from finalized invoices");
+  for (const i of invoices) event("Invoice", i, i.total, ["Received", "Paid"].includes(i.status) ? i.total : 0,
+    "/procurement/purchase-entry", `${i.invoiceNo || i.no} — ${i.item}; finalized invoice payable`);
   for (const r of receipts) event("Receipt", r, r.lines.reduce((s: number, l: any) => s + l.receivedQty * l.unitCost, 0), 0, "/procurement/receiving", r.poRef || "Goods receipt");
-  for (const r of goodsReturns) event("GoodsReturn", r, r.totalValue, 0, "/procurement/receiving-return", "Goods-return record only; linked purchase credit carries financial effect");
+  for (const r of goodsReturns) event("GoodsReturn", r, r.totalValue, 0, "/procurement/receiving-return", "Physical stock return and eligible GRNI reversal; a separate invoice credit reduces supplier debt");
   for (const [index, p] of payments.entries()) {
     const original = paymentsRaw[index];
-    const order = paymentOrder(original);
-    const applies = order && order.status === "Received" && allocatedPayment(original, order);
+    const invoice = paymentInvoice(original);
+    const applies = invoice && ["Received", "Paid"].includes(invoice.status) && p.status === "Completed" && p.currency === "BHD";
     event("Payment", p, p.amount, applies ? -p.amount : 0, "/procurement/vendor-payments",
-      applies ? `Allocated to ${order.no}` : "Not applied: pending, unallocated, non-BHD or mismatched source; review required");
+      applies ? `Allocated to invoice ${invoice.invoice_no || invoice.no}` : "Not applied: pending, missing invoice allocation, non-BHD or mismatched supplier; review required");
   }
   for (const c of credits) event("PurchaseReturn", c, c.total, c.status === "Confirmed" ? -c.total : 0,
     "/procurement/purchase-returns", `${c.sourceInvoiceNo} / ${c.purchaseOrderNo} — ${c.reason}`);
@@ -157,6 +161,6 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
     payments: ["supplier-activity", "payable", "orders"].includes(view) ? payments : [],
     credits: ["purchase-returns", "supplier-activity", "payable", "orders"].includes(view) ? credits : [],
     activity: view === "supplier-activity" ? activity
-      : view === "payable" ? activity.filter(a => ["PurchaseOrder", "Payment", "PurchaseReturn"].includes(a.kind)) : [],
+      : view === "payable" ? activity.filter(a => ["Invoice", "Payment", "PurchaseReturn"].includes(a.kind)) : [],
   };
 }

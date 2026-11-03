@@ -8,6 +8,7 @@ import { purchaseOrderNet, purchaseOrderVatSummary, resolvePurchaseOrderVatRate 
 test("PO VAT persists through create/read/update without changing net value or posting finance", async () => {
   const app = express();
   app.use(express.json());
+  app.use((req: any, _res, next) => { req.staff = { role: "Super Admin" }; next(); });
   app.use(router);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>(resolve => server.once("listening", resolve));
@@ -20,12 +21,17 @@ test("PO VAT persists through create/read/update without changing net value or p
     return { status: response.status, body: await response.json() };
   };
   const lines = [{ item: "Spices", qty: 5, unit: "kg", unitPrice: 10 }];
+  const context = { vendorId: "v1", branch: "Central Kitchen" };
   try {
     const saved = await call("/purchase-orders", "POST", {
-      vendorName: "ABC Spice Supplier", branch: "Central Kitchen", lines, total: 9999,
+      ...context, vendorName: "Spoofed supplier", status: "Received", lines, total: 9999,
     });
     assert.equal(saved.status, 201);
     const id = saved.body.id;
+    assert.equal(saved.body.vendorName, "ABC Spice Supplier");
+    assert.equal(saved.body.branch, "Central Kitchen");
+    assert.equal(saved.body.status, "Draft");
+    assert.equal((await call(`/purchase-orders/${id}/status`, "PATCH", { status: "Received" })).status, 409);
     assert.equal(saved.body.total, "50");
     assert.equal(saved.body.vatRate, 10);
     assert.equal(saved.body.estimatedVat, 5);
@@ -51,11 +57,12 @@ test("PO VAT persists through create/read/update without changing net value or p
     assert.equal(restored.vatRate, 5);
     assert.equal(restored.lines[0].qty, "4");
 
-    assert.equal((await call("/purchase-orders", "POST", { lines, vatRate: -1 })).status, 400);
-    assert.equal((await call("/purchase-orders", "POST", { lines, vatRate: true })).status, 400);
-    assert.equal((await call("/purchase-orders", "POST", { lines: [{ ...lines[0], qty: -2 }] })).status, 400);
+    assert.equal((await call("/purchase-orders", "POST", { ...context, lines, vatRate: -1 })).status, 400);
+    assert.equal((await call("/purchase-orders", "POST", { ...context, lines, vatRate: true })).status, 400);
+    assert.equal((await call("/purchase-orders", "POST", { ...context, lines: [{ ...lines[0], qty: -2 }] })).status, 400);
+    assert.equal((await call("/purchase-orders", "POST", { ...context, branch: "ABC Spice Supplier", lines })).status, 400);
     state.vat = { vatRegistered: false, vatRate: 0 };
-    assert.equal((await call("/purchase-orders", "POST", { lines, vatRate: 10 })).status, 400);
+    assert.equal((await call("/purchase-orders", "POST", { ...context, lines, vatRate: 10 })).status, 400);
     assert.equal((await call(`/purchase-orders/${id}`, "PUT", { vatRate: 0 })).body.estimatedVat, 0);
     state.orders.push({ id: "old", no: "OLD-PO", total: "100", vatRate: null });
     const legacy = (await call("/purchase-orders/old")).body;

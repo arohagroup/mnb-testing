@@ -36,7 +36,7 @@ export default function SupplierActivity() {
     <>
       <ReportShell
         title="Supplier Activity"
-        description="Authoritative supplier ledger. Only received LPO charges, matched completed BHD payments and confirmed credits move the balance; invoices, receipts and goods returns are shown for traceability at zero impact."
+        description="Supplier document ledger: finalized invoices increase payable; completed invoice-linked BHD payments and confirmed credits reduce it. LPOs, receipts and physical returns remain visible without creating duplicate supplier debt."
         range={{ from: f.from, to: f.to }}
         context={ctx([["Supplier", suppliers.find(([k]) => k === f.supplier)?.[1]], ["Branch", f.branch], ["Type", f.kind], ["Search", f.q]])}
         loading={ws.isLoading} error={ws.isError} fetching={ws.isFetching} generatedAt={ws.data?.generatedAt}

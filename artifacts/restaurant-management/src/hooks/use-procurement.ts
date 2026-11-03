@@ -15,20 +15,10 @@ export function useWorkspace(view: GetProcurementWorkspaceView) {
   );
 }
 
-/** Invalidate every workspace view plus payable and vendor payment data. */
+/** Credits can affect invoices, stock review, AP, journals and every finance report. */
 export function useInvalidateProcurement() {
   const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ["/api/procurement/workspace"] }),
-      qc.invalidateQueries({ queryKey: ["accounts-payable"] }),
-      qc.invalidateQueries({ queryKey: ["vendor-payments"] }),
-      qc.invalidateQueries({ queryKey: ["purchase-entries"] }),
-      qc.invalidateQueries({ queryKey: ["purchase-orders"] }),
-      qc.invalidateQueries({
-        predicate: q => /payable|vendor-?payment|vendorpayment/i.test(JSON.stringify(q.queryKey)),
-      }),
-    ]);
+  return () => qc.invalidateQueries();
 }
 
 export function useCreditMutations() {

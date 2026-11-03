@@ -97,7 +97,7 @@ export default function PurchaseReturns() {
         <div>
           <h1 className="text-2xl font-bold">Purchase Return</h1>
           <p className="mt-1 text-sm text-muted-foreground max-w-3xl">
-            Supplier credit against a received vendor invoice and LPO. Confirming reduces the linked LPO payable. It does not adjust stock or refund cash.
+            Supplier credit against a finalized vendor invoice, with its supporting LPO. Confirming reduces the linked invoice payable. It does not adjust stock or refund cash. Finance reverses the verified invoice journal or flags the credit for review.
           </p>
           {d && <p className="mt-1 text-xs text-muted-foreground">Server snapshot {new Date(d.generatedAt).toLocaleString()} - refreshes every 30 seconds</p>}
         </div>

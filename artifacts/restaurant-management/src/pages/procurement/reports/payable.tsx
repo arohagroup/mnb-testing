@@ -33,7 +33,7 @@ export default function PayableReport() {
       const k = `${supplierKey(a.vendorId, a.vendorName)}|${norm(a.branch)}`;
       const r = m.get(k) ?? { name: a.vendorName, branch: a.branch, opening: 0, purchases: 0, payments: 0, credits: 0 };
       if (pre) r.opening += a.balanceImpact;
-      else if (a.kind === "PurchaseOrder") r.purchases += a.balanceImpact;
+      else if (a.kind === "Invoice") r.purchases += a.balanceImpact;
       else if (a.kind === "Payment") r.payments += a.balanceImpact;
       else if (a.kind === "PurchaseReturn") r.credits += a.balanceImpact;
       else r.purchases += a.balanceImpact;
@@ -51,13 +51,13 @@ export default function PayableReport() {
   return (
     <ReportShell
       title="Payable Activity Report Summary"
-      description="Supplier and branch payable movement derived from the server activity ledger."
+      description="Invoice-based supplier and branch payable movement. LPO commitments and GRN accruals are not counted as additional supplier debt."
       range={{ from: f.from, to: f.to }}
         context={ctx([["Supplier", suppliers.find(([k]) => k === f.supplier)?.[1]], ["Branch", f.branch]])}
         loading={ws.isLoading} error={ws.isError} fetching={ws.isFetching} generatedAt={ws.data?.generatedAt}
       empty={rows.length === 0 && unalloc.length === 0}
       onRefresh={() => void ws.refetch()} onReset={() => setF(init)}
-      notice="Figures use current document status and document dates, not historical status at the period end. No verified legacy opening balance has been imported; openings only include documents recorded in this system."
+      notice="Figures use current document status and document dates, not historical status at the period end. Openings include recorded documents only; no verified legacy opening balance was imported. Legacy invoices without a verified outlet remain unassigned rather than being guessed into a branch. Accounts Payable shows the separate GL reconciliation."
       onExport={() => downloadCsv("payable-activity-summary", [
         ["Supplier", "Branch", "Opening", "Purchases", "Payments", "Credits", "Closing", "Position", "Basis"],
         ...rows.map(r => [r.name, r.branch, r.opening, r.purchases, r.payments, r.credits, r.closing, r.closing < 0 ? "Supplier credit" : "Payable", "Server activity ledger (current status, document dates)"]),
@@ -115,7 +115,7 @@ export default function PayableReport() {
       {unalloc.length > 0 && (
         <div className="border-t p-4">
           <h2 className="text-sm font-semibold">Unallocated or non-BHD payments - zero balance impact</h2>
-          <p className="text-xs text-muted-foreground mb-2">Excluded from the table above until matched to a received LPO in BHD.</p>
+          <p className="text-xs text-muted-foreground mb-2">Excluded until explicitly allocated to a finalized supplier invoice in BHD. Older PO-only payments remain unallocated for review.</p>
           <ul className="text-sm divide-y">
             {unalloc.map(u => (
               <li key={u.id} className="flex flex-wrap justify-between gap-2 py-1.5">

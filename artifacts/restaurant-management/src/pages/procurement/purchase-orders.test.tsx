@@ -41,6 +41,7 @@ describe("Purchase order VAT estimates", () => {
     await waitFor(() => expect(vat.value).toBe("10"));
     await screen.findByRole("option", { name: "ABC Spice Supplier" });
     fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Central Kitchen" } });
     await screen.findByRole("option", { name: "Spices" });
     fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
     expect(screen.getByDisplayValue("g")).toBeTruthy();
@@ -51,6 +52,7 @@ describe("Purchase order VAT estimates", () => {
     expect(screen.getByText(/Estimated total including VAT:/).textContent).toContain("55.000");
     fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      branch: "Central Kitchen", vendorName: "ABC Spice Supplier",
       vatRate: 10, lines: [{ item: "Spices", qty: 5, unit: "g", unitPrice: 10 }],
     })));
   });
@@ -63,6 +65,7 @@ describe("Purchase order VAT estimates", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
     expect(screen.getByDisplayValue("g")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Central Kitchen" } });
     fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
       lines: [{ item: "Spices", qty: 1, unit: "g", unitPrice: 0 }],
@@ -80,6 +83,35 @@ describe("Purchase order VAT estimates", () => {
     expect(await screen.findByText("Estimated VAT (10%) — not posted")).toBeTruthy();
     expect(screen.getByText("Estimated total including VAT")).toBeTruthy();
     expect(screen.getByText(/This order does not post to finance/)).toBeTruthy();
+  });
+
+  it("requires an explicit receiving branch and excludes All Branches", async () => {
+    mocks.branches.mockResolvedValue(["Hoora", "All Branches", "Hoora"]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New PO" }));
+    await screen.findByRole("option", { name: "Hoora" });
+    const branch = screen.getByRole("combobox", { name: "Branch *" }) as HTMLSelectElement;
+    expect(branch.value).toBe("");
+    expect(Array.from(branch.options).map(option => option.value)).toEqual(["", "Head Office", "Hoora"]);
+    expect((screen.getByRole("button", { name: "Create PO" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("does not save an incomplete extra line or a pending supplier", async () => {
+    mocks.vendors.mockResolvedValue([
+      { id: "vendor", name: "ABC Spice Supplier", status: "Active" },
+      { id: "pending", name: "Unapproved Supplier", status: "Pending" },
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New PO" }));
+    await screen.findByRole("option", { name: "Spices" });
+    expect(screen.queryByRole("option", { name: "Unapproved Supplier" })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Central Kitchen" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Line" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it("uses zero VAT when registration is disabled", async () => {

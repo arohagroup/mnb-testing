@@ -48,3 +48,11 @@ Ad-hoc Vite builds need the same `PORT` and `BASE_PATH` values injected by the m
 **Why:** The Vite config fails before building if either workflow-provided variable is absent.
 
 **How to apply:** Read the artifact's service environment and pass those values to one-off build commands; do not change the managed workflow to work around local build invocation.
+
+## Radix Select tests
+
+Test Radix account selectors as custom comboboxes, not native HTML select elements. The jsdom environment needs pointer-capture and scrollIntoView stubs before opening a Radix selector.
+
+**Why:** Without those browser APIs, the selector throws during opening and the test misleadingly reports that its options are missing. Native `.options` assertions are also invalid for these controls.
+
+**How to apply:** Match the actual control, provide missing browser APIs in the test setup, open it and select by accessible option roles.

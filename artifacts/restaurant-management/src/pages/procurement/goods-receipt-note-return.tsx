@@ -125,7 +125,8 @@ export default function GoodsReceiptNoteReturn() {
         queryClient.invalidateQueries({ queryKey: ["goodsReceiving"] }),
       ]);
       setSelectedGrn(null);
-      toast({ title: "Return recorded", description: "The supplier return was saved. Inventory was not changed." });
+      queryClient.invalidateQueries();
+      toast({ title: "Return recorded", description: "Inventory was reduced at the original receipt cost. Check Finance Review for any blocked GRNI reversal; supplier credit is recorded separately." });
     },
     onError: (error: Error) => {
       toast({ title: "Could not record return", description: error.message, variant: "destructive" });
@@ -195,7 +196,7 @@ export default function GoodsReceiptNoteReturn() {
       </div>
 
       <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        Return notes are saved for tracking only. They do not change inventory balances.
+        Recording a physical return reduces inventory at the original receipt cost. Eligible new-flow receipts also reverse their original GRNI accounting; blocked finance postings need review. Supplier credit and any cash refund are separate transactions.
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

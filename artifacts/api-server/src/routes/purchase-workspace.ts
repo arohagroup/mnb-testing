@@ -39,7 +39,10 @@ async function buildSnapshot(client: any, req: Request, input: any, confirming: 
   if (!invoice) fail("Source invoice was not found.", 404);
   const order = (await client.query("SELECT * FROM purchase_orders WHERE id=$1 FOR UPDATE", [input.purchaseOrderId])).rows[0];
   if (!order || !purchaseBranchAllowed(staff, order.branch)) fail("The linked LPO is not available in your outlet scope.", 403);
-  if (!globalPurchaseScope(staff)) {
+  if (invoice.branch && invoice.branch !== order.branch) fail("The invoice and LPO must belong to the same outlet.");
+  if (!globalPurchaseScope(staff) && invoice.branch) {
+    if (!purchaseBranchAllowed(staff, invoice.branch)) fail("The invoice is outside your outlet scope.", 403);
+  } else if (!globalPurchaseScope(staff)) {
     const mapped = await client.query(`SELECT id FROM purchase_returns WHERE source_invoice_id=$1 AND branch=$2 LIMIT 1`,
       [invoice.id, order.branch]);
     if (!mapped.rows.length) fail("This legacy invoice has no outlet assignment. A staff member with all-outlet access must explicitly link it first.", 403);
@@ -80,14 +83,14 @@ async function buildSnapshot(client: any, req: Request, input: any, confirming: 
   [invoice.id, excludeId ?? null])).rows;
   const amounts = creditAmounts(invoice, input.quantity, confirmed);
   if (confirming) {
-    if (Number(invoice.total) > Number(order.total) + 0.0005) {
-      fail("Invoice total exceeds the linked LPO value (including any VAT difference). Reconcile the source documents before confirming this credit; the draft is retained.");
+    if (money(Number(invoice.quantity) * Number(invoice.unit_price)) > Number(order.total) + 0.0005) {
+      fail("Invoice goods value before VAT exceeds the linked LPO goods value. Reconcile the source documents before confirming this credit; the draft is retained.");
     }
-    const credited = (await client.query(`SELECT COALESCE(SUM(total),0) AS total FROM purchase_returns
+    const credited = (await client.query(`SELECT COALESCE(SUM(net_amount),0) AS total FROM purchase_returns
       WHERE purchase_order_id=$1 AND status='Confirmed' AND ($2::text IS NULL OR id<>$2)`,
     [order.id, excludeId ?? null])).rows[0];
-    if (money(Number(credited.total) + amounts.total) > Number(order.total) + 0.0005) {
-      fail("Confirmed credits would exceed this LPO's original payable value.");
+    if (money(Number(credited.total) + amounts.net) > Number(order.total) + 0.0005) {
+      fail("Confirmed goods credits would exceed this LPO's goods value before VAT.");
     }
   }
   return {
