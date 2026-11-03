@@ -36,8 +36,9 @@ router.post("/sales-returns/:id/refund", async (req,res): Promise<void> => {
     const paid = Number((await client.query("SELECT COALESCE(sum(amount),0) AS amount FROM sales_return_refunds WHERE return_id=$1", [row.id])).rows[0].amount);
     if (Math.round(body.amount*1000)>Math.round((Number(row.refundable_amount)-paid)*1000)) fail("Refund exceeds the verified amount remaining");
     const method = (await client.query("SELECT * FROM payment_methods WHERE id=$1 AND enabled=true", [body.paymentMethodId])).rows[0];
-    if (!method || !["Cash","Card","Bank"].includes(method.type)) fail("Choose an enabled cash, card or bank payment method",400);
-    if (method.type!=="Cash" && !body.reference?.trim()) fail("A refund transaction reference is required for non-cash payouts",400);
+    const methodType = String(method?.type ?? "").trim().toLowerCase();
+    if (!method || !["cash","card","bank"].includes(methodType)) fail("Choose an enabled cash, card or bank payment method",400);
+    if (methodType!=="cash" && !body.reference?.trim()) fail("A refund transaction reference is required for non-cash payouts",400);
     const mapping = resolveFinanceMappings((await client.query("SELECT value FROM company_settings WHERE key=$1", ["finance_account_mappings"])).rows[0]?.value,row.branch);
     const paymentAccount = mapping.paymentMethodAccounts?.[method.id];
     if (!paymentAccount) fail("Configure the selected payment method's finance account for this branch");

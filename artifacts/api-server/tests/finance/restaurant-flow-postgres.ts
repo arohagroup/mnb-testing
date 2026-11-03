@@ -13,7 +13,7 @@ import { mapPosOrderToEInvoice } from "../../src/lib/pos-einvoice";
 export async function run(client:any) {
   setFinanceTestQueryHandler((sql,params)=>client.query(sql,params));
   const map={salesRevenue:"sales",vatControl:"vat",inventoryAsset:"inventory",costOfSales:"cogs",accountsReceivable:"ar",
-    paymentMethodAccounts:{cash:"cash"}};
+    paymentMethodAccounts:{cash:"cash",card:"cash",bank:"cash"}};
   const saveMap=(data:any)=>client.query(`INSERT INTO company_settings(key,value) VALUES('finance_account_mappings',$1)
     ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`,[JSON.stringify(data)]);
   await saveMap(map);
@@ -22,7 +22,10 @@ export async function run(client:any) {
     ('inventory','120','Inventory','Assets','Hoora','Active',20),('equity','300','Equity','Equity','Hoora','Active',20),
     ('sales','400','Sales','Revenue','Hoora','Active',0),('vat','200','VAT','Liabilities','Hoora','Active',0),
     ('cogs','500','COGS','Cost of Goods Sold','Hoora','Active',0)`);
-  await client.query(`INSERT INTO payment_methods(id,name,type,enabled) VALUES('cash','Cash','Cash',true)`);
+  await client.query(`INSERT INTO payment_methods(id,name,type,enabled) VALUES
+    ('cash','Cash','cash',true),('card','Card','CaRd',true),('bank','Bank',' bAnK ',true),
+    ('disabled','Disabled Cash','cash',false),('corporate','Corporate Account','corporate',true),
+    ('voucher','Gift Card','voucher',true),('crypto','Crypto','crypto',true)`);
   await client.query(`INSERT INTO tax_settings(section,data) VALUES
     ('vat','{"vatRegistered":true,"vatRate":10,"vatInclusive":false}'),
     ('service','{"serviceChargeEnabled":false,"serviceChargeRate":0}'),('categories','{}')`);
@@ -132,8 +135,19 @@ export async function run(client:any) {
     await call(`/sales-returns/${ret.id}/refund`,"POST",refund);
     await call(`/sales-returns/${ret.id}/refund`,"POST",refund);
     assert.equal(await scalar("SELECT count(*) FROM sales_return_refunds"),1);
+    for (const paymentMethodId of ["disabled","corporate","voucher","crypto"]) {
+      await call(`/sales-returns/${ret.id}/refund`,"POST",
+        {...refund,requestId:randomUUID(),amount:1,paymentMethodId,reference:"Cannot bypass allowed type"},400);
+    }
+    for (const paymentMethodId of ["card","bank"]) {
+      await call(`/sales-returns/${ret.id}/refund`,"POST",
+        {...refund,requestId:randomUUID(),amount:1,paymentMethodId},400);
+    }
     await call(`/sales-returns/${ret.id}/refund`,"POST",{...refund,requestId:randomUUID(),amount:4},409);
-    await call(`/sales-returns/${ret.id}/refund`,"POST",{...refund,requestId:randomUUID(),amount:3},200);
+    await call(`/sales-returns/${ret.id}/refund`,"POST",
+      {...refund,requestId:randomUUID(),amount:1,paymentMethodId:"card",reference:"Card payout"},200);
+    await call(`/sales-returns/${ret.id}/refund`,"POST",
+      {...refund,requestId:randomUUID(),amount:2,paymentMethodId:"bank",reference:"Bank payout"},200);
     assert.equal(await scalar("SELECT balance FROM accounts WHERE id='ar'"),0);
     assert.equal((await call("/sales-returns")).find((row:any)=>row.id===ret.id).status,"Refunded");
     const duplicate=await call("/sales-returns","POST",{invoiceRef:"invoice",customer:"Customer",branch:"Hoora",reason:"Duplicate",
@@ -143,6 +157,7 @@ export async function run(client:any) {
       date:"2026-10-22",lines:[{item:"Rice Meal (2 portions, including original VAT)",qty:1,unitPrice:11}]},201);
     await call(`/sales-returns/${posReturn.id}/status`,"PATCH",{status:"Approved"});
     assert.equal(await scalar("SELECT balance FROM accounts WHERE id='cash'"),22,"Credit must not pretend cash was refunded");
+    await client.query("UPDATE payment_methods SET type='Cash' WHERE id='cash'");
     await call(`/sales-returns/${posReturn.id}/refund`,"POST",{...refund,requestId:randomUUID(),amount:11});
     assert.equal(await scalar("SELECT balance FROM accounts WHERE id='cash'"),11);
     assert.equal(await scalar("SELECT balance FROM accounts WHERE id='ar'"),0);
@@ -162,5 +177,6 @@ export async function run(client:any) {
     assert.equal(Math.round(assets*1000),Math.round(claims*1000));
     console.log("PASS: Credit reverses original sales/VAT, cash refunds capped at prior payments, duplicate/over-refunds blocked, ledger balanced.");
     console.log("PASS: POS credits stage customer credit until actual refund; Trial Balance, P&L and Balance Sheet APIs match the ledger.");
+    console.log("PASS: lowercase cash, mixed-case card/bank and legacy Cash refunds work; non-cash references, enabled flags, permissions, entitlement caps and idempotency remain enforced.");
   }finally{await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}
 }

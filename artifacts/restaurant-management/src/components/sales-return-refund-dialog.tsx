@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 
 const num = (...v: any[]) => { for (const x of v) if (x !== undefined && x !== null && x !== "") return Number(x) || 0; return 0; };
 const isOn = (m: any) => (m.enabled ?? m.isActive ?? m.is_active ?? true) !== false;
-const isCash = (m: any) => /cash/i.test(`${m.type ?? ""} ${m.name ?? ""}`);
+const paymentType = (m: any) => String(m.type ?? "").trim().toLowerCase();
+const isCash = (m: any) => paymentType(m) === "cash";
 
 export default function SalesReturnRefundDialog({ salesReturn, onClose, onSuccess }: { salesReturn: any; onClose: () => void; onSuccess: () => void }) {
   const qc = useQueryClient();
@@ -26,7 +27,7 @@ export default function SalesReturnRefundDialog({ salesReturn, onClose, onSucces
   const [reference, setReference] = useState("");
 
   const methods = useQuery({ queryKey: ["payment-methods"], queryFn: () => api.paymentMethods.list() });
-  const enabled = (methods.data ?? []).filter((method) => isOn(method) && ["Cash", "Card", "Bank"].includes(String(method.type)));
+  const enabled = (methods.data ?? []).filter((method) => isOn(method) && ["cash", "card", "bank"].includes(paymentType(method)));
   const method = enabled.find((m) => String(m.id) === methodId);
   const amt = Number(amount);
   const amtOk = /^\d+(\.\d{1,3})?$/.test(amount) && amt > 0 && amt <= remaining + 1e-9;
