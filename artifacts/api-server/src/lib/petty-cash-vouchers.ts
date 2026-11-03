@@ -18,7 +18,8 @@ export async function ensurePettyCashVoucherSchema(client: Queryable) {
       ADD COLUMN IF NOT EXISTS petty_cash_account_id text,
       ADD COLUMN IF NOT EXISTS narration text NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS net_amount numeric(14,3) NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS vat_amount numeric(14,3) NOT NULL DEFAULT 0
+      ADD COLUMN IF NOT EXISTS vat_amount numeric(14,3) NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT NOW()
   `);
   await client.query(`
     CREATE TABLE IF NOT EXISTS petty_cash_voucher_lines (
