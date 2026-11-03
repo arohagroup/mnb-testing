@@ -1,6 +1,6 @@
 ---
 name: Accounting classification and authorization decisions
-description: Conservative handling of legacy classification and missing action-level accounting permissions.
+description: Classification and authorization safety, sales-control purpose, and current voucher usage policy.
 ---
 
 Do not infer existing accounts' financial classifications from their names, codes, or balances. Keep uncertain classifications marked for business review, preserve legacy account types, and do not move historical transactions to newly invented leaf accounts.
@@ -22,3 +22,9 @@ Sales mapping audits must check an account's business purpose, not only its bran
 **Why:** Corporate and voucher tenders passed branch-only checks while pointing to inventory, cash, or Benefit clearing accounts. A same-branch account can still be the wrong accounting control.
 
 **How to apply:** Confirm customer credit uses a customer-receivable control rather than supplier payable or inventory. Distinguish prepaid gift-card redemption from promotional discounts before configuring voucher accounting; obtain the user's choice instead of assuming those treatments are interchangeable. Preserve historic balances and supplier-side mappings.
+
+Voucher / Gift Card is not currently used; keep it disabled for now.
+
+**Why:** The user said, "for voucher/gift cards disable for now because currently we are not using it."
+
+**How to apply:** Do not automatically re-enable voucher tenders or create gift-card liability accounts. Revisit the accounting treatment only if the user later decides to use prepaid cards or promotional vouchers; disabling the option must not delete historical records.
