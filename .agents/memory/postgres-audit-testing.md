@@ -15,6 +15,12 @@ Never rely on closing a client connection to clean up temporary tables on transa
 
 **How to apply:** Pin all temporary-table tests inside one outer transaction, use ON COMMIT DROP, emulate service transactions with savepoints, and always roll back the outer transaction. Do not run application service COMMIT statements directly on an unpinned temporary-table session.
 
+Integration audits must exercise the actual saved configuration values, not only hand-written fixture conventions.
+
+**Why:** Refund fixtures using title-case payment types passed while the customer's lowercase Cash/Card configuration was rejected by both the refund selector and API. Correct account mappings alone did not establish payment-method compatibility.
+
+**How to apply:** Read configuration without modifying it, replay representative saved values in isolated local fixtures, and test selector/API agreement. Do not rewrite historical payment-method records simply to make tests pass.
+
 Imported database numeric precision can be stricter than the application's schema model.
 
 **Why:** A weighted stock-cost restoration calculated more precision than the live database could store, even though the model did not declare that restriction. PostgreSQL rounded the value on UPDATE.
