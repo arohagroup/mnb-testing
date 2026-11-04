@@ -30,10 +30,10 @@ describe("executive dashboard date presets", () => {
     expect(priorEquivalentRange("7d", current)).toEqual({ from: "2026-10-22", to: "2026-10-28" });
   });
 
-  it("compares today with the same weekday last week", () => {
+  it("compares today with yesterday", () => {
     const current = periodRange("today", "2026-11-04");
 
-    expect(priorEquivalentRange("today", current)).toEqual({ from: "2026-10-28", to: "2026-10-28" });
-    expect(comparisonLabel("today", false)).toBe("Same day last week");
+    expect(priorEquivalentRange("today", current)).toEqual({ from: "2026-11-03", to: "2026-11-03" });
+    expect(comparisonLabel("today", false)).toBe("Yesterday");
   });
 });

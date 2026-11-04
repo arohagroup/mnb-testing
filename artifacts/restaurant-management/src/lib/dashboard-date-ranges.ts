@@ -59,7 +59,7 @@ function priorCalendarYearRange(range: DashboardDateRange): DashboardDateRange {
 
 export function priorEquivalentRange(preset: DashboardPreset, range: DashboardDateRange): DashboardDateRange {
   if (preset === "today") {
-    return { from: addDays(range.from, -7), to: addDays(range.to, -7) };
+    return { from: addDays(range.from, -1), to: addDays(range.to, -1) };
   }
   if (preset === "mtd") {
     const currentStart = parseDate(range.from);
@@ -79,7 +79,7 @@ export function priorEquivalentRange(preset: DashboardPreset, range: DashboardDa
 
 export function comparisonLabel(preset: DashboardPreset, custom: boolean): string {
   if (custom) return "Custom comparison";
-  if (preset === "today") return "Same day last week";
+  if (preset === "today") return "Yesterday";
   if (preset === "7d") return "Previous 7 days";
   if (preset === "30d") return "Previous 30 days";
   if (preset === "wtd") return "Same elapsed days last week";
