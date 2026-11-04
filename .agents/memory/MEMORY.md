@@ -26,7 +26,7 @@
 - [Accounting business review](accounting-business-review.md) — no inferred legacy classifications; keep ambiguous hierarchy changes for review and approval powers explicit.
 - [PostgreSQL audit tests](postgres-audit-testing.md) — validate live types and numeric precision; pin pooled temporary-table tests inside one rollback-only transaction.
 - [Supplier purchase credits](purchase-credit-business-rules.md) — Purchase Return is an invoice-linked financial credit, separate from operational GRN returns; never double-count invoices as new LPO debt.
-- [PostgreSQL development snapshots](postgres-development-snapshots.md) — cross-major production copies need source-matched dump tools, atomic restores, and seeding disabled to preserve the snapshot.
+- [PostgreSQL development snapshots](postgres-development-snapshots.md) — verify Development/Production isolation first; mode flags and secret names do not prove separate targets.
 - [Account document links](account-document-links.md) — selected GRN accounts provide document lookup from Chart of Accounts, separate from ledger posting.
 - [GRNI workflow](grni-workflow.md) — new posted receipts accrue GRNI; full-value matched invoices clear it without duplicate stock; legacy records stay untouched.
 - [Supplier catalog safety](supplier-catalog-policy.md) — category deletion removes unused custom choices only; protect built-ins and existing supplier classifications.

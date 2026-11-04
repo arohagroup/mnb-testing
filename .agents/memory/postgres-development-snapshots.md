@@ -1,13 +1,13 @@
 ---
 name: PostgreSQL development snapshots
-description: Safe cloning considerations when external production and Replit development PostgreSQL versions differ.
+description: Verify database isolation before writes and safely manage PostgreSQL snapshots.
 ---
 
-For production-to-development snapshots, use the dump client compatible with the production server and restore atomically into the development database. A newer pg_dump may emit session settings unsupported by an older target; remove only verified incompatible header settings, never alter production data, and verify table names plus row counts after restore. Disable development bootstrapping while the cloned app starts, or its demo seeders can silently add records to the snapshot.
+Do not infer that Development and Production use different databases from environment names, mode flags, or the presence of `DATABASE_URL`. Verify the actual targets through safe, non-secret connection metadata before any write-capable test, seed, migration, or cleanup. In this workspace review, both scopes had `NEON_DATABASE_URL`, Development selected it before `DATABASE_URL`, Production preferred a production-only URL that was absent and then fell back to `NEON_DATABASE_URL`; the actual secret values were not accessed, so isolation could not be established.
 
-**Why:** The restaurant app uses an external Neon production database and Replit-managed PostgreSQL for development; their major versions may differ, and development startup normally writes seed data.
+**Why:** A shared secret name can resolve to the same external database in multiple modes. A flag saying “not production” does not make the selected database separate.
 
-**How to apply:** Confirm source and target versions first, keep the source read-only, preserve rollback with a single-transaction restore, compare table/row counts, then run the app with development seeding/bootstrap disabled when using a production snapshot.
+**How to apply:** Confirm the effective Development and Production targets without printing credentials. If separation is not proven, stop all write testing. Once isolated, use the dump client compatible with the source server and restore atomically; disable bootstrap/seeding, compare schema and row counts, and keep the source read-only.
 
 For development-to-production merges, missing primary keys alone are not enough to establish a safe import. Check schema compatibility, business-key conflicts, and changes to existing records before writing. Do not copy posted journals independently of their current account balances and source-posting state.
 
