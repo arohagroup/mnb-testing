@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Package, Search, Plus, AlertTriangle, TrendingDown, CheckCircle, Check, ChevronDown,
+  Package, Search, Plus, AlertTriangle, TrendingDown, CheckCircle, Check, ChevronDown, Download,
   Edit, SlidersHorizontal, X, Trash2,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useToast } from "@/hooks/use-toast";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { inventoryImportDefinition } from "@/lib/excel-import-master-data";
+import { buildInventoryExportRows } from "@/lib/inventory-export";
 import { api } from "@/lib/api";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
@@ -131,6 +133,12 @@ export default function InventoryManagement() {
     staleTime: 30_000,
   });
   const branchImportItems = (importItems as InvItem[]).filter(item => isRestaurantBranch(item.location));
+  const { data: allInventoryExportItems = [], isLoading: exportItemsLoading } = useQuery<InvItem[]>({
+    queryKey: ["inv-items", "all-export"],
+    queryFn: () => req("/inventory-items?full=1"),
+    staleTime: 30_000,
+  });
+  const branchExportItems = allInventoryExportItems.filter(item => isRestaurantBranch(item.location));
   const inventoryLocationOptions = LOCATIONS;
   const { data: savedUnitOptions = [] } = useQuery<string[]>({
     queryKey: ["inventory-units"],
@@ -300,6 +308,23 @@ export default function InventoryManagement() {
   const ok       = items.filter(i => i.status === "OK").length;
   const itemsNeedingValueReview = items.filter(item => getInventoryValue(item) === null).length;
   const totalVal = items.reduce((sum, item) => sum + (getInventoryValue(item) ?? 0), 0);
+  const downloadInventoryExcel = () => {
+    const worksheet = XLSX.utils.json_to_sheet(buildInventoryExportRows(branchExportItems));
+    worksheet["!cols"] = [
+      { wch: 16 }, { wch: 32 }, { wch: 22 }, { wch: 18 }, { wch: 16 },
+      { wch: 16 }, { wch: 12 }, { wch: 18 }, { wch: 20 }, { wch: 14 },
+    ];
+    worksheet["!autofilter"] = { ref: `A1:J${branchExportItems.length + 1}` };
+    for (let row = 2; row <= branchExportItems.length + 1; row += 1) {
+      for (const column of ["E", "F", "H", "I"]) {
+        const cell = worksheet[`${column}${row}`];
+        if (cell) cell.z = "0.000";
+      }
+    }
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Inventory");
+    XLSX.writeFile(workbook, "inventory-management-all-branches.xlsx");
+  };
 
   function openEdit(item: InvItem) {
     setEditItem(item);
@@ -392,10 +417,22 @@ export default function InventoryManagement() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-2"
+            title="Downloads every inventory record across all branches, regardless of table filters."
+            data-testid="button-download-inventory-excel"
+            disabled={exportItemsLoading || branchExportItems.length === 0}
+            onClick={downloadInventoryExcel}
+          >
+            <Download className="h-4 w-4" />
+            Download Excel
+          </Button>
           <ExcelBulkImport
             {...inventoryImportDefinition(branchImportItems)}
             title="Import Inventory Items"
-            description="Upload new inventory catalog items with opening stock and reorder levels. Every row is validated before it can be saved."
+            description="Upload new inventory catalog items with opening stock and reorder levels. The sample workbook is an import template; use Download Excel to export all existing branch inventory."
             filename="inventory-items-sample"
             notice="Opening Stock sets the current on-hand quantity immediately and can affect inventory alerts and valuation. It is not a draft balance."
             confirmationText="I reviewed each opening stock quantity and authorize these inventory records to be created with those quantities."
