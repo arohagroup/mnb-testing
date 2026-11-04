@@ -35,13 +35,13 @@ On 2026-11-03, the user explicitly authorized removing the eight posted August 2
 
 **How to apply:** Keep this exception limited to those opening-stock records. Review any synthetic October cost corrections that had been paired with the opening-stock/equity entries before changing them; they are separate records and were not part of this deletion.
 
-## Recipe-based production stock drafts
+## One-time fixed-quantity production stock drafts
 
-On 2026-11-04, the user authorized one-time draft Opening Stock adjustments in the connected Neon database, calculated for 15 sales of each active POS recipe at each of the eight branches using the current provisional recipe quantities. These are estimates, not physical counts; the drafts must follow the normal approval and posting workflow.
+On 2026-11-04, the user explicitly changed the production stock basis to 15 units per inventory item and a minimum level of 4 for every item at the eight branches. The 15-unit amounts are estimates, not physical counts. Opening Stock adjustments remain Draft and require the normal approval and posting workflow.
 
-**Why:** The user explicitly chose a production-database quantity basis after being told the estimates affect stock valuation and finance reports when posted.
+**Why:** The user clarified the exact quantity and minimum after seeing the inventory still at zero; posting the stock changes inventory value and branch financial balances.
 
-**How to apply:** Do not treat this as permission to post, create further synthetic production stock, or represent estimates as verified counts. Keep the prepared adjustments in Draft until reviewed through the normal workflow; any posted balance requires the user's approval there.
+**How to apply:** Do not treat this as permission to post, create further synthetic production stock, or represent estimates as verified counts. Keep the existing adjustments in Draft until reviewed through the normal workflow; any posted balance requires the user's approval there.
 
 ## One-time wastage-entry removal
 
