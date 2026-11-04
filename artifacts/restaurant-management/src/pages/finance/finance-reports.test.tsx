@@ -443,6 +443,12 @@ describe("finance report interactions", () => {
     expect(assets.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeNull();
+    const collapsedAssetsRow = assets.closest("tr")!;
+    expect(within(collapsedAssetsRow).getByText("150.000")).toBeTruthy();
+    expect(within(collapsedAssetsRow).getByText("125.000")).toBeTruthy();
+    expect(within(collapsedAssetsRow).getByText("275.000")).toBeTruthy();
+    expect(within(collapsedAssetsRow).getByText("125.000 Dr")).toBeTruthy();
+    expect(within(collapsedAssetsRow).getByText("250.000 Dr")).toBeTruthy();
 
     await user.click(assets);
     expect(assets.getAttribute("aria-expanded")).toBe("true");

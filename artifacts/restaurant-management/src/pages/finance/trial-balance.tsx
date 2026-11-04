@@ -251,10 +251,13 @@ export default function TrialBalance() {
               <tbody className="divide-y">
                 {TYPE_ORDER.filter((type) => filteredByType[type]).map((type) => {
                   const isExpanded = expandedTypes[type] ?? hasSearch;
+                  const typeAccounts = filteredByType[type];
+                  const groupTotal = (select: (row: any) => number) =>
+                    typeAccounts.reduce((sum, row) => sum + select(row), 0);
                   return (
                   <React.Fragment key={type}>
                     <tr className="bg-muted/20">
-                      <td colSpan={11} className="px-4 py-2">
+                      <td colSpan={3} className="px-4 py-2">
                         <button
                           type="button"
                           className="flex w-full items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
@@ -269,8 +272,16 @@ export default function TrialBalance() {
                           </span>
                         </button>
                       </td>
+                      <td className="px-4 py-2 text-right text-xs font-semibold text-blue-700 dark:text-blue-400">{fmtBHD(groupTotal(od))}</td>
+                      <td className="px-4 py-2 text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400">{fmtBHD(groupTotal(oc))}</td>
+                      <td className="px-4 py-2 text-right text-xs font-semibold text-blue-700 dark:text-blue-400">{fmtBHD(groupTotal(pd))}</td>
+                      <td className="px-4 py-2 text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400">{fmtBHD(groupTotal(pc))}</td>
+                      <td className="px-4 py-2 text-right text-xs font-bold">{fmtBHD(groupTotal(cd))}</td>
+                      <td className="px-4 py-2 text-right text-xs font-bold">{fmtBHD(groupTotal(cc))}</td>
+                      <td className="px-4 py-2 text-right text-xs font-semibold whitespace-nowrap">{fmtMovement(groupTotal(ptd))}</td>
+                      <td className="px-4 py-2 text-right text-xs font-semibold whitespace-nowrap">{fmtMovement(groupTotal(ytd))}</td>
                     </tr>
-                    {isExpanded && filteredByType[type].map((r: any) => (
+                    {isExpanded && typeAccounts.map((r: any) => (
                       <tr key={r.id} className="hover:bg-muted/10">
                         <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.code}</td>
                         <td className="px-4 py-2.5 font-medium">
