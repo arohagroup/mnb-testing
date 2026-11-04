@@ -1,11 +1,13 @@
+import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "next-themes";
 import { AppLayout } from "@/components/layout";
 import { LocationProvider } from "@/context/location-context";
 import { AuthProvider, type PermissionKey, useStaffAuth } from "@/context/auth-context";
+import { listenForFinancePostingUpdates, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
 
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
@@ -395,10 +397,25 @@ function Router() {
   );
 }
 
+function FinanceQuerySync() {
+  const queryClient = useQueryClient();
+  const { staff } = useStaffAuth();
+
+  useEffect(() => {
+    if (!staff) return;
+    return listenForFinancePostingUpdates(() => {
+      void refreshFinancePostingQueries(queryClient);
+    });
+  }, [queryClient, staff?.id]);
+
+  return null;
+}
+
 function AppShell() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <FinanceQuerySync />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <TooltipProvider>
             <LocationProvider>

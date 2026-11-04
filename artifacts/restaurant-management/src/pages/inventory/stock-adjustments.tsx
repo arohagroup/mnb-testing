@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { useLocationContext } from "@/context/location-context";
+import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -73,11 +74,14 @@ export default function StockAdjustments() {
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.stockAdjustments.updateStatus(id, status),
-    onSuccess: (updated) => {
-      if (updated.status === "Posted") qc.invalidateQueries();
-      qc.invalidateQueries({ queryKey: ["stockAdjustments"] });
-      qc.invalidateQueries({ queryKey: ["inv-items"] });
-      qc.invalidateQueries({ queryKey: ["inventory-adjustment-inventory"] });
+    onSuccess: async (updated) => {
+      if (updated.status === "Posted") broadcastFinancePostingUpdate();
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["stockAdjustments"], refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: ["inv-items"], refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: ["inventory-adjustment-inventory"], refetchType: "all" }),
+        ...(updated.status === "Posted" ? [refreshFinancePostingQueries(qc)] : []),
+      ]);
       setViewAdj(prev => prev ? { ...prev, status: updated.status } : prev);
       toast({
         title: updated.status === "Posted" ? "Stock and Accounts Updated" : "Status Updated",
