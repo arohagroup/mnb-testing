@@ -14,4 +14,12 @@ describe("executive dashboard date presets", () => {
     const current = periodRange("ytd", "2024-02-29");
     expect(priorEquivalentRange("ytd", current)).toEqual({ from: "2023-01-01", to: "2023-02-28" });
   });
+
+  it("uses the most recent 30 calendar days and compares with the previous 30", () => {
+    const current = periodRange("30d", "2026-10-26");
+
+    expect(current).toEqual({ from: "2026-09-27", to: "2026-10-26" });
+    expect(priorEquivalentRange("30d", current)).toEqual({ from: "2026-08-28", to: "2026-09-26" });
+    expect(comparisonLabel("30d", false)).toBe("Previous 30 days");
+  });
 });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getGetExecutiveOverviewQueryKey, useGetExecutiveOverview } from "@workspace/api-client-react";
 import type { GetExecutiveOverviewParams } from "@workspace/api-client-react";
 import { CircleAlert, Info } from "lucide-react";
-import { comparisonLabel, periodRange, priorEquivalentRange, type DashboardDateRange, type DashboardPreset } from "@/lib/dashboard-date-ranges";
+import { comparisonLabel, periodRange, priorEquivalentRange, type DashboardDateRange } from "@/lib/dashboard-date-ranges";
 import { dateLabel, validRange } from "@/lib/dashboard-metrics";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 import { Button } from "@/components/ui/button";
@@ -21,10 +21,11 @@ import "./dashboard.css";
 
 const safeError = (error: unknown) => error instanceof Error ? error.message : "The overview could not be loaded.";
 const POSTING_REVIEWS_VISIBILITY_KEY = "executive-dashboard:show-posting-reviews";
+type OverviewPreset = "today" | "7d" | "30d" | "custom";
 
 export default function Dashboard() {
   const { selectedLocation, setSelectedLocation } = useLocationContext();
-  const [preset, setPreset] = useState<Exclude<DashboardPreset, "custom" | "fytd">>("7d");
+  const [preset, setPreset] = useState<OverviewPreset>("7d");
   const [range, setRange] = useState<DashboardDateRange>(() => periodRange("7d"));
   const [location, setLocation] = useState<string>(selectedLocation);
   const [showPostingReviews, setShowPostingReviews] = useState(() => {
@@ -48,7 +49,7 @@ export default function Dashboard() {
   const filtersValid = currentValid;
   const safeRange = currentValid ? range : periodRange("7d");
   const compare = priorEquivalentRange(preset, safeRange);
-  const compareText = comparisonLabel(preset, false);
+  const compareText = comparisonLabel(preset, preset === "custom");
 
   const params = useMemo<GetExecutiveOverviewParams>(() => ({ location, from: safeRange.from, to: safeRange.to, compareFrom: compare.from, compareTo: compare.to, granularity: "day" }), [location, safeRange.from, safeRange.to, compare.from, compare.to]);
   const { data, isLoading, isFetching, isError, error, refetch } = useGetExecutiveOverview(params, { query: { queryKey: getGetExecutiveOverviewQueryKey(params), refetchInterval: 60000, enabled: filtersValid } });
@@ -57,7 +58,10 @@ export default function Dashboard() {
     <div className="mx-auto max-w-[1580px] space-y-4 sm:space-y-5">
       {filtersValid && data && <QuickSummary data={data} showPostingReviews={showPostingReviews} />}
       <DashboardFilters location={location} branches={branches} onLocation={v => { setLocation(v); setSelectedLocation(v as typeof selectedLocation); }}
-        preset={preset} onPreset={next => { setPreset(next); setRange(periodRange(next)); }}
+        preset={preset} range={range}
+        onPreset={next => { setPreset(next); setRange(periodRange(next)); }}
+        onCustom={() => setPreset("custom")}
+        onRangeChange={next => { setPreset("custom"); setRange(next); }}
         fetching={isFetching} onRefresh={() => { if (filtersValid) void refetch(); }} />
 
       {filtersValid && isError && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" /><div><p className="text-sm font-semibold text-rose-900">Overview data unavailable</p><p className="mt-1 text-xs text-rose-800">{safeError(error)}</p></div></div><Button variant="outline" size="sm" onClick={() => void refetch()} className="border-rose-200 bg-white text-rose-800">Try again</Button></div>}

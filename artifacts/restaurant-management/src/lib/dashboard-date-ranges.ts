@@ -1,4 +1,4 @@
-export type DashboardPreset = "today" | "7d" | "wtd" | "mtd" | "ytd" | "fytd" | "custom";
+export type DashboardPreset = "today" | "7d" | "30d" | "wtd" | "mtd" | "ytd" | "fytd" | "custom";
 export type DashboardDateRange = { from: string; to: string };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -32,6 +32,7 @@ export const bahrainToday = () => {
 export function periodRange(preset: Exclude<DashboardPreset, "custom">, today = bahrainToday()): DashboardDateRange {
   if (preset === "today") return { from: today, to: today };
   if (preset === "7d") return { from: addDays(today, -6), to: today };
+  if (preset === "30d") return { from: addDays(today, -29), to: today };
   const date = parseDate(today);
   if (preset === "wtd") {
     const daysSinceMonday = (date.getDay() + 6) % 7;
@@ -77,6 +78,7 @@ export function comparisonLabel(preset: DashboardPreset, custom: boolean): strin
   if (custom) return "Custom comparison";
   if (preset === "today") return "Yesterday";
   if (preset === "7d") return "Previous 7 days";
+  if (preset === "30d") return "Previous 30 days";
   if (preset === "wtd") return "Same elapsed days last week";
   if (preset === "mtd") return "Same elapsed days prior month";
   if (preset === "ytd") return "Same calendar dates last year";
