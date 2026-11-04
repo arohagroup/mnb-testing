@@ -261,3 +261,17 @@ mtime_ms = 1793544027246
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:4db0ac80-61d5-46db-844e-4b6bb2b0e117/e8525a9b-034e-4ed8-aca4-45d6b67ef49f/0d402bbf-0b63-4eda-a147-fc48ae3ff6f3"
 storage_version_token = "1793544037720184"
 content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "wVBgDfjMKQIqAL-Sjy0yz"
+uri = "file://docs/Operations_and_Purchase_Client_Flow_Guide.docx"
+type = "word_document"
+title = "Operations & Purchase Client Flow Guide"
+description = "A short, plain-language Word guide to each Operations and Purchase screen and where activity appears in Accounts & Finance."
+logical_id = "a0ac2493-c776-4bf0-af4b-1bc726025a55"
+content_hash = "sha256:0b93c5fd938d989aa6fe25504011de4f3fb45428d85293e2af9ff576d9f81d84"
+size = 6482
+mtime_ms = 1793772352208
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/a0ac2493-c776-4bf0-af4b-1bc726025a55/b9138443-2ded-4f83-ab89-4e034905cad2"
+storage_version_token = "1793772391859188"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
