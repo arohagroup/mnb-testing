@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Plus, Edit2, Eye, Users } from "lucide-react";
+import { Search, Plus, Edit2, Eye, Users, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { employeeImportDefinition } from "@/lib/excel-import-master-data";
 import { averageEmployeeSalary } from "@/lib/hr-metrics";
+import { buildEmployeeExportRows } from "@/lib/employee-export";
+import * as XLSX from "xlsx";
 
 const DEPARTMENTS  = ["Store Operations", "Warehouse", "Office", "Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
 const BRANCHES     = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"];
@@ -45,7 +47,7 @@ export default function Employees() {
     employmentType: "Full-time", status: "Active", nationality: "Indian",
   });
 
-  const { data: employees = [] } = useQuery({ queryKey: ["employees"], queryFn: api.employees.list });
+  const { data: employees = [], isLoading: employeesLoading } = useQuery({ queryKey: ["employees"], queryFn: api.employees.list });
 
   const saveMutation = useMutation({
     mutationFn: (data: Partial<Employee>) =>
@@ -88,6 +90,33 @@ export default function Employees() {
     }
     saveMutation.mutate(form);
   };
+  const downloadEmployeesExcel = () => {
+    try {
+      const sheetRows = buildEmployeeExportRows(employees as Employee[]);
+      const worksheet = XLSX.utils.aoa_to_sheet(sheetRows);
+      worksheet["!cols"] = [
+        { wch: 16 }, { wch: 28 }, { wch: 18 }, { wch: 18 }, { wch: 18 },
+        { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 24 }, { wch: 24 },
+        { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 22 }, { wch: 18 },
+        { wch: 32 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 20 }, { wch: 14 },
+      ];
+      worksheet["!autofilter"] = { ref: `A1:U${sheetRows.length}` };
+      for (let row = 2; row <= sheetRows.length; row += 1) {
+        const salaryCell = worksheet[`N${row}`];
+        if (salaryCell) salaryCell.z = "0.000";
+      }
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Employees");
+      XLSX.writeFile(workbook, "employees-all-branches.xlsx");
+      toast({ title: "Employees exported", description: `${employees.length} employee records included.` });
+    } catch (error) {
+      toast({
+        title: "Excel export failed",
+        description: error instanceof Error ? error.message : "Employee records could not be downloaded.",
+        variant: "destructive",
+      });
+    }
+  };
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
@@ -101,6 +130,17 @@ export default function Employees() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employees…" className="pl-9 w-full rounded-xl" />
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-xl gap-2"
+            data-testid="button-download-employees"
+            disabled={employeesLoading || employees.length === 0}
+            onClick={downloadEmployeesExcel}
+          >
+            <Download className="h-4 w-4" />
+            Download Excel
+          </Button>
           <ExcelBulkImport
             {...employeeImportDefinition(employees as any[])}
             title="Import Employees"

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, FileText, Check, Save, ArrowLeft, Trash2, Search, AlertCircle, Eye, Edit2, Copy, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, FileText, Check, Save, ArrowLeft, Trash2, Search, AlertCircle, Eye, Edit2, Copy, ChevronDown, ChevronUp, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ import { journalImportDefinition } from "@/lib/excel-import-transactions";
 import { useStaffAuth } from "@/context/auth-context";
 import { formatFinanceCreator } from "@/lib/finance-display";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
+import * as XLSX from "xlsx";
+import { buildJournalEntryExportSheets } from "@/lib/journal-entry-export";
 
 type JournalStatus = "Draft"|"Pending Approval"|"Approved"|"Posted"|"Cancelled"|"Returned"|"Rejected";
 type View = "list"|"create"|"detail";
@@ -72,6 +74,7 @@ export default function JournalEntries() {
   const [approvalComment, setApprovalComment] = useState("");
   const [reverseTarget, setReverseTarget] = useState<any|null>(null);
   const [reverseReason, setReverseReason] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 250);
@@ -179,6 +182,57 @@ export default function JournalEntries() {
 
   const getLines = (e:any): any[] => Array.isArray(e.lines) ? e.lines : (e.lines ? JSON.parse(e.lines) : []);
   const getHistory = (e:any): any[] => Array.isArray(e.approval_history) ? e.approval_history : (e.approval_history ? JSON.parse(e.approval_history) : []);
+  const downloadAllJournalEntries = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      // Omitting page/filter parameters asks the API for the complete journal history.
+      const result = await api.journalEntries.list();
+      const allEntries = Array.isArray(result)
+        ? result
+        : Array.isArray((result as any)?.entries) ? (result as any).entries : [];
+      const exportAccounts = accs.length ? accs : await api.accounts.list();
+      const sheets = buildJournalEntryExportSheets(
+        allEntries.map((entry: any) => ({
+          ...entry,
+          created_by: formatFinanceCreator(entry.created_by ?? entry.createdBy),
+        })),
+        exportAccounts as any[],
+      );
+      const workbook = XLSX.utils.book_new();
+      const entriesSheet = XLSX.utils.aoa_to_sheet(sheets.entries);
+      const linesSheet = XLSX.utils.aoa_to_sheet(sheets.lines);
+      const approvalsSheet = XLSX.utils.aoa_to_sheet(sheets.approvals);
+      entriesSheet["!cols"] = [
+        { wch: 18 }, { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 42 }, { wch: 22 },
+        { wch: 18 }, { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 12 }, { wch: 22 },
+      ];
+      linesSheet["!cols"] = [
+        { wch: 18 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 9 },
+        { wch: 24 }, { wch: 16 }, { wch: 32 }, { wch: 40 }, { wch: 22 }, { wch: 22 },
+        { wch: 18 }, { wch: 18 },
+      ];
+      approvalsSheet["!cols"] = [
+        { wch: 18 }, { wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 24 }, { wch: 24 }, { wch: 48 },
+      ];
+      entriesSheet["!autofilter"] = { ref: `A1:L${sheets.entries.length}` };
+      linesSheet["!autofilter"] = { ref: `A1:N${sheets.lines.length}` };
+      approvalsSheet["!autofilter"] = { ref: `A1:H${sheets.approvals.length}` };
+      XLSX.utils.book_append_sheet(workbook, entriesSheet, "Journal Entries");
+      XLSX.utils.book_append_sheet(workbook, linesSheet, "Journal Lines");
+      XLSX.utils.book_append_sheet(workbook, approvalsSheet, "Approval History");
+      XLSX.writeFile(workbook, "journal-entries-all.xlsx");
+      toast({ title: "Journal entries exported", description: `${allEntries.length} journal entries included.` });
+    } catch (error) {
+      toast({
+        title: "Excel export failed",
+        description: error instanceof Error ? error.message : "Journal entries could not be downloaded.",
+        variant: "destructive",
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const openCreate = (template?: any) => {
     setEditingEntry(null);
@@ -443,6 +497,17 @@ export default function JournalEntries() {
             onImport={data => api.journalEntries.create(data)}
             onComplete={() => qc.invalidateQueries({ queryKey: ["journal-entries"] })}
           />
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-xl gap-2"
+            data-testid="button-download-journal-entries"
+            disabled={exporting}
+            onClick={() => void downloadAllJournalEntries()}
+          >
+            <Download className="h-4 w-4" />
+            {exporting ? "Preparing Excel…" : "Download Excel"}
+          </Button>
           <Button onClick={()=>openCreate()} className="rounded-xl gap-2"><Plus className="w-4 h-4"/>New Entry</Button>
         </div>
       </div>

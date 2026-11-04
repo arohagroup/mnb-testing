@@ -454,7 +454,7 @@ describe("finance report interactions", () => {
     expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
   });
 
-  it("searches trial balance accounts and opens only groups with matches", async () => {
+  it("searches trial balance accounts but exports every account", async () => {
     const user = userEvent.setup();
     xlsxMocks.aoaToSheet.mockClear();
     xlsxMocks.writeFile.mockClear();
@@ -474,7 +474,7 @@ describe("finance report interactions", () => {
     expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `trial-balance-${reportMonth}.xlsx`);
     const searchExport = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
     expect(searchExport.some((row) => row[0] === "5000")).toBe(true);
-    expect(searchExport.some((row) => row[0] === "1000")).toBe(false);
+    expect(searchExport.some((row) => row[0] === "1000")).toBe(true);
 
     await user.clear(search);
     expect(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ })).toBeTruthy();
@@ -675,5 +675,26 @@ describe("finance report interactions", () => {
       expect(screen.getByText("JV-SEP-30")).toBeTruthy();
       expect(screen.getByText("JV-OCT-24")).toBeTruthy();
     });
+  });
+
+  it("downloads the complete journal history and line details without the current page filters", async () => {
+    const user = userEvent.setup();
+    xlsxMocks.aoaToSheet.mockClear();
+    xlsxMocks.writeFile.mockClear();
+    vi.mocked(api.journalEntries.list).mockClear();
+    renderWithQuery(<JournalEntries />);
+
+    await screen.findByText("JV-SEP-30");
+    await user.type(screen.getByPlaceholderText("Search journal entries…"), "JV-OCT-01");
+    await waitFor(() => expect(screen.queryByText("JV-SEP-30")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Download Excel" }));
+
+    await waitFor(() => expect(api.journalEntries.list).toHaveBeenLastCalledWith());
+    expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), "journal-entries-all.xlsx");
+    const entryRows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
+    const lineRows = xlsxMocks.aoaToSheet.mock.calls[1]?.[0] ?? [];
+    expect(entryRows.some((row) => row[0] === "JV-SEP-30")).toBe(true);
+    expect(entryRows.some((row) => row[0] === "JV-OCT-24")).toBe(true);
+    expect(lineRows[0]?.[0]).toBe("Journal No");
   });
 });

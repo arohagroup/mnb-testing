@@ -58,7 +58,7 @@ export default function TrialBalance() {
     if (matches.length) filteredByType[type] = matches;
   }
   const visibleAccountCount = Object.values(filteredByType).reduce((count, accounts) => count + accounts.length, 0);
-  const exportAccounts = TYPE_ORDER.flatMap((type) => filteredByType[type] ?? []);
+  const exportAccounts = TYPE_ORDER.flatMap((type) => groupedByType[type] ?? []);
 
   const cd = (r: any) => Number(r.closingDebit  ?? r.closing_debit)  || 0;
   const cc = (r: any) => Number(r.closingCredit ?? r.closing_credit) || 0;
