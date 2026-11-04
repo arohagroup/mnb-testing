@@ -4,6 +4,7 @@ import { isGlobalStaff } from "../middlewares/authorization";
 import { getPosPaymentTotals } from "../lib/pos-payments";
 import { getSalesReportStartDate, SALES_REPORT_START_DATE } from "../lib/sales-report-cutoff";
 import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
+import { mapPosOrderToEInvoice } from "../lib/pos-einvoice";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -318,99 +319,205 @@ router.get("/reports/hr", async (req, res) => {
 });
 
 /* ─── FINANCIAL REPORT ─── */
-// journal_entries: no, date(text), description, status, lines(jsonb)
-// invoices: no, date(text), total, vat, status (Paid/Unpaid)
-// purchase_entries: total, date(text)
-// cash_closings: date(text), total_sales, cash_sales, card_sales
-router.get("/reports/financial", async (req, res) => {
+router.get("/reports/financial", async (req, res): Promise<void> => {
   try {
-    const { from = "2026-01-01", to = "2026-08-11" } = req.query as Record<string, string>;
+    const todayParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bahrain",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const today = `${todayParts.find(part => part.type === "year")?.value}-${todayParts.find(part => part.type === "month")?.value}-${todayParts.find(part => part.type === "day")?.value}`;
+    const query = req.query as Record<string, string>;
+    const from = query.from ?? `${today.slice(0, 7)}-01`;
+    const to = query.to ?? today;
+    const requestedLocation = query.location ?? "all";
+    const validDate = (value: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (!validDate(from) || !validDate(to) || from > to) {
+      res.status(400).json({ error: "Choose a valid financial report date range." });
+      return;
+    }
 
-    const [revenueRow, purchasesRow, journalRow, recentJournals, invoiceRow, cashRow] = await Promise.all([
-      // Revenue from served orders
+    const locationScope = salesReportBranches(req, requestedLocation);
+    if (!locationScope.ok) {
+      res.status(locationScope.status).json({ error: locationScope.error });
+      return;
+    }
+    const branchClause = locationScope.branches ? " AND branch = ANY($3::text[])" : "";
+    const orderBranchClause = locationScope.branches ? " AND location = ANY($3::text[])" : "";
+    const reportParams = locationScope.branches ? [from, to, locationScope.branches] : [from, to];
+
+    const [
+      accountResult,
+      postedJournalResult,
+      journalSummaryResult,
+      recentJournalResult,
+      purchasesResult,
+      backOfficeInvoicesResult,
+      posInvoicesResult,
+      cashResult,
+      orderResult,
+    ] = await Promise.all([
+      q(`SELECT id,code,name,type FROM accounts`),
+      q(`SELECT lines FROM journal_entries
+         WHERE status='Posted' AND date BETWEEN $1 AND $2
+           AND COALESCE(reference_no,'') NOT LIKE 'YE-CLOSE:%'
+           AND COALESCE(reference_no,'') NOT LIKE 'REVERSAL:YE-CLOSE:%'${branchClause}`, reportParams),
       q(`SELECT
-          COALESCE(SUM(amount), 0) AS total_revenue,
-          COUNT(*) AS total_orders,
-          COUNT(*) FILTER (WHERE status = 'Served') AS served_orders
-         FROM orders WHERE date BETWEEN $1 AND $2`, [from, to]),
-
-      // Total purchases (cost of goods)
-      q(`SELECT
-          COALESCE(SUM(total), 0) AS total_spend,
-          COALESCE(SUM(vat), 0) AS total_vat_paid,
-          COUNT(*) AS total_pos,
-          COUNT(*) FILTER (WHERE status = 'Paid') AS paid_pos
-         FROM purchase_entries WHERE date BETWEEN $1 AND $2`, [from, to]),
-
-      // Journal entries count
-      q(`SELECT
-          COUNT(*) AS total_entries,
-          COUNT(*) FILTER (WHERE status = 'Posted') AS posted,
-          COUNT(*) FILTER (WHERE status = 'Draft') AS draft,
-          COUNT(*) FILTER (WHERE status = 'Approved') AS approved
-         FROM journal_entries WHERE date BETWEEN $1 AND $2`, [from, to]),
-
-      // Recent journal entries
-      q(`SELECT id, no, date, description, status, branch
+           COUNT(*) AS total_entries,
+           COUNT(*) FILTER (WHERE status='Posted') AS posted,
+           COUNT(*) FILTER (WHERE status='Draft') AS draft,
+           COUNT(*) FILTER (WHERE status='Approved') AS approved
+         FROM journal_entries WHERE date BETWEEN $1 AND $2${branchClause}`, reportParams),
+      q(`SELECT id,no,date,description,status,branch,lines
          FROM journal_entries
-         WHERE date BETWEEN $1 AND $2
-         ORDER BY date DESC LIMIT 20`, [from, to]),
-
-      // Invoice summary
+         WHERE date BETWEEN $1 AND $2${branchClause}
+         ORDER BY date DESC,created_at DESC LIMIT 20`, reportParams),
       q(`SELECT
-          COUNT(*) AS total_invoices,
-          COALESCE(SUM(total) FILTER (WHERE status = 'Paid'), 0) AS paid_total,
-          COALESCE(SUM(vat) FILTER (WHERE status = 'Paid'), 0) AS vat_collected,
-          COALESCE(SUM(total) FILTER (WHERE status = 'Unpaid'), 0) AS unpaid_total,
-          COUNT(*) FILTER (WHERE status = 'Unpaid') AS unpaid_count
-         FROM invoices WHERE date BETWEEN $1 AND $2`, [from, to]),
-
-      // Cash closings
+           COALESCE(SUM(total),0) AS total_spend,
+           COALESCE(SUM(vat) FILTER (WHERE status='Paid'),0) AS vat_paid,
+           COUNT(*) AS total_bills,
+           COUNT(*) FILTER (WHERE status='Paid') AS paid_bills
+         FROM purchase_entries WHERE date BETWEEN $1 AND $2${branchClause}`, reportParams),
+      q(`SELECT no,date,branch,status,total,vat,amount_due
+         FROM back_office_invoices
+         WHERE date BETWEEN $1 AND $2${branchClause}`, reportParams),
+      q(`SELECT o.id,o.order_no,o.date,o.location,o.amount,o.status,
+                f.status AS finance_status,f.reason AS finance_reason,f.source_payload
+         FROM orders o
+         JOIN LATERAL (
+           SELECT status,reason,source_payload
+           FROM finance_posting_events
+           WHERE source_type='pos_order' AND source_id=o.id::text AND event_type='served'
+           ORDER BY updated_at DESC LIMIT 1
+         ) f ON TRUE
+         WHERE o.status='Served' AND o.date BETWEEN $1 AND $2${orderBranchClause}
+         ORDER BY o.date DESC,o.id DESC`, reportParams),
       q(`SELECT
-          COUNT(*) AS closing_count,
-          COALESCE(SUM(total_sales), 0) AS total_sales,
-          COALESCE(SUM(cash_sales), 0) AS cash_sales,
-          COALESCE(SUM(card_sales), 0) AS card_sales
-         FROM cash_closings WHERE date BETWEEN $1 AND $2`, [from, to]),
+           COUNT(*) AS closing_count,
+           COALESCE(SUM(total_sales),0) AS total_sales,
+           COALESCE(SUM(cash_sales),0) AS cash_sales,
+           COALESCE(SUM(card_sales),0) AS card_sales
+         FROM cash_closings WHERE date BETWEEN $1 AND $2${branchClause}`, reportParams),
+      q(`SELECT
+           COUNT(*) AS total_orders,
+           COUNT(*) FILTER (WHERE status='Served') AS served_orders
+         FROM orders WHERE date BETWEEN $1 AND $2${orderBranchClause}`, reportParams),
     ]);
 
-    const rev = revenueRow.rows[0];
-    const pur = purchasesRow.rows[0];
-    const je  = journalRow.rows[0];
-    const inv = invoiceRow.rows[0];
-    const cc  = cashRow.rows[0];
-
-    const revenue     = Number(rev.total_revenue);
-    const totalSpend  = Number(pur.total_spend);
-    const grossProfit = revenue - totalSpend;
+    const accounts = new Map(accountResult.rows.map((account: any) => [String(account.id), account]));
+    const parseLines = (value: unknown): any[] => {
+      if (Array.isArray(value)) return value;
+      if (typeof value !== "string") return [];
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    let revenue = 0;
+    let costOfGoodsSold = 0;
+    let otherSpend = 0;
+    for (const entry of postedJournalResult.rows) {
+      for (const line of parseLines(entry.lines)) {
+        const accountId = String(line.accountId ?? line.account_id ?? "");
+        const type = accounts.get(accountId)?.type;
+        const movement = (Number(line.debit) || 0) - (Number(line.credit) || 0);
+        if (type === "Revenue") revenue -= movement;
+        if (type === "Cost of Goods Sold") costOfGoodsSold += movement;
+        if (type === "Expenses" || type === "Other Expenses") otherSpend += movement;
+      }
+    }
+    const totalSpend = costOfGoodsSold + otherSpend;
+    const grossProfit = revenue - costOfGoodsSold;
+    const recentJournals = recentJournalResult.rows.map((entry: any) => {
+      const lines = parseLines(entry.lines);
+      const accountNames = [...new Set(lines.map(line => {
+        const accountId = String(line.accountId ?? line.account_id ?? "");
+        const account = accounts.get(accountId);
+        return String(
+          line.accountName ?? line.account_name ??
+          (account ? `${account.code ?? ""} ${account.name ?? ""}`.trim() : accountId),
+        );
+      }).filter(Boolean))];
+      return {
+        id: entry.id,
+        no: entry.no,
+        date: entry.date,
+        description: entry.description,
+        status: entry.status,
+        branch: entry.branch,
+        accountSummary: accountNames.join(", ") || "—",
+        debit: lines.reduce((sum, line) => sum + (Number(line.debit) || 0), 0),
+        credit: lines.reduce((sum, line) => sum + (Number(line.credit) || 0), 0),
+      };
+    });
+    const backOfficeInvoices = backOfficeInvoicesResult.rows;
+    const posInvoices = posInvoicesResult.rows
+      .map((row: any) => mapPosOrderToEInvoice(row, {
+        status: row.finance_status,
+        reason: row.finance_reason,
+        source_payload: row.source_payload,
+      }))
+      .filter((invoice: any) => invoice !== null);
+    const invoiceRows = [...backOfficeInvoices, ...posInvoices];
+    const cash = cashResult.rows[0];
+    const purchases = purchasesResult.rows[0];
+    const journals = journalSummaryResult.rows[0];
+    const invoiceVatCollected = backOfficeInvoices.reduce((sum: number, invoice: any) =>
+      sum + (invoice.status === "Paid" || Number(invoice.amount_due) <= 0 ? Number(invoice.vat) || 0 : 0), 0)
+      + posInvoices.reduce((sum: number, invoice: any) => sum + (Number(invoice.vat) || 0), 0);
+    const unpaidTotal = backOfficeInvoices.reduce((sum: number, invoice: any) =>
+      sum + Math.max(0, Number(invoice.amount_due) || 0), 0);
 
     res.json({
       pnl: {
-        revenue, totalOrders: Number(rev.total_orders), servedOrders: Number(rev.served_orders),
-        totalSpend, grossProfit,
+        revenue,
+        totalOrders: Number(orderResult.rows[0].total_orders),
+        servedOrders: Number(orderResult.rows[0].served_orders),
+        totalSpend,
+        grossProfit,
         grossMargin: revenue > 0 ? Number(((grossProfit / revenue) * 100).toFixed(1)) : 0,
       },
       purchases: {
-        totalSpend: Number(pur.total_spend), vatPaid: Number(pur.total_vat_paid),
-        totalPos: Number(pur.total_pos), paidPos: Number(pur.paid_pos),
+        totalSpend: Number(purchases.total_spend),
+        vatPaid: Number(purchases.vat_paid),
+        totalPos: Number(purchases.total_bills),
+        paidPos: Number(purchases.paid_bills),
       },
       journals: {
-        totalEntries: Number(je.total_entries), posted: Number(je.posted),
-        draft: Number(je.draft), approved: Number(je.approved),
+        totalEntries: Number(journals.total_entries),
+        posted: Number(journals.posted),
+        draft: Number(journals.draft),
+        approved: Number(journals.approved),
       },
-      recentJournals: recentJournals.rows.map(r => ({ id: r.id, no: r.no, date: r.date, description: r.description, status: r.status, branch: r.branch })),
+      recentJournals,
       invoices: {
-        total: Number(inv.total_invoices), paidTotal: Number(inv.paid_total),
-        vatCollected: Number(inv.vat_collected), unpaidTotal: Number(inv.unpaid_total),
-        unpaidCount: Number(inv.unpaid_count),
+        total: invoiceRows.length,
+        paidTotal: invoiceRows.reduce((sum: number, invoice: any) =>
+          sum + (invoice.status === "Paid" ? Number(invoice.total) || 0 : 0), 0),
+        vatCollected: invoiceVatCollected,
+        unpaidTotal,
+        unpaidCount: backOfficeInvoices.filter((invoice: any) => Number(invoice.amount_due) > 0).length,
       },
       cash: {
-        closingCount: Number(cc.closing_count), totalSales: Number(cc.total_sales),
-        cashSales: Number(cc.cash_sales), cardSales: Number(cc.card_sales),
+        closingCount: Number(cash.closing_count),
+        totalSales: Number(cash.total_sales),
+        cashSales: Number(cash.cash_sales),
+        cardSales: Number(cash.card_sales),
       },
       dateRange: { from, to },
+      location: requestedLocation,
     });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (error: any) {
+    req.log?.error({ err: error }, "Unable to load financial report");
+    res.status(500).json({ error: "Unable to load the financial report." });
+  }
 });
 
 export default router;
