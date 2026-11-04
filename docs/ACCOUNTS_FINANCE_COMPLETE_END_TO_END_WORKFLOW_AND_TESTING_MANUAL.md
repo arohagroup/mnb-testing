@@ -7,7 +7,7 @@
 
 > ## Stop: write testing is not currently safe
 >
-> This was a read-only source and configuration review. Development and Production both have a `NEON_DATABASE_URL` secret configured. The database package prefers `NEON_DATABASE_URL` in Development, while Production prefers `PRODUCTION_NEON_DATABASE_URL` and falls back to `NEON_DATABASE_URL`; the production-only secret is absent. The secret values were not accessed or disclosed, so the two actual database targets cannot be compared and Development isolation cannot be proven. `.replit` setting `USE_PRODUCTION_DATABASE=false` does not override the database package’s URL selection.
+> This was a read-only source/configuration review. The workspace secret-name inventory lists `NEON_DATABASE_URL` and `DATABASE_URL` in both Development and Production; it does not list `PRODUCTION_NEON_DATABASE_URL`. The database package selects `NEON_DATABASE_URL` first in Development and prefers `PRODUCTION_NEON_DATABASE_URL` in Production, falling back to `NEON_DATABASE_URL` and then `DATABASE_URL`. Secret values were not accessed. Same-name secrets may be scoped to different values, so the actual host/database identities could not be compared and independent isolation is **unverified**. The `USE_PRODUCTION_DATABASE=false` flag does not override the package’s Development URL selection.
 >
 > **Do not create, edit, approve, post, reverse, delete, or import test transactions; do not run database-backed test suites or seeders until a distinct Development database has been configured and its isolation verified.** Synthetic examples and test cases below are documentation only. No transaction or workflow was changed while preparing this manual.
 
@@ -18,6 +18,15 @@ This is a multi-branch restaurant operations and accounting application, not a h
 The application does **not** currently expose a Cash Flow Statement page/API or a depreciation calculation/posting workflow. The Fixed Assets page description mentions lifecycle/depreciation tracking, but no depreciation journal workflow was found. There is no hotel room/folio/night-audit revenue flow. Do not treat those as implemented.
 
 The source review found API and UI tests for several accounting areas, but none were run for this task. Runtime correctness, current production balances, and current live approval/posting states are therefore **unverified** by this manual.
+
+### Evidence labels used below
+
+- **Implemented**: a relevant page/route and source logic are present. This is not a claim that a live transaction was tested.
+- **Partial**: a flow exists but has a known exception, a limited path, or a missing accounting leg/control.
+- **Missing**: no supporting page/API/calculation was found in the reviewed application.
+- **Unverified**: the available source does not establish a current live-data state or behavior; no safe runtime test was performed.
+
+Workflow status in the traceability matrix refers to source implementation. No workflow is certified as working against a live database; all end-to-end runtime behavior remains **unverified** because no live or isolated-Development transaction was run.
 
 ## 2. Navigation and branch scope
 
@@ -487,22 +496,24 @@ flowchart LR
 | Cash & Bank Ledger | Posted cash/bank journal activity | Compare to payment, receipt, closing and bank transaction source records |
 | Cash Flow Statement | **Not found** | No cash-flow screen or API is implemented in the reviewed routes |
 
-Reports do not all share the same source. A report can show an operational transaction while the related accounting event is NeedsReview. Do not treat a non-GL report total as an accounting posting.
+Reports do not all share the same source. A report can show an operational transaction while the related accounting event is NeedsReview. Revenue Management includes operational POS and invoice totals, including POS rows whose finance event is not Posted; it returns an unposted POS summary, but does not remove overlaps across the POS, legacy-invoice, and back-office sources. VAT Reports likewise preserve source families and expose unclassified POS events. Do not treat a non-GL report total as an accounting posting or as a proven deduplicated total.
+
+The Balance Sheet endpoint accepts an `asOf` date but does not accept a branch filter. Profit & Loss accepts date range and branch filters. Trial Balance’s six Opening/Period/Closing columns are all-time account balances/movements; PTD and YTD are separate posted-movement measures for the chosen month, with the fiscal year starting April 1. General Ledger supports account, branch, voucher type, date and search filters; with a selected branch, shared-account opening balances are not allocated to that branch.
 
 ## 8. Approval, permissions and maker/checker
 
-All API route groups are behind staff authentication, module permission checks and branch-scope enforcement. The UI hides pages based on module access, but the API remains the security boundary. Users see only their assigned branch scope unless they are global staff/Super Admin.
+The `/api` router applies staff authentication, module-permission checks and branch-scope middleware to staff routes (health and explicitly public auth/QR routes are exceptions). UI route access is also checked, but API checks are the security boundary. Explicit `module_access` grants are evaluated as page paths; users also have branch/outlet scope. Branch filtering is not identical for every endpoint and report, so verify each screen’s branch filter and the API’s source scope rather than assuming that navigation access alone limits data.
 
 | Role / permission | Expected use (configured grants may vary) |
 |---|---|
 | Super Admin | Full application access |
-| Accountant / Finance permission | Finance reports, mappings, journal and finance review; journal decisions require finance access or admin decision capability |
-| General Manager | Broad operations/finance access depending on current role grants |
-| Branch Manager | Branch operations; default seeded role does not grant Finance |
-| Cashier | POS/customer-facing activity; default role does not grant Finance |
-| Approval Workflow approver | Must have appropriate module permission and branch scope for the source |
+| Accountant / Finance permission | Finance reports, mappings, journals and finance review when granted; journal decisions require Accounts & Finance access, while posting additionally requires administrator decision capability |
+| General Manager | Access depends on the role’s configured module permissions and page grants; do not assume Finance access |
+| Branch Manager | Branch operations according to configured grants; do not assume Finance access |
+| Cashier | POS/customer-facing activity according to configured grants; do not assume Finance access |
+| Approval Workflow approver | Must have the source-specific permission and branch scope; journal and petty-cash decisions require Finance/admin capability |
 
-Journal lines are validated before submission and posting. Approval decisions update the linked source and approval record transactionally for supported source types. Journal posting requires an Approved journal and a user with administrator plus accounting access. Journal creator self-approval is blocked.
+Journal lines are validated before submission and posting. Approval decisions update the linked source and approval record transactionally for supported source types. Journal posting requires an Approved journal, Finance route access and administrator decision capability. Journal creator self-approval is blocked except where the approver has the explicit journal approval capability. Do not infer a user's effective role from the label alone; inspect configured grants.
 
 The central approval types in code include Purchase Request, Purchase Order, Expense, Leave Request, Stock Adjustment, Vendor Creation, Asset Purchase, Journal Entry and Petty Cash Voucher. Not every module uses that queue: payroll uses its own approval state/HR-review confirmation.
 
@@ -570,7 +581,7 @@ erDiagram
 
 ## 10. API route map
 
-Routes below are under `/api`. The code mounts routers behind shared authentication, module-permission and branch-scope middleware.
+Routes below are under `/api`. The shared router applies staff authentication, module-permission checks and branch-scope middleware to staff routes; health and explicitly public auth/QR routes are exceptions. Individual reports and endpoints do not all apply identical branch filters.
 
 | Area | Key route groups |
 |---|---|
@@ -587,24 +598,24 @@ For the exact request/response contract, use the route implementation and shared
 
 ## 11. Known gaps and exceptions from the read-only review
 
-The following are code or prior read-only audit observations, not corrections made by this manual. Live statuses may have changed after **2026-11-04**; re-check before acting. Do not treat these as permission to edit them.
+The source-level findings below were verified against current code on **2026-11-04**. They are not corrections made by this manual. Findings about specific database records are from an earlier read-only review and were not re-queried because database isolation is unverified; their live status may have changed. None of these findings authorizes a transaction edit.
 
-| Item | Observed issue | Safe next step |
-|---|---|---|
-| Development DB isolation | Development and Production both expose `NEON_DATABASE_URL`; Development selects it first; production-only URL is absent. | Configure a separate Development target and prove it is distinct before any write tests. |
-| POS `ORD-00035` | Sales journal posted, but `pos_order_cost` was NeedsReview because Hummus & Bread did not have exactly one recipe; no ingredient movement was posted. | Keep historical sale unchanged; only resolve through an explicitly approved accounting correction if required. |
-| POS `ORD-00036` | Earlier read-only audit found sales and cost events posted; recipe cost was BHD 2.018 with seven stock movements. | Use the order reference to verify; do not create a duplicate sale. |
-| Opening stock | Earlier read-only review found eight posted branch opening adjustments totaling BHD 23,169.975 between Inventory and Opening Balance Equity. | Reconcile each adjustment to actual authorized physical counts and its journal. |
-| `FA-0003` | Earlier read-only review found BHD 25,000 posted to Hoora Cash on Hand and Accounts Payable because the `fixedAssets` mapping pointed to Cash on Hand. | Correction requires a reviewed reversal/reclassification plan; this task did not change it. |
-| `FA-0001` | Earlier review found Approved asset record without linked approval request, finance event or journal. | Review source invoice/approval evidence and create an approved correction plan; do not assume approval means posting. |
-| Cashier adjustment `CA-2026-001` | Earlier review found BHD 20 shortage in NeedsReview due to missing cash variance mappings. | Configure and validate mappings, then follow the supported review process. |
-| Wastage | Current route creates inventory movement but no finance posting event/journal was found. | Treat GL/P&L reflection as a gap; use a separately approved process until implemented. |
-| Expenses | Approval posting builder credits AP regardless of the stored payment method. | Verify settlement separately; do not assume the payment method posted cash/bank. |
-| Bank reconciliation | Reconciled status can be saved without a verified match. | Require independent statement/source matching and log unmatched items as exceptions. |
-| Fixed asset updates | Status/detail API updates do not guard on whether original posting exists or is already posted. | Restrict edits operationally; preserve the original source and accounting trail. |
-| Cash Flow / depreciation / hotel rooms | No Cash Flow Statement or depreciation posting workflow; no room/folio/night-audit system. | Mark unavailable; do not invent test steps or report claims for these features. |
-
-The earlier POS/asset/cash observations are included to keep the manual aligned with this project’s known exceptions; they were not queried again for this document because database isolation is unverified.
+| Evidence status | Item | Observed issue | Safe next step |
+|---|---|---|---|
+| Source-confirmed | Development DB isolation | Both environment inventories list `NEON_DATABASE_URL` and `DATABASE_URL`; neither lists `PRODUCTION_NEON_DATABASE_URL`. The resolver selects `NEON_DATABASE_URL` in Development and falls back to it in Production. Values and connection identities were not accessed; this does not prove the values are the same or different. | Keep write testing blocked until the owner verifies distinct non-secret host/database identity metadata for Development and Production. |
+| Earlier snapshot; not re-queried | POS `ORD-00035` | Earlier review found the sales journal Posted, while `pos_order_cost` was NeedsReview because Hummus & Bread did not have exactly one recipe; no ingredient movement was posted. | Preserve the historical sale; re-check the event read-only before planning a separately approved correction. |
+| Earlier snapshot; not re-queried | POS `ORD-00036` | Earlier audit found sales and cost events Posted; recipe cost was BHD 2.018 with seven stock movements. | Use the order reference for read-only verification; do not create a duplicate sale. |
+| Earlier snapshot; not re-queried | Opening stock | Earlier review found eight posted branch opening adjustments totaling BHD 23,169.975 between Inventory and Opening Balance Equity. | Reconcile each adjustment to authorized physical-count support and its journal. |
+| Earlier snapshot; not re-queried | `FA-0003` | Earlier review found BHD 25,000 posted to Hoora Cash on Hand and Accounts Payable because the `fixedAssets` mapping pointed to Cash on Hand. | Any correction requires a reviewed reversal/reclassification plan; this manual did not change it. |
+| Earlier snapshot; not re-queried | `FA-0001` | Earlier review found an Approved asset record without a linked approval request, finance event or journal. | Review source invoice and approval evidence; do not assume Approved means financially posted. |
+| Earlier snapshot; not re-queried | Cashier adjustment `CA-2026-001` | Earlier review found a BHD 20 shortage in NeedsReview due to missing cash variance mappings. | Re-check event state before any mapping or posting action. |
+| Source-confirmed | Wastage | `POST /wastage` records a wastage row and inventory movement; this route does not create a finance event or journal. | Treat GL/P&L reflection as unsupported by this path; do not create an adjustment without authorized accounting review. |
+| Source-confirmed | Expenses | Approval posting creates Dr category expense / Cr Accounts Payable regardless of the stored Cash/Bank Transfer/Cheque method. It does not settle cash/bank. Expense save and approval submission are separate transactions. | Verify the posted journal and any settlement separately; check for a saved expense lacking its linked approval before retrying. |
+| Source-confirmed | Petty Cash submission | The current multi-line voucher is committed before the separate approval submission call. If approval submission fails, a saved Draft can remain although the request failed. | Check for an existing draft before retrying a failed submission; do not create duplicates. |
+| Source-confirmed | Bank reconciliation | The code tries a vendor-payment reference match, then a bank/amount/date heuristic; it allows `reconciled=Yes` with no match and only links vendor payments. | Require independent statement/source evidence; treat a Yes status without a verified match as an exception. |
+| Source-confirmed | Revenue Management | Totals include operational POS and invoice sources and explicitly do not infer/remove cross-source overlap; unposted POS revenue is included but separately summarized. | Reconcile to source registers and posted journals; do not treat the aggregate as deduplicated GL revenue. |
+| Source-confirmed | Fixed asset edits | Status/detail endpoints update the asset register and history without checking whether the purchase journal posted or protecting posted purchase values from edits. | Restrict changes operationally; verify the linked event/journal first and preserve the original accounting trail. |
+| Source-confirmed | Cash Flow / depreciation / hotel rooms | No Cash Flow Statement or depreciation posting workflow was found. The app has restaurant outlet, POS, table and invoice flows, but no hotel room/folio/night-audit workflow. | Mark unavailable; do not invent test steps or claim these functions work. |
 
 ## 12. Synthetic test plan — documentation only
 
@@ -612,14 +623,14 @@ The earlier POS/asset/cash observations are included to keep the manual aligned 
 
 Do not run these tests until all are true:
 
-- A separate Development database URL is configured and confirmed distinct from Production without exposing secrets.
+- Development and Production host/database identity metadata has been independently verified as distinct without exposing credentials.
 - Development startup/bootstrap/seed behavior is reviewed and safe for a disposable test database.
 - A fresh backup/checkpoint exists for that Development database.
 - The test user has only the branch/module permissions needed.
 - All example IDs use a reserved `TEST-`/`SYN-` prefix, all sample people/suppliers/customers are fake, and no production customer/vendor/staff account is used.
 - The test plan explicitly states which test records and linked events/journals will be removed or reversed after verification.
 
-**This gate is not currently passed.** The cases below are not to be executed against the connected database.
+**This gate is not currently passed.** Secret names are listed in both environments, but their values and database identities were intentionally not accessed. The cases below are not to be executed against the connected database.
 
 ### Synthetic happy-path examples
 
@@ -667,29 +678,34 @@ No database-backed or UI test suite was run for this manual. The workspace scrip
 
 ## 13. Traceability matrix
 
-| Business source | Approval/finalization | Finance/inventory effect | Verify in |
-|---|---|---|---|
-| POS order | Served/finalized | Tender debit; sales/service/VAT credits; separate recipe cost and inventory movement | E-Invoices register, Journal Entries, GL, Inventory, VAT, Sales Reports |
-| Customer invoice | Issued/Unpaid | AR/revenue/output VAT posting event | E-Invoices, AR, Posting Review, GL, VAT |
-| Invoice receipt | Receipt recorded | Cash/bank debit, AR credit | AR, cash/bank ledger, event/journal |
-| Back Office invoice | Issued; dispatch separately | AR/revenue/VAT; inventory leaves only on dispatch | Invoice register, AR, dispatch and Inventory Ledger |
-| Sales return | Approved | Source-linked credit only when source journal is verified/full value | Sales Returns, event/journal, AR, GL |
-| Refund | Paid separately | Dr approved customer-credit account, Cr mapped payout account | Refund record, event/journal, cash/bank ledger |
-| Purchase request/LPO | Approval Workflow | No stock/GL effect from PO alone | Approval Workflow, PO report |
-| GRN | Draft → Verified → Posted | Inventory increases; Dr receipt account / Cr GRNI | GRN, inventory ledger, Posting Review, GL, AP |
-| Vendor invoice | Posted / matched | Clear GRNI or post direct purchase; Input VAT/AP; no duplicate stock on matched invoice | Vendor Invoice Register, AP, VAT, GL, inventory |
-| Vendor payment | Completed | Dr AP / Cr cash-bank using mapped method | Supplier Activity, AP, cash/bank ledger, GL |
-| Purchase credit | Confirmed | Supplier liability/credit changes; source-linked invoice/PO | Purchase Return, AP/supplier report, posting event |
-| Expense | Approved | Expense debit / AP credit | Approval Workflow, Posting Review, P&L, AP, GL |
-| Petty cash voucher | Approved then Posted | Expense and input VAT debits; petty cash credit | Petty Cash, event/journal, GL, P&L, VAT |
-| Stock adjustment | Approved then posted | Stock and inventory valuation; opening equity or gain/loss account | Stock Adjustments, Inventory, Inventory Ledger, GL, BS |
-| Stock transfer | Send/receive legs posted | Branch-specific stock/interbranch movement | Stock Transfers, both branch inventories, GL |
-| Wastage | Saved/posted in inventory workflow | Inventory movement; no finance journal found in reviewed code | Wastage, Inventory Ledger; separate GL accounting remains a gap |
-| Payroll | HR-reviewed and Approved; bank payment separate | Payroll expense/payable, then bank payment | Payroll, finance event/journal, AP/payable, bank, GL, P&L |
-| Cash closing | Closing saved; variance is separate | Only non-zero variance may create finance event/journal if mapped | Daily Cash Closing, Posting Review, GL, cash ledger |
-| Cashier adjustment | Adjustment saved | Variance event/journal if mappings exist | Cashier Adjustments, Posting Review, GL |
-| Fixed asset | Approval Workflow | Asset-purchase finance event/journal if mapped | Fixed Assets, Approvals, Posting Review, GL, Balance Sheet |
-| Bank statement item | Match/reconcile | Reconciliation marker; not a new journal by itself | Bank Reconciliation and cash/bank ledger |
+For each workflow with a finance event, trace the source reference to its approval/final status, configured branch mapping, posting-event status/reason, linked journal, and journal status. Only a **Posted** journal should appear in the General Ledger. Reconcile its period movement in Trial Balance; check Profit & Loss for revenue/expense accounts and Balance Sheet for asset/liability/equity accounts using the report-specific date and branch scope in section 7. The app has no Cash Flow Statement. If a source path creates no finance event (currently wastage), stop at the operational source/inventory reports and record the accounting gap rather than expecting a ledger entry.
+
+| Business source | Status | Approval/finalization | Finance/inventory effect | Verify in |
+|---|---|---|---|---|
+| POS order | Partial | Served/finalized | Tender debit; sales/service/VAT credits; separate recipe cost and inventory movement. Revenue Management may include unposted/overlapping operational sources. | E-Invoices register, Journal Entries, GL, Inventory, VAT, Sales Reports |
+| Customer invoice | Implemented | Issued/Unpaid | AR/revenue/output VAT posting event when mappings and source details validate | E-Invoices, AR, Posting Review, GL, VAT |
+| Invoice receipt | Implemented | Receipt recorded | Cash/bank debit, AR credit | AR, cash/bank ledger, event/journal |
+| Back Office invoice | Implemented | Issued; dispatch separately | AR/revenue/VAT; inventory leaves only on dispatch | Invoice register, AR, dispatch and Inventory Ledger |
+| Sales return | Partial | Approved | Source-linked credit only when source journal is verified/full value; partials need review | Sales Returns, event/journal, AR, GL |
+| Refund | Implemented | Paid separately | Dr approved customer-credit account, Cr mapped payout account; limited by verified refundable amount | Refund record, event/journal, cash/bank ledger |
+| Purchase request/LPO | Partial | Approval Workflow | No stock/GL effect from PO alone; Purchase Request has no separate sidebar link | Approval Workflow, PO report |
+| GRN | Partial | Draft → Verified → Posted for new-flow receipts | Inventory increases; Dr receipt account / Cr GRNI; legacy GRNs are not automatically backfilled | GRN, inventory ledger, Posting Review, GL, AP |
+| Vendor invoice | Partial | Posted / matched | Clear GRNI or post direct purchase; Input VAT/AP; no duplicate stock on matched invoice; ambiguous matches remain held | Vendor Invoice Register, AP, VAT, GL, inventory |
+| Vendor payment | Implemented | Completed | Dr AP / Cr cash-bank using mapped method and invoice link | Supplier Activity, AP, cash/bank ledger, GL |
+| Purchase credit | Partial | Confirmed | Invoice-linked credit affects supplier balance; physical stock return is separate | Purchase Return, AP/supplier report, posting event |
+| Expense | Partial | Approved | Expense debit / AP credit; stored method does not settle cash/bank; approval creation is a separate transaction | Approval Workflow, Posting Review, P&L, AP, GL |
+| Petty cash voucher | Partial | Approved then Posted | Expense and input VAT debits; petty cash credit; submission is separate from initial voucher save | Petty Cash, event/journal, GL, P&L, VAT |
+| Stock adjustment | Implemented | Approved then posted | Stock and inventory valuation; opening equity or gain/loss account | Stock Adjustments, Inventory, Inventory Ledger, GL, Balance Sheet |
+| Stock transfer | Implemented | Send/receive legs posted | Branch-specific stock/interbranch movement | Stock Transfers, both branch inventories, GL |
+| Wastage | Partial | Saved in inventory workflow | Inventory movement; no finance journal in the reviewed path | Wastage, Inventory Ledger; GL/P&L accounting is not supported by this route |
+| Payroll | Partial | HR-reviewed and Approved; bank payment separate | Payroll expense/payable then bank payment; deduction/social-insurance liability mappings are missing | Payroll, finance event/journal, payable, bank, GL, P&L |
+| Cash closing | Partial | Closing saved; variance is separate | Only non-zero variance may create finance event/journal if mapped | Daily Cash Closing, Posting Review, GL, cash ledger |
+| Cashier adjustment | Partial | Adjustment saved | Variance event/journal if mappings exist | Cashier Adjustments, Posting Review, GL |
+| Fixed asset | Partial | Approval Workflow | Asset-purchase finance event/journal if mapped; no depreciation posting | Fixed Assets, Approvals, Posting Review, GL, Balance Sheet |
+| Bank statement item | Partial | Match/reconcile | Reconciliation marker; not a new journal; unmatched item can still be marked Yes | Bank Reconciliation and cash/bank ledger |
+| Cash Flow Statement | Missing | Not available | No report route/calculation found | Not available |
+| Depreciation | Missing | Not available | Asset register fields/status do not calculate or post depreciation | Not available |
+| Hotel room/folio revenue | Missing / out of scope | Not available | No hotel room, folio or night-audit accounting source found | Not available |
 
 ## 14. Period-close readiness checklist
 
@@ -731,6 +747,6 @@ No database-backed or UI test suite was run for this manual. The workspace scrip
 - Completed a read-only source/configuration review and wrote this manual.
 - No code, workflow, business rule, approval, journal, inventory quantity, production database row, or test transaction was changed.
 - No dummy transaction was created.
-- No database-backed tests were run because Development isolation is not proven.
+- No database-backed tests were run because Development isolation is not proven. Secret-name presence was checked, but connection-string values and database identities were not accessed.
 - All synthetic examples are documentation-only.
 - Before actual end-to-end testing, complete and verify the database-isolation task; then re-run the test plan against a disposable Development database and record the test build/commit, seeded fixture IDs, outcomes, and cleanup/reversal evidence separately.
