@@ -29,12 +29,15 @@ import {
   TrendingUp,
   Layers,
   Bell,
+  Search,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useLocationContext, LOCATION_NAMES, LOCATION_COLORS } from "@/context/location-context";
 import { useToast } from "@/hooks/use-toast";
 import { type PermissionKey, useStaffAuth } from "@/context/auth-context";
+import { filterNavigationItems } from "@/components/navigation-filter";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -312,6 +315,7 @@ export function AppLayout({ children }: LayoutProps) {
   const [locationOpen, setLocationOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [moduleSearch, setModuleSearch] = useState("");
   const [notifications, setNotifications] = useState([
     { id: 1, read: false, title: "Table 7 — Bill Requested", body: "Guest is ready to pay. BHD 28.500", time: "2 min ago", color: "bg-blue-500" },
     { id: 2, read: false, title: "Low Stock Alert", body: "Chicken Breast below reorder level (2 kg left)", time: "11 min ago", color: "bg-amber-500" },
@@ -325,7 +329,7 @@ export function AppLayout({ children }: LayoutProps) {
   const [location, setLocation] = useLocation();
 
   // Close mobile sidebar on route change
-  useEffect(() => { setMobileOpen(false); }, [location]);
+  useEffect(() => { setMobileOpen(false); setModuleSearch(""); }, [location]);
 
   // Close notification panel on outside click
   useEffect(() => {
@@ -344,6 +348,7 @@ export function AppLayout({ children }: LayoutProps) {
   const { staff, can, canPath, logout } = useStaffAuth();
   const { toast } = useToast();
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const defaultOpenSections = NAV_SECTIONS.reduce<Record<string, boolean>>((acc, s) => {
     acc[s.id] = s.defaultOpen ?? false;
@@ -399,6 +404,21 @@ export function AppLayout({ children }: LayoutProps) {
       ? true
       : can(item.permission ?? section.permission!);
   };
+  const searchTerm = moduleSearch.trim().toLocaleLowerCase();
+  const executiveDashboardMatches = !searchTerm || "executive dashboard".includes(searchTerm);
+  const roleDashboardLabel = isSuperAdmin ? "Role Dashboards" : "My Dashboard";
+  const roleDashboardMatches = !searchTerm || roleDashboardLabel.toLocaleLowerCase().includes(searchTerm);
+  const visibleNavSections = NAV_SECTIONS.map(section => ({
+    section,
+    visibleItems: filterNavigationItems(
+      section.items,
+      section.label,
+      moduleSearch,
+      item => canViewItem(item, section),
+    ),
+  })).filter(({ visibleItems }) => visibleItems.length > 0);
+  const hasDashboardSearchMatch =
+    (hasExecutiveDashboardAccess && executiveDashboardMatches) || roleDashboardMatches;
 
   const handleLockedClick = (label: string) => {
     toast({
@@ -464,7 +484,10 @@ export function AppLayout({ children }: LayoutProps) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setCollapsed(!collapsed)}
+            onClick={() => {
+              if (!collapsed) setModuleSearch("");
+              setCollapsed(!collapsed);
+            }}
             className={`text-white/70 hover:text-white hover:bg-white/10 shrink-0 ${collapsed ? "hidden" : ""}`}
           >
             <ChevronLeft className="h-5 w-5" />
@@ -544,11 +567,45 @@ export function AppLayout({ children }: LayoutProps) {
 
         {/* Nav */}
         <div className="flex-1 overflow-y-auto px-3 py-2 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
+          {!collapsed && (
+            <div className="relative mb-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
+              <input
+                ref={searchRef}
+                type="search"
+                value={moduleSearch}
+                onChange={event => setModuleSearch(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Escape") {
+                    setModuleSearch("");
+                    searchRef.current?.blur();
+                  }
+                }}
+                placeholder="Search modules..."
+                aria-label="Search modules"
+                data-testid="input-module-search"
+                className="h-9 w-full rounded-lg border border-white/10 bg-white/5 pl-9 pr-9 text-xs text-white placeholder:text-white/40 outline-none transition-colors focus:border-indigo-400/60 focus:bg-white/[0.08] focus:ring-2 focus:ring-indigo-400/20"
+              />
+              {moduleSearch && (
+                <button
+                  type="button"
+                  aria-label="Clear module search"
+                  onClick={() => {
+                    setModuleSearch("");
+                    searchRef.current?.focus();
+                  }}
+                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-white/45 hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Executive Dashboard is separately grantable; every staff member retains their role dashboard. */}
           {collapsed ? (
             <div className="mb-1">
-              {hasExecutiveDashboardAccess && (
+              {hasExecutiveDashboardAccess && executiveDashboardMatches && (
                 <button
                   onClick={() => setLocation("/dashboard")}
                   title="Executive Dashboard"
@@ -561,7 +618,7 @@ export function AppLayout({ children }: LayoutProps) {
                   <TrendingUp className="h-5 w-5 shrink-0" />
                 </button>
               )}
-              <button
+              {roleDashboardMatches && <button
                 onClick={() => setLocation("/dashboard/roles")}
                 title={isSuperAdmin ? "Role Dashboards" : "My Dashboard"}
                 className={`w-full flex items-center justify-center h-10 rounded-xl transition-all duration-200 ${
@@ -571,11 +628,11 @@ export function AppLayout({ children }: LayoutProps) {
                 }`}
               >
                 {isSuperAdmin ? <Shield className="h-5 w-5 shrink-0" /> : <LayoutDashboard className="h-5 w-5 shrink-0" />}
-              </button>
+              </button>}
             </div>
           ) : (
             <div className="mb-2">
-              {hasExecutiveDashboardAccess && (
+              {hasExecutiveDashboardAccess && executiveDashboardMatches && (
                 <Link href="/dashboard">
                   <div className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 border ${
                     isExecutiveDashboard
@@ -593,7 +650,7 @@ export function AppLayout({ children }: LayoutProps) {
                   </div>
                 </Link>
               )}
-              <Link href="/dashboard/roles">
+              {roleDashboardMatches && <Link href="/dashboard/roles">
                 <div className={`mt-1.5 flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 border ${
                   isRoleDashboards
                     ? "bg-white/10 border-white/20 text-white"
@@ -610,22 +667,20 @@ export function AppLayout({ children }: LayoutProps) {
                   </div>
                   {isRoleDashboards && <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-violet-400" />}
                 </div>
-              </Link>
+              </Link>}
             </div>
           )}
 
           {/* Operations Dashboard — static heading */}
-          {!collapsed && (
+          {!collapsed && (!searchTerm || "operations dashboard".includes(searchTerm)) && (
             <div className="mt-2 mb-1 px-3 py-1.5 flex items-center gap-2">
               <Layers className="h-4 w-4 shrink-0 text-emerald-400" />
               <span className="text-xs font-semibold text-white/50 uppercase tracking-wider">Operations Dashboard</span>
             </div>
           )}
 
-          {NAV_SECTIONS.map((section) => {
-            const visibleItems = section.items.filter((item) => canViewItem(item, section));
-            if (visibleItems.length === 0) return null;
-            const isOpen = openSections[section.id];
+          {visibleNavSections.map(({ section, visibleItems }) => {
+            const isOpen = Boolean(searchTerm) || openSections[section.id];
             const sectionLocked = visibleItems.every((i) => i.locked);
             const hasActive = visibleItems.some((item) => location.startsWith(item.href) && !item.locked);
 
@@ -710,7 +765,7 @@ export function AppLayout({ children }: LayoutProps) {
                       }
 
                       if (item.children && item.children.length > 0) {
-                        const subOpen = openSubGroups[item.href] ?? false;
+                             const subOpen = Boolean(searchTerm) || (openSubGroups[item.href] ?? false);
                         const subActive = item.children.some(c => location === c.href || location.startsWith(c.href + "/"));
                         return (
                           <div key={`${item.href}-${idx}`}>
@@ -807,6 +862,11 @@ export function AppLayout({ children }: LayoutProps) {
               </div>
             );
           })}
+          {searchTerm && visibleNavSections.length === 0 && !hasDashboardSearchMatch && (
+            <p role="status" className="px-3 py-3 text-xs text-white/45">
+              No modules found for “{moduleSearch.trim()}”.
+            </p>
+          )}
         </div>
 
       </aside>
