@@ -60,7 +60,6 @@ export default function Dashboard() {
       <DashboardFilters location={location} branches={branches} onLocation={v => { setLocation(v); setSelectedLocation(v as typeof selectedLocation); }}
         preset={preset} range={range}
         onPreset={next => { setPreset(next); setRange(periodRange(next)); }}
-        onCustom={() => setPreset("custom")}
         onRangeChange={next => { setPreset("custom"); setRange(next); }}
         fetching={isFetching} onRefresh={() => { if (filtersValid) void refetch(); }} />
 

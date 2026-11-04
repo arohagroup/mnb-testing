@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, MapPin, RefreshCw } from "lucide-react";
+import { ChevronDown, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { DashboardDateRange } from "@/lib/dashboard-date-ranges";
@@ -12,7 +12,6 @@ type Props = {
   preset: FilterPreset;
   range: DashboardDateRange;
   onPreset: (p: QuickPreset) => void;
-  onCustom: () => void;
   onRangeChange: (range: DashboardDateRange) => void;
   fetching: boolean; onRefresh: () => void;
 };
@@ -31,33 +30,27 @@ export function DashboardFilters(p: Props) {
             {!p.branches.includes(p.location) && p.location !== "all" && <option value={p.location}>{p.location}</option>}
           </select><ChevronDown className="h-3 w-3 text-slate-400" aria-hidden="true" />
         </label>
-        <span className="mr-1 flex items-center gap-2 pr-1 text-xs font-semibold text-slate-500"><CalendarDays className="h-4 w-4 text-indigo-500" aria-hidden="true" />Period</span>
         {PRESETS.map(([id, label]) => <button type="button" key={id} onClick={() => p.onPreset(id)} data-testid={`button-period-${id}`} className={btn(p.preset === id)}>{label}</button>)}
-        <button type="button" onClick={p.onCustom} data-testid="button-period-custom" className={btn(p.preset === "custom")}>Custom</button>
-        {p.preset === "custom" && (
-          <div className="flex flex-wrap items-center gap-2 pl-1" data-testid="custom-date-range">
-            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              From
-              <Input
-                aria-label="Custom start date"
-                type="date"
-                value={p.range.from}
-                onChange={e => p.onRangeChange({ ...p.range, from: e.target.value })}
-                className="h-8 w-[145px] bg-white px-2 text-xs"
-              />
-            </label>
-            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              To
-              <Input
-                aria-label="Custom end date"
-                type="date"
-                value={p.range.to}
-                onChange={e => p.onRangeChange({ ...p.range, to: e.target.value })}
-                className="h-8 w-[145px] bg-white px-2 text-xs"
-              />
-            </label>
-          </div>
-        )}
+        <label className="flex items-center gap-1.5 pl-1 text-xs font-medium text-slate-500">
+          From
+          <Input
+            aria-label="From date"
+            type="date"
+            value={p.range.from}
+            onChange={e => p.onRangeChange({ ...p.range, from: e.target.value })}
+            className="h-8 w-[145px] bg-white px-2 text-xs"
+          />
+        </label>
+        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+          To
+          <Input
+            aria-label="To date"
+            type="date"
+            value={p.range.to}
+            onChange={e => p.onRangeChange({ ...p.range, to: e.target.value })}
+            className="h-8 w-[145px] bg-white px-2 text-xs"
+          />
+        </label>
       </div>
       <div className="flex w-full flex-wrap items-center gap-2.5 sm:justify-end lg:w-auto lg:shrink-0 lg:flex-nowrap">
         <Button variant="outline" size="sm" onClick={p.onRefresh} data-testid="button-refresh-overview" className="h-9 rounded-lg border-slate-200 bg-white px-3 text-slate-700"><RefreshCw className={`mr-2 h-3.5 w-3.5 ${p.fetching ? "animate-spin" : ""}`} />Refresh</Button>
