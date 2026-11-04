@@ -178,9 +178,11 @@ export interface PosPaymentTotals {
 export async function getPosPaymentTotals(
   from: string,
   to: string,
-  location: string | null,
+  location: string | string[] | null,
 ): Promise<PosPaymentTotals> {
-  const locationClause = location ? "AND o.location = $3" : "";
+  const locationClause = Array.isArray(location)
+    ? "AND o.location = ANY($3::text[])"
+    : location ? "AND o.location = $3" : "";
   const params = location ? [from, to, location] : [from, to];
   const [paymentsResult, unrecordedResult, configuredResult] = await Promise.all([
     pool.query(

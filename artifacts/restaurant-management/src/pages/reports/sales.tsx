@@ -6,11 +6,15 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { TrendingUp, ShoppingBag, CheckCircle2, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import { bahrainToday } from "@/lib/dashboard-date-ranges";
+import { LOCATION_NAMES, useLocationContext, type LocationName } from "@/context/location-context";
+import { useStaffAuth } from "@/context/auth-context";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const SALES_REPORT_START_DATE = "2026-11-03";
-const fetch$ = (from: string, to: string) =>
-  fetch(`${BASE}/api/reports/sales?from=${from}&to=${to}`).then(r => r.json());
+const fetch$ = (from: string, to: string, location: string) => {
+  const params = new URLSearchParams({ from, to, location });
+  return fetch(`${BASE}/api/reports/sales?${params}`).then(r => r.json());
+};
 
 const STATUS_COLOR: Record<string, string> = {
   completed: "bg-green-100 text-green-700", cancelled: "bg-red-100 text-red-700",
@@ -20,18 +24,29 @@ const STATUS_COLOR: Record<string, string> = {
 export default function SalesReports() {
   const [from, setFrom] = useState(SALES_REPORT_START_DATE);
   const [to, setTo] = useState(bahrainToday);
+  const { selectedLocation, setSelectedLocation } = useLocationContext();
+  const { staff } = useStaffAuth();
+  const canSeeAllLocations = !staff
+    || staff.role === "Super Admin"
+    || staff.branch === "All Branches"
+    || staff.outlets.length === LOCATION_NAMES.length;
+  const availableLocations: LocationName[] = canSeeAllLocations
+    ? [...LOCATION_NAMES]
+    : staff.outlets.filter((outlet): outlet is LocationName =>
+        (LOCATION_NAMES as readonly string[]).includes(outlet),
+      );
 
   const { data, isLoading } = useQuery({
-    queryKey: ["report-sales", from, to],
-    queryFn: () => fetch$(from, to),
+    queryKey: ["report-sales", from, to, selectedLocation],
+    queryFn: () => fetch$(from, to, selectedLocation),
   });
   const {
     data: paymentReport,
     isLoading: paymentReportLoading,
     isError: paymentReportError,
   } = useQuery({
-    queryKey: ["report-payment-totals", from, to, "all"],
-    queryFn: () => api.paymentReports.salesTotals(from, to),
+    queryKey: ["report-payment-totals", from, to, selectedLocation],
+    queryFn: () => api.paymentReports.salesTotals(from, to, selectedLocation),
   });
 
   const summary   = data?.summary   ?? {};
@@ -47,7 +62,20 @@ export default function SalesReports() {
           <h1 className="text-2xl font-bold text-gray-900">Sales Reports</h1>
           <p className="text-sm text-gray-500">Revenue, order volume and item performance</p>
         </div>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor="sales-report-location" className="text-gray-500">Location</label>
+          <select
+            id="sales-report-location"
+            aria-label="Filter sales report by location"
+            value={selectedLocation}
+            onChange={e => setSelectedLocation(e.target.value as typeof selectedLocation)}
+            className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+          >
+            <option value="all">{canSeeAllLocations ? "All Locations" : "All Assigned Locations"}</option>
+            {availableLocations.map(location => (
+              <option key={location} value={location}>{location}</option>
+            ))}
+          </select>
           <span className="text-gray-500">From</span>
           <Input aria-label="From date" type="date" min={SALES_REPORT_START_DATE} value={from} onChange={e => setFrom(e.target.value)} className="w-36 bg-white" />
           <span className="text-gray-500">to</span>

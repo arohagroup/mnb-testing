@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bahrainToday } from "@/lib/dashboard-date-ranges";
+import { LocationProvider } from "@/context/location-context";
 import SalesReports from "./sales";
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +11,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", () => ({
   api: { paymentReports: { salesTotals: mocks.salesTotals } },
+}));
+
+vi.mock("@/context/auth-context", () => ({
+  useStaffAuth: () => ({
+    staff: {
+      role: "Super Admin",
+      branch: "All Branches",
+      outlets: ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"],
+    },
+  }),
 }));
 
 vi.mock("recharts", () => ({
@@ -32,7 +43,9 @@ function mount() {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <SalesReports />
+      <LocationProvider>
+        <SalesReports />
+      </LocationProvider>
     </QueryClientProvider>,
   );
 }
@@ -66,8 +79,21 @@ describe("Sales Reports retained history window", () => {
     expect(to.min).toBe(REPORT_START);
 
     await waitFor(() => {
-      expect(mocks.salesTotals).toHaveBeenCalledWith(REPORT_START, bahrainToday());
+      expect(mocks.salesTotals).toHaveBeenCalledWith(REPORT_START, bahrainToday(), "all");
       expect(screen.getByText("Total Orders").parentElement?.textContent).toContain("1");
+    });
+  });
+
+  it("filters sales and tender totals by the selected location", async () => {
+    mount();
+
+    fireEvent.change(screen.getByLabelText("Filter sales report by location"), {
+      target: { value: "Hoora" },
+    });
+
+    await waitFor(() => {
+      expect(mocks.salesTotals).toHaveBeenLastCalledWith(REPORT_START, bahrainToday(), "Hoora");
+      expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining("location=Hoora"));
     });
   });
 });

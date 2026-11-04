@@ -1,11 +1,36 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
-import { assignedBranch } from "../middlewares/authorization";
+import { isGlobalStaff } from "../middlewares/authorization";
 import { getPosPaymentTotals } from "../lib/pos-payments";
 import { getSalesReportStartDate, SALES_REPORT_START_DATE } from "../lib/sales-report-cutoff";
+import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 
 const router = Router();
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
+
+type SalesReportLocationScope =
+  | { ok: true; branches: string[] | null }
+  | { ok: false; error: string; status: 400 | 403 };
+
+function salesReportBranches(req: any, requestedLocation: string): SalesReportLocationScope {
+  if (requestedLocation !== "all" && !(RESTAURANT_OUTLETS as readonly string[]).includes(requestedLocation)) {
+    return { ok: false, error: "Choose a valid restaurant location.", status: 400 };
+  }
+
+  const staff = req.staff;
+  const assignedLocations = staff && !isGlobalStaff(staff)
+    ? recordBranchesForOutlets(staff.outlets ?? [])
+    : null;
+  const selectedLocations = requestedLocation === "all"
+    ? null
+    : recordBranchesForOutlets([requestedLocation]);
+
+  if (assignedLocations && selectedLocations?.some(location => !assignedLocations.includes(location))) {
+    return { ok: false, error: "You can only access reports for your assigned locations.", status: 403 };
+  }
+
+  return { ok: true, branches: selectedLocations ?? assignedLocations };
+}
 
 router.get("/reports/payment-totals", async (req, res): Promise<void> => {
   const { from, to, location: requestedLocation = "all", scope } = req.query as Record<string, string>;
@@ -21,10 +46,13 @@ router.get("/reports/payment-totals", async (req, res): Promise<void> => {
   }
 
   try {
-    const assignedLocation = assignedBranch(req);
-    const location = assignedLocation ?? (requestedLocation === "all" ? null : requestedLocation);
+    const locationScope = salesReportBranches(req, requestedLocation);
+    if (!locationScope.ok) {
+      res.status(locationScope.status).json({ error: locationScope.error });
+      return;
+    }
     const reportFrom = scope === "sales-report" ? getSalesReportStartDate(from) : from;
-    const totals = await getPosPaymentTotals(reportFrom, to, location);
+    const totals = await getPosPaymentTotals(reportFrom, to, locationScope.branches);
     res.json(totals);
   } catch (error: any) {
     req.log.error({ err: error }, "Unable to load POS payment totals");
@@ -37,12 +65,24 @@ router.get("/reports/payment-totals", async (req, res): Promise<void> => {
 // order_items: id, order_id, item_name, quantity, unit_price
 router.get("/reports/sales", async (req, res) => {
   try {
-    const { from: requestedFrom = SALES_REPORT_START_DATE, to = SALES_REPORT_START_DATE } = req.query as Record<string, string>;
+    const {
+      from: requestedFrom = SALES_REPORT_START_DATE,
+      to = SALES_REPORT_START_DATE,
+      location: requestedLocation = "all",
+    } = req.query as Record<string, string>;
+    const locationScope = salesReportBranches(req, requestedLocation);
+    if (!locationScope.ok) {
+      res.status(locationScope.status).json({ error: locationScope.error });
+      return;
+    }
     const from = getSalesReportStartDate(requestedFrom);
+    const locationClause = locationScope.branches ? "AND location = ANY($3::text[])" : "";
+    const orderLocationClause = locationScope.branches ? "AND o.location = ANY($3::text[])" : "";
+    const queryParams = locationScope.branches ? [from, to, locationScope.branches] : [from, to];
     const { rows: itemTableCheck } = await q(
       "SELECT to_regclass('public.order_items') IS NOT NULL AS available",
     );
-    const topItemsQuery = itemTableCheck[0]?.available
+    const scopedTopItemsQuery = itemTableCheck[0]?.available
       ? q(`SELECT
            oi.item_name,
            SUM(oi.quantity) AS qty,
@@ -51,7 +91,8 @@ router.get("/reports/sales", async (req, res) => {
          JOIN orders o ON oi.order_id = o.id
          WHERE o.date BETWEEN $1 AND $2
            AND o.status = 'Served'
-         GROUP BY oi.item_name ORDER BY revenue DESC LIMIT 10`, [from, to])
+           ${orderLocationClause}
+         GROUP BY oi.item_name ORDER BY revenue DESC LIMIT 10`, queryParams)
       : Promise.resolve({ rows: [] as any[] });
 
     const [summary, daily, topItems, byBranch, byStatus] = await Promise.all([
@@ -63,7 +104,7 @@ router.get("/reports/sales", async (req, res) => {
           COUNT(*) FILTER (WHERE status = 'Preparing') AS preparing,
           COALESCE(SUM(amount) FILTER (WHERE status = 'Served'), 0) AS served_revenue
          FROM orders
-         WHERE date BETWEEN $1 AND $2`, [from, to]),
+         WHERE date BETWEEN $1 AND $2 ${locationClause}`, queryParams),
 
       q(`SELECT
           date AS day,
@@ -72,23 +113,23 @@ router.get("/reports/sales", async (req, res) => {
           COALESCE(AVG(amount), 0)                   AS avg_value,
           COUNT(*) FILTER (WHERE status = 'Served')  AS served
          FROM orders
-         WHERE date BETWEEN $1 AND $2
-         GROUP BY date ORDER BY date`, [from, to]),
+         WHERE date BETWEEN $1 AND $2 ${locationClause}
+         GROUP BY date ORDER BY date`, queryParams),
 
-      topItemsQuery,
+      scopedTopItemsQuery,
 
       q(`SELECT
           location,
           COUNT(*)             AS orders,
           COALESCE(SUM(amount), 0) AS revenue
          FROM orders
-         WHERE date BETWEEN $1 AND $2
-         GROUP BY location ORDER BY revenue DESC`, [from, to]),
+         WHERE date BETWEEN $1 AND $2 ${locationClause}
+         GROUP BY location ORDER BY revenue DESC`, queryParams),
 
       q(`SELECT status, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS total
          FROM orders
-         WHERE date BETWEEN $1 AND $2
-         GROUP BY status ORDER BY count DESC`, [from, to]),
+         WHERE date BETWEEN $1 AND $2 ${locationClause}
+         GROUP BY status ORDER BY count DESC`, queryParams),
     ]);
 
     const s = summary.rows[0];
