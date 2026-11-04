@@ -37,11 +37,11 @@ On 2026-11-03, the user explicitly authorized removing the eight posted August 2
 
 ## One-time fixed-quantity production stock drafts
 
-On 2026-11-04, the user explicitly changed the production stock basis to 15 units per inventory item and a minimum level of 4 for every item at the eight branches. The 15-unit amounts are estimates, not physical counts. Opening Stock adjustments remain Draft and require the normal approval and posting workflow.
+On 2026-11-04, the user explicitly changed the production stock basis to 15 units per inventory item and a minimum level of 4 for every item at the eight branches. The user then approved and posted all eight Opening Stock adjustments through the normal workflow. The resulting BHD 23,169.975 debit to branch inventory assets and matching credit to branch Opening Balance Equity are posted; the 15-unit amounts remain estimates, not verified physical counts.
 
-**Why:** The user clarified the exact quantity and minimum after seeing the inventory still at zero; posting the stock changes inventory value and branch financial balances.
+**Why:** The user clarified the exact quantity and minimum after seeing the inventory still at zero, and approved the resulting branch balances after being shown the estimated posting value.
 
-**How to apply:** Do not treat this as permission to post, create further synthetic production stock, or represent estimates as verified counts. Keep the existing adjustments in Draft until reviewed through the normal workflow; any posted balance requires the user's approval there.
+**How to apply:** Treat this as a one-time initialization, not permission to create or post additional stock or to represent these estimates as verified counts. Preserve the posted adjustments and their journals; any further opening-stock changes need separate authorization.
 
 ## One-time wastage-entry removal
 
