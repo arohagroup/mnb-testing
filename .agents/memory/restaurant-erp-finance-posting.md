@@ -17,6 +17,12 @@ For new wastage, capture the current branch stock unit/cost and submit a linked 
 
 **Why:** The user requested standard linked Inventory & Warehouse flows on the shared production database. Approval-time validation and atomic posting prevent a recorded write-off from changing only stock or only finance, while reusing the existing loss mapping avoids guessing an account.
 
+Inventory-specific branch setup must validate the explicit branch overrides and the controls that inventory actually consumes, not require every inherited global finance field to belong to that branch.
+
+**Why:** Global mappings include unrelated legacy module controls that may remain centrally assigned. A broad branch check on the fully resolved object can reject an otherwise valid inventory setup and tempt unauthorized remapping of other modules.
+
+**How to apply:** Preserve the full settings object, validate it with the normal root validator, then enforce branch ownership/type on inventory, GRNI and interbranch controls only. Keep intentionally shared GRNI valid.
+
 Show a retry only when the captured source has a complete, positive, verified value and a valid active posting account. Review rows should identify the source record, branch/date, value basis, line details, and account issue without exposing the raw posting payload. An unverified POS ingredient cost must display as unavailable, not as a calculated zero; report retry success only after a journal is actually posted.
 
 **Why:** Production review events included zero-value receipts, legacy GRNs without a GRNI snapshot, a group account classified as Other Income, and POS costs with missing recipes. Generic retry controls obscured the actual blockers and could imply that an unposted zero was a valid cost.

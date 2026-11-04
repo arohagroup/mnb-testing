@@ -29,6 +29,11 @@ async function main() {
     await client.query("SET LOCAL statement_timeout='30s'");
     await client.query("SET LOCAL lock_timeout='5s'");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["inventory-eight-branch-standard-setup"]);
+    const postingCountsSql = `SELECT
+      (SELECT COUNT(*) FROM journal_entries)::text AS journals,
+      (SELECT COUNT(*) FROM finance_posting_events)::text AS finance_events,
+      (SELECT COUNT(*) FROM inventory_transactions)::text AS inventory_events`;
+    const beforePostingCounts = (await client.query(postingCountsSql)).rows[0];
 
     const branches = (await client.query(
       "SELECT name FROM branches WHERE status='Active' AND name=ANY($1::text[]) ORDER BY name",
@@ -71,12 +76,13 @@ async function main() {
       throw new Error("Finance branch mappings are invalid; no changes made.");
     }
     const accounts = (await client.query(
-      "SELECT id,code,name,type,parent_id,branch,status,is_group_account FROM accounts FOR UPDATE",
+      "SELECT id,code,name,type,parent_id,branch,status,is_group_account,balance FROM accounts FOR UPDATE",
     )).rows;
     const hasChildren = new Set(accounts.map(account => account.parent_id).filter(Boolean).map(String));
     const accountCreates: Array<{ branch: string; field: string; code: string; name: string; type: string; classification: string }> = [];
     const availableAccounts = [...accounts];
     let draftAdjustmentsPrepared = 0;
+    let existingSetupAdjustments = 0;
 
     for (const branch of RESTAURANT_OUTLETS) {
       const branchMap = { ...(stored.branchMappings[branch] ?? {}) };
@@ -99,8 +105,11 @@ async function main() {
           }
           continue;
         }
+        const roleName = field === "interbranchReceivable"
+          ? /inter[-\s]*branch.*receivable|due\s+from.*branches/i
+          : /inter[-\s]*branch.*payable|due\s+to.*branches/i;
         const candidates = availableAccounts.filter(account =>
-          account.branch === branch && normalize(account.name) === normalize(specification.name));
+          account.branch === branch && roleName.test(String(account.name)));
         if (candidates.length > 1) throw new Error(`Duplicate transfer accounts found for ${branch}; no changes made.`);
         let selected = candidates[0];
         if (selected && (selected.status !== "Active" || selected.type !== specification.type ||
@@ -142,6 +151,14 @@ async function main() {
     )).rows;
     const inventoryCreates: Array<{ branch: string; name: string; id: string; unit: string; unitCost: number }> = [];
     const existingForOpening: Array<{ branch: string; item: string; id: string; currentQty: number; unit: string; unitCost: number }> = [];
+    const date = new Date().toISOString().slice(0, 10);
+    const year = date.slice(0, 4);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["stock_adjustment_number"]);
+    let nextAdjustment = Number((await client.query(
+      `SELECT COALESCE(MAX(substring(no FROM 'SA-[0-9]{4}-([0-9]{4})')::integer),0)+1 AS next
+       FROM stock_adjustments WHERE no ~ $1`,
+      [`^SA-${year}-[0-9]{4}$`],
+    )).rows[0].next);
     for (const branch of RESTAURANT_OUTLETS) {
       const newLines: Array<{ itemId: string; item: string; systemQty: number; actualQty: number; unit: string; unitCost: number; accountingWorkflowVersion: 1 }> = [];
       for (const [name, specification] of TARGETS) {
@@ -186,6 +203,7 @@ async function main() {
         [branch, DRAFT_REASON],
       )).rows[0];
       if (matchingDraft) {
+        existingSetupAdjustments++;
         const lines = typeof matchingDraft.lines === "string" ? JSON.parse(matchingDraft.lines) : matchingDraft.lines;
         if (!Array.isArray(lines) || lines.length !== TARGETS.size ||
             [...TARGETS.keys()].some(name => !lines.some(line =>
@@ -197,15 +215,7 @@ async function main() {
           throw new Error(`Only some of the expected ingredients have zero stock at ${branch}; no draft created.`);
         }
         const amount = newLines.reduce((sum, line) => sum + (line.actualQty - line.systemQty) * line.unitCost, 0);
-        const date = new Date().toISOString().slice(0, 10);
-        const year = date.slice(0, 4);
-        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["stock_adjustment_number"]);
-        const sequence = (await client.query(
-          `SELECT COALESCE(MAX(substring(no FROM 'SA-[0-9]{4}-([0-9]{4})')::integer),0)+1 AS next
-           FROM stock_adjustments WHERE no ~ $1`,
-          [`^SA-${year}-[0-9]{4}$`],
-        )).rows[0].next;
-        const no = `SA-${year}-${String(sequence).padStart(4, "0")}`;
+        const no = `SA-${year}-${String(nextAdjustment++).padStart(4, "0")}`;
         if (APPLY) {
           await client.query(
             `INSERT INTO stock_adjustments(no,date,branch,type,status,reason,lines)
@@ -215,16 +225,31 @@ async function main() {
         }
         draftAdjustmentsPrepared++;
         process.stdout.write(`Planned ${no} ${branch}: 3 items, BHD ${amount.toFixed(3)}; status Draft.\n`);
-      } else if (matchingDraft) {
-        draftAdjustmentsPrepared++;
       }
     }
 
-    const bankAccounts = (await client.query("SELECT id,type,branch,status,is_group_account FROM bank_accounts")).rows;
+    const bankAccounts = (await client.query("SELECT id FROM bank_accounts")).rows;
     const rootValidation = validateAccountMappings(stored, availableAccounts, bankAccounts);
     if (!rootValidation.ok) throw new Error(`Updated finance mappings failed validation: ${rootValidation.error}`);
+    const inventoryControls = {
+      inventoryAsset: "Assets", costOfSales: "Cost of Goods Sold", openingBalanceEquity: "Equity",
+      inventoryAdjustmentGain: "Other Income", inventoryAdjustmentLoss: "Other Expenses",
+      grniClearing: "Liabilities", interbranchReceivable: "Assets", interbranchPayable: "Liabilities",
+    };
     for (const branch of RESTAURANT_OUTLETS) {
-      const validation = validateAccountMappings(resolveFinanceMappings(stored, branch), availableAccounts, bankAccounts, branch);
+      const resolved = resolveFinanceMappings(stored, branch);
+      const relevant: Record<string, string> = {};
+      for (const [field, type] of Object.entries(inventoryControls)) {
+        const account = availableAccounts.find(row => String(row.id) === String(resolved[field] ?? ""));
+        const correctBranch = account?.branch === branch || (field === "grniClearing" && account?.branch === "All Branches");
+        if (!account || !correctBranch || account.status !== "Active" || account.type !== type ||
+            account.is_group_account || hasChildren.has(String(account.id))) {
+          throw new Error(`${branch} has an invalid ${field} control; no changes made.`);
+        }
+        relevant[field] = String(account.id);
+      }
+      // Unrelated inherited module controls are deliberately left unchanged.
+      const validation = validateAccountMappings(relevant, availableAccounts, bankAccounts, branch);
       if (!validation.ok) throw new Error(`${branch} finance mapping failed validation: ${validation.error}`);
     }
 
@@ -233,6 +258,25 @@ async function main() {
         "UPDATE company_settings SET value=$1 WHERE key=$2",
         [JSON.stringify(stored), "finance_account_mappings"],
       );
+      const afterPostingCounts = (await client.query(postingCountsSql)).rows[0];
+      if (JSON.stringify(beforePostingCounts) !== JSON.stringify(afterPostingCounts)) {
+        throw new Error("Posting records changed during setup; rolling back rather than assuming they are unrelated.");
+      }
+      const originalBalances = (await client.query(
+        "SELECT id,balance FROM accounts WHERE id=ANY($1::text[])", [accounts.map(account => String(account.id))],
+      )).rows;
+      if (accounts.some(account =>
+        Number(originalBalances.find(row => String(row.id) === String(account.id))?.balance) !== Number(account.balance))) {
+        throw new Error("An existing account balance changed during setup; rolling back.");
+      }
+      const originalStock = (await client.query(
+        "SELECT id,current_stock FROM inventory_items WHERE id=ANY($1::text[])",
+        [itemRows.filter(row => !inventoryCreates.some(created => created.id === String(row.id))).map(row => String(row.id))],
+      )).rows;
+      if (originalStock.some(row =>
+        Number(itemRows.find(item => String(item.id) === String(row.id))?.current_stock) !== Number(row.current_stock))) {
+        throw new Error("Existing on-hand stock changed during setup; rolling back.");
+      }
       await client.query("COMMIT");
     } else {
       await client.query("ROLLBACK");
@@ -242,6 +286,7 @@ async function main() {
       accountsCreated: accountCreates.length,
       inventoryRowsCreated: inventoryCreates.length,
       draftAdjustmentsPrepared,
+      existingSetupAdjustments,
       ingredients: [...TARGETS.keys()],
       minimumStock: MIN_STOCK,
       requestedOpeningQuantityPerIngredient: OPENING_QTY,
@@ -260,4 +305,8 @@ async function main() {
   }
 }
 
-void main();
+void main().catch(async error => {
+  process.stderr.write(`Inventory branch setup could not start safely: ${safeError(error)}\n`);
+  process.exitCode = 1;
+  await pool.end().catch(() => undefined);
+});
