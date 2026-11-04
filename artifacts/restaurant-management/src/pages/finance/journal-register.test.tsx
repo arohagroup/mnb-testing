@@ -1,0 +1,58 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import JournalRegister from "./journal-register";
+
+vi.mock("@/lib/api", () => ({
+  api: {
+    finance: { journalRegister: vi.fn() },
+    accounts: { list: vi.fn() },
+  },
+}));
+
+describe("Journal Register account display", () => {
+  beforeEach(() => {
+    vi.mocked(api.finance.journalRegister).mockResolvedValue([{
+      id: "journal-1",
+      no: "JV-2026-005",
+      date: "2026-11-04",
+      voucher_type: "JV",
+      description: "Staff flat rent",
+      branch: "Head Office",
+      status: "Posted",
+      lines: [
+        {
+          accountId: "52f55e02-0651-45c5-97a5-6d935ca724f9",
+          debit: 1000,
+          credit: 0,
+        },
+        {
+          accountId: "cash-account-id",
+          debit: 0,
+          credit: 1000,
+        },
+      ],
+    }] as any);
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      { id: "52f55e02-0651-45c5-97a5-6d935ca724f9", code: "16350", name: "Staff Flat rent" },
+      { id: "cash-account-id", code: "11000", name: "Cash on Hand" },
+    ] as any);
+  });
+
+  it("shows the chart code and account name instead of the internal UUID", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <JournalRegister />
+      </QueryClientProvider>,
+    );
+
+    const voucher = await screen.findByText("JV-2026-005");
+    fireEvent.click(voucher.closest("tr")!);
+
+    expect(await screen.findByText("16350 — Staff Flat rent")).toBeTruthy();
+    expect(screen.getByText("11000 — Cash on Hand")).toBeTruthy();
+    expect(screen.queryByText("52f55e02-0651-45c5-97a5-6d935ca724f9")).toBeNull();
+  });
+});

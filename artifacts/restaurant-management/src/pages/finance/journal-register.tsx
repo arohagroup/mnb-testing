@@ -42,8 +42,14 @@ export default function JournalRegister() {
     queryFn: () => api.finance.journalRegister(pageParams),
     placeholderData: previous => previous,
   });
+  const { data: accounts = [] } = useQuery({
+    queryKey: ["accounts"],
+    queryFn: api.accounts.list,
+  });
   const pageData = raw as any;
   const entries: any[] = Array.isArray(pageData?.entries) ? pageData.entries : Array.isArray(raw) ? raw : [];
+  const accountById = new Map((accounts as any[]).map(account => [String(account.id), account]));
+  const accountByCode = new Map((accounts as any[]).map(account => [String(account.code), account]));
   const types: string[] = Array.isArray(pageData?.voucherTypes)
     ? pageData.voucherTypes
     : [...new Set(entries.map(e => e.voucher_type).filter(Boolean))];
@@ -58,6 +64,17 @@ export default function JournalRegister() {
   }, [page, totalPages]);
 
   const getLines = (e: any): any[] => Array.isArray(e.lines) ? e.lines : (e.lines ? JSON.parse(e.lines) : []);
+  const lineAccountLabel = (line: any) => {
+    const reference = String(line.accountId ?? line.account_id ?? "");
+    const account = accountById.get(reference) ?? accountByCode.get(reference);
+    const code = account?.code ?? line.accountCode ?? line.account_code;
+    const name = account?.name ?? line.accountName ?? line.account_name;
+    const label = [code, name]
+      .filter(value => value !== undefined && value !== null && String(value).trim() !== "")
+      .map(String)
+      .join(" — ");
+    return label || "Account unavailable";
+  };
   const totalDebit  = (e: any) => getLines(e).reduce((s:number,l:any)=>s+Number(l.debit||0),0);
   const totalCredit = (e: any) => getLines(e).reduce((s:number,l:any)=>s+Number(l.credit||0),0);
 
@@ -148,7 +165,7 @@ export default function JournalRegister() {
                               <tbody className="divide-y divide-border/50">
                                 {lines.map((l:any,i:number) => (
                                   <tr key={i}>
-                                    <td className="py-1 pr-4 font-mono">{l.accountId||l.account_id||"—"}</td>
+                                    <td className="py-1 pr-4" data-testid="journal-register-line-account">{lineAccountLabel(l)}</td>
                                     <td className="py-1 pr-4">{l.description||"—"}</td>
                                     <td className="py-1 pr-4">{l.branch||"—"}</td>
                                     <td className="py-1 pr-4 text-right text-blue-700">{Number(l.debit||0)>0?fmtBHD(Number(l.debit)):"—"}</td>
