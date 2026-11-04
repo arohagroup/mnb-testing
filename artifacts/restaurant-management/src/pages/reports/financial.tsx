@@ -20,7 +20,10 @@ const fetch$ = async (from: string, to: string, location: string) => {
 };
 
 export default function FinancialReports() {
-  const [from, setFrom] = useState(`${bahrainToday.slice(0, 7)}-01`);
+  const [from, setFrom] = useState(() => {
+    const today = bahrainToday();
+    return `${today.slice(0, 7)}-01`;
+  });
   const [to, setTo] = useState(bahrainToday);
   const { selectedLocation, setSelectedLocation } = useLocationContext();
   const { staff } = useStaffAuth();
