@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { listInventoryUnits } from "@workspace/api-client-react";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
+import { useLocationContext } from "@/context/location-context";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -76,6 +77,7 @@ function buildInventoryItemOptions(rows: any[]): InventoryItemOption[] {
 }
 
 export default function GoodsReceiving() {
+  const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -106,10 +108,12 @@ export default function GoodsReceiving() {
     ...form.lines.map(line => line.unit),
   ]);
 
-  const { data: grns = [], isLoading } = useQuery<GRN[]>({
+  const { data: allGrns = [], isLoading } = useQuery<GRN[]>({
     queryKey: ["goodsReceiving"],
     queryFn: () => api.goodsReceiving.list(),
+    refetchOnMount: "always", refetchInterval: 20000,
   });
+  const grns = allGrns.filter(grn => selectedLocation === "all" || grn.branch === selectedLocation);
   useEffect(() => {
     if (sourceLinkHandled.current) return;
     const params = new URLSearchParams(window.location.search);
@@ -237,7 +241,8 @@ export default function GoodsReceiving() {
   const filtered = grns.filter(g => {
     const q = search.toLowerCase();
     return (g.no.toLowerCase().includes(q) || g.vendor.toLowerCase().includes(q) || g.poRef.toLowerCase().includes(q))
-      && (!statusFilter || g.status === statusFilter);
+      && (!statusFilter || g.status === statusFilter)
+      && (selectedLocation === "all" || g.branch === selectedLocation);
   });
 
   const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Math.round(Number(l.receivedQty) * Number(l.unitCost) * 1000), 0) / 1000;

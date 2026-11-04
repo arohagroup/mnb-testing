@@ -11,6 +11,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { useLocationContext } from "@/context/location-context";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -37,6 +38,7 @@ const STATUS_COLORS: Record<AdjStatus, string> = {
 };
 
 export default function StockAdjustments() {
+  const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -45,10 +47,12 @@ export default function StockAdjustments() {
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ branch: "", type: "Opening Stock" as AdjType, date: "", reason: "", lines: [{ itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 }] });
 
-  const { data: adjs = [], isLoading } = useQuery<StockAdjustment[]>({
+  const { data: allAdjs = [], isLoading } = useQuery<StockAdjustment[]>({
     queryKey: ["stockAdjustments"],
     queryFn: () => api.stockAdjustments.list(),
+    refetchOnMount: "always", refetchInterval: 20000,
   });
+  const adjs = allAdjs.filter(adjustment => selectedLocation === "all" || adjustment.branch === selectedLocation);
   const { data: inventoryItems = [] } = useQuery<any[]>({
     queryKey: ["inventory-adjustment-inventory"],
     queryFn: () => api.operations.inventoryAll(),
@@ -70,6 +74,7 @@ export default function StockAdjustments() {
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.stockAdjustments.updateStatus(id, status),
     onSuccess: (updated) => {
+      if (updated.status === "Posted") qc.invalidateQueries();
       qc.invalidateQueries({ queryKey: ["stockAdjustments"] });
       qc.invalidateQueries({ queryKey: ["inv-items"] });
       qc.invalidateQueries({ queryKey: ["inventory-adjustment-inventory"] });
@@ -107,7 +112,8 @@ export default function StockAdjustments() {
 
   const filtered = adjs.filter(a => {
     const q = search.toLowerCase();
-    return (a.no.toLowerCase().includes(q) || a.branch.toLowerCase().includes(q)) && (!statusFilter || a.status === statusFilter);
+    return (a.no.toLowerCase().includes(q) || a.branch.toLowerCase().includes(q)) && (!statusFilter || a.status === statusFilter)
+      && (selectedLocation === "all" || a.branch === selectedLocation);
   });
 
   const adjVariance = (adj: StockAdjustment) => adj.lines.reduce((s, l) => s + Math.abs(l.actualQty - l.systemQty) * l.unitCost, 0);

@@ -149,7 +149,7 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
         } else {
           const currentStock = currentStockByItem.get(String(item.id)) ?? Number(item.current_stock);
           const newStock = currentStock + deltaInItemUnit;
-          if (["pos_order", "invoice_dispatch"].includes(request.sourceType) && newStock < -0.0005) {
+          if (["pos_order", "invoice_dispatch", "wastage", "goods_receiving_return"].includes(request.sourceType) && newStock < -0.0005) {
             reason = "Insufficient stock; stock was not reduced below zero";
           } else {
             currentStockByItem.set(String(item.id), newStock);

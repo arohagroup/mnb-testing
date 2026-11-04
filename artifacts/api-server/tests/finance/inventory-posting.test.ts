@@ -217,3 +217,34 @@ test("holds all POS ingredient lines when any mapped ingredient has insufficient
   assert.match(bread.reason, /Insufficient stock/);
   assert.equal(client.updated.length, 0);
 });
+
+for (const sourceType of ["wastage", "goods_receiving_return"]) {
+  test(`${sourceType} cannot reduce stock below zero`, async () => {
+    const client = new FakeInventoryClient();
+    client.items = [item("rice", "Rice", "1")];
+    const results = await postInventoryMovement(client, {
+      ...request([{ itemName: "Rice", quantity: -2, unit: "kg", unitCost: 1.2 }]),
+      sourceType,
+    });
+    assert.equal(results[0].status, "NeedsReview");
+    assert.match(results[0].reason, /Insufficient stock/);
+    assert.deepEqual(client.updated, []);
+  });
+}
+
+for (const branch of ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"]) {
+  test(`${branch}: mapped POS ingredients deduct together at the selected outlet`, async () => {
+    const client = new FakeInventoryClient();
+    client.items = [
+      { ...item("rice", "Rice", "15"), location: branch },
+      { ...item("chicken", "Chicken", "15"), location: branch },
+    ];
+    const results = await postInventoryMovement(client, {
+      ...request([{ itemName: "Rice", quantity: -0.06, unit: "kg" }, { itemName: "Chicken", quantity: -0.05, unit: "kg" }]),
+      sourceType: "pos_order", branch, requireAllLinesPosted: true,
+    });
+    assert.deepEqual(results.map(row => row.status), ["Posted", "Posted"]);
+    assert.deepEqual(client.updated.map(row => row.current_stock), ["14.940", "14.950"]);
+    assert.ok(client.calls.some(call => call.values.includes(branch)));
+  });
+}

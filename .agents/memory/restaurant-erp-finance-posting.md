@@ -13,6 +13,10 @@ Receipt balances are source-specific: back-office `amount_due` is already the re
 
 **How to apply:** Bind event creation to create/finalization transitions, keep review events idempotent, capture only the source fields needed to rebuild valid journal lines, preserve unresolved events for staff review, and use each invoice source's established balance semantics.
 
+For new wastage, capture the current branch stock unit/cost and submit a linked approval without deducting stock. Finance approval must post the stock reduction and inventory-loss expense journal atomically. Use the branch's explicitly configured inventory-adjustment loss account rather than inventing a separate account mapping. Preserve unlinked legacy wastage without backfill.
+
+**Why:** The user requested standard linked Inventory & Warehouse flows on the shared production database. Approval-time validation and atomic posting prevent a recorded write-off from changing only stock or only finance, while reusing the existing loss mapping avoids guessing an account.
+
 Show a retry only when the captured source has a complete, positive, verified value and a valid active posting account. Review rows should identify the source record, branch/date, value basis, line details, and account issue without exposing the raw posting payload. An unverified POS ingredient cost must display as unavailable, not as a calculated zero; report retry success only after a journal is actually posted.
 
 **Why:** Production review events included zero-value receipts, legacy GRNs without a GRNI snapshot, a group account classified as Other Income, and POS costs with missing recipes. Generic retry controls obscured the actual blockers and could imply that an unposted zero was a valid cost.

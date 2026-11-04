@@ -150,6 +150,8 @@ function mapWastage(w: any) {
     qty:        Number(w.qty       ?? 0),
     unitCost:   Number(w.unit_cost ?? w.unitCost ?? 0),
     approvedBy: w.approved_by ?? w.approvedBy ?? "",
+    approvalId: w.approval_id ?? w.approvalId ?? null,
+    financeStatus: w.finance_status ?? w.financeStatus ?? null,
   };
 }
 function mapRecipe(r: any) {
@@ -369,7 +371,7 @@ export const api = {
   // Wastage
   wastage: {
     list:   ()           => request<any[]>("/wastage").then(r => r.map(mapWastage)),
-    create: (data: any)  => request<any>("/wastage", { method: "POST", body: JSON.stringify(data) }).then(mapWastage),
+    create: (data: import("@workspace/api-client-react").WastageSubmissionInput) => request<any>("/wastage", { method: "POST", body: JSON.stringify(data) }).then(mapWastage),
   },
   // Recipes
   recipes: {

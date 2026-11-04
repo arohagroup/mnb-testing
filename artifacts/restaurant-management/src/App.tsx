@@ -117,7 +117,6 @@ import KDS from "@/pages/kds";
 
 // Inventory & Warehouse Management
 import InventoryManagement from "@/pages/inventory/inventory-management";
-import WarehouseManagement from "@/pages/inventory/warehouse-management";
 
 // Procurement
 import PurchaseRequests from "@/pages/procurement/purchase-requests";
@@ -338,7 +337,7 @@ function AppRoutes() {
 
         {/* Inventory & Warehouse Management */}
         <Route path="/inventory" component={InventoryManagement} />
-        <Route path="/warehouse" component={WarehouseManagement} />
+        <Route path="/warehouse" component={GoodsReceiving} />
 
         {/* Procurement - Purchase Requests */}
         <Route path="/procurement/requests" component={PurchaseRequests} />

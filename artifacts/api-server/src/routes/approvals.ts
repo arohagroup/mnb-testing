@@ -98,6 +98,15 @@ router.patch("/approvals/:id/status", async (req, res) => {
       if (!voucher.rows[0]) { res.status(404).json({ error: "Petty-cash voucher not found" }); return; }
       assertJournalScope(req.staff, voucher.rows[0]);
     }
+    if (approval.rows[0]?.source_type === "wastage") {
+      if (!canApproveJournal(req.staff)) {
+        res.status(403).json({ error: "Wastage decisions post inventory and accounts and require Accounts & Finance approval access." });
+        return;
+      }
+      const source = await q("SELECT * FROM wastage WHERE id::text=$1", [approval.rows[0].source_id]);
+      if (!source.rows[0]) { res.status(404).json({ error: "Wastage record not found" }); return; }
+      assertJournalScope(req.staff, source.rows[0]);
+    }
     const { status, comment } = req.body;
     if (!APPROVAL_STATUSES.includes(status)) {
       res.status(400).json({ error: "Invalid approval status" }); return;
@@ -133,6 +142,11 @@ router.post("/approvals/:id/resubmit", async (req, res) => {
     }
     if (!["Returned", "Rejected"].includes(approval.status)) {
       res.status(409).json({ error: "Only returned or rejected requests can be resubmitted" }); return;
+    }
+    if (approval.source_type === "wastage") {
+      const source = await q("SELECT * FROM wastage WHERE id::text=$1", [approval.source_id]);
+      if (!source.rows[0]) { res.status(404).json({ error: "Wastage record not found" }); return; }
+      assertJournalScope(req.staff, source.rows[0]);
     }
     const updated = await submitForApproval({
       type: approval.type,

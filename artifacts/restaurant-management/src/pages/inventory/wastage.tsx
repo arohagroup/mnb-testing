@@ -11,6 +11,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { useLocationContext } from "@/context/location-context";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -23,11 +24,11 @@ type WastageReason = "Expired" | "Damaged" | "Over-production" | "Spillage" | "Q
 interface WastageEntry {
   id: string; no: string; date: string; branch: string; item: string;
   qty: number; unit: string; unitCost: number; reason: WastageReason; approvedBy: string;
+  status: string; approvalId?: string | null;
 }
 
 const BRANCHES = ["Hoora","Muharraq","Juffair","Isa Town","Zallaq","Riffa","Nuwaidrat","Budaiya"];
 const REASONS: WastageReason[] = ["Expired","Damaged","Over-production","Spillage","Quality Reject"];
-const UNITS = ["kg","pcs","ltr","portion"];
 
 const REASON_COLORS: Record<WastageReason, string> = {
   Expired: "bg-red-100 text-red-700 border-red-200",
@@ -38,26 +39,42 @@ const REASON_COLORS: Record<WastageReason, string> = {
 };
 
 export default function Wastage() {
+  const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [reasonFilter, setReasonFilter] = useState<WastageReason | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ branch: BRANCHES[0], item: "", qty: "", unit: "kg", unitCost: "", reason: "Expired" as WastageReason, approvedBy: "", date: "" });
+  const [form, setForm] = useState({ branch: BRANCHES.includes(selectedLocation) ? selectedLocation : BRANCHES[0], itemId: "", qty: "", reason: "Expired" as WastageReason, date: "" });
+  const { data: stockItems = [] } = useQuery<any[]>({
+    queryKey: ["wastage-stock-items"],
+    queryFn: () => api.operations.inventoryAll().then(rows => rows.map(row => ({
+      ...row,
+      currentStock: Number(row.current_stock ?? row.currentStock),
+      unitCost: Number(row.unit_cost ?? row.unitCost),
+    }))),
+    enabled: createOpen, staleTime: 0,
+  });
+  const selectedItem = stockItems.find(item => String(item.id) === form.itemId && item.location === form.branch);
+  const branchItems = stockItems.filter(item => item.location === form.branch);
 
-  const { data: entries = [], isLoading } = useQuery<WastageEntry[]>({
+  const { data: allEntries = [], isLoading, isError } = useQuery<WastageEntry[]>({
     queryKey: ["wastage"],
     queryFn: () => api.wastage.list(),
+    refetchOnMount: "always", refetchInterval: 20000,
   });
+  const entries = allEntries.filter(entry => selectedLocation === "all" || entry.branch === selectedLocation);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => api.wastage.create(data),
     onSuccess: (newEntry) => {
       qc.invalidateQueries({ queryKey: ["wastage"] });
+      qc.invalidateQueries({ queryKey: ["approvals"] });
       setCreateOpen(false);
-      setForm({ branch: BRANCHES[0], item: "", qty: "", unit: "kg", unitCost: "", reason: "Expired", approvedBy: "", date: "" });
-      toast({ title: "Wastage Logged", description: `${newEntry.no} recorded.` });
+      setForm({ branch: BRANCHES.includes(selectedLocation) ? selectedLocation : BRANCHES[0], itemId: "", qty: "", reason: "Expired", date: "" });
+      toast({ title: "Wastage Submitted", description: `${newEntry.no} is Pending Approval. Stock and accounts update together when Finance approves it.` });
     },
+    onError: (error: any) => toast({ title: "Could not submit wastage", description: error.message, variant: "destructive" }),
   });
 
   const filtered = entries.filter(e => {
@@ -65,15 +82,15 @@ export default function Wastage() {
     return (e.no.toLowerCase().includes(q) || e.item.toLowerCase().includes(q) || e.branch.toLowerCase().includes(q)) && (!reasonFilter || e.reason === reasonFilter);
   });
 
-  const totalLoss = entries.reduce((s, e) => s + Number(e.qty) * Number(e.unitCost), 0);
+  const postedEntries = entries.filter(entry => entry.status === "Posted");
+  const totalLoss = postedEntries.reduce((s, e) => s + Number(e.qty) * Number(e.unitCost), 0);
 
   const handleCreate = () => {
     const qty = parseFloat(form.qty);
-    const unitCost = parseFloat(form.unitCost);
-    if (!form.item || isNaN(qty) || qty <= 0 || isNaN(unitCost) || unitCost < 0) {
-      toast({ title: "Validation Error", description: "Item, quantity, and unit cost are required.", variant: "destructive" }); return;
+    if (!selectedItem || !Number.isFinite(qty) || qty <= 0 || qty > Number(selectedItem.currentStock)) {
+      toast({ title: "Validation Error", description: "Choose a branch stock item and enter a quantity within its available stock.", variant: "destructive" }); return;
     }
-    createMutation.mutate({ branch: form.branch, item: form.item, qty, unit: form.unit, unit_cost: unitCost, reason: form.reason, approved_by: form.approvedBy, date: form.date || undefined });
+    createMutation.mutate({ branch: form.branch, inventory_item_id: form.itemId, qty, reason: form.reason, date: form.date || undefined });
   };
 
   return (
@@ -81,7 +98,7 @@ export default function Wastage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Wastage Management</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Log and monitor stock losses across all branches</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Submit stock losses for approval — approval posts inventory and loss expense together</p>
         </div>
         <div className="flex gap-2">
           <div className="relative w-60">
@@ -94,19 +111,21 @@ export default function Wastage() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border p-5 bg-red-50 dark:bg-red-900/20 border-red-200/60 col-span-2">
-          <p className="text-sm text-muted-foreground">Total Wastage Cost (MTD)</p>
-          <p className="text-3xl font-bold text-red-600 mt-1">{fmtBHD(totalLoss)}</p>
+          <p className="text-sm text-muted-foreground">Posted Wastage Cost</p>
+          <p className="text-3xl font-bold text-red-600 mt-1">{isError ? "—" : fmtBHD(totalLoss)}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-muted/30 border-border/60">
           <p className="text-sm text-muted-foreground">Total Entries</p>
-          <p className="text-2xl font-bold mt-1">{entries.length}</p>
+          <p className="text-2xl font-bold mt-1">{isError ? "—" : entries.length}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-muted/30 border-border/60">
-          <p className="text-sm text-muted-foreground">Avg Loss / Entry</p>
-          <p className="text-2xl font-bold mt-1">{fmtBHD(totalLoss / (entries.length || 1))}</p>
+          <p className="text-sm text-muted-foreground">Avg Posted Loss / Entry</p>
+          <p className="text-2xl font-bold mt-1">{isError ? "—" : fmtBHD(totalLoss / (postedEntries.length || 1))}</p>
         </Card>
       </div>
 
+      <p className="text-sm text-muted-foreground">Pending requests do not change stock or finance. Approve them in Administration → Approval Workflow. Legacy rows are shown for reference only and are not automatically posted.</p>
+      {isError && <p role="alert" className="text-destructive">Wastage entries could not be loaded. These totals are unavailable; refresh before continuing.</p>}
       <div className="flex flex-wrap gap-2">
         {([null, ...REASONS] as (WastageReason | null)[]).map(r => (
           <button key={r ?? "all"} onClick={() => setReasonFilter(r)} className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${reasonFilter === r ? "bg-primary/10 border-primary text-primary" : "border-border hover:bg-muted"}`}>
@@ -129,7 +148,7 @@ export default function Wastage() {
           <div className="divide-y divide-border/50">
             {filtered.map(e => (
               <div key={e.id} className="grid md:grid-cols-[1fr_1.5fr_1.5fr_1fr_1fr_1fr_1fr] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/20 transition-colors">
-                <span className="font-semibold text-primary text-sm">{e.no}</span>
+                <span className="font-semibold text-primary text-sm">{e.no}<Badge variant="outline" className="block w-fit mt-1">{e.status ?? "Legacy"}</Badge></span>
                 <span className="text-sm font-medium">{e.item}</span>
                 <span className="text-sm text-muted-foreground hidden md:block">{e.branch}</span>
                 <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(e.date)}</span>
@@ -147,17 +166,20 @@ export default function Wastage() {
         <DialogContent className="sm:max-w-[500px] rounded-2xl">
           <DialogHeader>
             <DialogTitle>Log Wastage Entry</DialogTitle>
-            <DialogDescription>Record a stock loss. Accounting entry: Dr Wastage Expense / Cr Inventory.</DialogDescription>
+            <DialogDescription>Submit for Finance approval. Approval deducts stock and posts Dr configured Inventory Loss Expense / Cr Inventory. Cost and unit come from branch inventory.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2">
-                <Label>Item Name *</Label>
-                <Input value={form.item} onChange={e => setForm(p => ({ ...p, item: e.target.value }))} placeholder="e.g. Chicken Breast" className="rounded-xl" />
+                <Label>Stock Item *</Label>
+                <select value={form.itemId} onChange={e => setForm(p => ({ ...p, itemId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">Select a branch stock item</option>
+                  {branchItems.map(item => <option key={item.id} value={item.id}>{item.item} — {Number(item.currentStock).toFixed(3)} {item.unit} available</option>)}
+                </select>
               </div>
               <div className="space-y-2">
                 <Label>Branch</Label>
-                <select value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                <select value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value, itemId: "" }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                   {BRANCHES.map(b => <option key={b}>{b}</option>)}
                 </select>
               </div>
@@ -171,13 +193,11 @@ export default function Wastage() {
               </div>
               <div className="space-y-2">
                 <Label>Unit</Label>
-                <select value={form.unit} onChange={e => setForm(p => ({ ...p, unit: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {UNITS.map(u => <option key={u}>{u}</option>)}
-                </select>
+                <Input readOnly value={selectedItem?.unit ?? ""} placeholder="Select a stock item" className="rounded-xl" />
               </div>
               <div className="space-y-2">
                 <Label>Unit Cost (BHD) *</Label>
-                <Input type="number" min="0" step="0.001" value={form.unitCost} onChange={e => setForm(p => ({ ...p, unitCost: e.target.value }))} placeholder="0.000" className="rounded-xl" />
+                <Input readOnly value={selectedItem ? Number(selectedItem.unitCost).toFixed(3) : ""} placeholder="Select a stock item" className="rounded-xl" />
               </div>
               <div className="space-y-2">
                 <Label>Reason</Label>
@@ -185,22 +205,18 @@ export default function Wastage() {
                   {REASONS.map(r => <option key={r}>{r}</option>)}
                 </select>
               </div>
-              <div className="space-y-2 col-span-2">
-                <Label>Approved By</Label>
-                <Input value={form.approvedBy} onChange={e => setForm(p => ({ ...p, approvedBy: e.target.value }))} placeholder="Manager name" className="rounded-xl" />
-              </div>
             </div>
-            {form.qty && form.unitCost && (
+            {form.qty && selectedItem && (
               <div className="bg-red-50 dark:bg-red-900/20 rounded-xl p-3 flex items-center gap-2 text-sm text-red-700 dark:text-red-400">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Loss value: <strong>{fmtBHD(parseFloat(form.qty || "0") * parseFloat(form.unitCost || "0"))}</strong></span>
+                <span>Loss value: <strong>{fmtBHD(parseFloat(form.qty || "0") * Number(selectedItem.unitCost))}</strong></span>
               </div>
             )}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={handleCreate} disabled={createMutation.isPending} className="rounded-xl bg-red-600 hover:bg-red-700 text-white">
-              {createMutation.isPending ? "Saving…" : "Log Wastage"}
+              {createMutation.isPending ? "Submitting…" : "Submit for Approval"}
             </Button>
           </DialogFooter>
         </DialogContent>

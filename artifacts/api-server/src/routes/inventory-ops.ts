@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
-import { submitForApproval } from "../lib/approval-links";
-import { postInventoryMovement, postInventoryMovementTransactionally } from "../lib/inventory-posting";
+import { submitForApproval, submitForApprovalInTransaction } from "../lib/approval-links";
+import { postInventoryMovement } from "../lib/inventory-posting";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import { assertProcurementBranch } from "../lib/procurement-access";
+import { RESTAURANT_OUTLETS } from "../lib/outlets";
+import { CreateWastageRequestBody } from "@workspace/api-zod";
 import { buildStockAdjustmentJournalLines, type StockAdjustmentType } from "../lib/stock-adjustment-accounting";
 import {
   prepareStockTransferDraftLines,
@@ -433,33 +436,75 @@ router.patch("/stock-transfers/:id/status", async (req, res): Promise<void> => {
 
 // ─── Wastage ────────────────────────────────────────────────────────────────────
 
-router.get("/wastage", async (_req, res) => {
+router.get("/wastage", async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM wastage ORDER BY created_at DESC");
-    res.json(result.rows);
+    if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required." }); return; }
+    const result = await pool.query(
+      `SELECT w.*, a.id AS approval_id, a.status AS approval_status, f.status AS finance_status,
+              f.reason AS finance_reason,
+              CASE WHEN a.id IS NULL THEN 'Legacy'
+                   WHEN f.status='Posted' AND a.status='Approved' THEN 'Posted'
+                   ELSE a.status END AS status
+       FROM wastage w
+       LEFT JOIN approvals a ON a.source_type='wastage' AND a.source_id=w.id::text
+       LEFT JOIN finance_posting_events f ON f.source_type='wastage' AND f.source_id=w.id::text AND f.event_type='approved'
+       ORDER BY w.created_at DESC`,
+    );
+    res.json(result.rows.filter(row => {
+      try { assertProcurementBranch(req.staff, row.branch); return true; }
+      catch { return false; }
+    }));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 });
 
 router.post("/wastage", async (req, res) => {
+  const client = await pool.connect();
   try {
-    const { branch, item, qty, unit, unit_cost, reason, approved_by = "", date } = req.body;
-    const countRes = await pool.query("SELECT COUNT(*) FROM wastage");
-    const no = `WS-2026-${String(parseInt(countRes.rows[0].count) + 1).padStart(3, "0")}`;
+    if (!req.staff) throw httpError(401, "Authenticated staff session required.");
+    const parsed = CreateWastageRequestBody.safeParse(req.body);
+    if (!parsed.success) throw httpError(400, "Choose a branch stock item, a positive quantity (up to three decimal places), reason and valid date.");
+    const { branch, reason, date, inventory_item_id, qty } = parsed.data;
+    if (!(RESTAURANT_OUTLETS as readonly string[]).includes(branch) || !Number.isFinite(qty) || qty <= 0 ||
+        !["Expired", "Damaged", "Over-production", "Spillage", "Quality Reject"].includes(reason)) {
+      throw httpError(400, "Choose a restaurant branch, stock item, positive quantity and wastage reason.");
+    }
+    assertProcurementBranch(req.staff, branch);
     const wastageDate = date || new Date().toISOString().split("T")[0];
-    const result = await pool.query(
-      `INSERT INTO wastage (no,date,branch,item,qty,unit,unit_cost,reason,approved_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [no, wastageDate, branch, item, qty, unit, unit_cost, reason, approved_by]
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(wastageDate) || !Number.isFinite(Date.parse(wastageDate)) ||
+        new Date(wastageDate).toISOString().slice(0, 10) !== wastageDate) throw httpError(400, "Enter a valid wastage date.");
+    await client.query("BEGIN");
+    const items = await client.query(
+      `SELECT * FROM inventory_items WHERE location=$1 AND
+       (($2::text IS NOT NULL AND id::text=$2) OR ($2::text IS NULL AND lower(trim(item))=lower(trim($3))))
+       ORDER BY id FOR UPDATE`,
+      [branch, inventory_item_id, ""],
     );
-    await postInventoryMovementTransactionally(pool, {
-      sourceType: "wastage", sourceId: String(result.rows[0].id), eventType: "recorded",
-      branch, createdBy: approved_by || "system",
-      lines: [{ itemName: String(item), quantity: -Number(qty), unit, unitCost: Number(unit_cost) || undefined }],
+    if (items.rows.length !== 1) throw httpError(409, "Select one unique stock item at this branch.");
+    const item = items.rows[0];
+    const unitCost = Number(item.unit_cost);
+    if (!Number.isFinite(Number(item.current_stock)) || Number(item.current_stock) < qty) throw httpError(409, "The wastage quantity exceeds available branch stock.");
+    if (!Number.isFinite(unitCost) || unitCost <= 0) throw httpError(409, "A positive inventory unit cost is required to value this loss.");
+    const id = (await client.query("SELECT nextval(pg_get_serial_sequence('wastage','id'))::integer AS id")).rows[0].id;
+    const no = `WS-${wastageDate.slice(0, 4)}-${String(id).padStart(5, "0")}`;
+    const result = await client.query(
+      `INSERT INTO wastage (id,no,date,branch,item,qty,unit,unit_cost,reason,approved_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'') RETURNING *`,
+      [id, no, wastageDate, branch, item.item, qty, item.unit, unitCost, reason],
+    );
+    const approval = await submitForApprovalInTransaction(client, {
+      type: "Wastage", sourceType: "wastage", sourceId: String(id), sourceNo: no,
+      sourcePath: "/inventory/wastage", submittedById: req.staff.id, submittedBy: req.staff.name,
+      date: wastageDate, amount: Math.round(qty * unitCost * 1000) / 1000,
+      description: `${reason}: ${qty} ${item.unit} ${item.item} — ${branch}. Approval posts stock and inventory-loss expense together.`,
     });
-    res.status(201).json(result.rows[0]);
+    await client.query("COMMIT");
+    res.status(201).json({ ...result.rows[0], status: "Pending", approval_id: approval.id });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(err.statusCode ?? 500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 

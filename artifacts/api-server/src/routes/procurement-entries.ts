@@ -358,13 +358,17 @@ router.post("/goods-receiving/returns", async (req, res) => {
         req.staff.name,
       ],
     );
-    await postInventoryMovement(client, {
+    const inventoryPosting = await postInventoryMovement(client, {
       sourceType: "goods_receiving_return", sourceId: String(id), eventType: "recorded",
       branch: source.branch, createdBy: req.staff.name,
+      requireAllLinesPosted: true,
       lines: returnLines.map((line) => ({
         itemName: String(line.item), quantity: -Number(line.returnedQty), unit: String(line.unit), unitCost: Number(line.unitCost),
       })),
     });
+    if (inventoryPosting.length !== returnLines.length || inventoryPosting.some(event => event.status !== "Posted")) {
+      throw Object.assign(new Error("The return could not update stock. Check item mappings, units and available quantities. No return was saved."), { statusCode: 409 });
+    }
     let financePosting;
     if (source.grni_flow && totalValue > 0) {
       const payload = { accountingFlow: GRNI_FLOW, sourceGrnId, returnValue: totalValue };
@@ -374,6 +378,9 @@ router.post("/goods-receiving/returns", async (req, res) => {
         sourcePayload: payload, ...proposal, branch: source.branch, date,
         description: `Goods receipt return ${no} against ${source.no}`, createdBy: req.staff.name,
       }, { id: req.staff.id, name: req.staff.name });
+      if (financePosting.status !== "Posted") {
+        throw Object.assign(new Error(`The return accounting could not post: ${financePosting.reason ?? "check GRNI mappings"}. No stock or finance changes were saved.`), { statusCode: 409 });
+      }
     }
     await client.query("COMMIT");
     res.status(201).json({ ...camelize(rows[0]), financePosting });
@@ -411,6 +418,9 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
     let inventoryStatus: string | null = null;
     let inventoryReason: string | null = null;
     if (req.body.status === "Posted") {
+      if (!row.grni_flow) {
+        throw Object.assign(new Error("This legacy receipt cannot be automatically posted into the new accounting flow. Review it separately; no historical postings were changed."), { statusCode: 409 });
+      }
       const sourcePayload = row.grni_flow ? receiptAccountingSnapshot(row) : { manualReviewOnly: true };
       const valuationError = "valuationError" in sourcePayload ? sourcePayload.valuationError : undefined;
       if (row.grni_flow && valuationError) {
@@ -423,9 +433,13 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
         sourcePayload, ...proposal, branch: row.branch, createdBy: req.staff?.name,
         description: `Goods receiving ${row.no}`, date: row.date,
       }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
+      if (financePosting.status !== "Posted") {
+        throw Object.assign(new Error(`Receipt accounting could not post: ${financePosting.reason ?? "check the receipt account and branch GRNI mapping"}. The receipt remains Verified; no stock or finance changes were saved.`), { statusCode: 409 });
+      }
       inventoryPosting = await postInventoryMovement(client, {
         sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
         branch: row.branch, createdBy: req.staff?.name,
+        requireAllLinesPosted: true,
         lines: (Array.isArray(row.lines) ? row.lines : []).map((line: any) => ({
           itemName: String(line.item ?? ""), quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
           unit: line.unit, unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
@@ -438,6 +452,9 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
         .filter((event: any) => event.status !== "Posted" && event.reason)
         .map((event: any) => String(event.reason))
         .join("; ") || null;
+      if (inventoryStatus !== "Posted") {
+        throw Object.assign(new Error(`Receipt stock could not post: ${inventoryReason ?? "add positive received quantities and check branch items/units"}. The receipt remains Verified; no stock or finance changes were saved.`), { statusCode: 409 });
+      }
     }
     const saved = (await client.query("UPDATE goods_receiving SET status=$1 WHERE id=$2 RETURNING *", [req.body.status, row.id])).rows[0];
     await client.query("COMMIT");

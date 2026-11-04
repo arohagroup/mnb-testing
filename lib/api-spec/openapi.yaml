@@ -209,6 +209,8 @@ paths:
     $ref: "./restaurant-flow.yaml#/paths/~1vendor-payments~1{id}"
   /stock-transfers:
     $ref: "./restaurant-flow.yaml#/paths/~1stock-transfers"
+  /wastage:
+    $ref: "./restaurant-flow.yaml#/paths/~1wastage"
   /stock-transfers/{id}/status:
     $ref: "./restaurant-flow.yaml#/paths/~1stock-transfers~1{id}~1status"
   /vendors/options:

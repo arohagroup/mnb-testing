@@ -27,6 +27,7 @@ import type {
 import type {
   AccountGoodsReceiptNote,
   BalanceSheetRow,
+  CreateWastageRequest201,
   DemoDatasetStatus,
   ExecutiveOverview,
   FinanceMappingConfiguration,
@@ -54,6 +55,7 @@ import type {
   ListInvoiceGrnOptionsParams,
   ListJournalEntriesPageParams,
   ListJournalRegisterPageParams,
+  ListWastageRequests200Item,
   Order,
   OrderInput,
   PaymentMethod,
@@ -77,7 +79,8 @@ import type {
   SupplierOptionInput,
   SupplierOptions,
   SupplierPayableReport,
-  VendorInvoiceInput
+  VendorInvoiceInput,
+  WastageSubmissionInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1621,6 +1624,195 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateStockTransferMutationOptions(options), queryClient);
+    }
+
+export const getListWastageRequestsUrl = () => {
+
+
+
+
+  return `/api/wastage`
+}
+
+/**
+ * @summary Read wastage requests and their approval/posting status
+ */
+export const listWastageRequests = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListWastageRequests200Item[]> => {
+
+  return customFetch<ListWastageRequests200Item[]>(getListWastageRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWastageRequestsQueryKey = () => {
+    return [
+    `/api/wastage`
+    ] as const;
+    }
+
+
+export const getListWastageRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listWastageRequests>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWastageRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWastageRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWastageRequests>>> = ({ signal }) => listWastageRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWastageRequests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWastageRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listWastageRequests>>>
+export type ListWastageRequestsQueryError = ErrorType<unknown>
+
+
+export function useListWastageRequests<TData = Awaited<ReturnType<typeof listWastageRequests>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWastageRequests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWastageRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listWastageRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWastageRequests<TData = Awaited<ReturnType<typeof listWastageRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWastageRequests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWastageRequests>>,
+          TError,
+          Awaited<ReturnType<typeof listWastageRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWastageRequests<TData = Awaited<ReturnType<typeof listWastageRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWastageRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Read wastage requests and their approval/posting status
+ */
+
+export function useListWastageRequests<TData = Awaited<ReturnType<typeof listWastageRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWastageRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWastageRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateWastageRequestUrl = () => {
+
+
+
+
+  return `/api/wastage`
+}
+
+/**
+ * @summary Submit a stock write-off for Finance approval without deducting stock
+ */
+export const createWastageRequest = async (wastageSubmissionInput: WastageSubmissionInput, options?: Parameters<typeof customFetch>[1]): Promise<CreateWastageRequest201> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CreateWastageRequest201>(getCreateWastageRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(wastageSubmissionInput)
+  }
+);}
+
+
+
+
+
+export const getCreateWastageRequestMutationKey = () => ['createWastageRequest'] as const;
+
+export const getCreateWastageRequestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWastageRequest>>, TError,CreateWastageRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWastageRequest>>, TError,CreateWastageRequestMutationVariables, TContext> => {
+
+const mutationKey = getCreateWastageRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWastageRequest>>, CreateWastageRequestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWastageRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWastageRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createWastageRequest>>>
+    export type CreateWastageRequestMutationBody = BodyType<WastageSubmissionInput>
+    export type CreateWastageRequestMutationError = ErrorType<void>
+    export type CreateWastageRequestMutationVariables = {data: BodyType<WastageSubmissionInput>}
+
+    /**
+ * @summary Submit a stock write-off for Finance approval without deducting stock
+ */
+export const useCreateWastageRequest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWastageRequest>>, TError,CreateWastageRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createWastageRequest>>,
+        TError,
+        CreateWastageRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateWastageRequestMutationOptions(options), queryClient);
     }
 
 export const getUpdateStockTransferStatusUrl = (id: string,) => {

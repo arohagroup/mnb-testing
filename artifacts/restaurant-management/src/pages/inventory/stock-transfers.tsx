@@ -11,6 +11,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { useLocationContext } from "@/context/location-context";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -47,6 +48,7 @@ const STATUS_COLORS: Record<TransferStatus, string> = {
 const emptyLine = (): TransferLine => ({ item: "", itemId: "", qty: 1, unit: "", unitCost: 0 });
 
 export default function StockTransfers() {
+  const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -55,10 +57,13 @@ export default function StockTransfers() {
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ from: "", to: "", date: "", notes: "", lines: [emptyLine()] });
 
-  const { data: transfers = [], isLoading } = useQuery<StockTransfer[]>({
+  const { data: allTransfers = [], isLoading } = useQuery<StockTransfer[]>({
     queryKey: ["stockTransfers"],
     queryFn: () => api.stockTransfers.list(),
+    refetchOnMount: "always", refetchInterval: 20000,
   });
+  const transfers = allTransfers.filter(transfer => selectedLocation === "all" ||
+    transfer.fromLocation === selectedLocation || transfer.toLocation === selectedLocation);
 
   const { data: branchRows = [] } = useQuery<BranchRow[]>({
     queryKey: ["stockTransferBranches"],
@@ -143,7 +148,8 @@ export default function StockTransfers() {
 
   const filtered = transfers.filter(t => {
     const q = search.toLowerCase();
-    return (t.no.toLowerCase().includes(q) || t.fromLocation.toLowerCase().includes(q) || t.toLocation.toLowerCase().includes(q)) && (!statusFilter || t.status === statusFilter);
+    return (t.no.toLowerCase().includes(q) || t.fromLocation.toLowerCase().includes(q) || t.toLocation.toLowerCase().includes(q)) && (!statusFilter || t.status === statusFilter)
+      && (selectedLocation === "all" || t.fromLocation === selectedLocation || t.toLocation === selectedLocation);
   });
 
   const stTotal = (t: StockTransfer) => t.lines.reduce((s, l) => s + Number((l as any).transferValue ?? l.qty * l.unitCost), 0);

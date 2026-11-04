@@ -15,8 +15,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
 
-type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher";
+type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Wastage" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher";
 type ApprovalStatus = "Pending" | "Approved" | "Rejected" | "Returned";
 
 interface ApprovalRequest {
@@ -47,15 +48,17 @@ const TYPE_COLORS: Record<ApprovalType, string> = {
   "Expense": "bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400",
   "Leave Request": "bg-pink-100 text-pink-700 border-pink-200 dark:bg-pink-900/30 dark:text-pink-400",
   "Stock Adjustment": "bg-cyan-100 text-cyan-700 border-cyan-200 dark:bg-cyan-900/30 dark:text-cyan-400",
+  "Wastage": "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400",
   "Vendor Creation": "bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-900/30 dark:text-teal-400",
   "Asset Purchase": "bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-900/30 dark:text-fuchsia-400",
   "Journal Entry": "bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400",
   "Petty Cash Voucher": "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400",
 };
 
-const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Vendor Creation", "Asset Purchase", "Journal Entry", "Petty Cash Voucher"];
+const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Wastage", "Vendor Creation", "Asset Purchase", "Journal Entry", "Petty Cash Voucher"];
 
 export default function Approvals() {
+  const queryClient = useQueryClient();
   const { toast } = useToast();
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,6 +101,7 @@ export default function Approvals() {
     setSaving(true);
     try {
       const updated = await api.approvals.updateStatus(actionDialog.request.id, newStatus, comment);
+      queryClient.invalidateQueries();
       setApprovals(prev => prev.map(a => a.id === updated.id ? updated : a));
       if (selected?.id === updated.id) setSelected(updated);
       toast({ title: `Request ${actionDialog.type}d`, description: `${actionDialog.request.id} has been marked as ${newStatus}.` });

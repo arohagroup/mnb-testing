@@ -659,6 +659,42 @@ export interface PurchaseOrderDocument {
   [key: string]: unknown;
  }
 
+export type WastageSubmissionInputBranch = typeof WastageSubmissionInputBranch[keyof typeof WastageSubmissionInputBranch];
+
+
+export const WastageSubmissionInputBranch = {
+  Hoora: 'Hoora',
+  Muharraq: 'Muharraq',
+  Juffair: 'Juffair',
+  Isa_Town: 'Isa Town',
+  Zallaq: 'Zallaq',
+  Riffa: 'Riffa',
+  Nuwaidrat: 'Nuwaidrat',
+  Budaiya: 'Budaiya',
+} as const;
+
+export type WastageSubmissionInputReason = typeof WastageSubmissionInputReason[keyof typeof WastageSubmissionInputReason];
+
+
+export const WastageSubmissionInputReason = {
+  Expired: 'Expired',
+  Damaged: 'Damaged',
+  'Over-production': 'Over-production',
+  Spillage: 'Spillage',
+  Quality_Reject: 'Quality Reject',
+} as const;
+
+export interface WastageSubmissionInput {
+  branch: WastageSubmissionInputBranch;
+  /** @minLength 1 */
+  inventory_item_id: string;
+  /** @exclusiveMinimum 0 */
+  qty: number;
+  reason: WastageSubmissionInputReason;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date?: string;
+}
+
 export interface InvoiceDispatchLineInput {
   /** @minimum 1 */
   invoiceLineId: number;
@@ -1328,6 +1364,25 @@ export type GetSupplierPaymentOptions200BanksItem = { [key: string]: unknown };
 export type GetSupplierPaymentOptions200 = SupplierPayableReport & {
   banks?: GetSupplierPaymentOptions200BanksItem[];
 };
+
+export type ListWastageRequests200ItemStatus = typeof ListWastageRequests200ItemStatus[keyof typeof ListWastageRequests200ItemStatus];
+
+
+export const ListWastageRequests200ItemStatus = {
+  Pending: 'Pending',
+  Approved: 'Approved',
+  Posted: 'Posted',
+  Rejected: 'Rejected',
+  Returned: 'Returned',
+  Legacy: 'Legacy',
+} as const;
+
+export type ListWastageRequests200Item = {
+  status?: ListWastageRequests200ItemStatus;
+  [key: string]: unknown;
+ };
+
+export type CreateWastageRequest201 = { [key: string]: unknown };
 
 export type ListInvoiceGrnOptionsParams = {
 /**

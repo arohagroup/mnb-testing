@@ -689,6 +689,36 @@ export const CreateStockTransferResponse = zod.object({
 })
 
 
+/**
+ * @summary Read wastage requests and their approval/posting status
+ */
+export const ListWastageRequestsResponseItem = zod.object({
+  "status": zod.enum(['Pending', 'Approved', 'Posted', 'Rejected', 'Returned', 'Legacy']).optional()
+})
+export const ListWastageRequestsResponse = zod.array(ListWastageRequestsResponseItem)
+
+
+/**
+ * @summary Submit a stock write-off for Finance approval without deducting stock
+ */
+
+export const createWastageRequestBodyQtyExclusiveMin = 0;
+export const createWastageRequestBodyQtyMultipleOf = 0.001;
+
+export const createWastageRequestBodyDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreateWastageRequestBody = zod.object({
+  "branch": zod.enum(['Hoora', 'Muharraq', 'Juffair', 'Isa Town', 'Zallaq', 'Riffa', 'Nuwaidrat', 'Budaiya']),
+  "inventory_item_id": zod.string().min(1),
+  "qty": zod.number().gt(createWastageRequestBodyQtyExclusiveMin).multipleOf(createWastageRequestBodyQtyMultipleOf),
+  "reason": zod.enum(['Expired', 'Damaged', 'Over-production', 'Spillage', 'Quality Reject']),
+  "date": zod.string().regex(createWastageRequestBodyDateRegExp).optional()
+})
+
+export const CreateWastageRequestResponse = zod.record(zod.string(), zod.unknown())
+
+
 export const UpdateStockTransferStatusParams = zod.object({
   "id": zod.coerce.string()
 })

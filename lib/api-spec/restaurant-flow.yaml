@@ -1,6 +1,41 @@
 openapi: 3.1.0
 info: { title: Restaurant Flow, version: 1.0.0 }
 paths:
+  /wastage:
+    get:
+      operationId: listWastageRequests
+      tags: [inventory]
+      summary: Read wastage requests and their approval/posting status
+      responses:
+        "200":
+          description: Pending requests never change stock or finance; legacy records are not backfilled
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                  properties:
+                    status: { type: string, enum: [Pending, Approved, Posted, Rejected, Returned, Legacy] }
+    post:
+      operationId: createWastageRequest
+      tags: [inventory]
+      summary: Submit a stock write-off for Finance approval without deducting stock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WastageSubmissionInput"
+      responses:
+        "201":
+          description: Pending linked approval; cost and unit captured from inventory
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400": { description: Invalid input }
+        "409": { description: Insufficient stock or invalid valuation; nothing saved }
   /accounts-payable:
     get:
       operationId: getSupplierPayables
@@ -183,6 +218,17 @@ paths:
         "409": { description: "Invoice, branch stock, valuation, or accounting setup needs review" }
 components:
   schemas:
+    WastageSubmissionInput:
+      type: object
+      required: [branch, inventory_item_id, qty, reason]
+      properties:
+        branch:
+          type: string
+          enum: [Hoora, Muharraq, Juffair, Isa Town, Zallaq, Riffa, Nuwaidrat, Budaiya]
+        inventory_item_id: { type: string, minLength: 1 }
+        qty: { type: number, exclusiveMinimum: 0, multipleOf: 0.001 }
+        reason: { type: string, enum: [Expired, Damaged, Over-production, Spillage, Quality Reject] }
+        date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
     InvoiceDispatchInput:
       type: object
       required: [idempotencyKey, date, lines]

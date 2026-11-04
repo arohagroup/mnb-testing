@@ -11,6 +11,7 @@ export type ApprovalType =
   | "Expense"
   | "Leave Request"
   | "Stock Adjustment"
+  | "Wastage"
   | "Vendor Creation"
   | "Asset Purchase"
   | "Journal Entry"
@@ -382,6 +383,10 @@ export async function decideApproval(
     }
     if (approval.source_type && approval.source_id) {
       await setSourceStatus(client, approval.source_type, approval.source_id, status, actor.name, comment);
+      if (status === "Approved" && approval.source_type === "wastage") {
+        const { postApprovedWastage } = await import("./wastage-posting");
+        await postApprovedWastage(client, String(approval.source_id), actor);
+      }
     if (status === "Approved" && (approval.source_type === "expense" || approval.source_type === "asset_purchase")) {
       await createApprovedSourcePosting(client, approval.source_type, approval.source_id, actor);
     }

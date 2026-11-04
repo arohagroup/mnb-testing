@@ -24,7 +24,7 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.development]
-USE_PRODUCTION_DATABASE = "false"
+USE_PRODUCTION_DATABASE = "true"
 SKIP_DATABASE_BOOTSTRAP = "true"
 
 [[ports]]
