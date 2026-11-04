@@ -22,4 +22,18 @@ describe("executive dashboard date presets", () => {
     expect(priorEquivalentRange("30d", current)).toEqual({ from: "2026-08-28", to: "2026-09-26" });
     expect(comparisonLabel("30d", false)).toBe("Previous 30 days");
   });
+
+  it("compares a selected seven-day range with the previous seven days", () => {
+    const current = periodRange("7d", "2026-11-04");
+
+    expect(current).toEqual({ from: "2026-10-29", to: "2026-11-04" });
+    expect(priorEquivalentRange("7d", current)).toEqual({ from: "2026-10-22", to: "2026-10-28" });
+  });
+
+  it("compares today with the same weekday last week", () => {
+    const current = periodRange("today", "2026-11-04");
+
+    expect(priorEquivalentRange("today", current)).toEqual({ from: "2026-10-28", to: "2026-10-28" });
+    expect(comparisonLabel("today", false)).toBe("Same day last week");
+  });
 });
