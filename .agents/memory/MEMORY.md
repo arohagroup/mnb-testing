@@ -38,3 +38,4 @@
 - [Shallow Git history](shallow-git-history.md) — check for a shallow checkout before pushing; missing parent commits can break pushes and bundles.
 - [Branch-scoped chart accounts](branch-scoped-chart-accounts.md) — reuse account codes and names across outlets while keeping separate branch records and branch-aware lookups.
 - [Receipt voucher scope](receipt-voucher-scope.md) — follow the existing invoice-linked MnB receipt behavior; do not infer Catalyst-only accounting features.
+- [Radix Select UI testing](radix-select-testing.md) — JSDOM needs pointer-capture and scrollIntoView polyfills to exercise Radix Select menus reliably.

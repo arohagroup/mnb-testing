@@ -448,6 +448,7 @@ export default function BackOfficeInvoice() {
                             sideOffset={4}
                             avoidCollisions={false}
                             className="max-h-64 w-[var(--radix-select-trigger-width)]"
+                            viewportClassName="!h-auto max-h-60 overflow-y-auto"
                           >
                             <SelectItem value={CUSTOM_INVOICE_LINE}>Custom / service line</SelectItem>
                           {eligibleStockItems.map((item: any) => (

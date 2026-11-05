@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BackOfficeInvoice from "./back-office-invoice";
 import Quotations from "../quotations";
@@ -92,7 +93,10 @@ describe("customer sales readiness", () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Validation Error" }));
   });
   it("links a branch stock item to the invoice without treating inventory cost as its selling price", async () => {
-    HTMLElement.prototype.scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+    Object.defineProperty(HTMLElement.prototype, "hasPointerCapture", { configurable: true, value: () => false });
+    Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: vi.fn() });
+    Object.defineProperty(HTMLElement.prototype, "releasePointerCapture", { configurable: true, value: vi.fn() });
     mocks.location = "Isa Town";
     mocks.inventoryAll.mockResolvedValue([{
       id: "stock-oil", item: "Cooking Oil", unit: "l", location: "Isa Town",
@@ -103,13 +107,12 @@ describe("customer sales readiness", () => {
     fireEvent.click(screen.getByRole("button", { name: "New Invoice" }));
     fireEvent.change(screen.getByLabelText("Customer *"), { target: { value: "customer" } });
     await waitFor(() => expect(mocks.inventoryAll).toHaveBeenCalledWith("Isa Town"));
+    const user = userEvent.setup();
     const catalogPicker = screen.getByRole("combobox", { name: "Catalog item for line 1" });
     await waitFor(() => expect(catalogPicker).toHaveProperty("disabled", false));
-    fireEvent.keyDown(catalogPicker, { key: "ArrowDown" });
-    await waitFor(() => expect(catalogPicker.getAttribute("aria-expanded")).toBe("true"));
-    await screen.findByRole("option", { name: /Cooking Oil/ });
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowDown" });
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Enter" });
+    await user.click(catalogPicker);
+    expect(screen.getByRole("listbox").getAttribute("data-side")).toBe("bottom");
+    await user.click(await screen.findByRole("option", { name: /Cooking Oil/ }));
     fireEvent.change(screen.getByLabelText("Unit Price (BHD)"), { target: { value: "4.250" } });
     expect(screen.getByLabelText("Description")).toHaveProperty("value", "Cooking Oil");
     expect(screen.getByLabelText("Unit")).toHaveProperty("value", "l");
