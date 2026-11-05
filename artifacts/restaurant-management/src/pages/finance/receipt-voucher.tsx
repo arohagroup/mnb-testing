@@ -50,9 +50,13 @@ export default function ReceiptVoucher() {
   const receiptsQuery = useQuery({ queryKey: ["invoice-receipts"], queryFn: api.invoiceReceipts.list });
   const receivablesQuery = useQuery({ queryKey: ["accounts-receivable"], queryFn: api.finance.accountsReceivable });
   const paymentMethodsQuery = useQuery({ queryKey: ["payment-methods"], queryFn: api.paymentMethods.list });
+  const accountsQuery = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
+  const mappingsQuery = useQuery({ queryKey: ["finance-account-mappings"], queryFn: api.finance.accountMappings });
 
   const receipts: any[] = Array.isArray(receiptsQuery.data) ? receiptsQuery.data : [];
   const paymentMethods: any[] = Array.isArray(paymentMethodsQuery.data) ? paymentMethodsQuery.data : [];
+  const accounts: any[] = Array.isArray(accountsQuery.data) ? accountsQuery.data : [];
+  const mappings: any = mappingsQuery.data ?? {};
   const sourceData = (receivablesQuery.data as any)?.sources;
   const invoices = useMemo(() => {
     const backOffice = (sourceData?.back_office?.unpaid ?? []).map((invoice: any) => ({ ...invoice, sourceType: "back_office" as const }));
@@ -60,6 +64,19 @@ export default function ReceiptVoucher() {
     return [...backOffice, ...legacy];
   }, [sourceData]);
   const selectedInvoice = invoices.find(invoice => invoice.sourceType === form.sourceType && String(invoice.id) === form.invoiceId);
+  const selectedBranch = String(selectedInvoice?.branch ?? selectedInvoice?.location ?? "Head Office");
+  const selectedBranchMappings = mappings.branchMappings?.[selectedBranch] ?? mappings;
+  const selectedPaymentMethod = paymentMethods.find(method => String(method.id) === form.paymentMethodId);
+  const depositAccountId = selectedBranchMappings.paymentMethodAccounts?.[form.paymentMethodId]
+    ?? mappings.paymentMethodAccounts?.[form.paymentMethodId];
+  const depositAccount = accounts.find(account => String(account.id) === String(depositAccountId));
+  const receivableAccountId = selectedBranchMappings.accountsReceivable ?? mappings.accountsReceivable;
+  const receivableAccount = accounts.find(account => String(account.id) === String(receivableAccountId));
+  const accountLabel = (account: any) => account
+    ? `${account.code ? `${account.code} — ` : ""}${account.name ?? "Account"}`
+    : "";
+  const depositAccountLabel = accountLabel(depositAccount);
+  const receivableAccountLabel = accountLabel(receivableAccount);
 
   const createMutation = useMutation({
     mutationFn: (payload: any) => api.invoiceReceipts.create(payload),
@@ -260,61 +277,127 @@ export default function ReceiptVoucher() {
       </Card>
 
       <Dialog open={createOpen} onOpenChange={open => { if (!createMutation.isPending) setCreateOpen(open); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-[560px]">
+      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-[1100px]">
           <DialogHeader>
-            <DialogTitle>New Receipt Voucher</DialogTitle>
-            <DialogDescription>Record a payment against an existing open invoice. The branch and customer come from that invoice.</DialogDescription>
+            <DialogTitle>Receipt Voucher</DialogTitle>
+            <DialogDescription>Enter a customer receipt and allocate it to one existing open invoice.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="receipt-source">Invoice source</Label>
-                <select id="receipt-source" value={form.sourceType} onChange={event => setForm(current => ({ ...current, sourceType: event.target.value as ReceiptForm["sourceType"], invoiceId: "", amount: "" }))} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
-                  <option value="back_office">Back-office</option>
-                  <option value="legacy">Legacy</option>
-                </select>
+          <div className="space-y-5 py-2">
+            <section className="space-y-3">
+              <div className="flex items-center justify-between border-b pb-2">
+                <h3 className="text-sm font-semibold">Voucher details</h3>
+                <span className="text-xs text-muted-foreground">Voucher ID generated when saved</span>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receipt-invoice">Open invoice</Label>
-                <select id="receipt-invoice" value={selectedInvoice ? `${form.sourceType}:${form.invoiceId}` : ""} onChange={event => updateInvoice(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
-                  <option value="">Select invoice</option>
-                  {invoices.filter(invoice => invoice.sourceType === form.sourceType).map(invoice => (
-                    <option key={`${invoice.sourceType}:${invoice.id}`} value={`${invoice.sourceType}:${invoice.id}`}>
-                      {invoiceNumber(invoice)} · {invoice.customer_name ?? invoice.customer_name_full ?? "Customer"} · Due {fmtBHD(amountDue(invoice))}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="receipt-voucher-no">Voucher No.</Label>
+                  <Input id="receipt-voucher-no" value="Auto-generated on save" readOnly className="bg-muted/30" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="receipt-date">Date</Label>
+                  <Input id="receipt-date" type="date" value={form.date} onChange={event => setForm(current => ({ ...current, date: event.target.value }))} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="receipt-branch">Division / Branch</Label>
+                  <Input id="receipt-branch" value={selectedInvoice ? selectedBranch : "Select an invoice"} readOnly className="bg-muted/30" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="receipt-source">Invoice source</Label>
+                  <select id="receipt-source" value={form.sourceType} onChange={event => setForm(current => ({ ...current, sourceType: event.target.value as ReceiptForm["sourceType"], invoiceId: "", amount: "" }))} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+                    <option value="back_office">Back-office</option>
+                    <option value="legacy">Legacy</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5 lg:col-span-2">
+                  <Label htmlFor="receipt-invoice">Invoice allocation</Label>
+                  <select id="receipt-invoice" value={selectedInvoice ? `${form.sourceType}:${form.invoiceId}` : ""} onChange={event => updateInvoice(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+                    <option value="">Select an open invoice</option>
+                    {invoices.filter(invoice => invoice.sourceType === form.sourceType).map(invoice => (
+                      <option key={`${invoice.sourceType}:${invoice.id}`} value={`${invoice.sourceType}:${invoice.id}`}>
+                        {invoiceNumber(invoice)} · {invoice.customer_name ?? invoice.customer_name_full ?? "Customer"} · Due {fmtBHD(amountDue(invoice))}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="receipt-customer">Received From</Label>
+                  <Input id="receipt-customer" value={selectedInvoice?.customer_name ?? selectedInvoice?.customer_name_full ?? ""} placeholder="Derived from invoice" readOnly className="bg-muted/30" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="receipt-payment-method">Pay Type</Label>
+                  <select id="receipt-payment-method" value={form.paymentMethodId} onChange={event => setForm(current => ({ ...current, paymentMethodId: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+                    <option value="">Select payment type</option>
+                    {paymentMethods.filter(method => method.enabled !== false).map(method => <option key={method.id} value={method.id}>{method.name ?? method.label ?? method.method}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5 lg:col-span-2">
+                  <Label htmlFor="receipt-deposit-account">Deposit To</Label>
+                  <Input
+                    id="receipt-deposit-account"
+                    value={form.paymentMethodId ? (depositAccountLabel || (mappingsQuery.isError ? "Mapping could not be loaded" : "No account mapped for this branch and pay type")) : "Select a pay type"}
+                    readOnly
+                    className="bg-muted/30"
+                  />
+                </div>
+                <div className="space-y-1.5 lg:col-span-2">
+                  <Label htmlFor="receipt-reference">Reference / Bank Details</Label>
+                  <Input id="receipt-reference" value={form.reference} onChange={event => setForm(current => ({ ...current, reference: event.target.value }))} placeholder="Bank, cheque, or transaction reference (optional)" />
+                </div>
               </div>
-            </div>
-            {selectedInvoice && (
-              <div className="rounded-lg border bg-muted/30 p-3 text-sm">
-                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Customer</span><strong>{selectedInvoice.customer_name ?? selectedInvoice.customer_name_full ?? "—"}</strong></div>
-                <div className="mt-1 flex justify-between gap-3"><span className="text-muted-foreground">Branch</span><strong>{selectedInvoice.branch ?? selectedInvoice.location ?? "Head Office"}</strong></div>
-                <div className="mt-1 flex justify-between gap-3"><span className="text-muted-foreground">Outstanding</span><strong>{fmtBHD(amountDue(selectedInvoice))}</strong></div>
+            </section>
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between border-b pb-2">
+                <h3 className="text-sm font-semibold">Details · Invoice allocation</h3>
+                <span className="text-xs text-muted-foreground">One invoice per voucher in the current workflow</span>
               </div>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="receipt-date">Receipt date</Label>
-                <Input id="receipt-date" type="date" value={form.date} onChange={event => setForm(current => ({ ...current, date: event.target.value }))} />
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                    <tr>
+                      {["Invoice / Reference", "Received From", "Outstanding", "Receipt Amount (BHD)", "Balance After"].map(label => (
+                        <th key={label} className="px-3 py-2.5 font-medium">{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedInvoice ? (
+                      <tr>
+                        <td className="px-3 py-3 font-medium">{invoiceNumber(selectedInvoice)}<div className="text-xs font-normal text-muted-foreground">{form.sourceType === "back_office" ? "Back-office invoice" : "Legacy invoice"}</div></td>
+                        <td className="px-3 py-3">{selectedInvoice.customer_name ?? selectedInvoice.customer_name_full ?? "—"}</td>
+                        <td className="px-3 py-3">{fmtBHD(amountDue(selectedInvoice))}</td>
+                        <td className="px-3 py-3">
+                          <Input aria-label="Receipt amount" type="number" min="0.001" max={amountDue(selectedInvoice)} step="0.001" value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} className="h-9 max-w-48 text-right tabular-nums" />
+                        </td>
+                        <td className="px-3 py-3 font-semibold tabular-nums">{fmtBHD(Math.max(0, amountDue(selectedInvoice) - Number(form.amount || 0)))}</td>
+                      </tr>
+                    ) : (
+                      <tr><td colSpan={5} className="px-3 py-8 text-center text-sm text-muted-foreground">Select an open invoice to add its allocation line.</td></tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receipt-amount">Amount (BHD)</Label>
-                <Input id="receipt-amount" type="number" min="0.001" max={selectedInvoice ? amountDue(selectedInvoice) : undefined} step="0.001" value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} />
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground">Receipt Total</p>
+                  <p className="mt-1 font-semibold tabular-nums">{fmtBHD(Number(form.amount || 0))}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground">Debit · Deposit To</p>
+                  <p className="mt-1 truncate text-sm font-medium" title={depositAccountLabel}>{depositAccountLabel || "Requires branch account mapping"}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-xs text-muted-foreground">Credit · Accounts Receivable</p>
+                  <p className="mt-1 truncate text-sm font-medium" title={receivableAccountLabel}>{receivableAccountLabel || "Requires branch account mapping"}</p>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receipt-payment-method">Payment method</Label>
-                <select id="receipt-payment-method" value={form.paymentMethodId} onChange={event => setForm(current => ({ ...current, paymentMethodId: event.target.value }))} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
-                  <option value="">Select payment method</option>
-                  {paymentMethods.filter(method => method.enabled !== false).map(method => <option key={method.id} value={method.id}>{method.name ?? method.label ?? method.method}</option>)}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="receipt-reference">Payment reference (optional)</Label>
-                <Input id="receipt-reference" value={form.reference} onChange={event => setForm(current => ({ ...current, reference: event.target.value }))} placeholder="Bank, cheque, or transaction reference" />
-              </div>
+            </section>
+
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-2.5 text-xs text-indigo-950 dark:bg-indigo-950/20 dark:text-indigo-100">
+              A valid mapping posts automatically when saved. If a mapping is missing, it stays in Needs Review for retry after the mapping is corrected. The original invoice revenue and VAT are not posted again; this form does not create advances or separate approval steps.
             </div>
             {receivablesQuery.isError && <p role="alert" className="text-sm text-destructive">Open invoices could not be loaded. Reload before recording a receipt.</p>}
+            {paymentMethodsQuery.isError && <p role="alert" className="text-sm text-destructive">Payment types could not be loaded. Reload before recording a receipt.</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={createMutation.isPending}>Cancel</Button>

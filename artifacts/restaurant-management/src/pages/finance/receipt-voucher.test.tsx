@@ -1,0 +1,104 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import ReceiptVoucher from "./receipt-voucher";
+
+const mocks = vi.hoisted(() => ({
+  receiptsList: vi.fn(),
+  receiptsCreate: vi.fn(),
+  accountsReceivable: vi.fn(),
+  paymentMethodsList: vi.fn(),
+  accountsList: vi.fn(),
+  accountMappings: vi.fn(),
+  retryPostingEvent: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock("@/lib/api", () => ({
+  api: {
+    invoiceReceipts: { list: mocks.receiptsList, create: mocks.receiptsCreate },
+    finance: {
+      accountsReceivable: mocks.accountsReceivable,
+      accountMappings: mocks.accountMappings,
+      retryPostingEvent: mocks.retryPostingEvent,
+    },
+    paymentMethods: { list: mocks.paymentMethodsList },
+    accounts: { list: mocks.accountsList },
+  },
+}));
+
+vi.mock("@/lib/finance-query-sync", () => ({
+  broadcastFinancePostingUpdate: vi.fn(),
+  refreshFinancePostingQueries: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: mocks.toast }),
+}));
+
+vi.mock("@/context/location-context", () => ({
+  LOCATION_NAMES: ["Hoora", "Budaiya"],
+}));
+
+function renderPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ReceiptVoucher />
+    </QueryClientProvider>,
+  );
+}
+
+describe("Receipt Voucher entry form", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.receiptsList.mockResolvedValue([]);
+    mocks.receiptsCreate.mockResolvedValue({ status: "Posted" });
+    mocks.accountsReceivable.mockResolvedValue({
+      sources: {
+        back_office: {
+          unpaid: [{
+            id: "invoice-1",
+            no: "BO-001",
+            customer_name: "Sample Customer",
+            branch: "Hoora",
+            amount_due: 75,
+          }],
+        },
+        legacy: { unpaid: [] },
+      },
+    });
+    mocks.paymentMethodsList.mockResolvedValue([{ id: "cash", name: "Cash", enabled: true }]);
+    mocks.accountsList.mockResolvedValue([
+      { id: "cash-account", code: "1000", name: "Cash on Hand" },
+      { id: "ar-account", code: "1100", name: "Accounts Receivable" },
+    ]);
+    mocks.accountMappings.mockResolvedValue({
+      branchMappings: {
+        Hoora: {
+          paymentMethodAccounts: { cash: "cash-account" },
+          accountsReceivable: "ar-account",
+        },
+      },
+    });
+  });
+
+  it("shows the mapped deposit account and an invoice allocation row", async () => {
+    renderPage();
+    await waitFor(() => expect((screen.getByRole("button", { name: /New Receipt/ }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /New Receipt/ }));
+
+    fireEvent.change(screen.getByLabelText("Invoice allocation"), {
+      target: { value: "back_office:invoice-1" },
+    });
+
+    expect(await screen.findByDisplayValue("1000 — Cash on Hand")).toBeTruthy();
+    expect((screen.getByLabelText("Division / Branch") as HTMLInputElement).value).toBe("Hoora");
+    expect((screen.getByLabelText("Received From") as HTMLInputElement).value).toBe("Sample Customer");
+    expect((screen.getByLabelText("Receipt amount") as HTMLInputElement).value).toBe("75.000");
+    expect(screen.getByText("1100 — Accounts Receivable")).toBeTruthy();
+    expect(screen.getAllByText("BHD 0.000").length).toBeGreaterThan(0);
+  });
+});
