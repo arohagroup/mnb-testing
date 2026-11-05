@@ -156,7 +156,13 @@ export default function GoodsReceiving() {
   const unitOptions = uniqueOptions([
     ...inventoryUnits,
     ...inventoryItemOptions.map(option => option.unit),
-    ...form.lines.map(line => line.unit),
+  ]);
+  const unitOptionsForItem = (itemName: string, currentUnit: string) => uniqueOptions([
+    ...unitOptions,
+    ...itemUnitConversions
+      .filter(conversion => conversion.isActive && conversion.itemName.trim().toLowerCase() === itemName.trim().toLowerCase())
+      .map(conversion => conversion.receivingUnit),
+    currentUnit,
   ]);
   const inventoryUnitForItem = (itemName: string, branch: string) =>
     inventoryItems.find(row =>
@@ -963,7 +969,7 @@ export default function GoodsReceiving() {
                         <SelectValue placeholder="Unit" />
                       </SelectTrigger>
                       <SelectContent>
-                        {unitOptions.map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}
+                        {unitOptionsForItem(l.item, l.unit).map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}
                       </SelectContent>
                     </Select>
                     <Input type="number" min="0" step="0.001" value={l.unitCost} onChange={e => updateLine(i, { unitCost: Number(e.target.value) })} className="rounded-lg text-sm h-8" />

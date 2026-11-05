@@ -192,17 +192,8 @@ router.post("/inventory/item-unit-conversions", async (req, res) => {
     return res.status(400).json({ error: "Package unit must differ from the item's stock unit." });
   }
 
-  const client = await pool.connect();
   try {
-    await client.query("BEGIN");
-    await client.query(
-      `INSERT INTO inventory_unit_settings (unit_key, unit_name, is_visible)
-       VALUES ($1,$2,TRUE)
-       ON CONFLICT (unit_key)
-       DO UPDATE SET unit_name=EXCLUDED.unit_name, is_visible=TRUE, updated_at=NOW()`,
-      [normalizeKey(receivingUnit), receivingUnit],
-    );
-    const { rows } = await client.query(
+    const { rows } = await pool.query(
       `INSERT INTO inventory_item_unit_conversions
         (id,item_key,item_name,inventory_unit_key,inventory_unit,receiving_unit_key,receiving_unit,factor,is_active,created_by,updated_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9,$9)
@@ -223,7 +214,6 @@ router.post("/inventory/item-unit-conversions", async (req, res) => {
         req.staff?.name ?? null,
       ],
     );
-    await client.query("COMMIT");
     const row = rows[0];
     return res.status(200).json({
       id: row.id,
@@ -235,13 +225,10 @@ router.post("/inventory/item-unit-conversions", async (req, res) => {
       updatedAt: row.updated_at,
     });
   } catch (error: any) {
-    await client.query("ROLLBACK").catch(() => undefined);
     if (error?.code === "42P01") {
       return res.status(503).json({ error: "Package conversion setup is not installed. Apply the inventory package-conversion database migration first." });
     }
     throw error;
-  } finally {
-    client.release();
   }
 });
 
