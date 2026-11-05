@@ -162,7 +162,7 @@ import financeRouter from "../../src/routes/finance";
 import invoicingRouter from "../../src/routes/invoicing";
 import { setFinanceTestQueryHandler, setInvoiceTestFixtures } from "./finance-test-db";
 import { postJournalEntry, reverseJournalLines, validateJournalLines } from "../../src/lib/approval-links";
-import { createFinancePostingEvent, isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
+import { buildInvoiceReceiptLines, createFinancePostingEvent, isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
 import { validateAccountMappings } from "../../src/routes/finance";
 import { resolveFinanceMappings } from "../../src/lib/finance-account-mappings";
 import { mapPosOrderToEInvoice } from "../../src/lib/pos-einvoice";
@@ -1392,6 +1392,117 @@ test("posting rejects invalid journals and updates natural-side balances exactly
   assert.equal(retry.status, "Posted");
   assert.equal(state.accounts[0].balance, 10.5);
   assert.equal(state.locks, 3);
+});
+
+test("mapped invoice receipt posts one balanced cash-to-receivables journal without revenue", async () => {
+  const state: any = {
+    accounts: [
+      { id: "receipt-cash", code: "1000", name: "Hoora Cash", type: "Assets", status: "Active", branch: "Hoora", balance: 100, is_group_account: false },
+      { id: "receipt-ar", code: "12000", name: "Hoora Receivables", type: "Assets", status: "Active", branch: "Hoora", balance: 500, is_group_account: false },
+    ],
+    journal: null as any,
+    event: null as any,
+    journalInserts: 0,
+  };
+  const mapping = {
+    paymentMethodAccounts: { "pm-cash": "receipt-cash" },
+    accountsReceivable: "receipt-ar",
+    branchMappings: { Hoora: {} },
+  };
+  const client = {
+    async query(sql: string, params: any[] = []) {
+      if (/SELECT value FROM company_settings WHERE key=\$1/i.test(sql)) return { rows: [{ value: JSON.stringify(mapping) }] };
+      if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [] };
+      if (/SELECT \* FROM finance_posting_events\s+WHERE source_type=\$1/i.test(sql)) {
+        return { rows: state.event ? [state.event] : [] };
+      }
+      if (/SELECT \* FROM accounts FOR UPDATE/i.test(sql)) return { rows: state.accounts };
+      if (/INSERT INTO journal_entries/i.test(sql)) {
+        state.journalInserts++;
+        state.journal = {
+          id: params[0],
+          no: params[1],
+          date: params[2],
+          branch: params[3],
+          voucher_type: "JV",
+          reference_no: params[4],
+          description: params[5],
+          status: "Approved",
+          created_by: params[6],
+          lines: JSON.parse(String(params[7])),
+          approval_history: [],
+        };
+        return { rows: [state.journal] };
+      }
+      if (/SELECT \* FROM journal_entries WHERE id=\$1 FOR UPDATE/i.test(sql)) {
+        return { rows: state.journal?.id === params[0] ? [state.journal] : [] };
+      }
+      if (/UPDATE accounts SET balance=COALESCE\(balance,0\)\+\$1/i.test(sql)) {
+        const account = state.accounts.find((row: any) => row.id === params[1]);
+        account.balance += Number(params[0]);
+        return { rows: [account] };
+      }
+      if (/UPDATE journal_entries SET status='Posted'/i.test(sql)) {
+        state.journal.status = "Posted";
+        state.journal.approval_history = JSON.parse(String(params[0]));
+        return { rows: [state.journal] };
+      }
+      if (/INSERT INTO finance_posting_events/i.test(sql)) {
+        state.event = {
+          id: params[0],
+          source_type: params[1],
+          source_id: params[2],
+          event_type: params[3],
+          journal_id: params[4],
+          status: "Posted",
+          reason: null,
+          source_payload: JSON.parse(String(params[5])),
+        };
+        return { rows: [state.event] };
+      }
+      throw new Error(`Unexpected SQL in isolated receipt posting test: ${sql}`);
+    },
+  };
+
+  const sourcePayload = {
+    sourceType: "back_office",
+    branch: "Hoora",
+    invoiceId: "BO-RECEIPT-TEST",
+    amount: 35,
+    paymentMethodId: "pm-cash",
+  };
+  const posting = await buildInvoiceReceiptLines(client, sourcePayload);
+  assert.deepEqual(posting.lines, [
+    { accountId: "receipt-cash", debit: 35, credit: 0 },
+    { accountId: "receipt-ar", debit: 0, credit: 35 },
+  ]);
+
+  const request = {
+    sourceType: "invoice_receipt",
+    sourceId: "receipt-test",
+    eventType: "received",
+    sourcePayload,
+    description: "Receipt for invoice BO-RECEIPT-TEST",
+    date: "2026-11-05",
+    branch: "Hoora",
+    lines: posting.lines,
+  };
+  const saved = await createFinancePostingEvent(client, request, { id: "test-staff", name: "Finance Test" });
+  assert.equal(saved.status, "Posted");
+  assert.equal(saved.journal_id, state.journal.id);
+  assert.equal(state.journal.status, "Posted");
+  assert.deepEqual(state.journal.lines.map((line: any) => line.accountId), ["receipt-cash", "receipt-ar"]);
+  assert.equal(state.journal.lines.reduce((sum: number, line: any) => sum + line.debit, 0), 35);
+  assert.equal(state.journal.lines.reduce((sum: number, line: any) => sum + line.credit, 0), 35);
+  assert.equal(state.accounts[0].balance, 135);
+  assert.equal(state.accounts[1].balance, 465);
+  assert.equal(state.accounts.every((account: any) => account.type === "Assets"), true);
+
+  const duplicate = await createFinancePostingEvent(client, request, { id: "test-staff", name: "Finance Test" });
+  assert.equal(duplicate.status, "Posted");
+  assert.equal(state.journalInserts, 1);
+  assert.equal(state.accounts[0].balance, 135);
+  assert.equal(state.accounts[1].balance, 465);
 });
 
 test("branch account mappings override only the selected branch and reject cross-branch references", () => {
