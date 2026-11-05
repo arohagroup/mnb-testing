@@ -277,7 +277,7 @@ export default function CashierAdjustment() {
               <Input id="cashier-adjustment-expected" type="number" step="0.001" value={form.expectedCash} onChange={e => setForm(f=>({...f,expectedCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cashier-adjustment-actual">Actual Cash (BHD) *</Label>
+              <Label htmlFor="cashier-adjustment-actual">Actual Amount (BHD) *</Label>
               <Input id="cashier-adjustment-actual" type="number" step="0.001" value={form.actualCash} onChange={e => setForm(f=>({...f,actualCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
