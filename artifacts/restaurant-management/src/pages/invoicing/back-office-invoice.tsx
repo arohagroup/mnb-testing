@@ -10,6 +10,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { fmtBHD, type BackOfficeInvoice, type InvoiceStatus } from "@/data/shared-data";
 import { api } from "@/lib/api";
@@ -428,21 +429,34 @@ export default function BackOfficeInvoice() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <Label className="text-xs" htmlFor={`boi-item-${i}`}>Catalog Item</Label>
-                        <select
-                          id={`boi-item-${i}`}
-                          aria-label={`Catalog item for line ${i + 1}`}
+                        <Select
                           value={l.inventoryItemId || CUSTOM_INVOICE_LINE}
-                          onChange={e => selectLineItem(i, e.target.value)}
+                          onValueChange={value => selectLineItem(i, value)}
                           disabled={!form.branch || stockItemsLoading || stockItemsError}
-                          className="w-full h-9 rounded-xl border border-input bg-background px-3 text-sm disabled:opacity-60"
                         >
-                          <option value={CUSTOM_INVOICE_LINE}>Custom / service line</option>
+                          <SelectTrigger
+                            id={`boi-item-${i}`}
+                            aria-label={`Catalog item for line ${i + 1}`}
+                            className="w-full rounded-xl"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent
+                            position="popper"
+                            side="bottom"
+                            align="start"
+                            sideOffset={4}
+                            avoidCollisions={false}
+                            className="max-h-64 w-[var(--radix-select-trigger-width)]"
+                          >
+                            <SelectItem value={CUSTOM_INVOICE_LINE}>Custom / service line</SelectItem>
                           {eligibleStockItems.map((item: any) => (
-                            <option key={item.id} value={String(item.id)}>
+                            <SelectItem key={item.id} value={String(item.id)}>
                               {item.item} · {item.unit} · stock {item.current_stock ?? "—"}
-                            </option>
+                            </SelectItem>
                           ))}
-                        </select>
+                          </SelectContent>
+                        </Select>
                         {!form.branch && <p className="text-[11px] text-muted-foreground">Select a branch to load its inventory items.</p>}
                         {stockItemsLoading && <p className="text-[11px] text-muted-foreground">Loading branch items…</p>}
                         {stockItemsError && <p role="alert" className="text-[11px] text-destructive">Branch inventory items could not be loaded.</p>}

@@ -92,6 +92,7 @@ describe("customer sales readiness", () => {
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Validation Error" }));
   });
   it("links a branch stock item to the invoice without treating inventory cost as its selling price", async () => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
     mocks.location = "Isa Town";
     mocks.inventoryAll.mockResolvedValue([{
       id: "stock-oil", item: "Cooking Oil", unit: "l", location: "Isa Town",
@@ -101,8 +102,14 @@ describe("customer sales readiness", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "New Invoice" })).toHaveProperty("disabled", false));
     fireEvent.click(screen.getByRole("button", { name: "New Invoice" }));
     fireEvent.change(screen.getByLabelText("Customer *"), { target: { value: "customer" } });
+    await waitFor(() => expect(mocks.inventoryAll).toHaveBeenCalledWith("Isa Town"));
+    const catalogPicker = screen.getByRole("combobox", { name: "Catalog item for line 1" });
+    await waitFor(() => expect(catalogPicker).toHaveProperty("disabled", false));
+    fireEvent.keyDown(catalogPicker, { key: "ArrowDown" });
+    await waitFor(() => expect(catalogPicker.getAttribute("aria-expanded")).toBe("true"));
     await screen.findByRole("option", { name: /Cooking Oil/ });
-    fireEvent.change(screen.getByLabelText("Catalog item for line 1"), { target: { value: "stock-oil" } });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Enter" });
     fireEvent.change(screen.getByLabelText("Unit Price (BHD)"), { target: { value: "4.250" } });
     expect(screen.getByLabelText("Description")).toHaveProperty("value", "Cooking Oil");
     expect(screen.getByLabelText("Unit")).toHaveProperty("value", "l");
