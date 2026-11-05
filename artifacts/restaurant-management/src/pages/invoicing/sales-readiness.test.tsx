@@ -100,7 +100,7 @@ describe("customer sales readiness", () => {
     mocks.location = "Isa Town";
     mocks.inventoryAll.mockResolvedValue([{
       id: "stock-oil", item: "Cooking Oil", unit: "l", location: "Isa Town",
-      current_stock: "24", unit_cost: "1.200",
+      currentStock: "24", unitCost: "1.200",
     }]);
     mount(<BackOfficeInvoice />);
     await waitFor(() => expect(screen.getByRole("button", { name: "New Invoice" })).toHaveProperty("disabled", false));
@@ -112,6 +112,7 @@ describe("customer sales readiness", () => {
     await waitFor(() => expect(catalogPicker).toHaveProperty("disabled", false));
     await user.click(catalogPicker);
     expect(screen.getByRole("listbox").getAttribute("data-side")).toBe("bottom");
+    expect(screen.getByRole("option", { name: /stock 24/ })).toBeTruthy();
     await user.click(await screen.findByRole("option", { name: /Cooking Oil/ }));
     fireEvent.change(screen.getByLabelText("Unit Price (BHD)"), { target: { value: "4.250" } });
     expect(screen.getByLabelText("Description")).toHaveProperty("value", "Cooking Oil");

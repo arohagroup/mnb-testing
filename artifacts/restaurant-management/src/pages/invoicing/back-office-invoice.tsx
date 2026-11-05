@@ -453,7 +453,7 @@ export default function BackOfficeInvoice() {
                             <SelectItem value={CUSTOM_INVOICE_LINE}>Custom / service line</SelectItem>
                           {eligibleStockItems.map((item: any) => (
                             <SelectItem key={item.id} value={String(item.id)}>
-                              {item.item} · {item.unit} · stock {item.current_stock ?? "—"}
+                              {item.item} · {item.unit} · stock {item.currentStock ?? item.current_stock ?? "—"}
                             </SelectItem>
                           ))}
                           </SelectContent>
