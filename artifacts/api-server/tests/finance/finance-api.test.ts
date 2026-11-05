@@ -220,6 +220,7 @@ test("hyphen-delimited finance routes receive the finance permission", () => {
   assert.equal(getPermissionForPath("/journal-entries/je-1/reverse"), "finance");
   assert.equal(getPermissionForPath("/journal-register"), "finance");
   assert.equal(getPermissionForPath("/cash-closings"), "finance");
+  assert.equal(getPermissionForPath("/invoice-receipts"), "finance");
   assert.equal(getPermissionForPath("/year-end-close/draft"), "finance");
   assert.equal(getPermissionForPath("/unregistered-module"), undefined);
 });
@@ -1123,6 +1124,48 @@ test("accounts receivable reports live back-office and legacy invoices as separa
   assert.equal(receivables.body.sources.back_office.all.length, 3);
   assert.equal(receivables.body.sources.legacy.unpaid.length, 2);
   assert.ok(receivables.body.sources.legacy.unpaid.every((invoice: any) => invoice.status !== "Draft"));
+});
+
+test("invoice receipt register resolves invoice details and retains finance review status", async () => {
+  const previousFixtureMode = fixtureMode;
+  const previousEvents = postingEventRows;
+  fixtureMode = true;
+  postingEventRows = [{
+    id: "receipt-event-sentinel",
+    source_id: "receipt-sentinel",
+    journal_id: null,
+    status: "NeedsReview",
+    reason: "No Accounts Receivable mapping",
+    source_payload: {
+      sourceType: "back_office",
+      branch: "Sentinel Outlet",
+      invoiceId: "bo-open",
+      amount: 20,
+      paymentMethodId: "pm-cash",
+      paymentMethodName: "Cash",
+      reference: "BANK-REF-20",
+      date: "2026-09-18",
+    },
+    created_at: "2026-09-18T12:00:00.000Z",
+    updated_at: "2026-09-18T12:00:00.000Z",
+  }];
+
+  try {
+    const response = await getJson("/invoice-receipts");
+    assert.equal(response.response.status, 200);
+    assert.equal(response.body.length, 1);
+    assert.equal(response.body[0].id, "receipt-sentinel");
+    assert.equal(response.body[0].invoiceNo, "BO-OPEN");
+    assert.equal(response.body[0].customerName, "Back Office Customer");
+    assert.equal(response.body[0].branch, "Sentinel Outlet");
+    assert.equal(response.body[0].amount, 20);
+    assert.equal(response.body[0].reference, "BANK-REF-20");
+    assert.equal(response.body[0].status, "NeedsReview");
+    assert.equal(response.body[0].journalId, null);
+  } finally {
+    fixtureMode = previousFixtureMode;
+    postingEventRows = previousEvents;
+  }
 });
 
 test("invoice receipt endpoint applies the saved source balance and creates an accounting review event", async () => {

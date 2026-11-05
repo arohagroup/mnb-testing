@@ -1686,6 +1686,58 @@ router.get("/accounts-receivable", async (_req, res) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+router.get("/invoice-receipts", async (req, res) => {
+  try {
+    const [{ rows: events }, { rows: legacyInvoices }, { rows: backOfficeInvoices }] = await Promise.all([
+      q(
+        `SELECT id, source_id, journal_id, status, reason, source_payload, created_at, updated_at
+         FROM finance_posting_events
+         WHERE source_type=$1 AND event_type=$2
+         ORDER BY created_at DESC, id DESC`,
+        ["invoice_receipt", "received"],
+      ),
+      q(
+        `SELECT i.*, c.name AS customer_name_full
+         FROM invoices i LEFT JOIN customers c ON i.customer_id=c.id`,
+      ),
+      q(`SELECT * FROM back_office_invoices`),
+    ]);
+    const invoiceBySource = new Map<string, any>();
+    for (const invoice of legacyInvoices) invoiceBySource.set(`legacy:${invoice.id}`, invoice);
+    for (const invoice of backOfficeInvoices) invoiceBySource.set(`back_office:${invoice.id}`, invoice);
+
+    const receipts = events.map((event: any) => {
+      const payload = reviewObject(event.source_payload);
+      const sourceType = String(payload.sourceType ?? "");
+      const invoiceId = String(payload.invoiceId ?? "");
+      const invoice = invoiceBySource.get(`${sourceType}:${invoiceId}`);
+      return {
+        id: String(event.source_id ?? event.id),
+        postingEventId: String(event.id),
+        journalId: event.journal_id == null ? null : String(event.journal_id),
+        invoiceId,
+        invoiceSource: sourceType,
+        invoiceNo: invoice?.no ?? invoice?.invoice_number ?? invoiceId,
+        customerName: invoice?.customer_name ?? invoice?.customer_name_full ?? "—",
+        branch: String(payload.branch ?? invoice?.branch ?? invoice?.location ?? "Head Office"),
+        date: String(payload.date ?? event.created_at ?? "").slice(0, 10),
+        amount: num(payload.amount),
+        paymentMethodId: String(payload.paymentMethodId ?? ""),
+        paymentMethodName: String(payload.paymentMethodName ?? "—"),
+        reference: String(payload.reference ?? ""),
+        status: String(event.status ?? "NeedsReview"),
+        reason: event.reason == null ? null : String(event.reason),
+        createdAt: event.created_at ?? null,
+        updatedAt: event.updated_at ?? null,
+      };
+    });
+    res.json(receipts);
+  } catch (e: any) {
+    req.log.error({ err: e }, "Unable to list invoice receipts");
+    res.status(500).json({ error: "Invoice receipts could not be loaded." });
+  }
+});
+
 router.post("/invoice-receipts", async (req, res) => {
   const sourceType = String(req.body?.sourceType ?? "");
   const invoiceId = String(req.body?.invoiceId ?? "").trim();

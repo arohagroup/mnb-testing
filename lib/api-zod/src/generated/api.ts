@@ -157,6 +157,50 @@ export const GetSupplierPayablesResponse = zod.object({
 })
 
 
+/**
+ * @summary List source-linked customer receipt events and their accounting status
+ */
+export const ListInvoiceReceiptsResponseItem = zod.object({
+  "id": zod.string(),
+  "postingEventId": zod.string(),
+  "journalId": zod.string().nullish(),
+  "invoiceId": zod.string(),
+  "invoiceSource": zod.string(),
+  "invoiceNo": zod.string(),
+  "customerName": zod.string().optional(),
+  "branch": zod.string(),
+  "date": zod.string(),
+  "amount": zod.number(),
+  "paymentMethodId": zod.string().optional(),
+  "paymentMethodName": zod.string().optional(),
+  "reference": zod.string().optional(),
+  "status": zod.string(),
+  "reason": zod.string().nullish()
+})
+export const ListInvoiceReceiptsResponse = zod.array(ListInvoiceReceiptsResponseItem)
+
+
+/**
+ * @summary Record a receipt against an existing invoice
+ */
+
+export const createInvoiceReceiptBodyAmountExclusiveMin = 0;
+
+
+
+
+export const CreateInvoiceReceiptBody = zod.object({
+  "sourceType": zod.enum(['legacy', 'back_office']),
+  "invoiceId": zod.string().min(1),
+  "date": zod.coerce.date(),
+  "amount": zod.number().gt(createInvoiceReceiptBodyAmountExclusiveMin),
+  "paymentMethodId": zod.string().min(1),
+  "reference": zod.string().optional()
+})
+
+export const CreateInvoiceReceiptResponse = zod.void()
+
+
 export const GetBalanceSheetQueryParams = zod.object({
   "asOf": zod.date().optional().describe('Return the statement balances as of this date; defaults to today\'s Bahrain business date.')
 })
@@ -1999,6 +2043,72 @@ export const HideInventoryUnitResponse = zod.object({
   "unit": zod.string(),
   "isVisible": zod.boolean()
 })
+
+
+/**
+ * @summary List item-specific receiving package sizes
+ */
+export const ListInventoryItemUnitConversionsQueryParams = zod.object({
+  "itemName": zod.coerce.string().optional(),
+  "inventoryUnit": zod.coerce.string().optional()
+})
+
+export const listInventoryItemUnitConversionsResponseFactorExclusiveMin = 0;
+
+
+
+export const ListInventoryItemUnitConversionsResponseItem = zod.object({
+  "id": zod.string(),
+  "itemName": zod.string(),
+  "inventoryUnit": zod.string(),
+  "receivingUnit": zod.string(),
+  "factor": zod.number().gt(listInventoryItemUnitConversionsResponseFactorExclusiveMin),
+  "isActive": zod.boolean(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListInventoryItemUnitConversionsResponse = zod.array(ListInventoryItemUnitConversionsResponseItem)
+
+
+/**
+ * @summary Add or update an administrator-managed package factor
+ */
+export const saveInventoryItemUnitConversionBodyItemNameMax = 120;
+
+export const saveInventoryItemUnitConversionBodyInventoryUnitMax = 64;
+
+export const saveInventoryItemUnitConversionBodyReceivingUnitMax = 64;
+
+export const saveInventoryItemUnitConversionBodyFactorExclusiveMin = 0;
+
+
+
+export const SaveInventoryItemUnitConversionBody = zod.object({
+  "itemName": zod.string().min(1).max(saveInventoryItemUnitConversionBodyItemNameMax),
+  "inventoryUnit": zod.string().min(1).max(saveInventoryItemUnitConversionBodyInventoryUnitMax),
+  "receivingUnit": zod.string().min(1).max(saveInventoryItemUnitConversionBodyReceivingUnitMax),
+  "factor": zod.number().gt(saveInventoryItemUnitConversionBodyFactorExclusiveMin)
+})
+
+export const SaveInventoryItemUnitConversionResponse = zod.unknown()
+
+
+/**
+ * @summary Change a factor or deactivate a package conversion
+ */
+export const UpdateInventoryItemUnitConversionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const updateInventoryItemUnitConversionBodyFactorExclusiveMin = 0;
+
+
+
+export const UpdateInventoryItemUnitConversionBody = zod.object({
+  "factor": zod.number().gt(updateInventoryItemUnitConversionBodyFactorExclusiveMin).optional(),
+  "isActive": zod.boolean().optional()
+})
+
+export const UpdateInventoryItemUnitConversionResponse = zod.unknown()
 
 
 /**

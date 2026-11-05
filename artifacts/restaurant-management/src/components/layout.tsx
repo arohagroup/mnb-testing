@@ -202,6 +202,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Balance Sheet", href: "/finance/balance-sheet", locked: false },
       { label: "Accounts Payable", href: "/finance/payable", locked: false },
       { label: "Accounts Receivable", href: "/finance/receivable", locked: false },
+      { label: "Receipt Voucher", href: "/finance/receipt-voucher", locked: false },
       { label: "Cash & Bank Ledger", href: "/finance/cash-bank-ledger", locked: false },
       { label: "Expenses", href: "/finance/expenses", locked: false },
       { label: "Cashier Adjustments", href: "/finance/cashier-adjustment", locked: false },

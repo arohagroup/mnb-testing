@@ -39,6 +39,41 @@ paths:
     $ref: "./purchase-order-vat.yaml#/paths/~1purchase-orders~1{id}"
   /accounts-payable:
     $ref: "./restaurant-flow.yaml#/paths/~1accounts-payable"
+  /invoice-receipts:
+    get:
+      operationId: listInvoiceReceipts
+      tags: [finance]
+      summary: List source-linked customer receipt events and their accounting status
+      responses:
+        "200":
+          description: Invoice receipt register
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvoiceReceiptRecord"
+        "500":
+          description: Receipt register could not be loaded
+    post:
+      operationId: createInvoiceReceipt
+      tags: [finance]
+      summary: Record a receipt against an existing invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceReceiptInput"
+      responses:
+        "201":
+          description: Receipt saved and finance posting status returned
+        "400":
+          description: Receipt fields or payment method are invalid
+        "404":
+          description: Invoice not found in selected source
+        "409":
+          description: Invoice is not eligible or receipt exceeds its balance
   /balance-sheet:
     get:
       operationId: getBalanceSheet
@@ -594,13 +629,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [itemName, inventoryUnit, receivingUnit, factor]
-              properties:
-                itemName: { type: string, minLength: 1, maxLength: 120 }
-                inventoryUnit: { type: string, minLength: 1, maxLength: 64 }
-                receivingUnit: { type: string, minLength: 1, maxLength: 64 }
-                factor: { type: number, exclusiveMinimum: 0 }
+              $ref: "#/components/schemas/SaveInventoryItemUnitConversionInput"
       responses:
         "200":
           description: The package conversion is saved and active
@@ -625,11 +654,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              minProperties: 1
-              properties:
-                factor: { type: number, exclusiveMinimum: 0 }
-                isActive: { type: boolean }
+              $ref: "#/components/schemas/UpdateInventoryItemUnitConversionInput"
       responses:
         "200":
           description: Conversion updated; posted GRNs retain their original factor
@@ -770,6 +795,63 @@ paths:
                 $ref: "#/components/schemas/PaymentTotalsReport"
 components:
   schemas:
+    SaveInventoryItemUnitConversionInput:
+      type: object
+      additionalProperties: false
+      required: [itemName, inventoryUnit, receivingUnit, factor]
+      properties:
+        itemName: { type: string, minLength: 1, maxLength: 120 }
+        inventoryUnit: { type: string, minLength: 1, maxLength: 64 }
+        receivingUnit: { type: string, minLength: 1, maxLength: 64 }
+        factor: { type: number, exclusiveMinimum: 0 }
+    UpdateInventoryItemUnitConversionInput:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        factor: { type: number, exclusiveMinimum: 0 }
+        isActive: { type: boolean }
+    CreateInvoiceReceiptInput:
+      type: object
+      additionalProperties: false
+      required: [sourceType, invoiceId, date, amount, paymentMethodId]
+      properties:
+        sourceType:
+          type: string
+          enum: [legacy, back_office]
+        invoiceId:
+          type: string
+          minLength: 1
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        paymentMethodId:
+          type: string
+          minLength: 1
+        reference:
+          type: string
+    InvoiceReceiptRecord:
+      type: object
+      required: [id, postingEventId, invoiceId, invoiceSource, invoiceNo, branch, date, amount, status]
+      properties:
+        id: { type: string }
+        postingEventId: { type: string }
+        journalId: { type: [string, "null"] }
+        invoiceId: { type: string }
+        invoiceSource: { type: string }
+        invoiceNo: { type: string }
+        customerName: { type: string }
+        branch: { type: string }
+        date: { type: string }
+        amount: { type: number }
+        paymentMethodId: { type: string }
+        paymentMethodName: { type: string }
+        reference: { type: string }
+        status: { type: string }
+        reason: { type: [string, "null"] }
     JournalEntryListItem:
       type: object
       additionalProperties: true

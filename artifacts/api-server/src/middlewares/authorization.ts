@@ -48,6 +48,7 @@ const permissionRules: Array<[string, PermissionKey | null]> = [
   ["/finance", "finance"],
   ["/accounts-payable", "finance"],
   ["/accounts-receivable", "finance"],
+  ["/invoice-receipts", "finance"],
   ["/bank-accounts", "finance"],
   ["/bank-reconciliation", "finance"],
   ["/bank-transactions", "finance"],

@@ -287,6 +287,7 @@ export const api = {
     }),
   },
   invoiceReceipts: {
+    list: () => request<any[]>("/invoice-receipts"),
     create: (data: any) => request<any>("/invoice-receipts", { method: "POST", body: JSON.stringify(data) }),
   },
   // Payroll

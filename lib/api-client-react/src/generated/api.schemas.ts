@@ -5,6 +5,72 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface SaveInventoryItemUnitConversionInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  itemName: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  inventoryUnit: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  receivingUnit: string;
+  /** @exclusiveMinimum 0 */
+  factor: number;
+}
+
+export interface UpdateInventoryItemUnitConversionInput {
+  /** @exclusiveMinimum 0 */
+  factor?: number;
+  isActive?: boolean;
+}
+
+export type CreateInvoiceReceiptInputSourceType = typeof CreateInvoiceReceiptInputSourceType[keyof typeof CreateInvoiceReceiptInputSourceType];
+
+
+export const CreateInvoiceReceiptInputSourceType = {
+  legacy: 'legacy',
+  back_office: 'back_office',
+} as const;
+
+export interface CreateInvoiceReceiptInput {
+  sourceType: CreateInvoiceReceiptInputSourceType;
+  /** @minLength 1 */
+  invoiceId: string;
+  date: string;
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  /** @minLength 1 */
+  paymentMethodId: string;
+  reference?: string;
+}
+
+export interface InvoiceReceiptRecord {
+  id: string;
+  postingEventId: string;
+  /** @nullable */
+  journalId?: string | null;
+  invoiceId: string;
+  invoiceSource: string;
+  invoiceNo: string;
+  customerName?: string;
+  branch: string;
+  date: string;
+  amount: number;
+  paymentMethodId?: string;
+  paymentMethodName?: string;
+  reference?: string;
+  status: string;
+  /** @nullable */
+  reason?: string | null;
+}
+
 export interface JournalEntryListItem { [key: string]: unknown }
 
 export type JournalEntriesPageStatusCounts = {[key: string]: number};
@@ -1514,6 +1580,22 @@ export type GetAccountClassifications200 = {[key: string]: string[]};
 
 export type GetPublicQrMenuParams = {
 table: string;
+};
+
+export type ListInventoryItemUnitConversionsParams = {
+itemName?: string;
+inventoryUnit?: string;
+};
+
+export type ListInventoryItemUnitConversions200Item = {
+  id: string;
+  itemName: string;
+  inventoryUnit: string;
+  receivingUnit: string;
+  /** @exclusiveMinimum 0 */
+  factor: number;
+  isActive: boolean;
+  updatedAt?: string;
 };
 
 export type GetPaymentTotalsParams = {

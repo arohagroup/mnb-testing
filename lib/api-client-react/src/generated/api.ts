@@ -27,6 +27,7 @@ import type {
 import type {
   AccountGoodsReceiptNote,
   BalanceSheetRow,
+  CreateInvoiceReceiptInput,
   CreateWastageRequest201,
   DemoDatasetStatus,
   ExecutiveOverview,
@@ -54,9 +55,12 @@ import type {
   InventoryUnitName,
   InventoryUnitVisibility,
   InvoiceGrnOption,
+  InvoiceReceiptRecord,
   JournalEntriesPage,
   JournalRegisterPage,
   ListGeneralLedgerPageParams,
+  ListInventoryItemUnitConversions200Item,
+  ListInventoryItemUnitConversionsParams,
   ListInvoiceGrnOptionsParams,
   ListJournalEntriesPageParams,
   ListJournalRegisterPageParams,
@@ -76,6 +80,7 @@ import type {
   QrOrderRequest,
   SalesRefundInput,
   SalesRefundReceipt,
+  SaveInventoryItemUnitConversionInput,
   StockTransfer,
   StockTransferInput,
   StockTransferStatusInput,
@@ -84,6 +89,7 @@ import type {
   SupplierOptionInput,
   SupplierOptions,
   SupplierPayableReport,
+  UpdateInventoryItemUnitConversionInput,
   VendorInvoiceInput,
   WastageSubmissionInput
 } from './api.schemas';
@@ -665,6 +671,195 @@ export function useGetSupplierPayables<TData = Awaited<ReturnType<typeof getSupp
 
 
 
+
+export const getListInvoiceReceiptsUrl = () => {
+
+
+
+
+  return `/api/invoice-receipts`
+}
+
+/**
+ * @summary List source-linked customer receipt events and their accounting status
+ */
+export const listInvoiceReceipts = async ( options?: Parameters<typeof customFetch>[1]): Promise<InvoiceReceiptRecord[]> => {
+
+  return customFetch<InvoiceReceiptRecord[]>(getListInvoiceReceiptsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInvoiceReceiptsQueryKey = () => {
+    return [
+    `/api/invoice-receipts`
+    ] as const;
+    }
+
+
+export const getListInvoiceReceiptsQueryOptions = <TData = Awaited<ReturnType<typeof listInvoiceReceipts>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoiceReceipts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInvoiceReceiptsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvoiceReceipts>>> = ({ signal }) => listInvoiceReceipts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvoiceReceipts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListInvoiceReceiptsQueryResult = NonNullable<Awaited<ReturnType<typeof listInvoiceReceipts>>>
+export type ListInvoiceReceiptsQueryError = ErrorType<void>
+
+
+export function useListInvoiceReceipts<TData = Awaited<ReturnType<typeof listInvoiceReceipts>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoiceReceipts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInvoiceReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listInvoiceReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInvoiceReceipts<TData = Awaited<ReturnType<typeof listInvoiceReceipts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoiceReceipts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInvoiceReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listInvoiceReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInvoiceReceipts<TData = Awaited<ReturnType<typeof listInvoiceReceipts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoiceReceipts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List source-linked customer receipt events and their accounting status
+ */
+
+export function useListInvoiceReceipts<TData = Awaited<ReturnType<typeof listInvoiceReceipts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoiceReceipts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListInvoiceReceiptsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateInvoiceReceiptUrl = () => {
+
+
+
+
+  return `/api/invoice-receipts`
+}
+
+/**
+ * @summary Record a receipt against an existing invoice
+ */
+export const createInvoiceReceipt = async (createInvoiceReceiptInput: CreateInvoiceReceiptInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getCreateInvoiceReceiptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createInvoiceReceiptInput)
+  }
+);}
+
+
+
+
+
+export const getCreateInvoiceReceiptMutationKey = () => ['createInvoiceReceipt'] as const;
+
+export const getCreateInvoiceReceiptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoiceReceipt>>, TError,CreateInvoiceReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createInvoiceReceipt>>, TError,CreateInvoiceReceiptMutationVariables, TContext> => {
+
+const mutationKey = getCreateInvoiceReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInvoiceReceipt>>, CreateInvoiceReceiptMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createInvoiceReceipt(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInvoiceReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof createInvoiceReceipt>>>
+    export type CreateInvoiceReceiptMutationBody = BodyType<CreateInvoiceReceiptInput>
+    export type CreateInvoiceReceiptMutationError = ErrorType<void>
+    export type CreateInvoiceReceiptMutationVariables = {data: BodyType<CreateInvoiceReceiptInput>}
+
+    /**
+ * @summary Record a receipt against an existing invoice
+ */
+export const useCreateInvoiceReceipt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoiceReceipt>>, TError,CreateInvoiceReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createInvoiceReceipt>>,
+        TError,
+        CreateInvoiceReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateInvoiceReceiptMutationOptions(options), queryClient);
+    }
 
 export const getGetBalanceSheetUrl = (params?: GetBalanceSheetParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -4414,6 +4609,291 @@ export const useHideInventoryUnit = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getHideInventoryUnitMutationOptions(options), queryClient);
+    }
+
+export const getListInventoryItemUnitConversionsUrl = (params?: ListInventoryItemUnitConversionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/inventory/item-unit-conversions?${stringifiedParams}` : `/api/inventory/item-unit-conversions`
+}
+
+/**
+ * @summary List item-specific receiving package sizes
+ */
+export const listInventoryItemUnitConversions = async (params?: ListInventoryItemUnitConversionsParams, options?: Parameters<typeof customFetch>[1]): Promise<ListInventoryItemUnitConversions200Item[]> => {
+
+  return customFetch<ListInventoryItemUnitConversions200Item[]>(getListInventoryItemUnitConversionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInventoryItemUnitConversionsQueryKey = (params?: ListInventoryItemUnitConversionsParams,) => {
+    return [
+    `/api/inventory/item-unit-conversions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListInventoryItemUnitConversionsQueryOptions = <TData = Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError = ErrorType<void>>(params?: ListInventoryItemUnitConversionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInventoryItemUnitConversionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>> = ({ signal }) => listInventoryItemUnitConversions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListInventoryItemUnitConversionsQueryResult = NonNullable<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>>
+export type ListInventoryItemUnitConversionsQueryError = ErrorType<void>
+
+
+export function useListInventoryItemUnitConversions<TData = Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError = ErrorType<void>>(
+ params: undefined |  ListInventoryItemUnitConversionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInventoryItemUnitConversions>>,
+          TError,
+          Awaited<ReturnType<typeof listInventoryItemUnitConversions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInventoryItemUnitConversions<TData = Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError = ErrorType<void>>(
+ params?: ListInventoryItemUnitConversionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInventoryItemUnitConversions>>,
+          TError,
+          Awaited<ReturnType<typeof listInventoryItemUnitConversions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInventoryItemUnitConversions<TData = Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError = ErrorType<void>>(
+ params?: ListInventoryItemUnitConversionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List item-specific receiving package sizes
+ */
+
+export function useListInventoryItemUnitConversions<TData = Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError = ErrorType<void>>(
+ params?: ListInventoryItemUnitConversionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInventoryItemUnitConversions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListInventoryItemUnitConversionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveInventoryItemUnitConversionUrl = () => {
+
+
+
+
+  return `/api/inventory/item-unit-conversions`
+}
+
+/**
+ * @summary Add or update an administrator-managed package factor
+ */
+export const saveInventoryItemUnitConversion = async (saveInventoryItemUnitConversionInput: SaveInventoryItemUnitConversionInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getSaveInventoryItemUnitConversionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveInventoryItemUnitConversionInput)
+  }
+);}
+
+
+
+
+
+export const getSaveInventoryItemUnitConversionMutationKey = () => ['saveInventoryItemUnitConversion'] as const;
+
+export const getSaveInventoryItemUnitConversionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveInventoryItemUnitConversion>>, TError,SaveInventoryItemUnitConversionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveInventoryItemUnitConversion>>, TError,SaveInventoryItemUnitConversionMutationVariables, TContext> => {
+
+const mutationKey = getSaveInventoryItemUnitConversionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveInventoryItemUnitConversion>>, SaveInventoryItemUnitConversionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveInventoryItemUnitConversion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveInventoryItemUnitConversionMutationResult = NonNullable<Awaited<ReturnType<typeof saveInventoryItemUnitConversion>>>
+    export type SaveInventoryItemUnitConversionMutationBody = BodyType<SaveInventoryItemUnitConversionInput>
+    export type SaveInventoryItemUnitConversionMutationError = ErrorType<void>
+    export type SaveInventoryItemUnitConversionMutationVariables = {data: BodyType<SaveInventoryItemUnitConversionInput>}
+
+    /**
+ * @summary Add or update an administrator-managed package factor
+ */
+export const useSaveInventoryItemUnitConversion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveInventoryItemUnitConversion>>, TError,SaveInventoryItemUnitConversionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveInventoryItemUnitConversion>>,
+        TError,
+        SaveInventoryItemUnitConversionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveInventoryItemUnitConversionMutationOptions(options), queryClient);
+    }
+
+export const getUpdateInventoryItemUnitConversionUrl = (id: string,) => {
+
+
+
+
+  return `/api/inventory/item-unit-conversions/${id}`
+}
+
+/**
+ * @summary Change a factor or deactivate a package conversion
+ */
+export const updateInventoryItemUnitConversion = async (id: string,
+    updateInventoryItemUnitConversionInput: UpdateInventoryItemUnitConversionInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getUpdateInventoryItemUnitConversionUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateInventoryItemUnitConversionInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateInventoryItemUnitConversionMutationKey = () => ['updateInventoryItemUnitConversion'] as const;
+
+export const getUpdateInventoryItemUnitConversionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInventoryItemUnitConversion>>, TError,UpdateInventoryItemUnitConversionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateInventoryItemUnitConversion>>, TError,UpdateInventoryItemUnitConversionMutationVariables, TContext> => {
+
+const mutationKey = getUpdateInventoryItemUnitConversionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInventoryItemUnitConversion>>, UpdateInventoryItemUnitConversionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateInventoryItemUnitConversion(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateInventoryItemUnitConversionMutationResult = NonNullable<Awaited<ReturnType<typeof updateInventoryItemUnitConversion>>>
+    export type UpdateInventoryItemUnitConversionMutationBody = BodyType<UpdateInventoryItemUnitConversionInput>
+    export type UpdateInventoryItemUnitConversionMutationError = ErrorType<void>
+    export type UpdateInventoryItemUnitConversionMutationVariables = {id: string;data: BodyType<UpdateInventoryItemUnitConversionInput>}
+
+    /**
+ * @summary Change a factor or deactivate a package conversion
+ */
+export const useUpdateInventoryItemUnitConversion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInventoryItemUnitConversion>>, TError,UpdateInventoryItemUnitConversionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateInventoryItemUnitConversion>>,
+        TError,
+        UpdateInventoryItemUnitConversionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateInventoryItemUnitConversionMutationOptions(options), queryClient);
     }
 
 export const getListInventoryCategoriesUrl = () => {
