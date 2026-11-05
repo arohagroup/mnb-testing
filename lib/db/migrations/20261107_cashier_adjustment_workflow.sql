@@ -6,7 +6,8 @@ ALTER TABLE public.cashier_adjustments
   ADD COLUMN IF NOT EXISTS posted_journal_id text,
   ADD COLUMN IF NOT EXISTS reversal_journal_id text,
   ADD COLUMN IF NOT EXISTS reversal_reason text,
-  ADD COLUMN IF NOT EXISTS approval_history jsonb NOT NULL DEFAULT '[]'::jsonb;
+  ADD COLUMN IF NOT EXISTS approval_history jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT NOW();
 
 DO $$
 BEGIN
