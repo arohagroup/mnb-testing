@@ -41,6 +41,8 @@ import type {
   GetSupplierPaymentOptions200,
   GoodsReceiptAccountUpdate,
   GoodsReceiptAccountUpdateResult,
+  GoodsReceiptCreated,
+  GoodsReceiptInput,
   GoodsReceiptReturn,
   GoodsReceiptReturnInput,
   HealthStatus,
@@ -3766,6 +3768,94 @@ export const useCreateGoodsReceiptReturn = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getCreateGoodsReceiptReturnMutationOptions(options), queryClient);
+    }
+
+export const getCreateGoodsReceiptUrl = () => {
+
+
+
+
+  return `/api/goods-receiving`
+}
+
+/**
+ * @summary Create a GRN as Draft or explicitly create and post it
+ */
+export const createGoodsReceipt = async (goodsReceiptInput: GoodsReceiptInput, options?: Parameters<typeof customFetch>[1]): Promise<GoodsReceiptCreated> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<GoodsReceiptCreated>(getCreateGoodsReceiptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(goodsReceiptInput)
+  }
+);}
+
+
+
+
+
+export const getCreateGoodsReceiptMutationKey = () => ['createGoodsReceipt'] as const;
+
+export const getCreateGoodsReceiptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoodsReceipt>>, TError,CreateGoodsReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGoodsReceipt>>, TError,CreateGoodsReceiptMutationVariables, TContext> => {
+
+const mutationKey = getCreateGoodsReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGoodsReceipt>>, CreateGoodsReceiptMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGoodsReceipt(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGoodsReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof createGoodsReceipt>>>
+    export type CreateGoodsReceiptMutationBody = BodyType<GoodsReceiptInput>
+    export type CreateGoodsReceiptMutationError = ErrorType<void>
+    export type CreateGoodsReceiptMutationVariables = {data: BodyType<GoodsReceiptInput>}
+
+    /**
+ * @summary Create a GRN as Draft or explicitly create and post it
+ */
+export const useCreateGoodsReceipt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGoodsReceipt>>, TError,CreateGoodsReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGoodsReceipt>>,
+        TError,
+        CreateGoodsReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGoodsReceiptMutationOptions(options), queryClient);
     }
 
 export const getUpdateGoodsReceivingAccountUrl = (id: string,) => {

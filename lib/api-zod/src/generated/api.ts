@@ -1824,6 +1824,60 @@ export const CreateGoodsReceiptReturnResponse = zod.object({
 
 
 /**
+ * @summary Create a GRN as Draft or explicitly create and post it
+ */
+
+
+
+export const createGoodsReceiptBodyVatRateMin = 0;
+export const createGoodsReceiptBodyVatRateMax = 1000;
+
+export const createGoodsReceiptBodyPostImmediatelyDefault = false;
+export const createGoodsReceiptBodyLinesItemOrderedQtyMin = 0;
+
+export const createGoodsReceiptBodyLinesItemReceivedQtyMin = 0;
+
+
+export const createGoodsReceiptBodyLinesItemUnitCostMin = 0;
+
+export const createGoodsReceiptBodyLinesItemVatRateMin = 0;
+export const createGoodsReceiptBodyLinesItemVatRateMax = 1000;
+
+
+
+
+export const CreateGoodsReceiptBody = zod.object({
+  "vendor": zod.string().min(1),
+  "branch": zod.string().min(1),
+  "accountId": zod.string().min(1),
+  "poRef": zod.string().optional(),
+  "date": zod.coerce.date().optional(),
+  "remarks": zod.string().optional(),
+  "vatRate": zod.number().min(createGoodsReceiptBodyVatRateMin).max(createGoodsReceiptBodyVatRateMax).optional(),
+  "postImmediately": zod.boolean().default(createGoodsReceiptBodyPostImmediatelyDefault),
+  "lines": zod.array(zod.object({
+  "item": zod.string().min(1),
+  "orderedQty": zod.number().min(createGoodsReceiptBodyLinesItemOrderedQtyMin),
+  "receivedQty": zod.number().min(createGoodsReceiptBodyLinesItemReceivedQtyMin),
+  "unit": zod.string().min(1),
+  "unitCost": zod.number().min(createGoodsReceiptBodyLinesItemUnitCostMin),
+  "vatRate": zod.number().min(createGoodsReceiptBodyLinesItemVatRateMin).max(createGoodsReceiptBodyLinesItemVatRateMax).optional()
+})).min(1)
+})
+
+export const CreateGoodsReceiptResponse = zod.object({
+  "id": zod.number(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Verified', 'Posted']),
+  "branch": zod.string(),
+  "accountId": zod.string(),
+  "financePosting": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inventoryPosting": zod.array(zod.record(zod.string(), zod.unknown())).nullish(),
+  "inventoryStatus": zod.union([zod.literal('Posted'),zod.literal('NeedsReview'),zod.literal(null)]).nullish()
+})
+
+
+/**
  * @summary Set the receipt account on a Verified, not-yet-posted GRN
  */
 

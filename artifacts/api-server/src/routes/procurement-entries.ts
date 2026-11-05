@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
-import { CreateGoodsReceiptReturnBody } from "@workspace/api-zod";
+import { CreateGoodsReceiptBody, CreateGoodsReceiptReturnBody } from "@workspace/api-zod";
 import { submitForApproval } from "../lib/approval-links";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { postInventoryMovement } from "../lib/inventory-posting";
@@ -130,81 +130,119 @@ router.get("/goods-receiving", async (_req, res) => {
   res.json(camelize(rows));
 });
 
+async function postGoodsReceipt(client: any, row: any, staff: any) {
+  if (!row.grni_flow) {
+    throw Object.assign(new Error("This legacy receipt cannot be automatically posted into the new accounting flow. Review it separately; no historical postings were changed."), { statusCode: 409 });
+  }
+  const sourcePayload = receiptAccountingSnapshot(row);
+  if (sourcePayload.valuationError) {
+    throw Object.assign(new Error(`Cannot post this GRN: ${sourcePayload.valuationError}`), { statusCode: 400 });
+  }
+  const proposal = await buildGrniReceiptLines(client, sourcePayload);
+  const financePosting = await createFinancePostingEvent(client, {
+    sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
+    sourcePayload, ...proposal, branch: row.branch, createdBy: staff?.name,
+    description: `Goods receiving ${row.no}`, date: row.date,
+  }, { id: staff?.id ?? "system", name: staff?.name ?? "Finance automation" });
+  if (financePosting.status !== "Posted") {
+    throw Object.assign(new Error(`Receipt accounting could not post: ${financePosting.reason ?? "check the receipt account and branch GRNI mapping"}. No stock or finance changes were saved.`), { statusCode: 409 });
+  }
+
+  const inventoryPosting = await postInventoryMovement(client, {
+    sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
+    branch: row.branch, createdBy: staff?.name,
+    requireAllLinesPosted: true,
+    lines: (Array.isArray(row.lines) ? row.lines : []).map((line: any) => ({
+      itemName: String(line.item ?? ""), quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
+      unit: line.unit, unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
+    })).filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0),
+  });
+  const inventoryStatus = inventoryPosting.length > 0 && inventoryPosting.every((event: any) => event.status === "Posted")
+    ? "Posted"
+    : "NeedsReview";
+  const inventoryReason = inventoryPosting
+    .filter((event: any) => event.status !== "Posted" && event.reason)
+    .map((event: any) => String(event.reason))
+    .join("; ") || null;
+  if (inventoryStatus !== "Posted") {
+    throw Object.assign(new Error(`Receipt stock could not post: ${inventoryReason ?? "add positive received quantities and check branch items/units"}. No stock or finance changes were saved.`), { statusCode: 409 });
+  }
+  return { financePosting, inventoryPosting, inventoryStatus, inventoryReason };
+}
+
 router.post("/goods-receiving", async (req, res) => {
-  const { vendor, branch, poRef, date, remarks, lines } = req.body;
-  if (typeof vendor !== "string" || !vendor.trim() || typeof branch !== "string" || !branch.trim() || !Array.isArray(lines) || !lines.length) {
-    res.status(400).json({ error: "Vendor, branch and receipt lines are required" });
+  const parsed = CreateGoodsReceiptBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Vendor, branch, receipt account and valid receipt lines are required." });
     return;
   }
+  const { vendor, branch, poRef, date, remarks, lines, accountId, postImmediately = false } = parsed.data;
   try { assertProcurementBranch(req.staff, branch); }
   catch (e: any) { res.status(e.statusCode).json({ error: e.message }); return; }
-  const accountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
-  if (!accountId) {
-    res.status(400).json({ error: "A receipt account is required to create a GRN." });
-    return;
-  }
+  const client = postImmediately ? await pool.connect() : null;
+  const db = client ?? pool;
   try {
-    await validateReceiptAccount(pool, accountId, branch);
-  } catch (e: any) {
-    res.status(e.statusCode ?? 400).json({ error: e.message ?? "Choose a valid receipt account." });
-    return;
-  }
-  try {
-    const { rows: approvedVendors } = await pool.query(
+    if (client) await client.query("BEGIN");
+    await validateReceiptAccount(db, accountId, branch);
+    const { rows: approvedVendors } = await db.query(
       "SELECT id FROM vendors WHERE name=$1 AND status='Active' LIMIT 1",
       [vendor],
     );
     if (!approvedVendors.length) {
-      res.status(400).json({ error: "Choose an approved, active supplier before creating a GRN." });
-      return;
+      throw Object.assign(new Error("Choose an approved, active supplier before creating a GRN."), { statusCode: 400 });
     }
-  } catch {
-    res.status(500).json({ error: "Could not verify supplier approval. Please try again." });
-    return;
-  }
-  let vatRate: number;
-  try {
-    const { rows: vatRows } = await pool.query("SELECT data FROM tax_settings WHERE section=$1", ["vat"]);
+    const { rows: vatRows } = await db.query("SELECT data FROM tax_settings WHERE section=$1", ["vat"]);
     const storedVat = vatRows[0]?.data;
     const vatSettings = typeof storedVat === "string" ? JSON.parse(storedVat) : storedVat;
     if (!vatSettings || typeof vatSettings.vatRegistered !== "boolean") {
-      res.status(503).json({ error: "Configure VAT registration settings before creating a GRN." });
-      return;
+      throw Object.assign(new Error("Configure VAT registration settings before creating a GRN."), { statusCode: 503 });
     }
     const configuredRate = vatSettings.vatRegistered ? Number(vatSettings.vatRate) : 0;
     let inheritedRate: number | null = null;
-    if (req.body.vatRate === undefined && poRef) {
-      const { rows: orders } = await pool.query("SELECT vat_rate FROM purchase_orders WHERE no=$1", [poRef]);
+    if (parsed.data.vatRate === undefined && poRef) {
+      const { rows: orders } = await db.query("SELECT vat_rate FROM purchase_orders WHERE no=$1", [poRef]);
       if (orders[0]?.vat_rate !== null && orders[0]?.vat_rate !== undefined) inheritedRate = Number(orders[0].vat_rate);
     }
-    vatRate = req.body.vatRate === undefined ? (inheritedRate ?? configuredRate) : Number(req.body.vatRate);
+    const vatRate = parsed.data.vatRate === undefined ? (inheritedRate ?? configuredRate) : Number(parsed.data.vatRate);
     if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 1000 ||
         (vatSettings.vatRegistered && (!Number.isFinite(configuredRate) || configuredRate < 0 || configuredRate > 1000)) ||
         (!vatSettings.vatRegistered && vatRate !== 0)) {
-      res.status(400).json({ error: "Choose a valid VAT rate for the saved VAT registration settings." });
-      return;
+      throw Object.assign(new Error("Choose a valid VAT rate for the saved VAT registration settings."), { statusCode: 400 });
     }
-  } catch {
-    res.status(503).json({ error: "VAT settings could not be loaded. Please try again." });
-    return;
-  }
 
-  const { rows: last } = await pool.query(
-    "SELECT no FROM goods_receiving ORDER BY id DESC LIMIT 1"
-  );
-  let nextNo = "GRN-2026-001";
-  if (last.length > 0) {
-    const match = last[0].no.match(/GRN-\d{4}-(\d+)/);
-    if (match) nextNo = `GRN-2026-${String(parseInt(match[1]) + 1).padStart(3, "0")}`;
-  }
+    const { rows: last } = await db.query(
+      `SELECT no FROM goods_receiving ORDER BY id DESC LIMIT 1${client ? " FOR UPDATE" : ""}`,
+    );
+    let nextNo = "GRN-2026-001";
+    if (last.length > 0) {
+      const match = last[0].no.match(/GRN-\d{4}-(\d+)/);
+      if (match) nextNo = `GRN-2026-${String(parseInt(match[1]) + 1).padStart(3, "0")}`;
+    }
 
-  const { rows } = await pool.query(
-    `INSERT INTO goods_receiving (no, date, po_ref, vendor, branch, account_id, status, lines, remarks, grni_flow)
-     VALUES ($1,$2,$3,$4,$5,$6,'Draft',$7,$8,true) RETURNING *`,
-    [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, accountId,
-      JSON.stringify(lines.map((line: any) => ({ ...line, vatRate }))), remarks || ""]
-  );
-  res.status(201).json(camelize(rows[0]));
+    const { rows } = await db.query(
+      `INSERT INTO goods_receiving (no, date, po_ref, vendor, branch, account_id, status, lines, remarks, grni_flow)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true) RETURNING *`,
+      [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, accountId,
+        postImmediately ? "Verified" : "Draft",
+        JSON.stringify(lines.map((line: any) => ({ ...line, vatRate }))), remarks || ""],
+    );
+    const created = rows[0];
+    const posting = postImmediately ? await postGoodsReceipt(db, created, req.staff) : undefined;
+    const saved = postImmediately
+      ? (await db.query("UPDATE goods_receiving SET status=$1 WHERE id=$2 RETURNING *", ["Posted", created.id])).rows[0]
+      : created;
+    if (client) await client.query("COMMIT");
+    res.status(201).json({ ...camelize(saved), ...posting });
+  } catch (error: any) {
+    if (client) await client.query("ROLLBACK");
+    const statusCode = error.statusCode ?? 503;
+    req.log.error({ err: error }, "Could not create goods receipt");
+    res.status(statusCode).json({
+      error: error.statusCode ? error.message : "Could not create the goods receipt. Check VAT settings and try again.",
+    });
+  } finally {
+    client?.release();
+  }
 });
 
 router.patch("/goods-receiving/:id/account", async (req, res) => {
@@ -488,52 +526,13 @@ router.patch("/goods-receiving/:id/status", async (req, res) => {
     if (valid.indexOf(req.body.status) !== valid.indexOf(row.status) + 1) {
       throw Object.assign(new Error("Verify the GRN before posting; posted receipts cannot be reset"), { statusCode: 409 });
     }
-    let financePosting;
-    let inventoryPosting: any[] = [];
-    let inventoryStatus: string | null = null;
-    let inventoryReason: string | null = null;
+    let posting;
     if (req.body.status === "Posted") {
-      if (!row.grni_flow) {
-        throw Object.assign(new Error("This legacy receipt cannot be automatically posted into the new accounting flow. Review it separately; no historical postings were changed."), { statusCode: 409 });
-      }
-      const sourcePayload = row.grni_flow ? receiptAccountingSnapshot(row) : { manualReviewOnly: true };
-      const valuationError = "valuationError" in sourcePayload ? sourcePayload.valuationError : undefined;
-      if (row.grni_flow && valuationError) {
-        throw Object.assign(new Error(`Cannot post this GRN: ${valuationError}`), { statusCode: 400 });
-      }
-      const proposal = row.grni_flow ? await buildGrniReceiptLines(client, sourcePayload)
-        : { reason: "Legacy receipt: no automatic finance backfill. Review separately." };
-      financePosting = await createFinancePostingEvent(client, {
-        sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
-        sourcePayload, ...proposal, branch: row.branch, createdBy: req.staff?.name,
-        description: `Goods receiving ${row.no}`, date: row.date,
-      }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
-      if (financePosting.status !== "Posted") {
-        throw Object.assign(new Error(`Receipt accounting could not post: ${financePosting.reason ?? "check the receipt account and branch GRNI mapping"}. The receipt remains Verified; no stock or finance changes were saved.`), { statusCode: 409 });
-      }
-      inventoryPosting = await postInventoryMovement(client, {
-        sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
-        branch: row.branch, createdBy: req.staff?.name,
-        requireAllLinesPosted: true,
-        lines: (Array.isArray(row.lines) ? row.lines : []).map((line: any) => ({
-          itemName: String(line.item ?? ""), quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
-          unit: line.unit, unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
-        })).filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0),
-      });
-      inventoryStatus = inventoryPosting.length > 0 && inventoryPosting.every((event: any) => event.status === "Posted")
-        ? "Posted"
-        : "NeedsReview";
-      inventoryReason = inventoryPosting
-        .filter((event: any) => event.status !== "Posted" && event.reason)
-        .map((event: any) => String(event.reason))
-        .join("; ") || null;
-      if (inventoryStatus !== "Posted") {
-        throw Object.assign(new Error(`Receipt stock could not post: ${inventoryReason ?? "add positive received quantities and check branch items/units"}. The receipt remains Verified; no stock or finance changes were saved.`), { statusCode: 409 });
-      }
+      posting = await postGoodsReceipt(client, row, req.staff);
     }
     const saved = (await client.query("UPDATE goods_receiving SET status=$1 WHERE id=$2 RETURNING *", [req.body.status, row.id])).rows[0];
     await client.query("COMMIT");
-    res.json({ ...camelize(saved), financePosting, inventoryPosting: camelize(inventoryPosting), inventoryStatus, inventoryReason });
+    res.json({ ...camelize(saved), ...posting, inventoryPosting: camelize(posting?.inventoryPosting) });
   } catch (e: any) {
     await client.query("ROLLBACK");
     req.log.error({ err: e }, "Could not change GRN status");

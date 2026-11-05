@@ -402,6 +402,30 @@ paths:
           description: Source receipt not found or outside the staff member's branch access
         "409":
           description: Source receipt is not posted or the requested quantity exceeds the remaining returnable quantity
+  /goods-receiving:
+    post:
+      operationId: createGoodsReceipt
+      tags: [procurement]
+      summary: Create a GRN as Draft or explicitly create and post it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptInput"
+      responses:
+        "201":
+          description: Created GRN, with posting results when postImmediately is true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptCreated"
+        "400":
+          description: Invalid receipt, account, or line values
+        "409":
+          description: Posting failed and the creation transaction was rolled back
+        "503":
+          description: VAT configuration is unavailable
   /goods-receiving/{id}/account:
     patch:
       operationId: updateGoodsReceivingAccount
@@ -1273,6 +1297,54 @@ components:
         status:
           type: string
           enum: [Verified]
+    GoodsReceiptInput:
+      type: object
+      required: [vendor, branch, accountId, lines]
+      properties:
+        vendor: { type: string, minLength: 1 }
+        branch: { type: string, minLength: 1 }
+        accountId: { type: string, minLength: 1 }
+        poRef: { type: string }
+        date: { type: string, format: date }
+        remarks: { type: string }
+        vatRate: { type: number, minimum: 0, maximum: 1000 }
+        postImmediately: { type: boolean, default: false }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/GoodsReceiptLineInput"
+    GoodsReceiptLineInput:
+      type: object
+      required: [item, orderedQty, receivedQty, unit, unitCost]
+      properties:
+        item: { type: string, minLength: 1 }
+        orderedQty: { type: number, minimum: 0 }
+        receivedQty: { type: number, minimum: 0 }
+        unit: { type: string, minLength: 1 }
+        unitCost: { type: number, minimum: 0 }
+        vatRate: { type: number, minimum: 0, maximum: 1000 }
+    GoodsReceiptCreated:
+      type: object
+      required: [id, no, status, branch, accountId]
+      additionalProperties: true
+      properties:
+        id: { type: number }
+        no: { type: string }
+        status: { type: string, enum: [Draft, Verified, Posted] }
+        branch: { type: string }
+        accountId: { type: string }
+        financePosting:
+          type: ["object", "null"]
+          additionalProperties: true
+        inventoryPosting:
+          type: ["array", "null"]
+          items:
+            type: object
+            additionalProperties: true
+        inventoryStatus:
+          type: ["string", "null"]
+          enum: [Posted, NeedsReview, null]
     GoodsReceiptReturnLineInput:
       type: object
       required: [sourceLineIndex, returnQty]

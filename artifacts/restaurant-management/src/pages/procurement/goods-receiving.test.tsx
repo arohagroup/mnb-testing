@@ -52,6 +52,7 @@ function renderPage() {
 
 describe("Goods Receiving branch selector", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
     HTMLElement.prototype.hasPointerCapture = () => false;
     HTMLElement.prototype.setPointerCapture = () => {};
@@ -96,14 +97,45 @@ describe("Goods Receiving branch selector", () => {
     const vendorSelect = await screen.findByRole("combobox", { name: "Vendor *" });
     await screen.findByRole("option", { name: "Approved Supplier" });
     fireEvent.change(vendorSelect, { target: { value: "Approved Supplier" } });
-    expect((createButton as HTMLButtonElement).disabled).toBe(false);
+    expect((createButton as HTMLButtonElement).disabled).toBe(true);
 
-    const accountSelect = await screen.findByRole("combobox", { name: "Account" });
+    const accountSelect = await screen.findByRole("combobox", { name: "Account *" });
     await user.click(accountSelect);
-    expect(await screen.findByRole("option", { name: "No account selected" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Select receipt account" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /13000 — Old Bank Account/ })).toBeNull();
     await user.click(screen.getByRole("option", { name: /^12000 — Cash in Hand/ }));
     expect(accountSelect.textContent).toContain("12000 — Cash in Hand");
+    expect((createButton as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Create & Post" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("sends an explicit Create & Post request only for a valued receipt", async () => {
+    mocks.inventoryAll.mockResolvedValue([{ item: "Rice", unit: "kg" }]);
+    mocks.goodsReceivingCreate.mockResolvedValue({ no: "GRN-TEST", status: "Posted" });
+    const user = userEvent.setup();
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
+
+    fireEvent.change(await screen.findByRole("combobox", { name: "Branch *" }), { target: { value: "Hoora" } });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Vendor *" }), { target: { value: "Approved Supplier" } });
+    await user.click(await screen.findByRole("combobox", { name: "Account *" }));
+    await user.click(await screen.findByRole("option", { name: /^12000 — Cash in Hand/ }));
+    await user.click(await screen.findByRole("combobox", { name: "Item 1" }));
+    await user.click(await screen.findByRole("option", { name: "Rice" }));
+
+    const numericInputs = screen.getAllByRole("spinbutton") as HTMLInputElement[];
+    fireEvent.change(numericInputs[1], { target: { value: "2" } });
+    fireEvent.change(numericInputs[2], { target: { value: "1.2" } });
+    const createAndPost = screen.getByRole("button", { name: "Create & Post" });
+    await waitFor(() => expect((createAndPost as HTMLButtonElement).disabled).toBe(false));
+    await user.click(createAndPost);
+
+    await waitFor(() => expect(mocks.goodsReceivingCreate).toHaveBeenCalledWith(expect.objectContaining({
+      branch: "Hoora",
+      accountId: "acct-cash",
+      postImmediately: true,
+      lines: [expect.objectContaining({ item: "Rice", receivedQty: 2, unitCost: 1.2 })],
+    })));
   });
 
   it("shows only approved active suppliers", async () => {

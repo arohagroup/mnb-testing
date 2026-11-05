@@ -98,6 +98,7 @@ export default function GoodsReceiving() {
   const sourceLinkHandled = useRef(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm());
+  const [postingOnCreate, setPostingOnCreate] = useState(false);
   useEffect(() => {
     setViewAccountId(viewGRN?.accountId ?? "");
   }, [viewGRN?.id, viewGRN?.accountId]);
@@ -215,13 +216,21 @@ export default function GoodsReceiving() {
   const createMutation = useMutation({
     mutationFn: (data: any) => api.goodsReceiving.create(data),
     onSuccess: (saved) => {
-      qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
-      qc.invalidateQueries({ queryKey: ["account-goods-receipts"] });
+      qc.invalidateQueries();
       setCreateOpen(false);
       setForm(emptyForm());
-      toast({ title: "GRN Created", description: `${saved.no} saved as Draft.` });
+      setPostingOnCreate(false);
+      toast({
+        title: saved.status === "Posted" ? "GRN created and posted" : "GRN Created",
+        description: saved.status === "Posted"
+          ? `${saved.no} updated inventory and posted its GRNI journal.`
+          : `${saved.no} saved as Draft.`,
+      });
     },
-    onError: (error: Error) => toast({ title: "GRN not saved", description: error.message, variant: "destructive" }),
+    onError: (error: Error) => {
+      setPostingOnCreate(false);
+      toast({ title: "GRN not saved or posted", description: error.message, variant: "destructive" });
+    },
   });
 
   const statusMutation = useMutation({
@@ -309,7 +318,7 @@ export default function GoodsReceiving() {
     });
   };
 
-  const handleCreate = () => {
+  const handleCreate = (postImmediately = false) => {
     if (!form.accountId) {
       toast({ title: "Receipt account required", description: "Select an active receipt account assigned to this branch before creating the GRN.", variant: "destructive" }); return;
     }
@@ -322,6 +331,14 @@ export default function GoodsReceiving() {
     if (!form.vendor || form.lines.some(l => !l.item)) {
       toast({ title: "Validation Error", description: "Vendor and all line items are required.", variant: "destructive" }); return;
     }
+    if (postImmediately) {
+      const issue = grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN);
+      if (issue) {
+        toast({ title: "Cannot post this GRN", description: issue, variant: "destructive" });
+        return;
+      }
+    }
+    setPostingOnCreate(postImmediately);
     createMutation.mutate({
       vendor: form.vendor,
       branch: form.branch,
@@ -331,6 +348,7 @@ export default function GoodsReceiving() {
       remarks: form.remarks,
       vatRate: selectedVatRate,
       lines: form.lines,
+      postImmediately,
     });
   };
 
@@ -728,7 +746,7 @@ export default function GoodsReceiving() {
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 border-t border-border/50 items-center">
                     <Select value={l.item} onValueChange={value => selectInventoryItem(i, value)}>
-                      <SelectTrigger className="rounded-lg text-sm h-8">
+                      <SelectTrigger aria-label={`Item ${i + 1}`} className="rounded-lg text-sm h-8">
                         <SelectValue placeholder={inventoryItemsLoading ? "Loading items…" : "Select item"} />
                       </SelectTrigger>
                       <SelectContent>
@@ -779,11 +797,19 @@ export default function GoodsReceiving() {
           <div className="p-6 pt-4 border-t border-border/50 sticky bottom-0 bg-background/95 backdrop-blur z-10 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
             <Button
-              onClick={handleCreate}
+              variant="outline"
+              onClick={() => handleCreate(false)}
               disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || !form.accountId || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat}
               className="rounded-xl gap-2">
               <Package className="w-4 h-4" />
               {createMutation.isPending ? "Saving…" : "Create GRN"}
+            </Button>
+            <Button
+              onClick={() => handleCreate(true)}
+              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || !form.accountId || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat || Boolean(grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN))}
+              className="rounded-xl gap-2 bg-emerald-600 hover:bg-emerald-700">
+              <FileCheck className="w-4 h-4" />
+              {createMutation.isPending && postingOnCreate ? "Creating & posting…" : "Create & Post"}
             </Button>
           </div>
         </DialogContent>

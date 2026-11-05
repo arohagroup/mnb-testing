@@ -574,6 +574,86 @@ export interface GoodsReceiptAccountUpdateResult {
   status: GoodsReceiptAccountUpdateResultStatus;
 }
 
+export interface GoodsReceiptLineInput {
+  /** @minLength 1 */
+  item: string;
+  /** @minimum 0 */
+  orderedQty: number;
+  /** @minimum 0 */
+  receivedQty: number;
+  /** @minLength 1 */
+  unit: string;
+  /** @minimum 0 */
+  unitCost: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  vatRate?: number;
+}
+
+export interface GoodsReceiptInput {
+  /** @minLength 1 */
+  vendor: string;
+  /** @minLength 1 */
+  branch: string;
+  /** @minLength 1 */
+  accountId: string;
+  poRef?: string;
+  date?: string;
+  remarks?: string;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  vatRate?: number;
+  postImmediately?: boolean;
+  /** @minItems 1 */
+  lines: GoodsReceiptLineInput[];
+}
+
+export type GoodsReceiptCreatedStatus = typeof GoodsReceiptCreatedStatus[keyof typeof GoodsReceiptCreatedStatus];
+
+
+export const GoodsReceiptCreatedStatus = {
+  Draft: 'Draft',
+  Verified: 'Verified',
+  Posted: 'Posted',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GoodsReceiptCreatedFinancePosting = { [key: string]: unknown } | null;
+
+export type GoodsReceiptCreatedInventoryPostingItem = { [key: string]: unknown };
+
+/**
+ * @nullable
+ */
+export type GoodsReceiptCreatedInventoryStatus = typeof GoodsReceiptCreatedInventoryStatus[keyof typeof GoodsReceiptCreatedInventoryStatus] | null;
+
+
+export const GoodsReceiptCreatedInventoryStatus = {
+  Posted: 'Posted',
+  NeedsReview: 'NeedsReview',
+} as const;
+
+export interface GoodsReceiptCreated {
+  id: number;
+  no: string;
+  status: GoodsReceiptCreatedStatus;
+  branch: string;
+  accountId: string;
+  /** @nullable */
+  financePosting?: GoodsReceiptCreatedFinancePosting;
+  /** @nullable */
+  inventoryPosting?: GoodsReceiptCreatedInventoryPostingItem[] | null;
+  /** @nullable */
+  inventoryStatus?: GoodsReceiptCreatedInventoryStatus;
+  [key: string]: unknown;
+ }
+
 export interface GoodsReceiptReturnLineInput {
   /** @minimum 0 */
   sourceLineIndex: number;

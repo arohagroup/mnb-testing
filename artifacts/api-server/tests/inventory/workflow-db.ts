@@ -6,6 +6,7 @@ export function reset(branch = "Hoora") {
   Object.keys(state).forEach(key => delete state[key]);
   Object.assign(state, {
     branch, financeFail: false, inventoryFail: false, financePosted: false, financeEventExists: false, inventoryEventExists: false, journalCount: 0, movementCount: 0,
+    vendors: [{ id: "vendor-1", name: "Approved Supplier", status: "Active" }],
     accounts: [
       { id: "inventory", code: "INV", name: "Inventory", type: "Assets", status: "Active", branch, is_group_account: false },
       { id: "loss", code: "LOSS", name: "Inventory loss", type: "Other Expenses", status: "Active", branch, is_group_account: false },
@@ -28,6 +29,21 @@ async function query(sql: string, params: any[] = []): Promise<{ rows: any[] }> 
     return { rows: [] };
   }
   if (text.startsWith("SELECT * FROM goods_receiving WHERE")) return { rows: [structuredClone(state.grn)] };
+  if (text.startsWith("SELECT id FROM vendors WHERE name=")) {
+    return { rows: state.vendors.filter((vendor: any) => vendor.name === params[0] && vendor.status === "Active").slice(0, 1) };
+  }
+  if (text.startsWith("SELECT data FROM tax_settings WHERE section=")) {
+    return { rows: [{ data: { vatRegistered: true, vatRate: 10 } }] };
+  }
+  if (text.startsWith("SELECT no FROM goods_receiving ORDER BY")) return { rows: [] };
+  if (text.startsWith("INSERT INTO goods_receiving")) {
+    const [no, date, po_ref, vendor, branch, account_id, status, lines, remarks] = params;
+    state.grn = {
+      id: 2, no, date, po_ref, vendor, branch, account_id, status,
+      lines: JSON.parse(lines), remarks, grni_flow: true,
+    };
+    return { rows: [structuredClone(state.grn)] };
+  }
   if (text.startsWith("SELECT EXISTS ( SELECT 1 FROM finance_posting_events")) {
     return { rows: [{ has_finance: state.financeEventExists, has_inventory: state.inventoryEventExists }] };
   }

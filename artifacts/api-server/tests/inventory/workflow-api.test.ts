@@ -68,6 +68,52 @@ test("missing receipt account and legacy GRNs cannot falsely become Posted", asy
     assert.equal(state.journalCount, 0);
   }
 });
+test("Create & Post commits the GRN, branch stock, and GRNI journal together", async () => {
+  const receipt = {
+    vendor: "Approved Supplier", branch: "Hoora", accountId: "inventory",
+    vatRate: 10, postImmediately: true,
+    lines: [{ item: "Rice", orderedQty: 2, receivedQty: 2, unit: "kg", unitCost: 1.2 }],
+  };
+
+  reset();
+  const posted = await call("/goods-receiving", receipt, "POST");
+  assert.equal(posted.status, 201, JSON.stringify(posted.body));
+  assert.equal(posted.body.status, "Posted");
+  assert.equal(posted.body.accountId, "inventory");
+  assert.equal(posted.body.inventoryStatus, "Posted");
+  assert.equal(state.grn.status, "Posted");
+  assert.equal(state.item.current_stock, "17.000");
+  assert.deepEqual(state.journalLines, [
+    { accountId: "inventory", debit: 2.4, credit: 0 },
+    { accountId: "grni", debit: 0, credit: 2.4 },
+  ]);
+  assert.equal(state.journalCount, 1);
+  assert.equal(state.movementCount, 1);
+
+  for (const failure of ["financeFail", "inventoryFail"]) {
+    reset();
+    state[failure] = true;
+    const rejected = await call("/goods-receiving", receipt, "POST");
+    assert.equal(rejected.status, 409);
+    assert.equal(state.grn.id, 1, "a failed attempt must roll back the inserted GRN");
+    assert.equal(state.grn.status, "Verified");
+    assert.equal(state.item.current_stock, "15.000");
+    assert.equal(state.journalCount, 0);
+    assert.equal(state.movementCount, 0);
+  }
+});
+test("GRN creation requires a receipt account", async () => {
+  reset();
+  const result = await call("/goods-receiving", {
+    vendor: "Approved Supplier", branch: "Hoora", lines: [
+      { item: "Rice", orderedQty: 2, receivedQty: 2, unit: "kg", unitCost: 1.2 },
+    ],
+  }, "POST");
+  assert.equal(result.status, 400);
+  assert.equal(state.grn.id, 1);
+  assert.equal(state.journalCount, 0);
+  assert.equal(state.movementCount, 0);
+});
 test("verified unposted GRN can save a valid receipt account without posting stock or finance", async () => {
   reset();
   state.grn.account_id = null;
