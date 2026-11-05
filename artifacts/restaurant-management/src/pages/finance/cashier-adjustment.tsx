@@ -104,7 +104,6 @@ export default function CashierAdjustment() {
           <Button onClick={() => setCreateOpen(true)} className="rounded-xl gap-2"><Plus className="w-4 h-4" /> New Adjustment</Button>
         </div>
       </div>
-
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border p-5 bg-muted/30">
           <p className="text-sm text-muted-foreground">Total Records</p>
@@ -128,13 +127,11 @@ export default function CashierAdjustment() {
           <p className="text-xs text-muted-foreground mt-0.5">{totalExcess >= totalShort ? "Net excess" : "Net short"}</p>
         </Card>
       </div>
-
       <div className="flex gap-2">
         <Button size="sm" variant={typeFilter===null?"default":"outline"} onClick={() => setTypeFilter(null)} className="rounded-full">All ({adjs.length})</Button>
         <Button size="sm" variant={typeFilter==="Short"?"default":"outline"} onClick={() => setTypeFilter(typeFilter==="Short"?null:"Short")} className="rounded-full text-red-600">Short ({adjs.filter(a=>a.type==="Short").length})</Button>
         <Button size="sm" variant={typeFilter==="Excess"?"default":"outline"} onClick={() => setTypeFilter(typeFilter==="Excess"?null:"Excess")} className="rounded-full text-emerald-600">Excess ({adjs.filter(a=>a.type==="Excess").length})</Button>
       </div>
-
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading…</div>
       ) : isError && rawAdjs === undefined ? (
@@ -187,7 +184,6 @@ export default function CashierAdjustment() {
       {isError && rawAdjs !== undefined && (
         <p role="status" className="text-sm text-amber-700">Could not refresh cashier adjustments. Showing the last loaded data.</p>
       )}
-
       {/* View Dialog */}
       <Dialog open={!!viewAdj} onOpenChange={() => setViewAdj(null)}>
         <DialogContent className="max-w-md rounded-2xl">
@@ -211,7 +207,6 @@ export default function CashierAdjustment() {
           <DialogFooter><Button variant="outline" onClick={() => setViewAdj(null)} className="rounded-xl">Close</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-
       {/* Create Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-lg rounded-2xl">
@@ -278,7 +273,7 @@ export default function CashierAdjustment() {
               {accountsError && <p role="alert" className="text-xs text-destructive">Unable to load Chart of Accounts.</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cashier-adjustment-expected">Expected Cash (BHD) *</Label>
+              <Label htmlFor="cashier-adjustment-expected">Received Amount (BHD) *</Label>
               <Input id="cashier-adjustment-expected" type="number" step="0.001" value={form.expectedCash} onChange={e => setForm(f=>({...f,expectedCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
