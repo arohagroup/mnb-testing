@@ -33,3 +33,4 @@
 - [Supplier catalog safety](supplier-catalog-policy.md) — category deletion removes unused custom choices only; protect built-ins and existing supplier classifications.
 - [In-app E-Invoice scope](e-invoice-scope.md) — stay in-app; linked goods leave stock only at dispatch, while POS remains recipe-based and read-only here.
 - [Development demo dataset policy](development-demo-dataset-policy.md) — approved local-only reset scope, DEMO labelling, preservation rules and large-transaction lock limits.
+- [Neon backup client and TLS](neon-backup-client-tls.md) — use a client matching the server major and preserve verify-full TLS with a trusted CA bundle.
