@@ -98,7 +98,27 @@ describe("Receipt Voucher entry form", () => {
     expect((screen.getByLabelText("Division / Branch") as HTMLInputElement).value).toBe("Hoora");
     expect((screen.getByLabelText("Received From") as HTMLInputElement).value).toBe("Sample Customer");
     expect((screen.getByLabelText("Receipt amount") as HTMLInputElement).value).toBe("75.000");
-    expect(screen.getByText("1100 — Accounts Receivable")).toBeTruthy();
+    expect(screen.getByText("Accounting Entry Preview")).toBeTruthy();
+    expect(screen.getByTestId("receipt-account-deposit-name").textContent).toBe("Cash on Hand");
+    expect(screen.getByTestId("receipt-account-credit-name").textContent).toBe("Accounts Receivable");
+    expect(screen.getByTestId("receipt-accounting-debit").textContent).toContain("BHD 75.000");
+    expect(screen.getByTestId("receipt-accounting-credit").textContent).toContain("BHD 75.000");
+    expect(screen.getByTestId("receipt-accounting-preview-status").textContent).toContain("Balanced entry ready for Hoora");
     expect(screen.getAllByText("BHD 0.000").length).toBeGreaterThan(0);
+  });
+
+  it("warns when a branch account mapping is missing", async () => {
+    mocks.accountMappings.mockResolvedValue({
+      branchMappings: { Hoora: { paymentMethodAccounts: { cash: "cash-account" } } },
+    });
+    renderPage();
+    await waitFor(() => expect((screen.getByRole("button", { name: /New Receipt/ }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /New Receipt/ }));
+    fireEvent.change(screen.getByLabelText("Invoice allocation"), {
+      target: { value: "back_office:invoice-1" },
+    });
+
+    expect(screen.getByTestId("receipt-account-credit-name").textContent).toBe("Mapping required");
+    expect(screen.getByTestId("receipt-accounting-preview-status").textContent).toContain("may be saved for finance review");
   });
 });

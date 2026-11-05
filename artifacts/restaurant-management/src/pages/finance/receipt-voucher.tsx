@@ -72,11 +72,30 @@ export default function ReceiptVoucher() {
   const depositAccount = accounts.find(account => String(account.id) === String(depositAccountId));
   const receivableAccountId = selectedBranchMappings.accountsReceivable ?? mappings.accountsReceivable;
   const receivableAccount = accounts.find(account => String(account.id) === String(receivableAccountId));
+  const accountName = (account: any) => account?.name ?? account?.account_name ?? "";
   const accountLabel = (account: any) => account
-    ? `${account.code ? `${account.code} — ` : ""}${account.name ?? "Account"}`
+    ? `${account.code ? `${account.code} — ` : ""}${accountName(account) || "Account"}`
     : "";
   const depositAccountLabel = accountLabel(depositAccount);
-  const receivableAccountLabel = accountLabel(receivableAccount);
+  const receiptAmount = Math.max(0, Number(form.amount || 0));
+  const invoiceOutstanding = selectedInvoice ? amountDue(selectedInvoice) : 0;
+  const validReceiptAmount = receiptAmount > 0 && receiptAmount <= invoiceOutstanding;
+  const accountingPreviewReady = Boolean(
+    selectedInvoice && form.paymentMethodId && depositAccount && receivableAccount && validReceiptAmount,
+  );
+  const accountingPreviewMessage = !selectedInvoice
+    ? "Select an open invoice to preview its accounting entry."
+    : mappingsQuery.isLoading || accountsQuery.isLoading
+      ? "Loading the selected branch's account mappings…"
+      : mappingsQuery.isError || accountsQuery.isError
+        ? "Account mappings could not be loaded. Reload before recording the receipt."
+        : !form.paymentMethodId
+          ? "Select a payment type to identify the deposit account."
+          : !depositAccount || !receivableAccount
+            ? "A branch account mapping is missing. The receipt may be saved for finance review, but it will not post to the ledger."
+            : !validReceiptAmount
+              ? "Enter a positive amount no greater than the invoice balance."
+              : `Balanced entry ready for ${selectedBranch}.`;
 
   const createMutation = useMutation({
     mutationFn: (payload: any) => api.invoiceReceipts.create(payload),
@@ -338,7 +357,11 @@ export default function ReceiptVoucher() {
                   <Label htmlFor="receipt-deposit-account">Deposit To</Label>
                   <Input
                     id="receipt-deposit-account"
-                    value={form.paymentMethodId ? (depositAccountLabel || (mappingsQuery.isError ? "Mapping could not be loaded" : "No account mapped for this branch and pay type")) : "Select a pay type"}
+                    value={!selectedInvoice
+                      ? "Select an invoice first"
+                      : form.paymentMethodId
+                        ? (depositAccountLabel || (mappingsQuery.isError ? "Mapping could not be loaded" : "No account mapped for this branch and pay type"))
+                        : "Select a pay type"}
                     readOnly
                     className="bg-muted/30"
                   />
@@ -384,20 +407,73 @@ export default function ReceiptVoucher() {
                   </tbody>
                 </table>
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">Receipt Total</p>
-                  <p className="mt-1 font-semibold tabular-nums">{fmtBHD(Number(form.amount || 0))}</p>
+              <section className="space-y-3">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <h3 className="text-sm font-semibold">Accounting Entry Preview</h3>
+                  <span className="text-xs text-muted-foreground">Balanced double-entry · BHD</span>
                 </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">Debit · Deposit To</p>
-                  <p className="mt-1 truncate text-sm font-medium" title={depositAccountLabel}>{depositAccountLabel || "Requires branch account mapping"}</p>
+                <p
+                  data-testid="receipt-accounting-preview-status"
+                  role="status"
+                  className={`rounded-lg border px-3 py-2 text-xs ${
+                    accountingPreviewReady
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-100"
+                      : "border-amber-200 bg-amber-50 text-amber-800 dark:bg-amber-950/20 dark:text-amber-100"
+                  }`}
+                >
+                  {accountingPreviewMessage}
+                </p>
+                <div className="overflow-x-auto rounded-lg border">
+                  <table aria-label="Receipt accounting entry preview" className="w-full min-w-[760px] text-sm">
+                    <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+                      <tr>
+                        {["Entry", "Account Code", "Account Name", "Description", "Debit (BHD)", "Credit (BHD)"].map(label => (
+                          <th key={label} className="whitespace-nowrap px-3 py-2.5 font-medium">{label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      <tr data-testid="receipt-accounting-deposit-row">
+                        <td className="px-3 py-3 font-medium">Deposit</td>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{selectedInvoice ? depositAccount?.code ?? "—" : "—"}</td>
+                        <td data-testid="receipt-account-deposit-name" className="px-3 py-3">
+                          {selectedInvoice
+                            ? accountName(depositAccount) || (form.paymentMethodId ? "Mapping required" : "Select pay type")
+                            : "Select invoice"}
+                        </td>
+                        <td className="px-3 py-3 text-muted-foreground">
+                          {selectedPaymentMethod?.name ?? selectedPaymentMethod?.label ?? "Cash / bank received"}
+                        </td>
+                        <td data-testid="receipt-accounting-debit" className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">
+                          {fmtBHD(receiptAmount)}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">—</td>
+                      </tr>
+                      <tr data-testid="receipt-accounting-receivable-row">
+                        <td className="px-3 py-3 font-medium">Receivable</td>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{selectedInvoice ? receivableAccount?.code ?? "—" : "—"}</td>
+                        <td data-testid="receipt-account-credit-name" className="px-3 py-3">
+                          {selectedInvoice ? accountName(receivableAccount) || "Mapping required" : "Select invoice"}
+                        </td>
+                        <td className="px-3 py-3 text-muted-foreground">
+                          {selectedInvoice ? `Settlement of ${invoiceNumber(selectedInvoice)}` : "Invoice settlement"}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">—</td>
+                        <td data-testid="receipt-accounting-credit" className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">
+                          {fmtBHD(receiptAmount)}
+                        </td>
+                      </tr>
+                    </tbody>
+                    <tfoot className="border-t bg-muted/30 font-semibold">
+                      <tr>
+                        <td colSpan={4} className="px-3 py-3">Total</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{fmtBHD(receiptAmount)}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{fmtBHD(receiptAmount)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
                 </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">Credit · Accounts Receivable</p>
-                  <p className="mt-1 truncate text-sm font-medium" title={receivableAccountLabel}>{receivableAccountLabel || "Requires branch account mapping"}</p>
-                </div>
-              </div>
+              </section>
             </section>
 
             <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-2.5 text-xs text-indigo-950 dark:bg-indigo-950/20 dark:text-indigo-100">
