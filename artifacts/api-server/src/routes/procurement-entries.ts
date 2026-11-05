@@ -148,13 +148,25 @@ async function postGoodsReceipt(client: any, row: any, staff: any) {
     throw Object.assign(new Error(`Receipt accounting could not post: ${financePosting.reason ?? "check the receipt account and branch GRNI mapping"}. No stock or finance changes were saved.`), { statusCode: 409 });
   }
 
+  const receiptLines = Array.isArray(row.lines)
+    ? row.lines
+    : typeof row.lines === "string"
+      ? JSON.parse(row.lines)
+      : [];
   const inventoryPosting = await postInventoryMovement(client, {
     sourceType: "goods_receiving", sourceId: String(row.id), eventType: "posted",
     branch: row.branch, createdBy: staff?.name,
     requireAllLinesPosted: true,
-    lines: (Array.isArray(row.lines) ? row.lines : []).map((line: any) => ({
+    lines: receiptLines.map((line: any, sourceLineIndex: number) => ({
       itemName: String(line.item ?? ""), quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
       unit: line.unit, unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
+      sourceLineIndex,
+      ...(line.stockUnitConversion ? {
+        unitConversionFactor: Number(line.stockUnitConversion.factor),
+        unitConversionSourceUnit: String(line.stockUnitConversion.sourceUnit ?? line.unit ?? ""),
+        unitConversionInventoryUnit: String(line.stockUnitConversion.inventoryUnit ?? ""),
+        unitConversionMappingId: String(line.stockUnitConversion.mappingId ?? ""),
+      } : {}),
     })).filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0),
   });
   const inventoryStatus = inventoryPosting.length > 0 && inventoryPosting.every((event: any) => event.status === "Posted")
@@ -167,6 +179,18 @@ async function postGoodsReceipt(client: any, row: any, staff: any) {
   if (inventoryStatus !== "Posted") {
     throw Object.assign(new Error(`Receipt stock could not post: ${inventoryReason ?? "add positive received quantities and check branch items/units"}. No stock or finance changes were saved.`), { statusCode: 409 });
   }
+  const savedLines = receiptLines.map((line: any) => ({ ...line }));
+  for (const event of inventoryPosting as any[]) {
+    const sourceLineIndex = Number(event.sourceLineIndex);
+    if (event.status === "Posted" && event.stockUnitConversion &&
+        Number.isInteger(sourceLineIndex) && sourceLineIndex >= 0 && sourceLineIndex < savedLines.length) {
+      savedLines[sourceLineIndex] = { ...savedLines[sourceLineIndex], stockUnitConversion: event.stockUnitConversion };
+    }
+  }
+  await client.query(
+    "UPDATE goods_receiving SET lines=$1::jsonb WHERE id=$2",
+    [JSON.stringify(savedLines), row.id],
+  );
   return { financePosting, inventoryPosting, inventoryStatus, inventoryReason };
 }
 
@@ -446,7 +470,7 @@ router.post("/goods-receiving/returns", async (req, res) => {
     }
 
     const seenIndexes = new Set<number>();
-    const returnLines: Array<Record<string, string | number>> = [];
+    const returnLines: Array<Record<string, any>> = [];
     let totalValue = 0;
     for (const inputLine of requestedLines) {
       const sourceLineIndex = Number(inputLine?.sourceLineIndex);
@@ -498,6 +522,7 @@ router.post("/goods-receiving/returns", async (req, res) => {
         unit,
         unitCost,
         returnValue,
+        ...(sourceLine.stockUnitConversion ? { stockUnitConversion: sourceLine.stockUnitConversion } : {}),
       });
     }
 
@@ -533,6 +558,12 @@ router.post("/goods-receiving/returns", async (req, res) => {
       requireAllLinesPosted: true,
       lines: returnLines.map((line) => ({
         itemName: String(line.item), quantity: -Number(line.returnedQty), unit: String(line.unit), unitCost: Number(line.unitCost),
+        ...(line.stockUnitConversion ? {
+          unitConversionFactor: Number(line.stockUnitConversion.factor),
+          unitConversionSourceUnit: String(line.stockUnitConversion.sourceUnit ?? line.unit),
+          unitConversionInventoryUnit: String(line.stockUnitConversion.inventoryUnit ?? ""),
+          unitConversionMappingId: String(line.stockUnitConversion.mappingId ?? ""),
+        } : {}),
       })),
     });
     if (inventoryPosting.length !== returnLines.length || inventoryPosting.some(event => event.status !== "Posted")) {
@@ -619,11 +650,18 @@ router.post("/goods-receiving/:id/retry-inventory", async (req, res) => {
       catch { sourceLines = []; }
     }
     const lines = (Array.isArray(sourceLines) ? sourceLines : [])
-      .map((line: any) => ({
+      .map((line: any, sourceLineIndex: number) => ({
         itemName: String(line.item ?? ""),
         quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
         unit: line.unit,
         unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
+        sourceLineIndex,
+        ...(line.stockUnitConversion ? {
+          unitConversionFactor: Number(line.stockUnitConversion.factor),
+          unitConversionSourceUnit: String(line.stockUnitConversion.sourceUnit ?? line.unit ?? ""),
+          unitConversionInventoryUnit: String(line.stockUnitConversion.inventoryUnit ?? ""),
+          unitConversionMappingId: String(line.stockUnitConversion.mappingId ?? ""),
+        } : {}),
       }))
       .filter((line: any) => line.itemName && Number.isFinite(line.quantity) && line.quantity > 0);
     if (!lines.length) {
@@ -646,6 +684,19 @@ router.post("/goods-receiving/:id/retry-inventory", async (req, res) => {
         { statusCode: 409 },
       );
     }
+
+    const savedLines = (Array.isArray(sourceLines) ? sourceLines : []).map((line: any) => ({ ...line }));
+    for (const event of inventoryPosting as any[]) {
+      const sourceLineIndex = Number(event.sourceLineIndex);
+      if (event.status === "Posted" && event.stockUnitConversion &&
+          Number.isInteger(sourceLineIndex) && sourceLineIndex >= 0 && sourceLineIndex < savedLines.length) {
+        savedLines[sourceLineIndex] = { ...savedLines[sourceLineIndex], stockUnitConversion: event.stockUnitConversion };
+      }
+    }
+    await client.query(
+      "UPDATE goods_receiving SET lines=$1::jsonb WHERE id=$2",
+      [JSON.stringify(savedLines), row.id],
+    );
 
     await client.query("COMMIT");
     res.json({

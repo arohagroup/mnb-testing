@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import {
   CreateInventoryUnitBody,
   CreateInventoryUnitResponse,
@@ -15,6 +16,19 @@ const standardUnitKeys = new Set(STANDARD_INVENTORY_UNITS.map((unit) => unit.toL
 
 function normalizeUnit(value: string): string {
   return value.trim().replace(/\s+/g, " ");
+}
+
+function normalizeKey(value: string): string {
+  return normalizeUnit(value).toLowerCase();
+}
+
+function isAdmin(req: any): boolean {
+  return req.staff?.role === "Super Admin" || req.staff?.permissions?.admin === true;
+}
+
+function validPackageFactor(value: unknown): number | null {
+  const factor = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(factor) && factor > 0 && factor <= 99_999_999 ? factor : null;
 }
 
 export async function ensureInventoryUnitSettingsTable(): Promise<void> {
@@ -124,6 +138,148 @@ router.patch("/inventory/units", async (req, res) => {
       isVisible: rows[0].is_visible,
     }),
   );
+});
+
+router.get("/inventory/item-unit-conversions", async (req, res) => {
+  const itemName = typeof req.query.itemName === "string" ? normalizeUnit(req.query.itemName) : "";
+  const inventoryUnit = typeof req.query.inventoryUnit === "string" ? normalizeUnit(req.query.inventoryUnit) : "";
+  const values: string[] = [];
+  const clauses: string[] = [];
+  if (itemName) {
+    values.push(normalizeKey(itemName));
+    clauses.push(`item_key=$${values.length}`);
+  }
+  if (inventoryUnit) {
+    values.push(normalizeKey(inventoryUnit));
+    clauses.push(`inventory_unit_key=$${values.length}`);
+  }
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, item_name, inventory_unit, receiving_unit, factor, is_active, updated_at
+       FROM inventory_item_unit_conversions
+       ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""}
+       ORDER BY item_name, receiving_unit`,
+      values,
+    );
+    return res.json(rows.map(row => ({
+      id: row.id,
+      itemName: row.item_name,
+      inventoryUnit: row.inventory_unit,
+      receivingUnit: row.receiving_unit,
+      factor: Number(row.factor),
+      isActive: row.is_active,
+      updatedAt: row.updated_at,
+    })));
+  } catch (error: any) {
+    if (error?.code === "42P01") {
+      return res.status(503).json({ error: "Package conversion setup is not installed. Apply the inventory package-conversion database migration first." });
+    }
+    throw error;
+  }
+});
+
+router.post("/inventory/item-unit-conversions", async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only an administrator can manage package conversions." });
+  const itemName = typeof req.body?.itemName === "string" ? normalizeUnit(req.body.itemName) : "";
+  const inventoryUnit = typeof req.body?.inventoryUnit === "string" ? normalizeUnit(req.body.inventoryUnit) : "";
+  const receivingUnit = typeof req.body?.receivingUnit === "string" ? normalizeUnit(req.body.receivingUnit) : "";
+  const factor = validPackageFactor(req.body?.factor);
+  if (!itemName || itemName.length > 120 || !inventoryUnit || inventoryUnit.length > 64 ||
+      !receivingUnit || receivingUnit.length > 64 || !factor) {
+    return res.status(400).json({ error: "Enter an item, stock unit, package unit, and positive conversion factor." });
+  }
+  if (normalizeKey(inventoryUnit) === normalizeKey(receivingUnit)) {
+    return res.status(400).json({ error: "Package unit must differ from the item's stock unit." });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `INSERT INTO inventory_unit_settings (unit_key, unit_name, is_visible)
+       VALUES ($1,$2,TRUE)
+       ON CONFLICT (unit_key)
+       DO UPDATE SET unit_name=EXCLUDED.unit_name, is_visible=TRUE, updated_at=NOW()`,
+      [normalizeKey(receivingUnit), receivingUnit],
+    );
+    const { rows } = await client.query(
+      `INSERT INTO inventory_item_unit_conversions
+        (id,item_key,item_name,inventory_unit_key,inventory_unit,receiving_unit_key,receiving_unit,factor,is_active,created_by,updated_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9,$9)
+       ON CONFLICT (item_key,inventory_unit_key,receiving_unit_key)
+       DO UPDATE SET item_name=EXCLUDED.item_name, inventory_unit=EXCLUDED.inventory_unit,
+         receiving_unit=EXCLUDED.receiving_unit, factor=EXCLUDED.factor, is_active=TRUE,
+         updated_by=EXCLUDED.updated_by, updated_at=NOW()
+       RETURNING id,item_name,inventory_unit,receiving_unit,factor,is_active,updated_at`,
+      [
+        randomUUID(),
+        normalizeKey(itemName),
+        itemName,
+        normalizeKey(inventoryUnit),
+        inventoryUnit,
+        normalizeKey(receivingUnit),
+        receivingUnit,
+        factor.toFixed(6),
+        req.staff?.name ?? null,
+      ],
+    );
+    await client.query("COMMIT");
+    const row = rows[0];
+    return res.status(200).json({
+      id: row.id,
+      itemName: row.item_name,
+      inventoryUnit: row.inventory_unit,
+      receivingUnit: row.receiving_unit,
+      factor: Number(row.factor),
+      isActive: row.is_active,
+      updatedAt: row.updated_at,
+    });
+  } catch (error: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    if (error?.code === "42P01") {
+      return res.status(503).json({ error: "Package conversion setup is not installed. Apply the inventory package-conversion database migration first." });
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+});
+
+router.patch("/inventory/item-unit-conversions/:id", async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only an administrator can manage package conversions." });
+  const hasFactor = Object.hasOwn(req.body ?? {}, "factor");
+  const hasActive = Object.hasOwn(req.body ?? {}, "isActive");
+  const factor = hasFactor ? validPackageFactor(req.body.factor) : null;
+  if (!hasFactor && !hasActive) return res.status(400).json({ error: "Provide a positive factor or active status." });
+  if (hasFactor && !factor) return res.status(400).json({ error: "Conversion factor must be positive." });
+  if (hasActive && typeof req.body.isActive !== "boolean") return res.status(400).json({ error: "Active status must be true or false." });
+  try {
+    const { rows } = await pool.query(
+      `UPDATE inventory_item_unit_conversions
+       SET factor=CASE WHEN $2::numeric IS NULL THEN factor ELSE $2::numeric END,
+           is_active=CASE WHEN $3::boolean IS NULL THEN is_active ELSE $3::boolean END,
+           updated_by=$4, updated_at=NOW()
+       WHERE id=$1
+       RETURNING id,item_name,inventory_unit,receiving_unit,factor,is_active,updated_at`,
+      [req.params.id, factor?.toFixed(6) ?? null, hasActive ? req.body.isActive : null, req.staff?.name ?? null],
+    );
+    if (!rows.length) return res.status(404).json({ error: "Package conversion not found." });
+    const row = rows[0];
+    return res.json({
+      id: row.id,
+      itemName: row.item_name,
+      inventoryUnit: row.inventory_unit,
+      receivingUnit: row.receiving_unit,
+      factor: Number(row.factor),
+      isActive: row.is_active,
+      updatedAt: row.updated_at,
+    });
+  } catch (error: any) {
+    if (error?.code === "42P01") {
+      return res.status(503).json({ error: "Package conversion setup is not installed. Apply the inventory package-conversion database migration first." });
+    }
+    throw error;
+  }
 });
 
 export const inventoryUnitsRouter = router;

@@ -5,6 +5,8 @@ import { postInventoryMovement, type InventoryPostingClient } from "../../src/li
 class FakeInventoryClient implements InventoryPostingClient {
   calls: { sql: string; values: any[] }[] = [];
   items: any[] = [];
+  conversions: any[] = [];
+  conversionTableMissing = true;
   existing: any[] = [];
   updated: any[] = [];
   saved: any[] = [];
@@ -15,6 +17,10 @@ class FakeInventoryClient implements InventoryPostingClient {
     if (normalized.includes("pg_advisory_xact_lock")) return { rows: [] };
     if (normalized.startsWith("SELECT * FROM inventory_transactions")) return { rows: this.existing };
     if (normalized.startsWith("SELECT * FROM inventory_items")) return { rows: this.items };
+    if (normalized.startsWith("SELECT id,item_key,inventory_unit_key,receiving_unit_key,factor")) {
+      if (this.conversionTableMissing) throw Object.assign(new Error("missing table"), { code: "42P01" });
+      return { rows: this.conversions };
+    }
     if (normalized.startsWith("UPDATE inventory_items")) {
       for (let index = 0; index < values.length; index += 3) {
         this.updated.push({ id: values[index], current_stock: values[index + 1], status: values[index + 2] });
@@ -126,6 +132,71 @@ test("retries a NeedsReview GRN line after the separate inventory item exists ex
   assert.equal(repeated, client.saved[0]);
   assert.equal(client.updated.length, 1);
   assert.equal(client.saved.length, 1);
+});
+
+test("uses the configured item-specific package factor for GRNs and returns it for a saved receipt snapshot", async () => {
+  const client = new FakeInventoryClient();
+  const cookingOil = { ...item("oil-hoora", "Cooking Oil", "0"), unit: "l" };
+  client.items = [cookingOil];
+  client.conversionTableMissing = false;
+  client.conversions = [{
+    id: "oil-car",
+    item_key: "cooking oil",
+    inventory_unit_key: "l",
+    receiving_unit_key: "car",
+    factor: "12.000000",
+  }];
+
+  const [receipt] = await postInventoryMovement(client, {
+    ...request([{ itemName: "Cooking Oil", quantity: 2, unit: "Car", unitCost: 24, sourceLineIndex: 3 }]),
+    sourceType: "goods_receiving",
+    sourceId: "grn-car-test",
+    requireAllLinesPosted: true,
+  });
+
+  assert.equal(receipt.status, "Posted");
+  assert.equal(receipt.sourceLineIndex, 3);
+  assert.deepEqual(receipt.stockUnitConversion, {
+    factor: 12,
+    sourceUnit: "Car",
+    inventoryUnit: "l",
+    mappingId: "oil-car",
+  });
+  assert.deepEqual(client.updated, [{ id: "oil-hoora", current_stock: "24.000", status: "OK" }]);
+  assert.equal(client.saved[0].quantity, 2);
+  assert.equal(client.saved[0].unit, "Car");
+  assert.equal(client.saved[0].unit_cost, 24);
+
+  const [returned] = await postInventoryMovement(client, {
+    ...request([{
+      itemName: "Cooking Oil",
+      quantity: -1,
+      unit: "Car",
+      unitCost: 24,
+      unitConversionFactor: 12,
+      unitConversionSourceUnit: "Car",
+      unitConversionInventoryUnit: "l",
+      unitConversionMappingId: "oil-car",
+    }]),
+    sourceType: "goods_receiving_return",
+    sourceId: "grnr-car-test",
+  });
+  assert.equal(returned.status, "Posted");
+  assert.deepEqual(client.updated[1], { id: "oil-hoora", current_stock: "12.000", status: "OK" });
+});
+
+test("holds an unmapped GRN package unit without changing stock", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [{ ...item("oil-hoora", "Cooking Oil", "0"), unit: "l" }];
+
+  const [result] = await postInventoryMovement(client, {
+    ...request([{ itemName: "Cooking Oil", quantity: 1, unit: "Car", unitCost: 24 }]),
+    sourceType: "goods_receiving",
+  });
+
+  assert.equal(result.status, "NeedsReview");
+  assert.match(result.reason, /Package conversion setup is not installed/);
+  assert.deepEqual(client.updated, []);
 });
 
 test("a stable inventory item ID resolves a duplicate-name item without ambiguity", async () => {

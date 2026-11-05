@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Package, Search, Plus, AlertTriangle, TrendingDown, CheckCircle, Check, ChevronDown, Download,
+  Package, Boxes, Search, Plus, AlertTriangle, TrendingDown, CheckCircle, Check, ChevronDown, Download,
   Edit, SlidersHorizontal, X, Trash2,
 } from "lucide-react";
 import * as XLSX from "xlsx";
@@ -24,6 +24,7 @@ import { buildInventoryExportRows } from "@/lib/inventory-export";
 import { api } from "@/lib/api";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
+import { useAuth } from "@/context/auth-context";
 import {
   createInventoryCategory,
   createInventoryUnit,
@@ -77,6 +78,15 @@ interface InvItem {
   location: string; status: string; unit_cost: string;
 }
 
+interface ItemUnitConversion {
+  id: string;
+  itemName: string;
+  inventoryUnit: string;
+  receivingUnit: string;
+  factor: number;
+  isActive: boolean;
+}
+
 const EMPTY_FORM = {
   item: "", category: CATEGORIES[0], currentStock: "", minStock: "",
   unit: UNITS[0], location: LOCATIONS[0], unitCost: "",
@@ -92,6 +102,8 @@ export default function InventoryManagement() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { selectedLocation } = useLocationContext();
+  const { staff, can } = useAuth();
+  const canManagePackageConversions = Boolean(staff && (staff.role === "Super Admin" || can("admin")));
 
   const [locFilter,  setLocFilter]  = useState("all");
   const [catFilter,  setCatFilter]  = useState("all");
@@ -110,6 +122,10 @@ export default function InventoryManagement() {
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
   const [unitDeleteOpen, setUnitDeleteOpen] = useState(false);
   const [unitPendingDelete, setUnitPendingDelete] = useState<string | null>(null);
+  const [conversionItem, setConversionItem] = useState<{ item: string; unit: string } | null>(null);
+  const [packageUnit, setPackageUnit] = useState("");
+  const [packageFactor, setPackageFactor] = useState("");
+  const [editingConversionId, setEditingConversionId] = useState<string | null>(null);
   const effectiveLocationFilter = selectedLocation === "all"
     ? locFilter
     : isRestaurantBranch(selectedLocation) ? selectedLocation : "all";
@@ -149,6 +165,49 @@ export default function InventoryManagement() {
     queryKey: ["inventory-categories"],
     queryFn: () => listInventoryCategories(),
     staleTime: 30_000,
+  });
+  const {
+    data: itemUnitConversions = [],
+    isLoading: conversionsLoading,
+    isError: conversionsError,
+    error: conversionsErrorDetail,
+  } = useQuery<ItemUnitConversion[]>({
+    queryKey: ["inventory-item-unit-conversions", conversionItem?.item, conversionItem?.unit],
+    queryFn: () => api.inventoryItemUnitConversions.list(conversionItem?.item, conversionItem?.unit),
+    enabled: Boolean(conversionItem && canManagePackageConversions),
+    staleTime: 0,
+  });
+  const savePackageConversionMutation = useMutation({
+    mutationFn: () => {
+      if (!conversionItem) throw new Error("Choose an inventory item first.");
+      return api.inventoryItemUnitConversions.save({
+        itemName: conversionItem.item,
+        inventoryUnit: conversionItem.unit,
+        receivingUnit: packageUnit.trim().replace(/\s+/g, " "),
+        factor: Number(packageFactor),
+      });
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["inventory-item-unit-conversions"] }),
+        qc.invalidateQueries({ queryKey: ["inventory-units"] }),
+      ]);
+      setPackageUnit("");
+      setPackageFactor("");
+      toast({ title: "Package size saved", description: "This conversion changes future GRN stock quantities only; it does not change existing stock or receipts." });
+    },
+    onError: (error: any) => toast({ title: "Could not save package size", description: error.message, variant: "destructive" }),
+  });
+  const updatePackageConversionMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: { factor?: number; isActive?: boolean } }) =>
+      api.inventoryItemUnitConversions.update(id, data),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["inventory-item-unit-conversions"] });
+      setEditingConversionId(null);
+      setPackageFactor("");
+      toast({ title: "Package conversion updated", description: "Previously posted GRNs keep their saved conversion factor." });
+    },
+    onError: (error: any) => toast({ title: "Could not update package size", description: error.message, variant: "destructive" }),
   });
   const categoryOptions = uniqueLabelOptions([
     ...CATEGORIES,
@@ -364,6 +423,13 @@ export default function InventoryManagement() {
     }
   }
 
+  function openPackageConversions(item: InvItem) {
+    setConversionItem({ item: item.item, unit: item.unit });
+    setPackageUnit("");
+    setPackageFactor("");
+    setEditingConversionId(null);
+  }
+
   const f = (k: keyof typeof form) => (val: string) => setForm(p => ({ ...p, [k]: val }));
   const addUnitToForm = () => {
     const label = newUnitName.trim().replace(/\s+/g, " ");
@@ -565,9 +631,23 @@ export default function InventoryManagement() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => openEdit(item)}>
-                        <Edit className="h-3.5 w-3.5" />
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        {canManagePackageConversions && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-xs"
+                            onClick={() => openPackageConversions(item)}
+                            title={`Manage package sizes for ${item.item}`}
+                          >
+                            <Boxes className="h-3.5 w-3.5" /> Packages
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => openEdit(item)}>
+                          <Edit className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -581,6 +661,125 @@ export default function InventoryManagement() {
           )}
         </div>
       </Card>
+
+      <Dialog
+        open={Boolean(conversionItem)}
+        onOpenChange={open => {
+          if (!open) {
+            setConversionItem(null);
+            setEditingConversionId(null);
+            setPackageUnit("");
+            setPackageFactor("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Package sizes for {conversionItem?.item ?? "inventory item"}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Inventory stock is measured in {conversionItem?.unit}. Set each supplier package size explicitly; these settings do not create stock or change posted history.
+          </p>
+          {conversionsError && (
+            <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+              {(conversionsErrorDetail as Error)?.message ?? "Package conversion settings could not be loaded."}
+            </p>
+          )}
+          {conversionsLoading ? (
+            <p className="py-4 text-sm text-muted-foreground">Loading package sizes…</p>
+          ) : itemUnitConversions.length > 0 ? (
+            <div className="space-y-2">
+              {itemUnitConversions.map(conversion => (
+                <div key={conversion.id} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 rounded-lg border p-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{conversion.receivingUnit}</p>
+                    {editingConversionId === conversion.id ? (
+                      <div className="mt-2 flex items-center gap-2">
+                        <span className="text-xs">1 {conversion.receivingUnit} =</span>
+                        <Input
+                          type="number"
+                          min="0.000001"
+                          step="0.001"
+                          value={packageFactor}
+                          onChange={event => setPackageFactor(event.target.value)}
+                          className="h-8 w-28"
+                          aria-label={`Conversion factor for ${conversion.receivingUnit}`}
+                        />
+                        <span className="text-xs">{conversionItem?.unit}</span>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        1 {conversion.receivingUnit} = {conversion.factor} {conversion.inventoryUnit}
+                        {!conversion.isActive && " · inactive"}
+                      </p>
+                    )}
+                  </div>
+                  {editingConversionId === conversion.id ? (
+                    <Button
+                      size="sm"
+                      disabled={!Number.isFinite(Number(packageFactor)) || Number(packageFactor) <= 0 || updatePackageConversionMutation.isPending}
+                      onClick={() => updatePackageConversionMutation.mutate({ id: conversion.id, data: { factor: Number(packageFactor) } })}
+                    >
+                      Save
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setEditingConversionId(conversion.id);
+                        setPackageFactor(String(conversion.factor));
+                      }}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={updatePackageConversionMutation.isPending}
+                    onClick={() => updatePackageConversionMutation.mutate({ id: conversion.id, data: { isActive: !conversion.isActive } })}
+                  >
+                    {conversion.isActive ? "Disable" : "Enable"}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : !conversionsError ? (
+            <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">No package sizes have been configured for this item.</p>
+          ) : null}
+          <div className="space-y-2 border-t pt-4">
+            <Label>Add a package size</Label>
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <Input
+                value={packageUnit}
+                maxLength={64}
+                onChange={event => setPackageUnit(event.target.value)}
+                placeholder="Package unit (e.g. Car 12L)"
+                aria-label="Package unit"
+              />
+              <Input
+                type="number"
+                min="0.000001"
+                step="0.001"
+                value={packageFactor}
+                onChange={event => setPackageFactor(event.target.value)}
+                placeholder={`Amount in ${conversionItem?.unit ?? "stock unit"}`}
+                aria-label="Quantity in inventory units"
+              />
+              <Button
+                disabled={!packageUnit.trim() || !Number.isFinite(Number(packageFactor)) || Number(packageFactor) <= 0 || savePackageConversionMutation.isPending || conversionsError}
+                onClick={() => savePackageConversionMutation.mutate()}
+              >
+                {savePackageConversionMutation.isPending ? "Saving…" : "Add"}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Example: enter package unit “Car” and factor 12 only if one Car is verified to contain exactly 12 {conversionItem?.unit}.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Add / Edit Dialog */}
       {(addOpen || !!editItem) && (

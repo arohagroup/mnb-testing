@@ -16,6 +16,13 @@ export type InventoryMovementLine = {
   quantity: number;
   unit?: string;
   unitCost?: number;
+  /** Original source-document line index, used only to return posting metadata to its owner. */
+  sourceLineIndex?: number;
+  /** Snapshot used by GRN returns so later edits to a package factor cannot change old receipts. */
+  unitConversionFactor?: number;
+  unitConversionSourceUnit?: string;
+  unitConversionInventoryUnit?: string;
+  unitConversionMappingId?: string;
 };
 
 export interface InventoryMovementRequest {
@@ -77,7 +84,21 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
   );
   const resultByLine = new Map<number, any>();
   for (const [lineNo, existing] of existingByLine) {
-    if (existing.status === "Posted") resultByLine.set(lineNo, existing);
+    if (existing.status === "Posted") {
+      const line = request.lines[lineNo];
+      resultByLine.set(lineNo, {
+        ...existing,
+        sourceLineIndex: line?.sourceLineIndex ?? lineNo,
+        stockUnitConversion: line?.unitConversionFactor
+          ? {
+              factor: line.unitConversionFactor,
+              sourceUnit: line.unitConversionSourceUnit ?? line.unit,
+              inventoryUnit: line.unitConversionInventoryUnit,
+              mappingId: line.unitConversionMappingId,
+            }
+          : undefined,
+      });
+    }
   }
 
   const unresolvedLines = request.lines
@@ -120,6 +141,30 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
   const currentStockByItem = new Map<string, number>();
   const changedItems = new Map<string, { stock: string; status: string }>();
   const rowsToUpsert: any[] = [];
+  const configuredConversions = new Map<string, any>();
+  let conversionLookupLoaded = false;
+  let conversionTableUnavailable = false;
+  const loadConfiguredConversions = async () => {
+    if (conversionLookupLoaded) return;
+    conversionLookupLoaded = true;
+    try {
+      const { rows } = await client.query(
+        `SELECT id,item_key,inventory_unit_key,receiving_unit_key,factor
+         FROM inventory_item_unit_conversions
+         WHERE item_key=ANY($1::text[]) AND is_active=TRUE`,
+        [normalizedNames],
+      );
+      for (const row of rows) {
+        configuredConversions.set(
+          `${normalize(row.item_key)}|${normalize(row.inventory_unit_key)}|${normalize(row.receiving_unit_key)}`,
+          row,
+        );
+      }
+    } catch (error: any) {
+      if (error?.code === "42P01") conversionTableUnavailable = true;
+      else throw error;
+    }
+  };
   for (const { line, lineNo } of unresolvedLines) {
     const existing = existingByLine.get(lineNo);
     const linkedItem = line.inventoryItemId ? itemsById.get(String(line.inventoryItemId)) : undefined;
@@ -143,9 +188,46 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
       } else if (!Number.isFinite(line.quantity) || line.quantity === 0 || !Number.isFinite(Number(item.current_stock))) {
         reason = "A valid stock quantity and finite nonzero movement are required";
       } else {
-        const deltaInItemUnit = convertQuantity(line.quantity, line.unit, item.unit);
+        let deltaInItemUnit = convertQuantity(line.quantity, line.unit, item.unit);
+        let appliedConversion: { factor: number; sourceUnit: string; inventoryUnit: string; mappingId?: string } | undefined;
+        if (line.unitConversionFactor !== undefined) {
+          const factor = Number(line.unitConversionFactor);
+          const sourceUnit = String(line.unitConversionSourceUnit ?? line.unit ?? "");
+          const inventoryUnit = String(line.unitConversionInventoryUnit ?? item.unit ?? "");
+          if (!Number.isFinite(factor) || factor <= 0 ||
+              normalize(sourceUnit) !== normalize(line.unit) ||
+              normalize(inventoryUnit) !== normalize(item.unit)) {
+            deltaInItemUnit = undefined;
+            reason = "The saved package conversion does not match this receipt's source and inventory units";
+          } else {
+            deltaInItemUnit = line.quantity * factor;
+            appliedConversion = {
+              factor,
+              sourceUnit,
+              inventoryUnit,
+              ...(line.unitConversionMappingId ? { mappingId: line.unitConversionMappingId } : {}),
+            };
+          }
+        } else if (deltaInItemUnit === undefined && request.sourceType === "goods_receiving") {
+          await loadConfiguredConversions();
+          const mapping = configuredConversions.get(
+            `${normalize(item.item)}|${normalize(item.unit)}|${normalize(line.unit)}`,
+          );
+          const factor = Number(mapping?.factor);
+          if (mapping && Number.isFinite(factor) && factor > 0) {
+            deltaInItemUnit = line.quantity * factor;
+            appliedConversion = {
+              factor,
+              sourceUnit: String(line.unit ?? ""),
+              inventoryUnit: String(item.unit ?? ""),
+              mappingId: String(mapping.id),
+            };
+          }
+        }
         if (deltaInItemUnit === undefined) {
-          reason = `"${line.itemName}" unit "${line.unit}" cannot be reconciled with inventory unit "${item.unit}"`;
+          reason ??= conversionTableUnavailable && request.sourceType === "goods_receiving"
+            ? "Package conversion setup is not installed; apply the inventory package-conversion database migration"
+            : `"${line.itemName}" unit "${line.unit}" cannot be reconciled with inventory unit "${item.unit}". An administrator must set the item-specific package size before posting`;
         } else {
           const currentStock = currentStockByItem.get(String(item.id)) ?? Number(item.current_stock);
           const newStock = currentStock + deltaInItemUnit;
@@ -166,6 +248,7 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
               branch: request.branch ?? item.location,
               unitCost: valuedUnitCost,
               inventoryItemId: item.id,
+              appliedConversion,
               status: "Posted",
               reason: null,
             });
@@ -257,7 +340,14 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
      RETURNING *`,
     insertValues,
   );
-  for (const row of postedResult.rows) resultByLine.set(Number(row.line_no), row);
+  for (const row of postedResult.rows) {
+    const source = rowsToUpsert.find(candidate => candidate.lineNo === Number(row.line_no));
+    resultByLine.set(Number(row.line_no), {
+      ...row,
+      sourceLineIndex: source?.line?.sourceLineIndex ?? Number(row.line_no),
+      stockUnitConversion: source?.appliedConversion,
+    });
+  }
 
   return request.lines.map((_, lineNo) => {
     const result = resultByLine.get(lineNo);

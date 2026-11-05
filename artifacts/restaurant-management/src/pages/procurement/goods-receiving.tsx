@@ -25,7 +25,10 @@ const fmtDate = (d: string) => {
 
 type GRNStatus = "Draft" | "Verified" | "Posted";
 
-interface GRNLine { item: string; orderedQty: number; receivedQty: number; unit: string; unitCost: number; vatRate?: number; }
+interface GRNLine {
+  item: string; orderedQty: number; receivedQty: number; unit: string; unitCost: number; vatRate?: number;
+  stockUnitConversion?: { sourceUnit: string; inventoryUnit: string; factor: number; mappingId?: string };
+}
 interface GRN {
   id: string; no: string; date: string; poRef: string; vendor: string;
   branch: string; accountId?: string | null; status: GRNStatus; lines: GRNLine[]; remarks: string;
@@ -33,6 +36,9 @@ interface GRN {
   inventoryStatus?: "Posted" | "NeedsReview" | "NotPosted" | null; inventoryReason?: string | null;
 }
 interface InventoryItemOption { item: string; unit: string; }
+interface ItemUnitConversion {
+  id: string; itemName: string; inventoryUnit: string; receivingUnit: string; factor: number; isActive: boolean;
+}
 interface AccountOption {
   id: string;
   code: string;
@@ -87,6 +93,19 @@ function buildInventoryItemOptions(rows: any[]): InventoryItemOption[] {
   return [...options.values()].sort((a, b) => a.item.localeCompare(b.item));
 }
 
+function basicUnitConversionExists(fromUnit: string, toUnit: string): boolean {
+  const families: Record<string, { base: string; factor: number }> = {
+    g: { base: "kg", factor: 0.001 }, gram: { base: "kg", factor: 0.001 }, grams: { base: "kg", factor: 0.001 },
+    kg: { base: "kg", factor: 1 }, kilogram: { base: "kg", factor: 1 }, kilograms: { base: "kg", factor: 1 },
+    ml: { base: "l", factor: 0.001 }, milliliter: { base: "l", factor: 0.001 }, milliliters: { base: "l", factor: 0.001 },
+    l: { base: "l", factor: 1 }, liter: { base: "l", factor: 1 }, liters: { base: "l", factor: 1 },
+    pcs: { base: "pcs", factor: 1 }, pc: { base: "pcs", factor: 1 }, piece: { base: "pcs", factor: 1 }, pieces: { base: "pcs", factor: 1 },
+  };
+  const from = families[fromUnit.trim().toLowerCase()];
+  const to = families[toUnit.trim().toLowerCase()];
+  return fromUnit.trim().toLowerCase() === toUnit.trim().toLowerCase() || Boolean(from && to && from.base === to.base);
+}
+
 export default function GoodsReceiving() {
   const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
@@ -111,7 +130,7 @@ export default function GoodsReceiving() {
   const { data: inventoryItems = [], isLoading: inventoryItemsLoading } = useQuery<any[]>({
     queryKey: ["grn-inventory-items"],
     queryFn: () => api.operations.inventoryAll(),
-    enabled: createOpen,
+    enabled: createOpen || Boolean(viewGRN && ["Draft", "Verified"].includes(viewGRN.status)),
     staleTime: 0,
     refetchOnMount: "always",
   });
@@ -122,6 +141,16 @@ export default function GoodsReceiving() {
     staleTime: 0,
     refetchOnMount: "always",
   });
+  const {
+    data: itemUnitConversions = [],
+    isError: itemUnitConversionsError,
+    error: itemUnitConversionsErrorDetail,
+  } = useQuery<ItemUnitConversion[]>({
+    queryKey: ["grn-item-unit-conversions"],
+    queryFn: () => api.inventoryItemUnitConversions.list(),
+    enabled: createOpen || Boolean(viewGRN && ["Draft", "Verified"].includes(viewGRN.status)),
+    staleTime: 0,
+  });
   const inventoryItemOptions = buildInventoryItemOptions(inventoryItems);
   const grnItemOptions = buildInventoryItemOptions([...inventoryItems, ...form.lines]);
   const unitOptions = uniqueOptions([
@@ -129,6 +158,39 @@ export default function GoodsReceiving() {
     ...inventoryItemOptions.map(option => option.unit),
     ...form.lines.map(line => line.unit),
   ]);
+  const packageConversionFor = (line: GRNLine) => {
+    const baseUnit = inventoryItemOptions.find(option => option.item.toLowerCase() === line.item.trim().toLowerCase())?.unit ?? "";
+    if (!baseUnit || basicUnitConversionExists(line.unit, baseUnit)) return null;
+    return itemUnitConversions.find(conversion =>
+      conversion.isActive &&
+      conversion.itemName.trim().toLowerCase() === line.item.trim().toLowerCase() &&
+      conversion.inventoryUnit.trim().toLowerCase() === baseUnit.trim().toLowerCase() &&
+      conversion.receivingUnit.trim().toLowerCase() === line.unit.trim().toLowerCase(),
+    ) ?? null;
+  };
+  const packageConversionIssue = (lines: GRNLine[]) => {
+    for (const line of lines) {
+      if (!line.item.trim() || Number(line.receivedQty) <= 0) continue;
+      const baseUnit = inventoryItemOptions.find(option => option.item.toLowerCase() === line.item.trim().toLowerCase())?.unit ?? "";
+      if (!baseUnit || basicUnitConversionExists(line.unit, baseUnit) || line.stockUnitConversion) continue;
+      const conversion = packageConversionFor(line);
+      if (!conversion) {
+        if (itemUnitConversionsError) {
+          return (itemUnitConversionsErrorDetail as Error)?.message ?? "Package conversion settings could not be checked. Do not post this receipt until they are available.";
+        }
+        return `No package size is configured for ${line.item}: 1 ${line.unit} must be defined in ${baseUnit}. Set it in Inventory Management → Packages before posting.`;
+      }
+    }
+    return null;
+  };
+  const packageConversionDescription = (line: GRNLine) => {
+    const baseUnit = inventoryItemOptions.find(option => option.item.toLowerCase() === line.item.trim().toLowerCase())?.unit ?? "";
+    if (!line.item.trim() || !line.unit.trim() || !baseUnit || basicUnitConversionExists(line.unit, baseUnit)) return null;
+    const conversion = packageConversionFor(line);
+    return conversion
+      ? { text: `1 ${line.unit} = ${conversion.factor} ${baseUnit}`, missing: false }
+      : { text: `No package size configured for ${line.item} (${line.unit} → ${baseUnit}).`, missing: true };
+  };
 
   const { data: allGrns = [], isLoading } = useQuery<GRN[]>({
     queryKey: ["goodsReceiving"],
@@ -335,7 +397,11 @@ export default function GoodsReceiving() {
   };
   const formNetValue = form.lines.reduce((sum, line) => sum + Math.round(Number(line.receivedQty) * Number(line.unitCost) * 1000), 0) / 1000;
   const formVatAmount = Math.round((formNetValue * selectedVatRate / 100 + Number.EPSILON) * 1000) / 1000;
-  const createPostingIssue = grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN);
+  const createPostingIssue = grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN)
+    ?? packageConversionIssue(form.lines);
+  const viewPostingIssue = viewGRN
+    ? grnPostingIssue(viewGRN) ?? packageConversionIssue(editingLines ? editedLines : viewGRN.lines)
+    : null;
 
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
@@ -565,6 +631,7 @@ export default function GoodsReceiving() {
                 </div>
                 {viewGRN.lines.map((l, i) => {
                   const line = editingLines ? editedLines[i] ?? l : l;
+                  const conversion = packageConversionDescription(line);
                   return (
                   <div key={i} className={`grid ${editingLines ? "grid-cols-[2fr_0.8fr_1fr_0.8fr_1.2fr_1.2fr]" : "grid-cols-[2.5fr_1fr_1fr_1fr_1fr]"} gap-2 px-4 py-2.5 border-t border-border/50 text-sm items-center`}>
                     <span className="font-medium">{l.item}</span>
@@ -591,6 +658,11 @@ export default function GoodsReceiving() {
                       />
                     )}
                     <span className="text-right font-semibold">{fmtBHD(Number(line.receivedQty) * Number(line.unitCost))}</span>
+                    {conversion && (
+                      <p className={`col-span-full text-xs ${conversion.missing ? "text-amber-700" : "text-muted-foreground"}`}>
+                        {conversion.text}
+                      </p>
+                    )}
                   </div>
                 );})}
                 <div className={`grid ${editingLines ? "grid-cols-[2fr_0.8fr_1fr_0.8fr_1.2fr_1.2fr]" : "grid-cols-[2.5fr_1fr_1fr_1fr_1fr]"} gap-2 px-4 py-3 bg-muted/30 border-t-2 border-border text-sm font-bold`}>
@@ -644,7 +716,7 @@ export default function GoodsReceiving() {
                 {viewGRN.status === "Verified" && (
                   <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
                     onClick={() => statusMutation.mutate({ id: viewGRN.id, status: "Posted" })}
-                    disabled={statusMutation.isPending || Boolean(grnPostingIssue(viewGRN))}>
+                    disabled={statusMutation.isPending || Boolean(viewPostingIssue)}>
                     <FileCheck className="w-3.5 h-3.5" /> Post to Inventory
                   </Button>
                 )}
@@ -671,9 +743,9 @@ export default function GoodsReceiving() {
                   </p>
                 )}
               </div>
-              {["Draft", "Verified"].includes(viewGRN.status) && grnPostingIssue(viewGRN) && (
+              {["Draft", "Verified"].includes(viewGRN.status) && viewPostingIssue && (
                 <p role="alert" className="text-sm text-destructive">
-                  {grnPostingIssue(viewGRN)} Posting is blocked. {canEditLines ? "Choose Edit receipt to correct the quantity or unit cost." : "Correct this receipt before posting."}
+                  {viewPostingIssue} Posting is blocked. {canEditLines ? "Choose Edit receipt to correct the receipt details, or configure its package size in Inventory Management." : "Configure the package size in Inventory Management before posting."}
                 </p>
               )}
             </div>
@@ -874,6 +946,16 @@ export default function GoodsReceiving() {
                   </div>
                 ))}
               </Card>
+              {form.lines.map((line, index) => {
+                const conversion = packageConversionDescription(line);
+                if (!conversion || Number(line.receivedQty) <= 0) return null;
+                return (
+                  <p key={`package-conversion-${index}`} role={conversion.missing ? "alert" : undefined}
+                    className={`text-xs ${conversion.missing ? "text-amber-700" : "text-muted-foreground"}`}>
+                    {conversion.text}
+                  </p>
+                );
+              })}
               {/* Preview total */}
               <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200/50 rounded-xl px-4 py-3 space-y-1">
                 <div className="flex justify-between text-sm text-blue-700">

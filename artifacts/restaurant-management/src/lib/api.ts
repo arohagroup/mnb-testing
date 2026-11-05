@@ -368,6 +368,18 @@ export const api = {
     create:       (data: any)                  => request<any>("/stock-transfers", { method: "POST", body: JSON.stringify(data) }).then(mapStockTransfer),
     updateStatus: (id: string, status: string) => request<any>(`/stock-transfers/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }).then(mapStockTransfer),
   },
+  inventoryItemUnitConversions: {
+    list: (itemName?: string, inventoryUnit?: string) => {
+      const params = new URLSearchParams();
+      if (itemName) params.set("itemName", itemName);
+      if (inventoryUnit) params.set("inventoryUnit", inventoryUnit);
+      return request<any[]>(`/inventory/item-unit-conversions${params.size ? `?${params}` : ""}`);
+    },
+    save: (data: { itemName: string; inventoryUnit: string; receivingUnit: string; factor: number }) =>
+      request<any>("/inventory/item-unit-conversions", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: { factor?: number; isActive?: boolean }) =>
+      request<any>(`/inventory/item-unit-conversions/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  },
   // Wastage
   wastage: {
     list:   ()           => request<any[]>("/wastage").then(r => r.map(mapWastage)),
