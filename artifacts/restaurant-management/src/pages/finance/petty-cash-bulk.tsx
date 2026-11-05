@@ -75,7 +75,7 @@ const blankRefillForm = (branch = ""): RefillForm => ({
   description: "",
 });
 const accountName = (account: any) =>
-  [account.code, account.name, account.branch].filter(Boolean).join(" — ");
+  [account.code, account.name].filter(Boolean).join(" — ");
 const isLeaf = (account: any) =>
   account && account.status === "Active" && !account.isGroupAccount && !account.is_group_account;
 
