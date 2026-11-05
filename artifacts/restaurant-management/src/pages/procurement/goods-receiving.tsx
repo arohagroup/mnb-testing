@@ -158,8 +158,15 @@ export default function GoodsReceiving() {
     ...inventoryItemOptions.map(option => option.unit),
     ...form.lines.map(line => line.unit),
   ]);
-  const packageConversionFor = (line: GRNLine) => {
-    const baseUnit = inventoryItemOptions.find(option => option.item.toLowerCase() === line.item.trim().toLowerCase())?.unit ?? "";
+  const inventoryUnitForItem = (itemName: string, branch: string) =>
+    inventoryItems.find(row =>
+      String(row.item ?? "").trim().toLowerCase() === itemName.trim().toLowerCase() &&
+      String(row.location ?? "").trim().toLowerCase() === branch.trim().toLowerCase(),
+    )?.unit
+      ?? inventoryItemOptions.find(option => option.item.toLowerCase() === itemName.trim().toLowerCase())?.unit
+      ?? "";
+  const packageConversionFor = (line: GRNLine, branch: string) => {
+    const baseUnit = inventoryUnitForItem(line.item, branch);
     if (!baseUnit || basicUnitConversionExists(line.unit, baseUnit)) return null;
     return itemUnitConversions.find(conversion =>
       conversion.isActive &&
@@ -168,12 +175,12 @@ export default function GoodsReceiving() {
       conversion.receivingUnit.trim().toLowerCase() === line.unit.trim().toLowerCase(),
     ) ?? null;
   };
-  const packageConversionIssue = (lines: GRNLine[]) => {
+  const packageConversionIssue = (lines: GRNLine[], branch: string) => {
     for (const line of lines) {
       if (!line.item.trim() || Number(line.receivedQty) <= 0) continue;
-      const baseUnit = inventoryItemOptions.find(option => option.item.toLowerCase() === line.item.trim().toLowerCase())?.unit ?? "";
+      const baseUnit = inventoryUnitForItem(line.item, branch);
       if (!baseUnit || basicUnitConversionExists(line.unit, baseUnit) || line.stockUnitConversion) continue;
-      const conversion = packageConversionFor(line);
+      const conversion = packageConversionFor(line, branch);
       if (!conversion) {
         if (itemUnitConversionsError) {
           return (itemUnitConversionsErrorDetail as Error)?.message ?? "Package conversion settings could not be checked. Do not post this receipt until they are available.";
@@ -183,13 +190,25 @@ export default function GoodsReceiving() {
     }
     return null;
   };
-  const packageConversionDescription = (line: GRNLine) => {
-    const baseUnit = inventoryItemOptions.find(option => option.item.toLowerCase() === line.item.trim().toLowerCase())?.unit ?? "";
+  const packageConversionDescription = (line: GRNLine, branch: string) => {
+    const baseUnit = inventoryUnitForItem(line.item, branch);
     if (!line.item.trim() || !line.unit.trim() || !baseUnit || basicUnitConversionExists(line.unit, baseUnit)) return null;
-    const conversion = packageConversionFor(line);
+    if (line.stockUnitConversion &&
+        line.stockUnitConversion.sourceUnit.trim().toLowerCase() === line.unit.trim().toLowerCase() &&
+        line.stockUnitConversion.inventoryUnit.trim().toLowerCase() === baseUnit.trim().toLowerCase()) {
+      return { text: `Saved receipt factor: 1 ${line.unit} = ${line.stockUnitConversion.factor} ${baseUnit}`, missing: false, factor: Number(line.stockUnitConversion.factor), inventoryUnit: baseUnit };
+    }
+    const conversion = packageConversionFor(line, branch);
     return conversion
-      ? { text: `1 ${line.unit} = ${conversion.factor} ${baseUnit}`, missing: false }
-      : { text: `No package size configured for ${line.item} (${line.unit} → ${baseUnit}).`, missing: true };
+      ? { text: `1 ${line.unit} = ${conversion.factor} ${baseUnit}`, missing: false, factor: Number(conversion.factor), inventoryUnit: baseUnit }
+      : { text: `No package size configured for ${line.item} (${line.unit} → ${baseUnit}).`, missing: true, factor: 0, inventoryUnit: baseUnit };
+  };
+  const packageConversionPostingPreview = (line: GRNLine, conversion: ReturnType<typeof packageConversionDescription>) => {
+    if (!conversion || conversion.missing || !conversion.factor || Number(line.receivedQty) <= 0) return null;
+    const stockQuantity = Number(line.receivedQty) * conversion.factor;
+    const stockUnitCost = Number(line.unitCost) / conversion.factor;
+    const formattedQuantity = stockQuantity.toLocaleString(undefined, { maximumFractionDigits: 3 });
+    return `Inventory posting: ${formattedQuantity} ${conversion.inventoryUnit} at ${fmtBHD(stockUnitCost)} per ${conversion.inventoryUnit}. Goods value stays ${fmtBHD(Number(line.receivedQty) * Number(line.unitCost))}.`;
   };
 
   const { data: allGrns = [], isLoading } = useQuery<GRN[]>({
@@ -398,9 +417,9 @@ export default function GoodsReceiving() {
   const formNetValue = form.lines.reduce((sum, line) => sum + Math.round(Number(line.receivedQty) * Number(line.unitCost) * 1000), 0) / 1000;
   const formVatAmount = Math.round((formNetValue * selectedVatRate / 100 + Number.EPSILON) * 1000) / 1000;
   const createPostingIssue = grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN)
-    ?? packageConversionIssue(form.lines);
+    ?? packageConversionIssue(form.lines, form.branch);
   const viewPostingIssue = viewGRN
-    ? grnPostingIssue(viewGRN) ?? packageConversionIssue(editingLines ? editedLines : viewGRN.lines)
+    ? grnPostingIssue({ ...viewGRN, lines: editingLines ? editedLines : viewGRN.lines }) ?? packageConversionIssue(editingLines ? editedLines : viewGRN.lines, viewGRN.branch)
     : null;
 
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
@@ -419,9 +438,13 @@ export default function GoodsReceiving() {
   };
   const selectInventoryItem = (lineIndex: number, itemName: string) => {
     const selected = inventoryItemOptions.find(option => option.item === itemName);
+    const branchUnit = inventoryItems.find(row =>
+      String(row.item ?? "").trim().toLowerCase() === itemName.trim().toLowerCase() &&
+      String(row.location ?? "").trim().toLowerCase() === form.branch.trim().toLowerCase(),
+    )?.unit;
     updateLine(lineIndex, {
       item: selected?.item ?? itemName,
-      ...(selected?.unit ? { unit: selected.unit } : {}),
+      ...(branchUnit || selected?.unit ? { unit: branchUnit || selected?.unit } : {}),
     });
   };
 
@@ -631,7 +654,7 @@ export default function GoodsReceiving() {
                 </div>
                 {viewGRN.lines.map((l, i) => {
                   const line = editingLines ? editedLines[i] ?? l : l;
-                  const conversion = packageConversionDescription(line);
+                  const conversion = packageConversionDescription(line, viewGRN.branch);
                   return (
                   <div key={i} className={`grid ${editingLines ? "grid-cols-[2fr_0.8fr_1fr_0.8fr_1.2fr_1.2fr]" : "grid-cols-[2.5fr_1fr_1fr_1fr_1fr]"} gap-2 px-4 py-2.5 border-t border-border/50 text-sm items-center`}>
                     <span className="font-medium">{l.item}</span>
@@ -661,6 +684,9 @@ export default function GoodsReceiving() {
                     {conversion && (
                       <p className={`col-span-full text-xs ${conversion.missing ? "text-amber-700" : "text-muted-foreground"}`}>
                         {conversion.text}
+                        {packageConversionPostingPreview(line, conversion) && (
+                          <span className="block mt-0.5">{packageConversionPostingPreview(line, conversion)}</span>
+                        )}
                       </p>
                     )}
                   </div>
@@ -947,12 +973,15 @@ export default function GoodsReceiving() {
                 ))}
               </Card>
               {form.lines.map((line, index) => {
-                const conversion = packageConversionDescription(line);
+                const conversion = packageConversionDescription(line, form.branch);
                 if (!conversion || Number(line.receivedQty) <= 0) return null;
                 return (
                   <p key={`package-conversion-${index}`} role={conversion.missing ? "alert" : undefined}
                     className={`text-xs ${conversion.missing ? "text-amber-700" : "text-muted-foreground"}`}>
                     {conversion.text}
+                    {packageConversionPostingPreview(line, conversion) && (
+                      <span className="block mt-0.5">{packageConversionPostingPreview(line, conversion)}</span>
+                    )}
                   </p>
                 );
               })}

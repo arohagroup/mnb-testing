@@ -10,6 +10,9 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
   let nextId = 1;
 
   setFinanceTestQueryHandler(async (sql, params = []) => {
+    if (/SELECT \* FROM accounts/.test(sql)) {
+      return { rows: [{ id: "receipt-account", type: "Assets", status: "Active", branch: "Head Office", is_group_account: false }] } as any;
+    }
     if (/SELECT id FROM vendors WHERE name=\$1 AND status='Active'/.test(sql)) {
       return { rows: [{ id: "vendor-1" }] } as any;
     }
@@ -23,11 +26,11 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
       return { rows: [] } as any;
     }
     if (/INSERT INTO goods_receiving/.test(sql)) {
-      const lines = JSON.parse(String(params[6]));
+      const lines = JSON.parse(String(params[7]));
       insertedRates.push(Number(lines[0].vatRate));
       return { rows: [{
         id: nextId++, no: params[0], date: params[1], po_ref: params[2], vendor: params[3],
-        branch: params[4], account_id: params[5], status: "Draft", lines, remarks: params[7], grni_flow: true,
+        branch: params[4], account_id: params[5], status: params[6], lines, remarks: params[8], grni_flow: true,
       }] } as any;
     }
     throw new Error(`Unexpected query in GRN VAT test: ${sql}`);
@@ -49,9 +52,10 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         vendor: "Test Vendor", branch: "Head Office",
+        accountId: "receipt-account",
         poRef,
         ...(vatRate === undefined ? {} : { vatRate }),
-        lines: [{ item: "Rice", receivedQty: 5, unit: "kg", unitCost: 10 }],
+        lines: [{ item: "Rice", orderedQty: 5, receivedQty: 5, unit: "kg", unitCost: 10 }],
       }),
     });
     return { status: response.status, body: await response.json() };
@@ -59,7 +63,7 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
 
   try {
     const defaultRate = await call();
-    assert.equal(defaultRate.status, 201);
+    assert.equal(defaultRate.status, 201, JSON.stringify(defaultRate.body));
     assert.equal(defaultRate.body.lines[0].vatRate, 10);
     assert.equal(defaultRate.body.status, "Draft");
 

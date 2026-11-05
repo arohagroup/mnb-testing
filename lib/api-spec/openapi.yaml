@@ -553,6 +553,94 @@ paths:
           description: Invalid unit name
         "409":
           description: Standard units cannot be hidden
+  /inventory/item-unit-conversions:
+    get:
+      operationId: listInventoryItemUnitConversions
+      tags: [inventory]
+      summary: List item-specific receiving package sizes
+      parameters:
+        - in: query
+          name: itemName
+          schema: { type: string }
+        - in: query
+          name: inventoryUnit
+          schema: { type: string }
+      responses:
+        "200":
+          description: Conversion factors for each item and receiving package unit
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, itemName, inventoryUnit, receivingUnit, factor, isActive]
+                  properties:
+                    id: { type: string }
+                    itemName: { type: string }
+                    inventoryUnit: { type: string }
+                    receivingUnit: { type: string }
+                    factor: { type: number, exclusiveMinimum: 0 }
+                    isActive: { type: boolean }
+                    updatedAt: { type: string, format: date-time }
+        "503":
+          description: The additive package-conversion schema is not installed
+    post:
+      operationId: saveInventoryItemUnitConversion
+      tags: [inventory]
+      summary: Add or update an administrator-managed package factor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemName, inventoryUnit, receivingUnit, factor]
+              properties:
+                itemName: { type: string, minLength: 1, maxLength: 120 }
+                inventoryUnit: { type: string, minLength: 1, maxLength: 64 }
+                receivingUnit: { type: string, minLength: 1, maxLength: 64 }
+                factor: { type: number, exclusiveMinimum: 0 }
+      responses:
+        "200":
+          description: The package conversion is saved and active
+        "400":
+          description: Invalid package conversion
+        "403":
+          description: Administrator access is required
+        "503":
+          description: The additive package-conversion schema is not installed
+  /inventory/item-unit-conversions/{id}:
+    patch:
+      operationId: updateInventoryItemUnitConversion
+      tags: [inventory]
+      summary: Change a factor or deactivate a package conversion
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                factor: { type: number, exclusiveMinimum: 0 }
+                isActive: { type: boolean }
+      responses:
+        "200":
+          description: Conversion updated; posted GRNs retain their original factor
+        "400":
+          description: Invalid update
+        "403":
+          description: Administrator access is required
+        "404":
+          description: Conversion not found
+        "503":
+          description: The additive package-conversion schema is not installed
   /inventory/categories:
     get:
       operationId: listInventoryCategories

@@ -134,56 +134,79 @@ test("retries a NeedsReview GRN line after the separate inventory item exists ex
   assert.equal(client.saved.length, 1);
 });
 
-test("uses the configured item-specific package factor for GRNs and returns it for a saved receipt snapshot", async () => {
-  const client = new FakeInventoryClient();
-  const cookingOil = { ...item("oil-hoora", "Cooking Oil", "0"), unit: "l" };
-  client.items = [cookingOil];
-  client.conversionTableMissing = false;
-  client.conversions = [{
-    id: "oil-car",
-    item_key: "cooking oil",
-    inventory_unit_key: "l",
-    receiving_unit_key: "car",
-    factor: "12.000000",
-  }];
+for (const branch of ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"]) {
+  test(`${branch}: applies item-specific package sizes and preserves the receipt factor for returns`, async () => {
+    const client = new FakeInventoryClient();
+    const cookingOil = { ...item(`oil-${branch}`, "Cooking Oil", "0"), unit: "l", location: branch };
+    client.items = [cookingOil];
+    client.conversionTableMissing = false;
+    client.conversions = [
+      {
+        id: `oil-car-${branch}`,
+        item_key: "cooking oil",
+        inventory_unit_key: "l",
+        receiving_unit_key: "car",
+        factor: "12.000000",
+      },
+      {
+        id: `oil-drum-${branch}`,
+        item_key: "cooking oil",
+        inventory_unit_key: "l",
+        receiving_unit_key: "drum",
+        factor: "16.000000",
+      },
+    ];
 
-  const [receipt] = await postInventoryMovement(client, {
-    ...request([{ itemName: "Cooking Oil", quantity: 2, unit: "Car", unitCost: 24, sourceLineIndex: 3 }]),
-    sourceType: "goods_receiving",
-    sourceId: "grn-car-test",
-    requireAllLinesPosted: true,
-  });
+    const receipts = await postInventoryMovement(client, {
+      ...request([
+        { itemName: "Cooking Oil", quantity: 2, unit: "Car", unitCost: 24, sourceLineIndex: 0 },
+        { itemName: "Cooking Oil", quantity: 1, unit: "Drum", unitCost: 30, sourceLineIndex: 1 },
+      ]),
+      sourceType: "goods_receiving",
+      sourceId: `grn-package-${branch}`,
+      branch,
+      requireAllLinesPosted: true,
+    });
 
-  assert.equal(receipt.status, "Posted");
-  assert.equal(receipt.sourceLineIndex, 3);
-  assert.deepEqual(receipt.stockUnitConversion, {
-    factor: 12,
-    sourceUnit: "Car",
-    inventoryUnit: "l",
-    mappingId: "oil-car",
-  });
-  assert.deepEqual(client.updated, [{ id: "oil-hoora", current_stock: "24.000", status: "OK" }]);
-  assert.equal(client.saved[0].quantity, 2);
-  assert.equal(client.saved[0].unit, "Car");
-  assert.equal(client.saved[0].unit_cost, 24);
+    assert.deepEqual(receipts.map(receipt => receipt.status), ["Posted", "Posted"]);
+    assert.equal(receipts[0].sourceLineIndex, 0);
+    assert.deepEqual(receipts[0].stockUnitConversion, {
+      factor: 12,
+      sourceUnit: "Car",
+      inventoryUnit: "l",
+      mappingId: `oil-car-${branch}`,
+    });
+    assert.deepEqual(client.updated, [{ id: `oil-${branch}`, current_stock: "40.000", status: "OK" }]);
+    assert.equal(client.saved[0].quantity, 24);
+    assert.equal(client.saved[0].unit, "l");
+    assert.equal(client.saved[0].unit_cost, 2);
+    assert.equal(client.saved[1].quantity, 16);
+    assert.equal(client.saved[1].unit, "l");
+    assert.equal(client.saved[1].unit_cost, 1.875);
 
-  const [returned] = await postInventoryMovement(client, {
-    ...request([{
-      itemName: "Cooking Oil",
-      quantity: -1,
-      unit: "Car",
-      unitCost: 24,
-      unitConversionFactor: 12,
-      unitConversionSourceUnit: "Car",
-      unitConversionInventoryUnit: "l",
-      unitConversionMappingId: "oil-car",
-    }]),
-    sourceType: "goods_receiving_return",
-    sourceId: "grnr-car-test",
+    cookingOil.current_stock = "40";
+    const [returned] = await postInventoryMovement(client, {
+      ...request([{
+        itemName: "Cooking Oil",
+        quantity: -1,
+        unit: "Car",
+        unitCost: 24,
+        unitConversionFactor: 12,
+        unitConversionSourceUnit: "Car",
+        unitConversionInventoryUnit: "l",
+        unitConversionMappingId: `oil-car-${branch}`,
+      }]),
+      sourceType: "goods_receiving_return",
+      sourceId: `grnr-package-${branch}`,
+      branch,
+    });
+    assert.equal(returned.status, "Posted");
+    assert.deepEqual(client.updated[1], { id: `oil-${branch}`, current_stock: "28.000", status: "OK" });
+    assert.equal(client.saved[2].quantity, -12);
+    assert.equal(client.saved[2].unit, "l");
+    assert.equal(client.saved[2].unit_cost, 2);
   });
-  assert.equal(returned.status, "Posted");
-  assert.deepEqual(client.updated[1], { id: "oil-hoora", current_stock: "12.000", status: "OK" });
-});
+}
 
 test("holds an unmapped GRN package unit without changing stock", async () => {
   const client = new FakeInventoryClient();

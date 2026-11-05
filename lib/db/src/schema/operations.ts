@@ -1,4 +1,5 @@
-import { pgTable, text, numeric, integer, timestamp, boolean, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, text, numeric, integer, timestamp, boolean, unique, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -100,8 +101,9 @@ export const inventoryItemUnitConversions = pgTable("inventory_item_unit_convers
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  uniqueIndex("inventory_item_unit_conversions_unique")
+  unique("inventory_item_unit_conversions_unique")
     .on(table.itemKey, table.inventoryUnitKey, table.receivingUnitKey),
+  check("inventory_item_unit_conversions_factor_positive", sql`${table.factor} > 0`),
 ]);
 
 export const insertInventoryUnitSettingsSchema = createInsertSchema(inventoryUnitSettings).omit({

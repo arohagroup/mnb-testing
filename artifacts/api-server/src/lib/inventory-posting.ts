@@ -86,18 +86,21 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
   for (const [lineNo, existing] of existingByLine) {
     if (existing.status === "Posted") {
       const line = request.lines[lineNo];
-      resultByLine.set(lineNo, {
+      const hasLineMetadata = line?.sourceLineIndex !== undefined || line?.unitConversionFactor !== undefined;
+      resultByLine.set(lineNo, hasLineMetadata ? {
         ...existing,
-        sourceLineIndex: line?.sourceLineIndex ?? lineNo,
-        stockUnitConversion: line?.unitConversionFactor
+        ...(line?.sourceLineIndex !== undefined ? { sourceLineIndex: line.sourceLineIndex } : {}),
+        ...(line?.unitConversionFactor
           ? {
+              stockUnitConversion: {
               factor: line.unitConversionFactor,
               sourceUnit: line.unitConversionSourceUnit ?? line.unit,
               inventoryUnit: line.unitConversionInventoryUnit,
               mappingId: line.unitConversionMappingId,
+              },
             }
-          : undefined,
-      });
+          : {}),
+      } : existing);
     }
   }
 
@@ -246,7 +249,11 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
               lineNo,
               line,
               branch: request.branch ?? item.location,
-              unitCost: valuedUnitCost,
+              transactionQuantity: appliedConversion ? deltaInItemUnit : line.quantity,
+              transactionUnit: appliedConversion ? item.unit : line.unit,
+              unitCost: appliedConversion
+                ? Number((Number(line.unitCost ?? 0) / appliedConversion.factor).toFixed(3))
+                : valuedUnitCost,
               inventoryItemId: item.id,
               appliedConversion,
               status: "Posted",
@@ -316,8 +323,8 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
       row.lineNo,
       row.line.itemName,
       row.branch,
-      row.line.quantity,
-      row.line.unit ?? null,
+      row.transactionQuantity ?? row.line.quantity,
+      row.transactionUnit ?? row.line.unit ?? null,
       row.unitCost,
       row.inventoryItemId,
       row.status,
@@ -342,11 +349,12 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
   );
   for (const row of postedResult.rows) {
     const source = rowsToUpsert.find(candidate => candidate.lineNo === Number(row.line_no));
-    resultByLine.set(Number(row.line_no), {
+    const hasLineMetadata = source?.line?.sourceLineIndex !== undefined || source?.appliedConversion !== undefined;
+    resultByLine.set(Number(row.line_no), hasLineMetadata ? {
       ...row,
-      sourceLineIndex: source?.line?.sourceLineIndex ?? Number(row.line_no),
-      stockUnitConversion: source?.appliedConversion,
-    });
+      ...(source?.line?.sourceLineIndex !== undefined ? { sourceLineIndex: source.line.sourceLineIndex } : {}),
+      ...(source?.appliedConversion ? { stockUnitConversion: source.appliedConversion } : {}),
+    } : row);
   }
 
   return request.lines.map((_, lineNo) => {

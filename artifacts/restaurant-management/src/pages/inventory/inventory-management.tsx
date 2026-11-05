@@ -24,7 +24,7 @@ import { buildInventoryExportRows } from "@/lib/inventory-export";
 import { api } from "@/lib/api";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
-import { useAuth } from "@/context/auth-context";
+import { useStaffAuth } from "@/context/auth-context";
 import {
   createInventoryCategory,
   createInventoryUnit,
@@ -102,7 +102,7 @@ export default function InventoryManagement() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { selectedLocation } = useLocationContext();
-  const { staff, can } = useAuth();
+  const { staff, can } = useStaffAuth();
   const canManagePackageConversions = Boolean(staff && (staff.role === "Super Admin" || can("admin")));
 
   const [locFilter,  setLocFilter]  = useState("all");
@@ -678,7 +678,7 @@ export default function InventoryManagement() {
             <DialogTitle>Package sizes for {conversionItem?.item ?? "inventory item"}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Inventory stock is measured in {conversionItem?.unit}. Set each supplier package size explicitly; these settings do not create stock or change posted history.
+            Inventory stock is measured in {conversionItem?.unit}. These settings apply to every branch with this item and stock unit, and do not change stock or posted history. Use distinct package names for different sizes (for example, Carton 12L and Carton 16L).
           </p>
           {conversionsError && (
             <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
