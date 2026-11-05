@@ -187,22 +187,25 @@ export default function ReceiptVoucher() {
       </div>
 
       <Card className="rounded-2xl p-4">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <div className="relative xl:col-span-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <div className="relative sm:col-span-2">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input aria-label="Search receipts" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search receipt, invoice, customer or reference" className="pl-9" />
           </div>
-          <select aria-label="Filter by branch" value={branchFilter} onChange={event => setBranchFilter(event.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm">
+          <select aria-label="Filter by branch" value={branchFilter} onChange={event => setBranchFilter(event.target.value)} className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm">
             <option>All Branches</option>
             {branchOptions.map(branch => <option key={branch}>{branch}</option>)}
           </select>
-          <select aria-label="Filter by posting status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm">
+          <select aria-label="Filter by posting status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm">
             {["All", "Posted", "NeedsReview"].map(status => <option key={status} value={status}>{status === "NeedsReview" ? "Needs Review" : status}</option>)}
           </select>
-          <div className="flex items-center gap-2">
-            <Input aria-label="Date from" type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} />
-            <span className="text-xs text-muted-foreground">to</span>
-            <Input aria-label="Date to" type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} />
+          <div className="relative min-w-0">
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">From</span>
+            <Input aria-label="Date from" type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} className="min-w-0 pl-12" />
+          </div>
+          <div className="relative min-w-0">
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">To</span>
+            <Input aria-label="Date to" type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} className="min-w-0 pl-8" />
           </div>
         </div>
         <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
@@ -218,27 +221,28 @@ export default function ReceiptVoucher() {
           <div role="alert" className="p-8 text-center text-sm text-destructive">Could not load receipt vouchers. Please retry.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-sm">
+            <table className="w-full min-w-[760px] text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr>{["Receipt ID", "Date", "Branch", "Invoice", "Customer", "Payment", "Reference", "Amount", "Status", "Finance entry"].map(label => <th key={label} className="px-4 py-3 font-medium">{label}</th>)}</tr>
+                <tr>{["Receipt ID", "Date", "Branch", "Invoice / Customer", "Pay Type / Reference", "Amount", "Status", "Finance Entry"].map(label => <th key={label} className="whitespace-nowrap px-3 py-3 font-medium">{label}</th>)}</tr>
               </thead>
               <tbody className="divide-y">
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={10} className="p-10 text-center text-muted-foreground">No receipt vouchers match these filters.</td></tr>
+                  <tr><td colSpan={8} className="p-10 text-center text-muted-foreground">No receipt vouchers match these filters.</td></tr>
                 ) : filtered.map(receipt => (
                   <tr key={receipt.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs">RV-{String(receipt.id).slice(0, 8).toUpperCase()}</td>
-                    <td className="px-4 py-3">{receipt.date || "—"}</td>
-                    <td className="px-4 py-3">{receipt.branch || "—"}</td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">RV-{String(receipt.id).slice(0, 8).toUpperCase()}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{receipt.date || "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{receipt.branch || "—"}</td>
+                    <td className="px-3 py-3">
                       <div className="font-medium">{receipt.invoiceNo}</div>
-                      <div className="text-[11px] text-muted-foreground">{receipt.invoiceSource === "back_office" ? "Back-office" : "Legacy"} invoice</div>
+                      <div className="text-xs text-muted-foreground">{receipt.customerName || "—"} · {receipt.invoiceSource === "back_office" ? "Back-office" : "Legacy"}</div>
                     </td>
-                    <td className="px-4 py-3">{receipt.customerName || "—"}</td>
-                    <td className="px-4 py-3">{receipt.paymentMethodName || "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{receipt.reference || "—"}</td>
-                    <td className="px-4 py-3 font-semibold">{fmtBHD(Number(receipt.amount))}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
+                      <div>{receipt.paymentMethodName || "—"}</div>
+                      {receipt.reference && <div className="max-w-40 truncate text-xs text-muted-foreground" title={receipt.reference}>{receipt.reference}</div>}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 font-semibold">{fmtBHD(Number(receipt.amount))}</td>
+                    <td className="px-3 py-3">
                       <Badge variant="outline" className={receipt.status === "Posted" ? "border-emerald-300 text-emerald-700" : "border-amber-300 text-amber-700"}>
                         {receipt.status === "NeedsReview" ? "Needs Review" : receipt.status}
                       </Badge>
@@ -255,7 +259,7 @@ export default function ReceiptVoucher() {
                         </Button>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-3 py-3">
                       {receipt.journalId ? (
                         <Link href="/finance/journal-entries" className="inline-flex items-center gap-1 text-primary hover:underline">
                           Journal linked <ExternalLink className="h-3 w-3" />
@@ -277,7 +281,7 @@ export default function ReceiptVoucher() {
       </Card>
 
       <Dialog open={createOpen} onOpenChange={open => { if (!createMutation.isPending) setCreateOpen(open); }}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-[1100px]">
+      <DialogContent className="w-[calc(100vw-2rem)] max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-[1100px]">
           <DialogHeader>
             <DialogTitle>Receipt Voucher</DialogTitle>
             <DialogDescription>Enter a customer receipt and allocate it to one existing open invoice.</DialogDescription>
@@ -367,7 +371,10 @@ export default function ReceiptVoucher() {
                         <td className="px-3 py-3">{selectedInvoice.customer_name ?? selectedInvoice.customer_name_full ?? "—"}</td>
                         <td className="px-3 py-3">{fmtBHD(amountDue(selectedInvoice))}</td>
                         <td className="px-3 py-3">
-                          <Input aria-label="Receipt amount" type="number" min="0.001" max={amountDue(selectedInvoice)} step="0.001" value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} className="h-9 max-w-48 text-right tabular-nums" />
+                          <div className="flex h-9 max-w-48 items-center rounded-md border bg-background">
+                            <span className="px-2 text-xs font-medium text-muted-foreground">BHD</span>
+                            <Input aria-label="Receipt amount" type="number" min="0.001" max={amountDue(selectedInvoice)} step="0.001" value={form.amount} onChange={event => setForm(current => ({ ...current, amount: event.target.value }))} className="h-8 min-w-0 rounded-l-none border-0 text-right tabular-nums shadow-none focus-visible:ring-0" />
+                          </div>
                         </td>
                         <td className="px-3 py-3 font-semibold tabular-nums">{fmtBHD(Math.max(0, amountDue(selectedInvoice) - Number(form.amount || 0)))}</td>
                       </tr>
