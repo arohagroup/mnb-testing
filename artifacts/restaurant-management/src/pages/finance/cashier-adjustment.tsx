@@ -11,6 +11,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const SHIFTS = ["Morning (6AM–2PM)", "Afternoon (2PM–10PM)", "Night (10PM–6AM)"];
@@ -22,20 +23,40 @@ export default function CashierAdjustment() {
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
   const [viewAdj, setViewAdj] = useState<any | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ branch: "", cashier: "", shift: SHIFTS[0], date: "", expectedCash: "", actualCash: "", approvedBy: "", remarks: "" });
+  const [form, setForm] = useState({ branch: "", cashier: "", shift: SHIFTS[0], date: "", debitAccountId: "", creditAccountId: "", expectedCash: "", actualCash: "", approvedBy: "", remarks: "" });
 
   const { data: rawAdjs, isLoading, isError } = useQuery({ queryKey: ["cashier-adjustments"], queryFn: api.cashierAdjustments.list });
   const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const { data: rawAccounts = [], isLoading: accountsLoading, isError: accountsError } = useQuery({
+    queryKey: ["accounts"],
+    queryFn: api.accounts.list,
+  });
 
   const adjs: any[] = Array.isArray(rawAdjs) ? rawAdjs : [];
+  const accounts: any[] = Array.isArray(rawAccounts) ? rawAccounts : [];
+  const branchAccounts = accounts.filter(account =>
+    account.branch === form.branch &&
+    (account.status ?? "Active") === "Active" &&
+    account.is_group_account !== true &&
+    account.isGroupAccount !== true,
+  );
+  const accountLabel = (accountId: string | null | undefined) => {
+    if (!accountId) return "—";
+    const account = accounts.find(candidate => candidate.id === accountId);
+    return account ? `${account.code} — ${account.name}` : accountId;
+  };
 
   const createMutation = useMutation({
     mutationFn: api.cashierAdjustments.create,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["cashier-adjustments"] });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["cashier-adjustments"], refetchType: "all" }),
+        refreshFinancePostingQueries(qc),
+      ]);
+      broadcastFinancePostingUpdate();
       toast({ title: "Adjustment Recorded", description: "New cashier adjustment saved." });
       setCreateOpen(false);
-      setForm({ branch: "", cashier: "", shift: SHIFTS[0], date: "", expectedCash: "", actualCash: "", approvedBy: "", remarks: "" });
+      setForm({ branch: "", cashier: "", shift: SHIFTS[0], date: "", debitAccountId: "", creditAccountId: "", expectedCash: "", actualCash: "", approvedBy: "", remarks: "" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -52,8 +73,17 @@ export default function CashierAdjustment() {
   const totalExcess = adjs.filter(a => a.type === "Excess").reduce((s, a) => s + Math.abs(act(a) - exp(a)), 0);
 
   const handleSave = () => {
-    if (!form.date || !form.branch || !form.cashier || !form.expectedCash || !form.actualCash) {
-      toast({ title: "Validation Error", description: "Date, branch, cashier and cash amounts are required.", variant: "destructive" });
+    if (!form.date || !form.branch || !form.cashier.trim() || form.expectedCash === "" || form.actualCash === "" ||
+        !form.debitAccountId || !form.creditAccountId) {
+      toast({ title: "Validation Error", description: "Date, branch, cashier, both accounts, and cash amounts are required.", variant: "destructive" });
+      return;
+    }
+    if (form.debitAccountId === form.creditAccountId) {
+      toast({ title: "Validation Error", description: "Choose different accounts for debit and credit.", variant: "destructive" });
+      return;
+    }
+    if (accountsError || accountsLoading) {
+      toast({ title: "Accounts unavailable", description: "Wait for the branch accounts to load, then try again.", variant: "destructive" });
       return;
     }
     createMutation.mutate({ ...form, expectedCash: Number(form.expectedCash), actualCash: Number(form.actualCash) });
@@ -167,7 +197,10 @@ export default function CashierAdjustment() {
               {[["Date",viewAdj.date],["Branch",viewAdj.branch],["Cashier",viewAdj.cashier],["Shift",viewAdj.shift],
                 ["Expected Cash",fmtBHD(exp(viewAdj))],["Actual Cash",fmtBHD(act(viewAdj))],
                 ["Variance",fmtBHD(Math.abs(act(viewAdj)-exp(viewAdj)))],
-                ["Type",viewAdj.type],["Approved By",viewAdj.approvedBy??viewAdj.approved_by],["Remarks",viewAdj.remarks]].map(([k,v]) => (
+                ["Type",viewAdj.type],
+                ["Debit Account",accountLabel(viewAdj.debit_account_id ?? viewAdj.debitAccountId)],
+                ["Credit Account",accountLabel(viewAdj.credit_account_id ?? viewAdj.creditAccountId)],
+                ["Approved By",viewAdj.approvedBy??viewAdj.approved_by],["Remarks",viewAdj.remarks]].map(([k,v]) => (
                 <div key={k} className="flex justify-between border-b pb-2">
                   <span className="text-muted-foreground">{k}</span>
                   <span className="font-medium">{v}</span>
@@ -184,45 +217,81 @@ export default function CashierAdjustment() {
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><SlidersHorizontal className="w-5 h-5"/>New Cashier Adjustment</DialogTitle>
-            <DialogDescription>Record a cash over/short adjustment for a shift.</DialogDescription>
+            <DialogDescription>Choose the branch accounts that will receive the variance debit and credit.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">
-              <Label>Branch *</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.branch} onChange={e => setForm(f=>({...f,branch:e.target.value}))}>
+              <Label htmlFor="cashier-adjustment-branch">Branch *</Label>
+              <select id="cashier-adjustment-branch" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.branch} onChange={e => setForm(f=>({...f,branch:e.target.value,debitAccountId:"",creditAccountId:""}))}>
                 <option value="">Select branch…</option>
                 {branches.map(b => <option key={b}>{b}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label>Cashier *</Label>
-              <Input value={form.cashier} onChange={e => setForm(f=>({...f,cashier:e.target.value}))} placeholder="Cashier name" className="rounded-xl"/>
+              <Label htmlFor="cashier-adjustment-cashier">Cashier *</Label>
+              <Input id="cashier-adjustment-cashier" value={form.cashier} onChange={e => setForm(f=>({...f,cashier:e.target.value}))} placeholder="Cashier name" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
-              <Label>Date *</Label>
-              <Input type="date" value={form.date} onChange={e => setForm(f=>({...f,date:e.target.value}))} className="rounded-xl"/>
+              <Label htmlFor="cashier-adjustment-date">Date *</Label>
+              <Input id="cashier-adjustment-date" type="date" value={form.date} onChange={e => setForm(f=>({...f,date:e.target.value}))} className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
-              <Label>Shift</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.shift} onChange={e => setForm(f=>({...f,shift:e.target.value}))}>
+              <Label htmlFor="cashier-adjustment-shift">Shift</Label>
+              <select id="cashier-adjustment-shift" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.shift} onChange={e => setForm(f=>({...f,shift:e.target.value}))}>
                 {SHIFTS.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label>Expected Cash (BHD) *</Label>
-              <Input type="number" step="0.001" value={form.expectedCash} onChange={e => setForm(f=>({...f,expectedCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
+              <Label htmlFor="cashier-adjustment-debit-account">Debit Account *</Label>
+              <select
+                id="cashier-adjustment-debit-account"
+                className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                value={form.debitAccountId}
+                onChange={e => setForm(f=>({...f,debitAccountId:e.target.value}))}
+                disabled={!form.branch || accountsLoading || accountsError}
+              >
+                <option value="">{!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…"}</option>
+                {branchAccounts.map(account => (
+                  <option key={account.id} value={account.id}>{account.code} — {account.name}</option>
+                ))}
+              </select>
+              {form.branch && !accountsLoading && !accountsError && branchAccounts.length === 0 &&
+                <p className="text-xs text-muted-foreground">No active posting accounts are available for this branch.</p>}
+              {accountsError && <p role="alert" className="text-xs text-destructive">Unable to load Chart of Accounts.</p>}
             </div>
             <div className="space-y-1.5">
-              <Label>Actual Cash (BHD) *</Label>
-              <Input type="number" step="0.001" value={form.actualCash} onChange={e => setForm(f=>({...f,actualCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
+              <Label htmlFor="cashier-adjustment-credit-account">Credit Account *</Label>
+              <select
+                id="cashier-adjustment-credit-account"
+                className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                value={form.creditAccountId}
+                onChange={e => setForm(f=>({...f,creditAccountId:e.target.value}))}
+                disabled={!form.branch || accountsLoading || accountsError}
+              >
+                <option value="">{!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…"}</option>
+                {branchAccounts.map(account => (
+                  <option key={account.id} value={account.id}>{account.code} — {account.name}</option>
+                ))}
+              </select>
+              {form.branch && !accountsLoading && !accountsError && branchAccounts.length === 0 &&
+                <p className="text-xs text-muted-foreground">No active posting accounts are available for this branch.</p>}
+              {accountsError && <p role="alert" className="text-xs text-destructive">Unable to load Chart of Accounts.</p>}
             </div>
             <div className="space-y-1.5">
-              <Label>Approved By</Label>
-              <Input value={form.approvedBy} onChange={e => setForm(f=>({...f,approvedBy:e.target.value}))} placeholder="Manager name" className="rounded-xl"/>
+              <Label htmlFor="cashier-adjustment-expected">Expected Cash (BHD) *</Label>
+              <Input id="cashier-adjustment-expected" type="number" step="0.001" value={form.expectedCash} onChange={e => setForm(f=>({...f,expectedCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cashier-adjustment-actual">Actual Cash (BHD) *</Label>
+              <Input id="cashier-adjustment-actual" type="number" step="0.001" value={form.actualCash} onChange={e => setForm(f=>({...f,actualCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cashier-adjustment-approved-by">Approved By</Label>
+              <Input id="cashier-adjustment-approved-by" value={form.approvedBy} onChange={e => setForm(f=>({...f,approvedBy:e.target.value}))} placeholder="Manager name" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5 col-span-2">
-              <Label>Remarks</Label>
-              <Input value={form.remarks} onChange={e => setForm(f=>({...f,remarks:e.target.value}))} placeholder="Notes…" className="rounded-xl"/>
+              <Label htmlFor="cashier-adjustment-remarks">Remarks</Label>
+              <Input id="cashier-adjustment-remarks" value={form.remarks} onChange={e => setForm(f=>({...f,remarks:e.target.value}))} placeholder="Notes…" className="rounded-xl"/>
             </div>
           </div>
           <DialogFooter>

@@ -1,0 +1,76 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import CashierAdjustment from "./cashier-adjustment";
+
+vi.mock("@/lib/api", () => ({
+  api: {
+    accounts: { list: vi.fn() },
+    config: { branches: vi.fn() },
+    cashierAdjustments: { list: vi.fn(), create: vi.fn() },
+  },
+}));
+
+vi.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: vi.fn() }),
+}));
+
+vi.mock("@/lib/finance-query-sync", () => ({
+  broadcastFinancePostingUpdate: vi.fn(),
+  refreshFinancePostingQueries: vi.fn(async () => undefined),
+}));
+
+function renderWithQuery(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+}
+
+describe("Cashier adjustment account selection", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("offers active posting accounts for the chosen branch and submits the selected debit and credit accounts", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.cashierAdjustments.list).mockResolvedValue([]);
+    vi.mocked(api.cashierAdjustments.create).mockResolvedValue({ id: "adjustment-1" } as any);
+    vi.mocked(api.config.branches).mockResolvedValue(["Hoora", "Riffa"] as any);
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      { id: "hoora-cash", code: "12000", name: "Cash in Hand", branch: "Hoora", status: "Active", is_group_account: false },
+      { id: "hoora-overage", code: "42000", name: "Cash Overage", branch: "Hoora", status: "Active", is_group_account: false },
+      { id: "hoora-group", code: "10000", name: "Assets", branch: "Hoora", status: "Active", is_group_account: true },
+      { id: "hoora-inactive", code: "43000", name: "Inactive Account", branch: "Hoora", status: "Inactive", is_group_account: false },
+      { id: "riffa-cash", code: "12000", name: "Cash in Hand", branch: "Riffa", status: "Active", is_group_account: false },
+    ] as any);
+
+    renderWithQuery(<CashierAdjustment />);
+    await user.click(await screen.findByRole("button", { name: "New Adjustment" }));
+
+    await user.selectOptions(screen.getByLabelText("Branch *"), "Hoora");
+    const debit = screen.getByLabelText("Debit Account *") as HTMLSelectElement;
+    const credit = screen.getByLabelText("Credit Account *") as HTMLSelectElement;
+    expect(Array.from(debit.options).map(option => option.value)).toEqual(["", "hoora-cash", "hoora-overage"]);
+    expect(Array.from(credit.options).map(option => option.value)).toEqual(["", "hoora-cash", "hoora-overage"]);
+
+    await user.selectOptions(debit, "hoora-cash");
+    await user.selectOptions(credit, "hoora-overage");
+    fireEvent.change(screen.getByLabelText("Date *"), { target: { value: "2026-11-05" } });
+    await user.type(screen.getByLabelText("Cashier *"), "Test Cashier");
+    await user.type(screen.getByLabelText("Expected Cash (BHD) *"), "100.000");
+    await user.type(screen.getByLabelText("Actual Cash (BHD) *"), "97.000");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(vi.mocked(api.cashierAdjustments.create).mock.calls[0]?.[0]).toMatchObject({
+        branch: "Hoora",
+        debitAccountId: "hoora-cash",
+        creditAccountId: "hoora-overage",
+        expectedCash: 100,
+        actualCash: 97,
+      });
+    });
+  });
+});

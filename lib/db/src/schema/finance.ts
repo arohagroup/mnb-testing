@@ -63,6 +63,8 @@ export const cashierAdjustments = pgTable("cashier_adjustments", {
   expectedCash: numeric("expected_cash", { precision: 12, scale: 3 }).notNull(),
   actualCash:   numeric("actual_cash",   { precision: 12, scale: 3 }).notNull(),
   type:         text("type").notNull(),
+  debitAccountId: text("debit_account_id").references(() => accounts.id, { onDelete: "restrict" }),
+  creditAccountId: text("credit_account_id").references(() => accounts.id, { onDelete: "restrict" }),
   approvedBy:   text("approved_by").notNull().default(""),
   remarks:      text("remarks").notNull().default(""),
   createdAt:    timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

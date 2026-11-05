@@ -1845,36 +1845,102 @@ router.get("/cashier-adjustments", async (_req, res) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
-router.post("/cashier-adjustments", async (req, res) => {
+router.post("/cashier-adjustments", async (req, res): Promise<void> => {
+  const b = req.body ?? {};
+  const date = typeof b.date === "string" ? b.date.trim() : "";
+  const branch = typeof b.branch === "string" ? b.branch.trim() : "";
+  const cashier = typeof b.cashier === "string" ? b.cashier.trim() : "";
+  const debitAccountId = typeof b.debitAccountId === "string" ? b.debitAccountId.trim() : "";
+  const creditAccountId = typeof b.creditAccountId === "string" ? b.creditAccountId.trim() : "";
+  const expectedCash = reviewNumber(b.expectedCash);
+  const actualCash = reviewNumber(b.actualCash);
+  const validAmount = (value: number | null) =>
+    value !== null && value >= 0 && value <= 999999999.999 &&
+    Math.abs(value * 1000 - Math.round(value * 1000)) <= 1e-8;
+
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !branch || !cashier ||
+      !debitAccountId || !creditAccountId || !validAmount(expectedCash) || !validAmount(actualCash)) {
+    res.status(400).json({ error: "Date, branch, cashier, debit and credit accounts, and valid cash amounts are required." });
+    return;
+  }
+  if (debitAccountId === creditAccountId) {
+    res.status(400).json({ error: "Debit and credit accounts must be different." });
+    return;
+  }
+
+  const client = await pool.connect();
   try {
-    const b = req.body;
-    const { rows: cnt } = await q(`SELECT COUNT(*) FROM cashier_adjustments`);
-    const no = `CA-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
-    const id = `ca-${Date.now()}`;
-    const exp = num(b.expectedCash), act = num(b.actualCash);
-    const type = act >= exp ? "Excess" : "Short";
-    const { rows } = await q(
-      `INSERT INTO cashier_adjustments (id,no,date,branch,cashier,shift,expected_cash,actual_cash,type,approved_by,remarks)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [id, no, b.date, b.branch, b.cashier, b.shift, exp, act, type, b.approvedBy || "", b.remarks || ""]
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('cashier_adjustment_number'))");
+    const { rows: accountRows } = await client.query(
+      `SELECT a.id, a.branch, a.status, a.is_group_account,
+              EXISTS (SELECT 1 FROM accounts child WHERE child.parent_id = a.id) AS has_children
+       FROM accounts a
+       WHERE a.id = ANY($1::text[])
+       FOR SHARE`,
+      [[debitAccountId, creditAccountId]],
     );
-    if (Math.abs(act - exp) >= 0.0005) {
-      const mappings = await readAccountMappings(b.branch);
-      const amount = Math.abs(act - exp);
-      const lines = act > exp && mappings.cashOnHand && mappings.cashOverage
-        ? [{ accountId: mappings.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings.cashOverage, debit: 0, credit: amount }]
-        : act < exp && mappings.cashShortage && mappings.cashOnHand
-          ? [{ accountId: mappings.cashShortage, debit: amount, credit: 0 }, { accountId: mappings.cashOnHand, debit: 0, credit: amount }]
-          : undefined;
-      await createFinancePostingEventTransactionally(pool, {
-        sourceType: "cashier_adjustment", sourceId: id, eventType: "recorded",
-        sourcePayload: { expected_cash: exp, actual_cash: act }, lines, date: b.date, branch: b.branch,
-        description: `Cashier adjustment ${no} (${b.cashier})`,
-        reason: lines ? undefined : "Cash variance overage/shortage mappings are required",
-      });
+    const accountsById = new Map(accountRows.map((account: any) => [account.id, account]));
+    for (const accountId of [debitAccountId, creditAccountId]) {
+      const account: any = accountsById.get(accountId);
+      if (!account) throw Object.assign(new Error("Choose accounts that exist in Chart of Accounts."), { statusCode: 400 });
+      if (account.branch !== branch) {
+        throw Object.assign(new Error("Both accounts must belong to the selected branch."), { statusCode: 400 });
+      }
+      if (account.status !== "Active") {
+        throw Object.assign(new Error("Both accounts must be active."), { statusCode: 400 });
+      }
+      if (account.is_group_account || account.has_children) {
+        throw Object.assign(new Error("Choose posting accounts, not group accounts."), { statusCode: 400 });
+      }
     }
+
+    const expected = expectedCash!;
+    const actual = actualCash!;
+    const type = actual >= expected ? "Excess" : "Short";
+    const variance = Math.abs(actual - expected);
+    const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM cashier_adjustments`);
+    const no = `CA-${new Date().getFullYear()}-${String(Number(cnt[0].count) + 1).padStart(3, "0")}`;
+    const id = randomUUID();
+    const { rows } = await client.query(
+      `INSERT INTO cashier_adjustments
+         (id,no,date,branch,cashier,shift,expected_cash,actual_cash,type,debit_account_id,credit_account_id,approved_by,remarks)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+      [id, no, date, branch, cashier, b.shift || "", expected, actual, type, debitAccountId, creditAccountId, b.approvedBy || "", b.remarks || ""],
+    );
+
+    if (variance >= 0.0005) {
+      const postingEvent = await createFinancePostingEvent(client, {
+        sourceType: "cashier_adjustment", sourceId: id, eventType: "recorded",
+        sourcePayload: {
+          expected_cash: expected,
+          actual_cash: actual,
+          debit_account_id: debitAccountId,
+          credit_account_id: creditAccountId,
+        },
+        lines: [
+          { accountId: debitAccountId, debit: variance, credit: 0 },
+          { accountId: creditAccountId, debit: 0, credit: variance },
+        ],
+        date,
+        branch,
+        description: `Cashier adjustment ${no} (${cashier})`,
+      });
+      if (postingEvent.status !== "Posted") {
+        throw Object.assign(
+          new Error(postingEvent.reason || "The variance journal could not be posted."),
+          { statusCode: 422 },
+        );
+      }
+    }
+    await client.query("COMMIT");
     res.status(201).json(rows[0]);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
+  }
 });
 
 router.delete("/cashier-adjustments/:id", async (req, res) => {
