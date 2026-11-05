@@ -8,7 +8,7 @@ import * as XLSX from "xlsx";
 
 const mocks = vi.hoisted(() => ({
   location: "all", toast: vi.fn(), list: vi.fn(), create: vi.fn(), status: vi.fn(),
-  quotes: vi.fn(), quoteCreate: vi.fn(), quoteStatus: vi.fn(), returns: vi.fn(), writeFile: vi.fn(),
+  quotes: vi.fn(), quoteCreate: vi.fn(), quoteStatus: vi.fn(), returns: vi.fn(), writeFile: vi.fn(), inventoryAll: vi.fn(),
 }));
 vi.mock("@/context/location-context", () => ({
   LOCATION_NAMES: ["Budaiya", "Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat"],
@@ -23,6 +23,7 @@ vi.mock("@/lib/api", () => ({
     invoices: { listByType: mocks.list, create: mocks.create, updateStatus: mocks.status },
     customers: { list: async () => [{ id: "customer", name: "Customer" }] },
     config: { branches: async () => ["Head Office", "Hoora", "Isa Town"] },
+    operations: { inventoryAll: mocks.inventoryAll },
     settings: { tax: async () => ({ vat: { vatRegistered: true, vatRate: 10, vatInclusive: false } }) },
     quotations: { list: mocks.quotes, create: mocks.quoteCreate, updateStatus: mocks.quoteStatus },
     salesReturns: { list: mocks.returns, create: vi.fn(), updateStatus: vi.fn() },
@@ -42,6 +43,7 @@ beforeEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.location = "all";
+  mocks.inventoryAll.mockResolvedValue([]);
   mocks.list.mockResolvedValue([invoice("Hoora", 11), invoice("Isa Town", 22)]);
   mocks.create.mockResolvedValue({ id: "new", invoiceNumber: "BOI-NEW" });
   mocks.quotes.mockResolvedValue([quote]);
@@ -88,6 +90,34 @@ describe("customer sales readiness", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create Invoice" }));
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Validation Error" }));
+  });
+  it("links a branch stock item to the invoice without treating inventory cost as its selling price", async () => {
+    mocks.location = "Isa Town";
+    mocks.inventoryAll.mockResolvedValue([{
+      id: "stock-oil", item: "Cooking Oil", unit: "l", location: "Isa Town",
+      current_stock: "24", unit_cost: "1.200",
+    }]);
+    mount(<BackOfficeInvoice />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "New Invoice" })).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: "New Invoice" }));
+    fireEvent.change(screen.getByLabelText("Customer *"), { target: { value: "customer" } });
+    await screen.findByRole("option", { name: /Cooking Oil/ });
+    fireEvent.change(screen.getByLabelText("Catalog item for line 1"), { target: { value: "stock-oil" } });
+    fireEvent.change(screen.getByLabelText("Unit Price (BHD)"), { target: { value: "4.250" } });
+    expect(screen.getByLabelText("Description")).toHaveProperty("value", "Cooking Oil");
+    expect(screen.getByLabelText("Unit")).toHaveProperty("value", "l");
+    expect(screen.getByText(/does not deduct stock/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create Invoice" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      branch: "Isa Town",
+      lines: [expect.objectContaining({
+        inventoryItemId: "stock-oil",
+        description: "Cooking Oil",
+        unit: "l",
+        unitPrice: 4.25,
+      })],
+    })));
+    expect(mocks.inventoryAll).toHaveBeenCalledWith("Isa Town");
   });
   it("rejects negative/over-precision quotation amounts but allows an explicit zero", async () => {
     mount(<Quotations />);

@@ -27,6 +27,8 @@ const STATUS_COLORS: Record<InvoiceStatus, string> = {
   Credited:"bg-violet-100 text-violet-700 border-violet-200",
 };
 
+const CUSTOM_INVOICE_LINE = "__custom_invoice_line__";
+
 export default function BackOfficeInvoice() {
   const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
@@ -58,7 +60,7 @@ export default function BackOfficeInvoice() {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       toast({ title: "Invoice Created", description: `${saved.invoiceNumber ?? ""} created.` });
       setCreateOpen(false);
-      setForm({ customerId: "", branch: selectedLocation === "all" ? "" : selectedLocation, dueDate: "", notes: "", lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }] });
+      setForm({ customerId: "", branch: selectedLocation === "all" ? "" : selectedLocation, dueDate: "", notes: "", lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0, inventoryItemId: "" }] });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -97,21 +99,40 @@ export default function BackOfficeInvoice() {
 
   const [form, setForm] = useState<{
     customerId: string; branch: string; dueDate: string; notes: string;
-    lines: { description: string; qty: number; unit: string; unitPrice: number }[];
+    lines: { description: string; qty: number; unit: string; unitPrice: number; inventoryItemId?: string }[];
   }>({
     customerId: (importCustomers as any[])[0]?.id ?? "",
     branch: selectedLocation === "all" ? "" : selectedLocation,
     dueDate: "",
     notes: "",
-    lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0 }],
+    lines: [{ description: "", qty: 1, unit: "unit", unitPrice: 0, inventoryItemId: "" }],
   });
 
   useEffect(() => {
     if (selectedLocation !== "all") {
-      setForm(previous => ({ ...previous, branch: selectedLocation }));
+      setForm(previous => ({
+        ...previous,
+        branch: selectedLocation,
+        lines: previous.branch === selectedLocation ? previous.lines : previous.lines.map(line => line.inventoryItemId
+          ? { ...line, inventoryItemId: "", description: "", unit: "unit", unitPrice: 0 }
+          : line),
+      }));
       setViewInv(previous => previous && previous.branch !== selectedLocation ? null : previous);
     }
   }, [selectedLocation]);
+
+  const { data: branchStockItems = [], isLoading: stockItemsLoading, isError: stockItemsError } = useQuery({
+    queryKey: ["back-office-invoice-stock-items", form.branch],
+    queryFn: () => api.operations.inventoryAll(form.branch),
+    enabled: createOpen && Boolean(form.branch),
+    staleTime: 30_000,
+  });
+  const eligibleStockItems = (branchStockItems as any[]).filter(item =>
+    String(item.id ?? "").trim() &&
+    String(item.item ?? "").trim() &&
+    String(item.unit ?? "").trim() &&
+    String(item.location ?? "").trim().toLowerCase() === form.branch.trim().toLowerCase(),
+  );
   const scopedInvoices = (invoices as BackOfficeInvoice[]).filter(inv => selectedLocation === "all" || inv.branch === selectedLocation);
   const filtered = scopedInvoices.filter(inv => {
     const q = search.toLowerCase();
@@ -123,8 +144,39 @@ export default function BackOfficeInvoice() {
 
   const updateLine = (i: number, field: string, value: string | number) =>
     setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, [field]: value } : l) }));
-  const addLine    = () => setForm(p => ({ ...p, lines: [...p.lines, { description: "", qty: 1, unit: "unit", unitPrice: 0 }] }));
+  const selectLineItem = (i: number, selectedId: string) => {
+    if (selectedId === CUSTOM_INVOICE_LINE) {
+      setForm(p => ({
+        ...p,
+        lines: p.lines.map((line, idx) => idx === i
+          ? {
+              ...line,
+              inventoryItemId: "",
+              description: line.inventoryItemId ? "" : line.description,
+              unit: line.inventoryItemId ? "unit" : line.unit,
+            }
+          : line),
+      }));
+      return;
+    }
+    const item = eligibleStockItems.find(candidate => String(candidate.id) === selectedId);
+    if (!item) return;
+    setForm(p => ({
+      ...p,
+      lines: p.lines.map((line, idx) => idx === i
+        ? { ...line, inventoryItemId: String(item.id), description: String(item.item), unit: String(item.unit) }
+        : line),
+    }));
+  };
+  const addLine    = () => setForm(p => ({ ...p, lines: [...p.lines, { description: "", qty: 1, unit: "unit", unitPrice: 0, inventoryItemId: "" }] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
+  const changeBranch = (branch: string) => setForm(p => ({
+    ...p,
+    branch,
+    lines: p.lines.map(line => line.inventoryItemId
+      ? { ...line, inventoryItemId: "", description: "", unit: "unit", unitPrice: 0 }
+      : line),
+  }));
 
   const roundMilli = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
   const enteredTotal = roundMilli(form.lines.reduce((sum, line) => sum + roundMilli(line.qty * line.unitPrice), 0));
@@ -357,7 +409,7 @@ export default function BackOfficeInvoice() {
                 </select>
               </div>
               <div className="space-y-2 col-span-2"><Label htmlFor="boi-branch">Branch *</Label>
-                <select id="boi-branch" value={form.branch} disabled={branchesLoading || selectedLocation !== "all"} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
+                <select id="boi-branch" value={form.branch} disabled={branchesLoading || selectedLocation !== "all"} onChange={e => changeBranch(e.target.value)} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
                   <option value="">Select branch…</option>
                   {branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
                 </select>
@@ -372,15 +424,53 @@ export default function BackOfficeInvoice() {
               </div>
               <div className="space-y-2">
                 {form.lines.map((l, i) => (
-                  <div key={i} className="grid grid-cols-[2.5fr_0.7fr_0.7fr_1fr_0.4fr] gap-2 items-end">
-                    <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={l.description} onChange={e => updateLine(i, "description", e.target.value)} placeholder="Service/item name" className="rounded-xl text-sm" /></div>
-                    <div className="space-y-1"><Label className="text-xs">Qty</Label><Input type="number" min="1" value={l.qty} onChange={e => updateLine(i, "qty", Number(e.target.value))} className="rounded-xl text-sm" /></div>
-                    <div className="space-y-1"><Label className="text-xs">Unit</Label><Input value={l.unit} onChange={e => updateLine(i, "unit", e.target.value)} placeholder="unit" className="rounded-xl text-sm" /></div>
-                    <div className="space-y-1"><Label className="text-xs">Unit Price</Label><Input type="number" min="0" step="0.001" value={l.unitPrice} onChange={e => updateLine(i, "unitPrice", Number(e.target.value))} className="rounded-xl text-sm" /></div>
-                    <Button variant="ghost" size="icon" onClick={() => removeLine(i)} className="h-9 w-9 text-red-500 rounded-xl">×</Button>
+                  <div key={i} className="rounded-xl border border-border/60 p-3 space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs" htmlFor={`boi-item-${i}`}>Catalog Item</Label>
+                        <select
+                          id={`boi-item-${i}`}
+                          aria-label={`Catalog item for line ${i + 1}`}
+                          value={l.inventoryItemId || CUSTOM_INVOICE_LINE}
+                          onChange={e => selectLineItem(i, e.target.value)}
+                          disabled={!form.branch || stockItemsLoading || stockItemsError}
+                          className="w-full h-9 rounded-xl border border-input bg-background px-3 text-sm disabled:opacity-60"
+                        >
+                          <option value={CUSTOM_INVOICE_LINE}>Custom / service line</option>
+                          {eligibleStockItems.map((item: any) => (
+                            <option key={item.id} value={String(item.id)}>
+                              {item.item} · {item.unit} · stock {item.current_stock ?? "—"}
+                            </option>
+                          ))}
+                        </select>
+                        {!form.branch && <p className="text-[11px] text-muted-foreground">Select a branch to load its inventory items.</p>}
+                        {stockItemsLoading && <p className="text-[11px] text-muted-foreground">Loading branch items…</p>}
+                        {stockItemsError && <p role="alert" className="text-[11px] text-destructive">Branch inventory items could not be loaded.</p>}
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs" htmlFor={`boi-description-${i}`}>Description</Label>
+                        <Input
+                          id={`boi-description-${i}`}
+                          value={l.description}
+                          onChange={e => updateLine(i, "description", e.target.value)}
+                          placeholder="Service/item name"
+                          readOnly={Boolean(l.inventoryItemId)}
+                          className="rounded-xl text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-[0.7fr_0.8fr_1fr_auto] gap-2 items-end">
+                      <div className="space-y-1"><Label className="text-xs" htmlFor={`boi-qty-${i}`}>Qty</Label><Input id={`boi-qty-${i}`} type="number" min="1" value={l.qty} onChange={e => updateLine(i, "qty", Number(e.target.value))} className="rounded-xl text-sm" /></div>
+                      <div className="space-y-1"><Label className="text-xs" htmlFor={`boi-unit-${i}`}>Unit</Label><Input id={`boi-unit-${i}`} value={l.unit} onChange={e => updateLine(i, "unit", e.target.value)} placeholder="unit" readOnly={Boolean(l.inventoryItemId)} className="rounded-xl text-sm" /></div>
+                      <div className="space-y-1"><Label className="text-xs" htmlFor={`boi-price-${i}`}>Unit Price (BHD)</Label><Input id={`boi-price-${i}`} type="number" min="0" step="0.001" value={l.unitPrice} onChange={e => updateLine(i, "unitPrice", Number(e.target.value))} className="rounded-xl text-sm" /></div>
+                      <Button variant="ghost" size="icon" aria-label={`Remove invoice line ${i + 1}`} onClick={() => removeLine(i)} className="h-9 w-9 text-red-500 rounded-xl">×</Button>
+                    </div>
                   </div>
                 ))}
               </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Linked stock items are branch-specific. Enter the agreed selling price manually; inventory unit cost is not a selling price. Issuing this invoice does not deduct stock—record an actual dispatch separately.
+              </p>
               {form.lines.length > 0 && (
                 <div className="mt-3 space-y-1 text-sm text-right">
                   <p><span className="text-muted-foreground">Subtotal: </span><span className="font-mono">{fmtBHD(formSubtotal)}</span></p>
