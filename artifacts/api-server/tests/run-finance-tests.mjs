@@ -46,6 +46,22 @@ try {
 
   if (result.error) throw result.error;
   if (result.status !== 0) process.exitCode = result.status ?? 1;
+  const pettyCashVoucherTest = path.join(tempDir, "petty-cash-vouchers.test.mjs");
+  await build({
+    entryPoints: [path.join(testsDir, "finance/petty-cash-vouchers.test.ts")],
+    outfile: pettyCashVoucherTest,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    logLevel: "silent",
+  });
+  const pettyCashVoucherResult = spawnSync(process.execPath, ["--test", pettyCashVoucherTest], {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: { ...process.env, NODE_ENV: "production" },
+  });
+  if (pettyCashVoucherResult.error) throw pettyCashVoucherResult.error;
+  if (pettyCashVoucherResult.status !== 0) process.exitCode = pettyCashVoucherResult.status ?? 1;
   const grnVatTest = path.join(tempDir, "grn-vat-api.test.mjs");
   await build({
     entryPoints: [path.join(testsDir, "finance/grn-vat-api.test.ts")],

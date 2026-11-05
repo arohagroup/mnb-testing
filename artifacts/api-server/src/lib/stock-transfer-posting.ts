@@ -400,20 +400,24 @@ export async function postStockTransferReceipt(
     eventType: "received",
     branch: transfer.to_location,
     createdBy: actor.name,
-    lines: lines.map((line: any) => ({
-      itemName: line.item,
-      quantity: Number(line.qty),
-      unit: line.unit,
-      unitCost: Number(line.unitCost),
-      ...(norm(line.unit) !== norm(destinationUnit) || Math.abs(destinationUnitFactor - 1) > 0.0000001 ? {
-        unitConversionFactor: destinationUnitFactor,
-        unitConversionSourceUnit: String(line.unit),
-        unitConversionInventoryUnit: destinationUnit,
-        ...(line.destinationUnitConversionId ? {
-          unitConversionMappingId: String(line.destinationUnitConversionId),
+    lines: lines.map((line: any) => {
+      const destinationUnit = String(line.destinationUnit ?? line.unit);
+      const destinationUnitFactor = Number(line.destinationUnitFactor ?? 1);
+      return {
+        itemName: line.item,
+        quantity: Number(line.qty),
+        unit: line.unit,
+        unitCost: Number(line.unitCost),
+        ...(norm(line.unit) !== norm(destinationUnit) || Math.abs(destinationUnitFactor - 1) > 0.0000001 ? {
+          unitConversionFactor: destinationUnitFactor,
+          unitConversionSourceUnit: String(line.unit),
+          unitConversionInventoryUnit: destinationUnit,
+          ...(line.destinationUnitConversionId ? {
+            unitConversionMappingId: String(line.destinationUnitConversionId),
+          } : {}),
         } : {}),
-      } : {}),
-    })),
+      };
+    }),
   });
   if (!allInventoryLinesPosted(movements)) throw failure(409, "Stock receipt did not fully post; no transfer was finalized.");
   for (const [id, cost] of destinationCosts) {

@@ -38,6 +38,7 @@ import {
 } from "../lib/finance-posting";
 import {
   fromPettyCashMilli,
+  isPettyCashExpenseAccountType,
   isPettyCashDate,
   normalizePettyCashLine,
   readPettyCashVatRate,
@@ -2375,7 +2376,7 @@ router.post("/petty-cash", async (req, res) => {
     }
     for (const [index, line] of lines.entries()) {
       const account = accountsById.get(line.expenseAccountId);
-      if (!canUseAccount(account) || !["Expenses", "Cost of Goods Sold"].includes(String(account.type))) {
+      if (!canUseAccount(account) || !isPettyCashExpenseAccountType(account.type)) {
         throw Object.assign(new Error(`Line ${index + 1}: choose an active expense account available to ${branch}.`), { statusCode: 400 });
       }
     }
@@ -2524,7 +2525,7 @@ router.put("/petty-cash/:id", async (req, res): Promise<void> => {
     }
     for (const [index, line] of lines.entries()) {
       const account = accountsById.get(line.expenseAccountId);
-      if (!canUseAccount(account) || !["Expenses", "Cost of Goods Sold"].includes(String(account.type))) {
+      if (!canUseAccount(account) || !isPettyCashExpenseAccountType(account.type)) {
         throw Object.assign(new Error(`Line ${index + 1}: choose an active expense account available to ${branch}.`), { statusCode: 400 });
       }
     }
@@ -2681,7 +2682,7 @@ router.post("/petty-cash/:id/post", async (req, res) => {
     const sourceLines: any[] = [];
     for (const [index, line] of savedLines.entries()) {
       const account = accountsById.get(String(line.expense_account_id));
-      if (!canUseAccount(account) || !["Expenses", "Cost of Goods Sold"].includes(String(account.type))) {
+      if (!canUseAccount(account) || !isPettyCashExpenseAccountType(account.type)) {
         throw Object.assign(new Error(`Line ${index + 1}: its expense account is no longer active or available to this branch.`), { statusCode: 409 });
       }
       const amountMilli = Math.round(Number(line.amount) * 1000);

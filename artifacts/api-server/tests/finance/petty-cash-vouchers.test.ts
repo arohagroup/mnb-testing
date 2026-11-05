@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  isPettyCashExpenseAccountType,
   normalizePettyCashLine,
   readPettyCashVatRate,
   toPettyCashMilli,
@@ -44,6 +45,14 @@ test("petty-cash amounts reject excess precision and invalid calendar dates", ()
     vatCode: "NO_VAT",
     amount: 1,
   }, 0, 10), /valid date/);
+});
+
+test("petty-cash accepts every posting-level expense account category, not balance-sheet accounts", () => {
+  assert.equal(isPettyCashExpenseAccountType("Expenses"), true);
+  assert.equal(isPettyCashExpenseAccountType("Cost of Goods Sold"), true);
+  assert.equal(isPettyCashExpenseAccountType("Other Expenses"), true);
+  assert.equal(isPettyCashExpenseAccountType("Assets"), false);
+  assert.equal(isPettyCashExpenseAccountType("Liabilities"), false);
 });
 
 test("petty-cash VAT setting fails explicitly when registration is not configured", async () => {

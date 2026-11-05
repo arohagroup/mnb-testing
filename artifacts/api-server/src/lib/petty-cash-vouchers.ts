@@ -1,5 +1,11 @@
 type Queryable = { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> };
 
+export const PETTY_CASH_EXPENSE_ACCOUNT_TYPES = ["Expenses", "Cost of Goods Sold", "Other Expenses"] as const;
+
+export function isPettyCashExpenseAccountType(value: unknown) {
+  return PETTY_CASH_EXPENSE_ACCOUNT_TYPES.includes(String(value ?? "") as typeof PETTY_CASH_EXPENSE_ACCOUNT_TYPES[number]);
+}
+
 export class PettyCashVoucherError extends Error {
   constructor(message: string, public statusCode = 400) {
     super(message);

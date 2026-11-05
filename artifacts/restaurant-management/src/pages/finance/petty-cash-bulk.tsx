@@ -145,7 +145,7 @@ export default function PettyCashBulk() {
     account.type === "Assets" &&
     (account.id === branchMappings.pettyCash || /petty\s*cash/i.test(String(account.name ?? ""))));
   const expenseAccounts = availableAccounts.filter((account: any) =>
-    account.type === "Expenses" || account.type === "Cost of Goods Sold");
+    ["Expenses", "Cost of Goods Sold", "Other Expenses"].includes(String(account.type)));
   const refillAvailableAccounts = accounts.filter((account: any) =>
     isLeaf(account) && [refillForm.branch, "All Branches"].includes(String(account.branch)));
   const refillPettyCashAccounts = refillAvailableAccounts.filter((account: any) =>
@@ -703,6 +703,7 @@ export default function PettyCashBulk() {
                       ...current,
                       branch,
                       pettyCashAccountId: override?.pettyCash ?? (mappings as any)?.pettyCash ?? "",
+                      lines: current.lines.map((line) => ({ ...line, expenseAccountId: "" })),
                     }));
                   }}
                 >
