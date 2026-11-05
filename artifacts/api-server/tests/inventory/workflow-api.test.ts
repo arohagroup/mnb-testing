@@ -114,6 +114,29 @@ test("GRN creation requires a receipt account", async () => {
   assert.equal(state.journalCount, 0);
   assert.equal(state.movementCount, 0);
 });
+test("verified unposted GRN can be corrected and must be verified again", async () => {
+  reset();
+  const correctedLines = [{ item: "Rice", orderedQty: 2, receivedQty: 2, unit: "kg", unitCost: 1.35 }];
+  const result = await call("/goods-receiving/1/lines", { lines: correctedLines });
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.status, "Draft");
+  assert.deepEqual(result.body.lines, correctedLines);
+  assert.equal(state.grn.status, "Draft");
+  assert.equal(state.item.current_stock, "15.000");
+  assert.equal(state.journalCount, 0);
+  assert.equal(state.movementCount, 0);
+});
+test("GRN line edits are rejected after posting activity or after the GRN is Posted", async () => {
+  const body = { lines: [{ item: "Rice", orderedQty: 2, receivedQty: 2, unit: "kg", unitCost: 1.35 }] };
+  reset();
+  state.financeEventExists = true;
+  assert.equal((await call("/goods-receiving/1/lines", body)).status, 409);
+  assert.equal(state.grn.lines[0].receivedQty, 2);
+  reset();
+  state.grn.status = "Posted";
+  assert.equal((await call("/goods-receiving/1/lines", body)).status, 409);
+  assert.equal(state.grn.lines[0].unitCost, 1.2);
+});
 test("verified unposted GRN can save a valid receipt account without posting stock or finance", async () => {
   reset();
   state.grn.account_id = null;

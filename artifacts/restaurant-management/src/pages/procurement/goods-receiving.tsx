@@ -95,6 +95,8 @@ export default function GoodsReceiving() {
   const [statusFilter, setStatusFilter] = useState<GRNStatus | null>(null);
   const [viewGRN, setViewGRN] = useState<GRN | null>(null);
   const [viewAccountId, setViewAccountId] = useState("");
+  const [editingLines, setEditingLines] = useState(false);
+  const [editedLines, setEditedLines] = useState<GRNLine[]>([]);
   const sourceLinkHandled = useRef(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm());
@@ -102,6 +104,10 @@ export default function GoodsReceiving() {
   useEffect(() => {
     setViewAccountId(viewGRN?.accountId ?? "");
   }, [viewGRN?.id, viewGRN?.accountId]);
+  useEffect(() => {
+    setEditedLines(viewGRN?.lines?.map(line => ({ ...line })) ?? []);
+    setEditingLines(false);
+  }, [viewGRN?.id]);
   const { data: inventoryItems = [], isLoading: inventoryItemsLoading } = useQuery<any[]>({
     queryKey: ["grn-inventory-items"],
     queryFn: () => api.operations.inventoryAll(),
@@ -264,6 +270,23 @@ export default function GoodsReceiving() {
     onError: (error: Error) => toast({ title: "Receipt account not saved", description: error.message, variant: "destructive" }),
   });
 
+  const receiptLinesMutation = useMutation({
+    mutationFn: ({ id, lines }: { id: string; lines: GRNLine[] }) => api.goodsReceiving.updateLines(id, lines),
+    onSuccess: (updated) => {
+      qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
+      setViewGRN(prev => prev && String(prev.id) === String(updated.id) ? { ...prev, ...updated } : prev);
+      setEditedLines(Array.isArray(updated.lines) ? updated.lines.map((line: GRNLine) => ({ ...line })) : []);
+      setEditingLines(false);
+      toast({
+        title: "Receipt lines saved",
+        description: updated.status === "Draft"
+          ? "This GRN is now Draft. Verify it again before posting."
+          : "The unposted GRN was updated.",
+      });
+    },
+    onError: (error: Error) => toast({ title: "Receipt lines not saved", description: error.message, variant: "destructive" }),
+  });
+
   const inventoryRetryMutation = useMutation({
     mutationFn: (id: string) => api.goodsReceiving.retryInventory(id),
     onSuccess: (updated) => {
@@ -295,6 +318,12 @@ export default function GoodsReceiving() {
     if (grnTotal(g) <= 0) return "Enter a positive received quantity and unit cost before posting this receipt.";
     return null;
   };
+  const canEditLines = Boolean(
+    viewGRN?.grniFlow &&
+    ["Draft", "Verified"].includes(viewGRN.status) &&
+    !viewGRN.financeStatus &&
+    (!viewGRN.inventoryStatus || viewGRN.inventoryStatus === "NotPosted"),
+  );
   const grnVatRate = (g: GRN) => {
     if (!g.lines.length || g.lines.some(line => line.vatRate === undefined || line.vatRate === null)) return null;
     const rates = [...new Set(g.lines.map(line => Number(line.vatRate)))];
@@ -306,10 +335,22 @@ export default function GoodsReceiving() {
   };
   const formNetValue = form.lines.reduce((sum, line) => sum + Math.round(Number(line.receivedQty) * Number(line.unitCost) * 1000), 0) / 1000;
   const formVatAmount = Math.round((formNetValue * selectedVatRate / 100 + Number.EPSILON) * 1000) / 1000;
+  const createPostingIssue = grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN);
 
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
   const updateLine = (i: number, f: Partial<GRNLine>) => setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, ...f } : l) }));
+  const updateEditedLine = (i: number, f: Partial<GRNLine>) =>
+    setEditedLines(previous => previous.map((line, index) => index === i ? { ...line, ...f } : line));
+  const saveEditedLines = () => {
+    if (!viewGRN) return;
+    if (editedLines.some(line => !line.item.trim() || !Number.isFinite(Number(line.receivedQty)) || Number(line.receivedQty) < 0 ||
+        !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0)) {
+      toast({ title: "Check receipt lines", description: "Enter an item, a non-negative received quantity, and a non-negative unit cost for every line.", variant: "destructive" });
+      return;
+    }
+    receiptLinesMutation.mutate({ id: viewGRN.id, lines: editedLines });
+  };
   const selectInventoryItem = (lineIndex: number, itemName: string) => {
     const selected = inventoryItemOptions.find(option => option.item === itemName);
     updateLine(lineIndex, {
@@ -332,9 +373,8 @@ export default function GoodsReceiving() {
       toast({ title: "Validation Error", description: "Vendor and all line items are required.", variant: "destructive" }); return;
     }
     if (postImmediately) {
-      const issue = grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN);
-      if (issue) {
-        toast({ title: "Cannot post this GRN", description: issue, variant: "destructive" });
+      if (createPostingIssue) {
+        toast({ title: "Cannot post this GRN", description: createPostingIssue, variant: "destructive" });
         return;
       }
     }
@@ -489,23 +529,80 @@ export default function GoodsReceiving() {
 
               {/* Lines table */}
               <Card className="rounded-xl overflow-hidden border-border/50">
-                <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  <span>Item</span><span className="text-center">Ordered</span><span className="text-center">Received</span><span className="text-center">Unit</span><span className="text-right">Amount</span>
+                <div className="flex items-center justify-between px-4 pt-3">
+                  <p className="text-xs font-semibold text-muted-foreground">Receipt lines</p>
+                  {canEditLines && (
+                    editingLines ? (
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" className="rounded-lg h-8"
+                          onClick={() => {
+                            setEditedLines(viewGRN.lines.map(line => ({ ...line })));
+                            setEditingLines(false);
+                          }}>
+                          Cancel
+                        </Button>
+                        <Button size="sm" className="rounded-lg h-8"
+                          onClick={saveEditedLines}
+                          disabled={receiptLinesMutation.isPending}>
+                          {receiptLinesMutation.isPending ? "Saving…" : "Save changes"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="outline" className="rounded-lg h-8"
+                        onClick={() => {
+                          setEditedLines(viewGRN.lines.map(line => ({ ...line })));
+                          setEditingLines(true);
+                        }}>
+                        Edit receipt
+                      </Button>
+                    )
+                  )}
                 </div>
-                {viewGRN.lines.map((l, i) => (
-                  <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-2.5 border-t border-border/50 text-sm">
+                <div className={`grid ${editingLines ? "grid-cols-[2fr_0.8fr_1fr_0.8fr_1.2fr_1.2fr]" : "grid-cols-[2.5fr_1fr_1fr_1fr_1fr]"} gap-2 px-4 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground`}>
+                  <span>Item</span><span className="text-center">Ordered</span><span className="text-center">Received</span><span className="text-center">Unit</span>
+                  {editingLines && <span className="text-right">Unit Cost</span>}
+                  <span className="text-right">Amount</span>
+                </div>
+                {viewGRN.lines.map((l, i) => {
+                  const line = editingLines ? editedLines[i] ?? l : l;
+                  return (
+                  <div key={i} className={`grid ${editingLines ? "grid-cols-[2fr_0.8fr_1fr_0.8fr_1.2fr_1.2fr]" : "grid-cols-[2.5fr_1fr_1fr_1fr_1fr]"} gap-2 px-4 py-2.5 border-t border-border/50 text-sm items-center`}>
                     <span className="font-medium">{l.item}</span>
                     <span className="text-center text-muted-foreground">{Number(l.orderedQty)}</span>
-                    <span className={`text-center font-semibold ${Number(l.receivedQty) < Number(l.orderedQty) ? "text-amber-600" : "text-emerald-600"}`}>{Number(l.receivedQty)}</span>
+                    {editingLines ? (
+                      <Input
+                        aria-label={`Received quantity for item ${i + 1}`}
+                        type="number" min="0" step="0.001"
+                        value={line.receivedQty}
+                        onChange={event => updateEditedLine(i, { receivedQty: Number(event.target.value) })}
+                        className="h-8 rounded-md px-2 text-center"
+                      />
+                    ) : (
+                      <span className={`text-center font-semibold ${Number(l.receivedQty) < Number(l.orderedQty) ? "text-amber-600" : "text-emerald-600"}`}>{Number(l.receivedQty)}</span>
+                    )}
                     <span className="text-center text-muted-foreground">{l.unit}</span>
-                    <span className="text-right font-semibold">{fmtBHD(Number(l.receivedQty) * Number(l.unitCost))}</span>
+                    {editingLines && (
+                      <Input
+                        aria-label={`Unit cost for item ${i + 1}`}
+                        type="number" min="0" step="0.001"
+                        value={line.unitCost}
+                        onChange={event => updateEditedLine(i, { unitCost: Number(event.target.value) })}
+                        className="h-8 rounded-md px-2 text-right"
+                      />
+                    )}
+                    <span className="text-right font-semibold">{fmtBHD(Number(line.receivedQty) * Number(line.unitCost))}</span>
                   </div>
-                ))}
-                <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-3 bg-muted/30 border-t-2 border-border text-sm font-bold">
-                  <span className="col-span-4">Goods Received (before VAT)</span>
-                  <span className="text-right text-primary">{fmtBHD(grnTotal(viewGRN))}</span>
+                );})}
+                <div className={`grid ${editingLines ? "grid-cols-[2fr_0.8fr_1fr_0.8fr_1.2fr_1.2fr]" : "grid-cols-[2.5fr_1fr_1fr_1fr_1fr]"} gap-2 px-4 py-3 bg-muted/30 border-t-2 border-border text-sm font-bold`}>
+                  <span className={editingLines ? "col-span-5" : "col-span-4"}>Goods Received (before VAT)</span>
+                  <span className="text-right text-primary">{fmtBHD((editingLines ? editedLines : viewGRN.lines).reduce((sum, line) => sum + Number(line.receivedQty) * Number(line.unitCost), 0))}</span>
                 </div>
               </Card>
+              {editingLines && viewGRN.status === "Verified" && (
+                <p className="text-xs text-amber-800 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">
+                  Saving edits returns this GRN to Draft. Verify it again before posting.
+                </p>
+              )}
               <div className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3 text-sm space-y-1">
                 {grnVatRate(viewGRN) !== null && grnVatAmount(viewGRN) !== null ? (
                   <>
@@ -574,9 +671,9 @@ export default function GoodsReceiving() {
                   </p>
                 )}
               </div>
-              {viewGRN.status === "Verified" && grnPostingIssue(viewGRN) && (
+              {["Draft", "Verified"].includes(viewGRN.status) && grnPostingIssue(viewGRN) && (
                 <p role="alert" className="text-sm text-destructive">
-                  {grnPostingIssue(viewGRN)} Finance posting and inventory updates are blocked until this issue is corrected.
+                  {grnPostingIssue(viewGRN)} Posting is blocked. {canEditLines ? "Choose Edit receipt to correct the quantity or unit cost." : "Correct this receipt before posting."}
                 </p>
               )}
             </div>
@@ -792,6 +889,11 @@ export default function GoodsReceiving() {
                   <span className="tabular-nums">{fmtBHD(formNetValue + formVatAmount)}</span>
                 </div>
               </div>
+              {createPostingIssue && (
+                <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <strong>Create &amp; Post unavailable:</strong> {createPostingIssue} You can still save this GRN as a Draft and edit it before posting.
+                </div>
+              )}
             </div>
           </div>
           <div className="p-6 pt-4 border-t border-border/50 sticky bottom-0 bg-background/95 backdrop-blur z-10 flex justify-end gap-2">
@@ -806,7 +908,7 @@ export default function GoodsReceiving() {
             </Button>
             <Button
               onClick={() => handleCreate(true)}
-              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || !form.accountId || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat || Boolean(grnPostingIssue({ accountId: form.accountId, grniFlow: true, lines: form.lines } as GRN))}
+              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || !form.accountId || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat || Boolean(createPostingIssue)}
               className="rounded-xl gap-2 bg-emerald-600 hover:bg-emerald-700">
               <FileCheck className="w-4 h-4" />
               {createMutation.isPending && postingOnCreate ? "Creating & posting…" : "Create & Post"}

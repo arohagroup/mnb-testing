@@ -52,6 +52,11 @@ async function query(sql: string, params: any[] = []): Promise<{ rows: any[] }> 
     state.grn.account_id = params[0];
     return { rows: [structuredClone(state.grn)] };
   }
+  if (text.startsWith("UPDATE goods_receiving SET lines=")) {
+    state.grn.lines = JSON.parse(params[0]);
+    state.grn.status = params[1];
+    return { rows: [structuredClone(state.grn)] };
+  }
   if (text.startsWith("UPDATE goods_receiving SET status=")) { state.grn.status = params[0]; return { rows: [structuredClone(state.grn)] }; }
   if (text.startsWith("SELECT value FROM company_settings")) return { rows: [{ value: JSON.stringify({
     grniClearing: "grni", branchMappings: { [state.branch]: { inventoryAsset: "inventory", inventoryAdjustmentLoss: "loss" } },

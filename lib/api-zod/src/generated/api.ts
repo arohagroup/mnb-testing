@@ -1878,6 +1878,53 @@ export const CreateGoodsReceiptResponse = zod.object({
 
 
 /**
+ * @summary Correct lines on an unposted GRN
+ */
+
+
+
+export const UpdateGoodsReceiptLinesParams = zod.object({
+  "id": zod.coerce.string().min(1)
+})
+
+
+export const updateGoodsReceiptLinesBodyLinesItemOrderedQtyMin = 0;
+
+export const updateGoodsReceiptLinesBodyLinesItemReceivedQtyMin = 0;
+
+
+export const updateGoodsReceiptLinesBodyLinesItemUnitCostMin = 0;
+
+export const updateGoodsReceiptLinesBodyLinesItemVatRateMin = 0;
+export const updateGoodsReceiptLinesBodyLinesItemVatRateMax = 1000;
+
+
+
+
+export const UpdateGoodsReceiptLinesBody = zod.object({
+  "lines": zod.array(zod.object({
+  "item": zod.string().min(1),
+  "orderedQty": zod.number().min(updateGoodsReceiptLinesBodyLinesItemOrderedQtyMin),
+  "receivedQty": zod.number().min(updateGoodsReceiptLinesBodyLinesItemReceivedQtyMin),
+  "unit": zod.string().min(1),
+  "unitCost": zod.number().min(updateGoodsReceiptLinesBodyLinesItemUnitCostMin),
+  "vatRate": zod.number().min(updateGoodsReceiptLinesBodyLinesItemVatRateMin).max(updateGoodsReceiptLinesBodyLinesItemVatRateMax).optional()
+})).min(1)
+})
+
+export const UpdateGoodsReceiptLinesResponse = zod.object({
+  "id": zod.number(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Verified', 'Posted']),
+  "branch": zod.string(),
+  "accountId": zod.string(),
+  "financePosting": zod.record(zod.string(), zod.unknown()).nullish(),
+  "inventoryPosting": zod.array(zod.record(zod.string(), zod.unknown())).nullish(),
+  "inventoryStatus": zod.union([zod.literal('Posted'),zod.literal('NeedsReview'),zod.literal(null)]).nullish()
+})
+
+
+/**
  * @summary Set the receipt account on a Verified, not-yet-posted GRN
  */
 

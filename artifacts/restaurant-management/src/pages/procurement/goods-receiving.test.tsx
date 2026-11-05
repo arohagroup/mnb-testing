@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   accountOptions: vi.fn(),
   goodsReceivingList: vi.fn(),
   goodsReceivingCreate: vi.fn(),
+  goodsReceivingUpdateLines: vi.fn(),
   goodsReceivingUpdateAccount: vi.fn(),
   goodsReceivingUpdateStatus: vi.fn(),
   vendorsList: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("@/lib/api", () => ({
       list: mocks.goodsReceivingList,
       accountOptions: mocks.accountOptions,
       create: mocks.goodsReceivingCreate,
+      updateLines: mocks.goodsReceivingUpdateLines,
       updateAccount: mocks.goodsReceivingUpdateAccount,
       updateStatus: mocks.goodsReceivingUpdateStatus,
     },
@@ -64,6 +66,9 @@ describe("Goods Receiving branch selector", () => {
     ]);
     mocks.goodsReceivingList.mockResolvedValue([]);
     mocks.goodsReceivingCreate.mockResolvedValue({ no: "GRN-TEST" });
+    mocks.goodsReceivingUpdateLines.mockImplementation(async (id: string, lines: any[]) => ({
+      id, status: "Draft", lines,
+    }));
     mocks.vendorsList.mockResolvedValue([
       { id: "active", name: "Approved Supplier", status: "Active" },
       { id: "pending", name: "Pending Supplier", status: "Pending" },
@@ -123,6 +128,7 @@ describe("Goods Receiving branch selector", () => {
     await user.click(await screen.findByRole("combobox", { name: "Item 1" }));
     await user.click(await screen.findByRole("option", { name: "Rice" }));
 
+    expect(screen.getByRole("alert").textContent).toMatch(/positive received quantity and unit cost/i);
     const numericInputs = screen.getAllByRole("spinbutton") as HTMLInputElement[];
     fireEvent.change(numericInputs[1], { target: { value: "2" } });
     fireEvent.change(numericInputs[2], { target: { value: "1.2" } });
@@ -219,6 +225,38 @@ describe("Goods Receiving branch selector", () => {
     expect(postButton.disabled).toBe(true);
     expect(screen.getByRole("alert").textContent).toMatch(/positive received quantity and unit cost/i);
     expect(mocks.goodsReceivingCreate).not.toHaveBeenCalled();
+  });
+
+  it("lets staff correct an unposted verified GRN and returns it to Draft", async () => {
+    const grn = {
+      id: "grn-zero",
+      no: "GRN-ZERO",
+      date: "2026-10-30",
+      poRef: "PO-ZERO",
+      vendor: "Approved Supplier",
+      branch: "Hoora",
+      accountId: "acct-cash",
+      grniFlow: true,
+      status: "Verified",
+      lines: [{ item: "Rice", orderedQty: 2, receivedQty: 0, unit: "kg", unitCost: 0 }],
+      remarks: "",
+    };
+    mocks.goodsReceivingList.mockResolvedValue([grn]);
+    const user = userEvent.setup();
+    renderPage();
+
+    fireEvent.click(await screen.findByText("GRN-ZERO"));
+    expect(screen.getByRole("alert").textContent).toMatch(/edit receipt/i);
+    await user.click(screen.getByRole("button", { name: "Edit receipt" }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Received quantity for item 1" }), { target: { value: "2" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Unit cost for item 1" }), { target: { value: "1.35" } });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(mocks.goodsReceivingUpdateLines).toHaveBeenCalledWith("grn-zero", [
+      expect.objectContaining({ item: "Rice", receivedQty: 2, unitCost: 1.35 }),
+    ]));
+    expect(await screen.findByRole("button", { name: "Verify GRN" })).toBeTruthy();
+    expect(mocks.goodsReceivingUpdateStatus).not.toHaveBeenCalled();
   });
 
   it("lets staff save a receipt account on a verified GRN without posting stock or finance", async () => {

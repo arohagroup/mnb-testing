@@ -63,6 +63,7 @@ export * from './goodsReceiptCreatedInventoryStatus';
 export * from './goodsReceiptCreatedStatus';
 export * from './goodsReceiptInput';
 export * from './goodsReceiptLineInput';
+export * from './goodsReceiptLinesUpdate';
 export * from './goodsReceiptReturn';
 export * from './goodsReceiptReturnInput';
 export * from './goodsReceiptReturnLine';

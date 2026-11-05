@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { pool } from "@workspace/db";
-import { CreateGoodsReceiptBody, CreateGoodsReceiptReturnBody } from "@workspace/api-zod";
+import { CreateGoodsReceiptBody, CreateGoodsReceiptReturnBody, UpdateGoodsReceiptLinesBody } from "@workspace/api-zod";
 import { submitForApproval } from "../lib/approval-links";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { postInventoryMovement } from "../lib/inventory-posting";
@@ -242,6 +242,62 @@ router.post("/goods-receiving", async (req, res) => {
     });
   } finally {
     client?.release();
+  }
+});
+
+router.patch("/goods-receiving/:id/lines", async (req, res) => {
+  const parsed = UpdateGoodsReceiptLinesBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Receipt lines must have valid items, quantities, units, and unit costs." });
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      "SELECT * FROM goods_receiving WHERE id=$1 FOR UPDATE",
+      [req.params.id],
+    );
+    const row = rows[0];
+    if (!row) throw Object.assign(new Error("GRN not found."), { statusCode: 404 });
+    assertProcurementBranch(req.staff, row.branch);
+    if (!row.grni_flow || !["Draft", "Verified"].includes(row.status)) {
+      throw Object.assign(new Error("Only Draft or Verified new-flow GRNs can be edited."), { statusCode: 409 });
+    }
+
+    const existingActivity = await client.query(
+      `SELECT
+         EXISTS (
+           SELECT 1 FROM finance_posting_events
+           WHERE source_type='goods_receiving' AND source_id=$1
+         ) AS has_finance,
+         EXISTS (
+           SELECT 1 FROM inventory_transactions
+           WHERE source_type='goods_receiving' AND source_id=$1
+         ) AS has_inventory`,
+      [String(row.id)],
+    );
+    if (existingActivity.rows[0]?.has_finance || existingActivity.rows[0]?.has_inventory) {
+      throw Object.assign(new Error("This GRN already has finance or inventory activity and cannot be edited here."), { statusCode: 409 });
+    }
+
+    const nextStatus = row.status === "Verified" ? "Draft" : row.status;
+    const saved = await client.query(
+      "UPDATE goods_receiving SET lines=$1, status=$2 WHERE id=$3 RETURNING *",
+      [JSON.stringify(parsed.data.lines), nextStatus, row.id],
+    );
+    await client.query("COMMIT");
+    res.json(camelize(saved.rows[0]));
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+    const statusCode = error.statusCode ?? 500;
+    req.log.error({ err: error }, "Could not edit goods receipt");
+    res.status(statusCode).json({
+      error: statusCode === 500 ? "Could not edit the goods receipt." : error.message,
+    });
+  } finally {
+    client.release();
   }
 });
 

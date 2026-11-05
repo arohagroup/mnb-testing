@@ -426,6 +426,35 @@ paths:
           description: Posting failed and the creation transaction was rolled back
         "503":
           description: VAT configuration is unavailable
+  /goods-receiving/{id}/lines:
+    patch:
+      operationId: updateGoodsReceiptLines
+      tags: [procurement]
+      summary: Correct lines on an unposted GRN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptLinesUpdate"
+      responses:
+        "200":
+          description: Updated lines; a Verified GRN returns to Draft for re-verification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptCreated"
+        "400":
+          description: Invalid receipt lines
+        "404":
+          description: GRN not found
+        "409":
+          description: GRN is posted, legacy, or already has finance/inventory activity
   /goods-receiving/{id}/account:
     patch:
       operationId: updateGoodsReceivingAccount
@@ -1324,6 +1353,15 @@ components:
         unit: { type: string, minLength: 1 }
         unitCost: { type: number, minimum: 0 }
         vatRate: { type: number, minimum: 0, maximum: 1000 }
+    GoodsReceiptLinesUpdate:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/GoodsReceiptLineInput"
     GoodsReceiptCreated:
       type: object
       required: [id, no, status, branch, accountId]

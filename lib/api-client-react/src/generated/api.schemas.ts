@@ -612,6 +612,11 @@ export interface GoodsReceiptInput {
   lines: GoodsReceiptLineInput[];
 }
 
+export interface GoodsReceiptLinesUpdate {
+  /** @minItems 1 */
+  lines: GoodsReceiptLineInput[];
+}
+
 export type GoodsReceiptCreatedStatus = typeof GoodsReceiptCreatedStatus[keyof typeof GoodsReceiptCreatedStatus];
 
 
