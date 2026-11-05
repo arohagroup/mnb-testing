@@ -47,6 +47,31 @@ async function loadChartAccountOptions(branch?: string) {
   return camelize(rows);
 }
 
+const receiptAccountTypes = new Set(["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"]);
+
+async function validateReceiptAccount(client: any, accountId: string, branch: string) {
+  const { rows: accounts } = await client.query("SELECT * FROM accounts");
+  const account = accounts.find((candidate: any) => String(candidate.id) === accountId);
+  const fail = (message: string): never => {
+    throw Object.assign(new Error(message), { statusCode: 400 });
+  };
+  if (!account || account.status !== "Active") {
+    fail("Choose an active receipt account from Chart of Accounts.");
+  }
+  if (isGroup(account, accounts)) {
+    fail("Choose a posting-level account, not a group account.");
+  }
+  if (!receiptAccountTypes.has(account.type)) {
+    fail("The receipt account must be an asset, inventory/cost, or expense account.");
+  }
+  const accountBranch = String(account.branch ?? "").trim().toLowerCase();
+  const receiptBranch = String(branch ?? "").trim().toLowerCase();
+  if (accountBranch && accountBranch !== "all branches" && accountBranch !== receiptBranch) {
+    fail(`Choose an account assigned to ${branch} or All Branches.`);
+  }
+  return account;
+}
+
 // ─── Purchase Entries ───────────────────────────────────────────────────────
 
 router.get("/purchase-entries/account-options", async (_req, res) => {
@@ -113,6 +138,17 @@ router.post("/goods-receiving", async (req, res) => {
   }
   try { assertProcurementBranch(req.staff, branch); }
   catch (e: any) { res.status(e.statusCode).json({ error: e.message }); return; }
+  const accountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
+  if (!accountId) {
+    res.status(400).json({ error: "A receipt account is required to create a GRN." });
+    return;
+  }
+  try {
+    await validateReceiptAccount(pool, accountId, branch);
+  } catch (e: any) {
+    res.status(e.statusCode ?? 400).json({ error: e.message ?? "Choose a valid receipt account." });
+    return;
+  }
   try {
     const { rows: approvedVendors } = await pool.query(
       "SELECT id FROM vendors WHERE name=$1 AND status='Active' LIMIT 1",
@@ -126,9 +162,6 @@ router.post("/goods-receiving", async (req, res) => {
     res.status(500).json({ error: "Could not verify supplier approval. Please try again." });
     return;
   }
-  const requestedAccountId = typeof req.body.accountId === "string" ? req.body.accountId.trim() : "";
-  const accountId = requestedAccountId || null;
-
   let vatRate: number;
   try {
     const { rows: vatRows } = await pool.query("SELECT data FROM tax_settings WHERE section=$1", ["vat"]);
@@ -154,22 +187,6 @@ router.post("/goods-receiving", async (req, res) => {
   } catch {
     res.status(503).json({ error: "VAT settings could not be loaded. Please try again." });
     return;
-  }
-
-  if (accountId) {
-    const { rows: matchingAccounts } = await pool.query(
-      "SELECT id, branch FROM accounts WHERE id=$1",
-      [accountId],
-    );
-    if (!matchingAccounts.length) {
-      res.status(400).json({ error: "Choose an account from the chart of accounts." });
-      return;
-    }
-    const accountBranch = String(matchingAccounts[0].branch ?? "").trim().toLowerCase();
-    if (accountBranch && accountBranch !== "all branches" && accountBranch !== branch.trim().toLowerCase()) {
-      res.status(400).json({ error: "Choose an account assigned to the selected branch or All Branches." });
-      return;
-    }
   }
 
   const { rows: last } = await pool.query(
@@ -227,22 +244,7 @@ router.patch("/goods-receiving/:id/account", async (req, res) => {
       throw Object.assign(new Error("This GRN already has finance or inventory activity; its receipt account cannot be changed here."), { statusCode: 409 });
     }
 
-    const { rows: accounts } = await client.query("SELECT * FROM accounts");
-    const account = accounts.find((candidate: any) => String(candidate.id) === accountId);
-    if (!account || account.status !== "Active") {
-      throw Object.assign(new Error("Choose an active receipt account from Chart of Accounts."), { statusCode: 400 });
-    }
-    if (isGroup(account, accounts)) {
-      throw Object.assign(new Error("Choose a posting-level account, not a group account."), { statusCode: 400 });
-    }
-    if (!["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"].includes(account.type)) {
-      throw Object.assign(new Error("The receipt account must be an asset, inventory/cost, or expense account."), { statusCode: 400 });
-    }
-    const accountBranch = String(account.branch ?? "").trim().toLowerCase();
-    const receiptBranch = String(row.branch ?? "").trim().toLowerCase();
-    if (accountBranch && accountBranch !== "all branches" && accountBranch !== receiptBranch) {
-      throw Object.assign(new Error(`Choose an account assigned to ${row.branch} or All Branches.`), { statusCode: 400 });
-    }
+    await validateReceiptAccount(client, accountId, row.branch);
 
     const saved = await client.query(
       "UPDATE goods_receiving SET account_id=$1 WHERE id=$2 RETURNING *",

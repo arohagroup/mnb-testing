@@ -310,6 +310,9 @@ export default function GoodsReceiving() {
   };
 
   const handleCreate = () => {
+    if (!form.accountId) {
+      toast({ title: "Receipt account required", description: "Select an active receipt account assigned to this branch before creating the GRN.", variant: "destructive" }); return;
+    }
     if (taxLoading || taxError || !taxSettings?.vat) {
       toast({ title: "VAT settings unavailable", description: "Load saved VAT settings before creating a GRN.", variant: "destructive" }); return;
     }
@@ -322,7 +325,7 @@ export default function GoodsReceiving() {
     createMutation.mutate({
       vendor: form.vendor,
       branch: form.branch,
-      accountId: form.accountId || null,
+      accountId: form.accountId,
       poRef: form.poRef,
       date: form.date || undefined,
       remarks: form.remarks,
@@ -646,7 +649,7 @@ export default function GoodsReceiving() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="grn-account">Account</Label>
+                <Label htmlFor="grn-account">Account *</Label>
                 <Select
                   value={form.accountId || NO_ACCOUNT_OPTION}
                   onValueChange={value => setForm(p => ({ ...p, accountId: value === NO_ACCOUNT_OPTION ? "" : value }))}
@@ -655,7 +658,7 @@ export default function GoodsReceiving() {
                      <SelectValue placeholder={branchAccountOptionsLoading ? "Loading accounts…" : branchAccountOptionsError ? "Accounts unavailable" : "Select receipt account"} />
                   </SelectTrigger>
                   <SelectContent align="start" side="bottom" className="max-h-72 w-[var(--radix-select-trigger-width)]">
-                    <SelectItem value={NO_ACCOUNT_OPTION}>No account selected</SelectItem>
+                    <SelectItem value={NO_ACCOUNT_OPTION}>Select receipt account</SelectItem>
                   {branchAccountOptions.map(account => {
                     const flags = [
                       account.status === "Inactive" ? "Inactive" : "",
@@ -671,7 +674,7 @@ export default function GoodsReceiving() {
                 </Select>
                 {!form.branch && <p className="text-xs text-muted-foreground">Select a branch to load its accounts.</p>}
                 {form.branch && !branchAccountOptionsLoading && !branchAccountOptionsError && branchAccountOptions.length === 0 && (
-                  <p className="text-xs text-muted-foreground">No accounts are assigned to this branch.</p>
+                  <p className="text-xs text-muted-foreground">No active posting accounts are available to this branch.</p>
                 )}
                 {branchAccountOptionsError && (
                   <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
@@ -777,7 +780,7 @@ export default function GoodsReceiving() {
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
             <Button
               onClick={handleCreate}
-              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat}
+              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || !form.accountId || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat}
               className="rounded-xl gap-2">
               <Package className="w-4 h-4" />
               {createMutation.isPending ? "Saving…" : "Create GRN"}
