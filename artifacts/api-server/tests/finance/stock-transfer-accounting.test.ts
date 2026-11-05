@@ -5,6 +5,7 @@ import {
   roundBhd,
   transferValue,
 } from "../../src/lib/stock-transfer-accounting";
+import { resolveStockUnitFactor } from "../../src/lib/stock-unit-conversion";
 
 const accounts = {
   inventoryAsset: "branch-inventory",
@@ -44,6 +45,25 @@ test("receipt sends BHD rounding differences to the receiving branch's stock adj
 test("transfer values use BHD's three decimal places", () => {
   assert.equal(transferValue(2.5, 0.333), 0.833);
   assert.equal(roundBhd(0.0005), 0.001);
+});
+
+test("transfers convert package stock using each branch's own liters-per-package factor", async () => {
+  const client = {
+    async query(_sql: string, values: any[] = []) {
+      const branch = values[1];
+      const factor = branch === "hoora" ? "0.125000" : "0.062500";
+      return {
+        rows: [{
+          inventory_unit: "Car",
+          receiving_unit: "l",
+          factor,
+        }],
+      };
+    },
+  };
+  const factor = await resolveStockUnitFactor(client, "Cooking Oil", "Car", "Car", "Hoora", "Riffa");
+  assert.ok(factor);
+  assert.equal(factor.factor, 0.5);
 });
 
 test("missing mappings, duplicate accounts, and non-positive values are rejected", () => {

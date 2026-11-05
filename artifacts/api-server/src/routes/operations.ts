@@ -616,57 +616,244 @@ router.post("/inventory-items", async (req, res) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+const normalizeInventoryKey = (value: unknown) =>
+  String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+const isCarStockUnit = (value: unknown) =>
+  ["car", "carton", "cartons"].includes(normalizeInventoryKey(value));
+const isLiterStockUnit = (value: unknown) =>
+  ["l", "liter", "liters", "litre", "litres"].includes(normalizeInventoryKey(value));
+const roundStockQuantity = (value: number) => Math.round(value * 1000) / 1000;
+const inventoryRouteError = (statusCode: number, message: string) =>
+  Object.assign(new Error(message), { statusCode });
+
+async function loadLitersPerCar(
+  client: { query: (text: string, values?: any[]) => Promise<{ rows: any[] }> },
+  itemName: string,
+  branchName: string,
+  carUnit: string,
+) {
+  const { rows } = await client.query(
+    `SELECT inventory_unit,receiving_unit,factor FROM inventory_item_unit_conversions
+     WHERE item_key=$1 AND branch_key=$2 AND is_active=TRUE
+       AND (
+         (inventory_unit_key=$3 AND receiving_unit_key=ANY($4::text[]))
+         OR (receiving_unit_key=$3 AND inventory_unit_key=ANY($4::text[]))
+       )
+     ORDER BY updated_at DESC LIMIT 1`,
+    [
+      normalizeInventoryKey(itemName),
+      normalizeInventoryKey(branchName),
+      normalizeInventoryKey(carUnit),
+      ["l", "liter", "liters", "litre", "litres"],
+    ],
+  );
+  const factor = Number(rows[0]?.factor);
+  if (!Number.isFinite(factor) || factor <= 0) return undefined;
+  const inventoryIsCar = normalizeInventoryKey(rows[0].inventory_unit ?? "") === normalizeInventoryKey(carUnit);
+  return {
+    litersPerCar: inventoryIsCar ? 1 / factor : factor,
+    literUnit: inventoryIsCar ? String(rows[0].receiving_unit) : String(rows[0].inventory_unit),
+  };
+}
+
+async function saveCarConversions(
+  client: { query: (text: string, values?: any[]) => Promise<{ rows: any[] }> },
+  {
+    itemName, branchName, carUnit, literUnit, litersPerCar, actor,
+  }: { itemName: string; branchName: string; carUnit: string; literUnit: string; litersPerCar: number; actor?: string },
+) {
+  const conversions = [
+    { inventoryUnit: carUnit, receivingUnit: literUnit, factor: 1 / litersPerCar },
+    { inventoryUnit: literUnit, receivingUnit: carUnit, factor: litersPerCar },
+  ];
+  for (const conversion of conversions) {
+    await client.query(
+      `INSERT INTO inventory_item_unit_conversions
+         (id,branch_key,branch_name,item_key,item_name,inventory_unit_key,inventory_unit,
+          receiving_unit_key,receiving_unit,factor,is_active,created_by,updated_by,updated_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,TRUE,$11,$11,NOW())
+       ON CONFLICT (item_key,inventory_unit_key,receiving_unit_key,branch_key)
+       DO UPDATE SET branch_name=EXCLUDED.branch_name,item_name=EXCLUDED.item_name,
+         inventory_unit=EXCLUDED.inventory_unit,receiving_unit=EXCLUDED.receiving_unit,
+         factor=EXCLUDED.factor,is_active=TRUE,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,
+      [
+        randomUUID(),
+        normalizeInventoryKey(branchName),
+        branchName,
+        normalizeInventoryKey(itemName),
+        itemName,
+        normalizeInventoryKey(conversion.inventoryUnit),
+        conversion.inventoryUnit,
+        normalizeInventoryKey(conversion.receivingUnit),
+        conversion.receivingUnit,
+        String(conversion.factor),
+        actor ?? null,
+      ],
+    );
+  }
+}
+
 // ── PATCH /api/inventory-items/:id ───────────────────────────────────
 router.patch("/inventory-items/:id", async (req, res) => {
+  const client = await pool.connect();
   try {
-    const { item, category, minStock, unit, location, unitCost } = req.body;
+    await client.query("BEGIN");
+    const { item, category, minStock, unit, location, unitCost, carFactorLiters } = req.body;
     if (Object.hasOwn(req.body ?? {}, "currentStock")) {
-      res.status(400).json({ error: "Current stock cannot be edited here. Use an approved Stock Adjustment so inventory and accounting stay in sync." });
-      return;
+      throw inventoryRouteError(400, "Current stock cannot be edited here. Use an approved Stock Adjustment so inventory and accounting stay in sync.");
     }
-    const suppliedValues = [
-      minStock === undefined ? undefined : parseInventoryNumber(minStock, "Minimum stock"),
-      unitCost === undefined ? undefined : parseInventoryNumber(unitCost, "Unit cost"),
-    ].filter(Boolean) as ({ ok: true; value: number } | { ok: false; error: string })[];
-    const invalid = suppliedValues.find(value => !value.ok);
-    if (invalid && !invalid.ok) { res.status(400).json({ error: invalid.error }); return; }
-
-    const { rows: cur } = await pool.query("SELECT * FROM inventory_items WHERE id=$1", [req.params.id]);
-    if (!cur.length) return res.status(404).json({ error: "Not found" });
-    const minimumInput = parseInventoryNumber(minStock ?? cur[0].min_stock, "Minimum stock");
-    if (!minimumInput.ok) { res.status(400).json({ error: minimumInput.error }); return; }
-    const costInput = unitCost === undefined ? undefined : parseInventoryNumber(unitCost, "Unit cost");
-    const currentQuantity = Number(cur[0].current_stock);
-    const stockValuationLocked = !Number.isFinite(currentQuantity) || currentQuantity !== 0;
-    if (stockValuationLocked &&
-        ((location !== undefined && location !== cur[0].location) ||
-         (unit !== undefined && unit !== cur[0].unit) ||
-         (unitCost !== undefined && Number(unitCost) !== Number(cur[0].unit_cost)))) {
-      res.status(400).json({
-        error: "Branch, unit, and unit cost cannot be changed while stock is on hand or invalid. Use the approved stock movement process; correct the catalog cost only when on-hand stock is zero.",
-      });
-      return;
-    }
-    const sets: string[] = []; const vals: any[] = []; let i = 1;
-    if (item          !== undefined) { sets.push(`item=$${i++}`);          vals.push(item); }
-    if (category      !== undefined) { sets.push(`category=$${i++}`);      vals.push(category); }
-    if (unit          !== undefined) { sets.push(`unit=$${i++}`);          vals.push(unit); }
-    if (location      !== undefined) { sets.push(`location=$${i++}`);      vals.push(location); }
-    if (costInput?.ok)              { sets.push(`unit_cost=$${i++}`);     vals.push(costInput.value.toFixed(3)); }
-    if (minStock      !== undefined) { sets.push(`min_stock=$${i++}`);     vals.push(String(minimumInput.value)); }
-    // Current quantity is inventory-ledger controlled, not a catalog-edit field.
-    const cs = currentQuantity;
-    const ms  = minimumInput.value;
-    if (Number.isFinite(cs) && cs >= 0) {
-      const st = cs <= 0 ? "Critical" : cs <= ms ? "Low" : "OK";
-      sets.push(`status=$${i++}`); vals.push(st);
-    }
-    vals.push(req.params.id);
-    const { rows } = await pool.query(
-      `UPDATE inventory_items SET ${sets.join(",")} WHERE id=$${i} RETURNING *`, vals
+    const { rows: currentRows } = await client.query(
+      "SELECT * FROM inventory_items WHERE id=$1 FOR UPDATE",
+      [req.params.id],
     );
+    if (!currentRows.length) throw inventoryRouteError(404, "Not found");
+    const current = currentRows[0];
+    const currentQuantity = Number(current.current_stock);
+    const currentMinimum = Number(current.min_stock);
+    const currentCost = Number(current.unit_cost ?? 0);
+    const oldUnit = String(current.unit ?? "");
+    const nextUnit = String(unit ?? oldUnit);
+    const unitChanged = normalizeInventoryKey(nextUnit) !== normalizeInventoryKey(oldUnit);
+    const stockValuationLocked = !Number.isFinite(currentQuantity) || currentQuantity !== 0;
+    let conversionRatio = 1;
+    let convertedUnit = false;
+    let litersPerCar: number | undefined;
+    let literUnit = "l";
+
+    if (carFactorLiters !== undefined) {
+      const factorInput = parseInventoryNumber(carFactorLiters, "Liters per Car");
+      if (!factorInput.ok || factorInput.value <= 0) {
+        throw inventoryRouteError(400, "Enter a positive number of liters per Car.");
+      }
+      litersPerCar = factorInput.value;
+    }
+
+    if (isCarStockUnit(nextUnit)) {
+      if (isLiterStockUnit(oldUnit)) {
+        if (litersPerCar === undefined) {
+          throw inventoryRouteError(400, "Enter the liters-per-Car factor before changing this item's stock unit.");
+        }
+        literUnit = oldUnit;
+        conversionRatio = 1 / litersPerCar;
+        convertedUnit = unitChanged;
+      } else if (isCarStockUnit(oldUnit)) {
+        const oldConversion = await loadLitersPerCar(client, current.item, current.location, oldUnit);
+        if (oldConversion) {
+          literUnit = oldConversion.literUnit;
+          const nextFactor = litersPerCar ?? oldConversion.litersPerCar;
+          if (litersPerCar !== undefined) {
+            conversionRatio = oldConversion.litersPerCar / nextFactor;
+            convertedUnit = Math.abs(conversionRatio - 1) > 0.0000001;
+          }
+          litersPerCar = nextFactor;
+        } else if (litersPerCar !== undefined) {
+          literUnit = "l";
+        }
+      } else {
+        throw inventoryRouteError(400, "Car stock can only be converted from a liter-based stock unit.");
+      }
+    } else if (isCarStockUnit(oldUnit) && isLiterStockUnit(nextUnit) && unitChanged) {
+      const oldConversion = await loadLitersPerCar(client, current.item, current.location, oldUnit);
+      if (!oldConversion) {
+        throw inventoryRouteError(409, "No saved Car-to-liter factor exists for this branch, so the stock unit cannot be safely changed.");
+      }
+      literUnit = nextUnit;
+      litersPerCar = oldConversion.litersPerCar;
+      conversionRatio = oldConversion.litersPerCar;
+      convertedUnit = true;
+    }
+
+    if (unitChanged && !convertedUnit && stockValuationLocked) {
+      throw inventoryRouteError(400,
+        "With stock on hand, the stock unit can only be changed between liters and Car using a saved factor. Other unit changes require zero stock.");
+    }
+    if (convertedUnit && unitCost !== undefined && Number(unitCost) !== currentCost) {
+      throw inventoryRouteError(400, "Unit cost is converted automatically with the stock unit. Save the unit conversion first, then edit other catalog values.");
+    }
+    if (convertedUnit && minStock !== undefined &&
+        Math.abs(Number(minStock) - currentMinimum) > 0.000001) {
+      throw inventoryRouteError(400, "Minimum stock is converted automatically with the stock unit. Save the unit conversion first, then edit the minimum.");
+    }
+
+    const minimumInput = parseInventoryNumber(minStock ?? current.min_stock, "Minimum stock");
+    if (!minimumInput.ok) throw inventoryRouteError(400, minimumInput.error);
+    const costInput = unitCost === undefined ? undefined : parseInventoryNumber(unitCost, "Unit cost");
+    if (costInput && !costInput.ok) throw inventoryRouteError(400, costInput.error);
+
+    let nextStock = currentQuantity;
+    let nextMinimum = minimumInput.value;
+    let nextCost = costInput?.ok ? costInput.value : currentCost;
+    if (convertedUnit) {
+      if (!Number.isFinite(currentQuantity) || currentQuantity < 0 ||
+          !Number.isFinite(currentMinimum) || currentMinimum < 0 ||
+          !Number.isFinite(currentCost) || currentCost < 0 ||
+          !Number.isFinite(conversionRatio) || conversionRatio <= 0) {
+        throw inventoryRouteError(409, "Current stock, minimum, or unit cost is invalid; no unit conversion was saved.");
+      }
+      const exactStock = currentQuantity * conversionRatio;
+      if (Math.abs(exactStock * 1000 - Math.round(exactStock * 1000)) > 0.00001) {
+        throw inventoryRouteError(409, "This factor would create stock more precise than 0.001. Choose a factor that converts the current stock cleanly.");
+      }
+      nextStock = roundStockQuantity(exactStock);
+      if (currentQuantity > 0 && nextStock <= 0) {
+        throw inventoryRouteError(409, "This factor would round positive stock down to zero. Choose a larger or more precise package factor.");
+      }
+      nextMinimum = roundStockQuantity(currentMinimum * conversionRatio);
+      nextCost = nextStock > 0
+        ? (currentQuantity * currentCost) / nextStock
+        : currentCost / conversionRatio;
+    }
+
+    if (stockValuationLocked && !convertedUnit &&
+        ((location !== undefined && location !== current.location) ||
+         (unitCost !== undefined && Number(unitCost) !== currentCost))) {
+      throw inventoryRouteError(400,
+        "Branch and unit cost cannot be changed while stock is on hand. Use Stock Transfer for a branch move; correct the catalog cost only when on-hand stock is zero.");
+    }
+
+    const nextStatus = Number.isFinite(nextStock) && nextStock >= 0
+      ? nextStock <= 0 ? "Critical" : nextStock <= nextMinimum ? "Low" : "OK"
+      : current.status;
+    const { rows } = await client.query(
+      `UPDATE inventory_items
+       SET item=$1,category=$2,current_stock=$3,min_stock=$4,unit=$5,location=$6,status=$7,unit_cost=$8
+       WHERE id=$9 RETURNING *`,
+      [
+        item ?? current.item,
+        category ?? current.category,
+        String(nextStock),
+        String(nextMinimum),
+        nextUnit,
+        location ?? current.location,
+        nextStatus,
+        String(nextCost),
+        req.params.id,
+      ],
+    );
+
+    const carUnitForMapping = isCarStockUnit(nextUnit)
+      ? nextUnit
+      : isCarStockUnit(oldUnit)
+        ? oldUnit
+        : undefined;
+    if (carUnitForMapping && litersPerCar !== undefined) {
+      await saveCarConversions(client, {
+        itemName: String(item ?? current.item),
+        branchName: String(location ?? current.location),
+        carUnit: carUnitForMapping,
+        literUnit,
+        litersPerCar,
+        actor: req.staff?.name,
+      });
+    }
+    await client.query("COMMIT");
     return res.json(rows[0]);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    return res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
+  }
 });
 
 export default router;

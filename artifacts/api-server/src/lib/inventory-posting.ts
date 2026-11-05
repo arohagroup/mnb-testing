@@ -48,6 +48,7 @@ const UNIT_FAMILIES: Record<string, { base: string; factor: number }> = {
   ml: { base: "l", factor: 0.001 }, milliliter: { base: "l", factor: 0.001 }, milliliters: { base: "l", factor: 0.001 },
   l: { base: "l", factor: 1 }, liter: { base: "l", factor: 1 }, liters: { base: "l", factor: 1 },
   pcs: { base: "pcs", factor: 1 }, pc: { base: "pcs", factor: 1 }, piece: { base: "pcs", factor: 1 }, pieces: { base: "pcs", factor: 1 },
+  car: { base: "carton", factor: 1 }, carton: { base: "carton", factor: 1 }, cartons: { base: "carton", factor: 1 },
 };
 
 export function convertQuantity(quantity: number, fromUnit: string | undefined, toUnit: string | undefined): number | undefined {
@@ -198,11 +199,10 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
           const sourceUnit = String(line.unitConversionSourceUnit ?? line.unit ?? "");
           const inventoryUnit = String(line.unitConversionInventoryUnit ?? item.unit ?? "");
           if (!Number.isFinite(factor) || factor <= 0 ||
-              normalize(sourceUnit) !== normalize(line.unit) ||
-              normalize(inventoryUnit) !== normalize(item.unit)) {
+              normalize(sourceUnit) !== normalize(line.unit)) {
             deltaInItemUnit = undefined;
             reason = "The saved package conversion does not match this receipt's source and inventory units";
-          } else {
+          } else if (normalize(inventoryUnit) === normalize(item.unit)) {
             deltaInItemUnit = line.quantity * factor;
             appliedConversion = {
               factor,
@@ -210,13 +210,49 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
               inventoryUnit,
               ...(line.unitConversionMappingId ? { mappingId: line.unitConversionMappingId } : {}),
             };
+          } else {
+            // A receipt/return can outlive a stock-unit conversion. Keep the
+            // original source factor, then bridge its saved inventory unit to
+            // the branch's current stock unit using the current item mapping.
+            await loadConfiguredConversions();
+            const rebase = configuredConversions.get(
+              `${normalize(item.item)}|${normalize(item.unit)}|${normalize(inventoryUnit)}|${normalize(request.branch ?? item.location)}`,
+            );
+            const rebaseFactor = Number(rebase?.factor);
+            if (rebase && Number.isFinite(rebaseFactor) && rebaseFactor > 0) {
+              const effectiveFactor = factor * rebaseFactor;
+              deltaInItemUnit = line.quantity * effectiveFactor;
+              appliedConversion = {
+                factor: effectiveFactor,
+                sourceUnit,
+                inventoryUnit: String(item.unit),
+                mappingId: String(rebase.id),
+              };
+            } else {
+              deltaInItemUnit = undefined;
+              reason = `Saved receipt conversion targets "${inventoryUnit}", but no branch factor converts it to current stock unit "${item.unit}"`;
+            }
           }
-        } else if (deltaInItemUnit === undefined && request.sourceType === "goods_receiving") {
+        } else if (deltaInItemUnit === undefined) {
           await loadConfiguredConversions();
-          const mapping = configuredConversions.get(
+          let mapping = configuredConversions.get(
             `${normalize(item.item)}|${normalize(item.unit)}|${normalize(line.unit)}|${normalize(request.branch ?? item.location)}`,
           );
-          const factor = Number(mapping?.factor);
+          let sourceToMappingUnit = 1;
+          if (!mapping) {
+            for (const candidate of configuredConversions.values()) {
+              if (normalize(candidate.item_key) !== normalize(item.item) ||
+                  normalize(candidate.inventory_unit_key) !== normalize(item.unit) ||
+                  normalize(candidate.branch_key) !== normalize(request.branch ?? item.location)) continue;
+              const candidateUnit = String(candidate.receiving_unit_key ?? "");
+              const compatibleFactor = convertQuantity(1, line.unit, candidateUnit);
+              if (compatibleFactor === undefined) continue;
+              mapping = candidate;
+              sourceToMappingUnit = compatibleFactor;
+              break;
+            }
+          }
+          const factor = Number(mapping?.factor) * sourceToMappingUnit;
           if (mapping && Number.isFinite(factor) && factor > 0) {
             deltaInItemUnit = line.quantity * factor;
             appliedConversion = {
@@ -227,8 +263,17 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
             };
           }
         }
+        if (deltaInItemUnit !== undefined && appliedConversion) {
+          const roundedMovement = Number(deltaInItemUnit.toFixed(3));
+          if (roundedMovement === 0 && deltaInItemUnit !== 0) {
+            deltaInItemUnit = undefined;
+            reason = "The converted movement is smaller than the inventory precision of 0.001; no stock was changed";
+          } else {
+            deltaInItemUnit = roundedMovement;
+          }
+        }
         if (deltaInItemUnit === undefined) {
-          reason ??= conversionTableUnavailable && request.sourceType === "goods_receiving"
+          reason ??= conversionTableUnavailable
             ? "Package conversion setup is not installed; apply the inventory package-conversion database migration"
             : `"${line.itemName}" receipt unit "${line.unit}" cannot be reconciled with inventory unit "${item.unit}" at ${request.branch ?? item.location}. An administrator must set this branch's package factor before posting`;
         } else {
@@ -252,7 +297,13 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
               transactionQuantity: appliedConversion ? deltaInItemUnit : line.quantity,
               transactionUnit: appliedConversion ? item.unit : line.unit,
               unitCost: appliedConversion
-                ? Number((Number(line.unitCost ?? 0) / appliedConversion.factor).toFixed(3))
+                ? request.sourceType === "pos_order"
+                  ? (item.unit_cost !== null && Number.isFinite(Number(item.unit_cost))
+                    ? Number(item.unit_cost)
+                    : null)
+                  : line.unitCost === undefined || line.unitCost === null
+                    ? null
+                    : Number((Number(line.unitCost) / (deltaInItemUnit / line.quantity)).toFixed(3))
                 : valuedUnitCost,
               inventoryItemId: item.id,
               appliedConversion,

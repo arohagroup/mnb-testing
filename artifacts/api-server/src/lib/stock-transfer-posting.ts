@@ -2,6 +2,7 @@ import { createFinancePostingEvent } from "./finance-posting";
 import { resolveFinanceMappings } from "./finance-account-mappings";
 import { postInventoryMovement, allInventoryLinesPosted } from "./inventory-posting";
 import { isGroup } from "./accounting-rules";
+import { resolveStockUnitFactor } from "./stock-unit-conversion";
 import {
   buildStockTransferJournalLines,
   roundBhd,
@@ -196,8 +197,16 @@ export async function prepareStockTransferDraftLines(
       [norm(source.item), norm(toLocation)],
     );
     const destination = destinationRows.rows[0];
-    if (norm(source.unit) !== norm(destination.unit)) {
-      throw failure(409, `The sending and receiving item units must match for "${source.item}".`);
+    const conversion = await resolveStockUnitFactor(
+      client,
+      String(source.item),
+      String(destination.unit),
+      String(source.unit),
+      fromLocation,
+      toLocation,
+    );
+    if (!conversion) {
+      throw failure(409, `No ${source.unit}-to-${destination.unit} conversion is configured for "${source.item}" at ${toLocation}.`);
     }
     const qty = validateQuantity(raw?.qty);
     const stock = Number(source.current_stock);
@@ -211,6 +220,9 @@ export async function prepareStockTransferDraftLines(
       item: String(source.item),
       qty,
       unit: String(source.unit),
+      destinationUnit: String(destination.unit),
+      destinationUnitFactor: conversion.factor,
+      ...(conversion.mappingId ? { destinationUnitConversionId: conversion.mappingId } : {}),
       unitCost,
       transferValue: transferValue(qty, unitCost),
     });
@@ -229,15 +241,16 @@ export async function postStockTransferDispatch(
   const ordered = [...originalLines].sort((a: any, b: any) => String(a.sourceItemId).localeCompare(String(b.sourceItemId)));
   for (const line of ordered) {
     const sourceRows = await loadInventoryItem(client, String(line.sourceItemId), transfer.from_location);
-    if (sourceRows.length !== 1 || norm(sourceRows[0].item) !== norm(line.item)) {
+    if (sourceRows.length !== 1 || norm(sourceRows[0].item) !== norm(line.item) ||
+        norm(sourceRows[0].unit) !== norm(line.unit)) {
       throw failure(409, `Source inventory item "${line.item}" changed; review the transfer before dispatch.`);
     }
     const source = sourceRows[0];
     await assertUniqueName(client, source.item, transfer.from_location);
     const destRows = await loadInventoryItem(client, String(line.destinationItemId), transfer.to_location);
     if (destRows.length !== 1 || norm(destRows[0].item) !== norm(line.item) ||
-        norm(destRows[0].unit) !== norm(source.unit)) {
-      throw failure(409, `The receiving item "${line.item}" is missing or uses a different unit.`);
+        norm(destRows[0].unit) !== norm(line.destinationUnit ?? source.unit)) {
+      throw failure(409, `The receiving item "${line.item}" is missing or its stock unit changed after the transfer was prepared.`);
     }
     await assertUniqueName(client, source.item, transfer.to_location);
     const quantity = validateQuantity(line.qty);
@@ -328,10 +341,16 @@ export async function postStockTransferReceipt(
     }
     const destination = destinationRows[0];
     await assertUniqueName(client, destination.item, transfer.to_location);
-    if (norm(destination.unit) !== norm(line.unit)) {
+    const destinationUnit = String(line.destinationUnit ?? line.unit);
+    if (norm(destination.unit) !== norm(destinationUnit)) {
       throw failure(409, `The receiving unit for "${line.item}" changed; no receipt was posted.`);
     }
+    const destinationUnitFactor = Number(line.destinationUnitFactor ?? 1);
+    if (!Number.isFinite(destinationUnitFactor) || destinationUnitFactor <= 0) {
+      throw failure(409, `The transfer has no valid ${line.unit}-to-${destinationUnit} conversion; no receipt was posted.`);
+    }
     const quantity = validateQuantity(line.qty);
+    const destinationQuantity = validateQuantity(quantity * destinationUnitFactor);
     const sourceCost = Number(line.unitCost);
     const transferAmount = transferValue(quantity, sourceCost);
     const destinationStock = Number(destination.current_stock);
@@ -341,7 +360,7 @@ export async function postStockTransferReceipt(
       throw failure(409, `The receiving branch's current stock value for "${line.item}" is invalid; no receipt was posted.`);
     }
     const oldValue = roundBhd(destinationStock * (destinationStock === 0 ? 0 : destinationCost));
-    const newQuantity = destinationStock + quantity;
+    const newQuantity = destinationStock + destinationQuantity;
     const newAverageCost = roundBhd((oldValue + transferAmount) / newQuantity);
     if (newAverageCost <= 0) throw failure(409, `The receiving average cost for "${line.item}" is invalid; no receipt was posted.`);
     const newValue = roundBhd(newQuantity * newAverageCost);
@@ -386,6 +405,14 @@ export async function postStockTransferReceipt(
       quantity: Number(line.qty),
       unit: line.unit,
       unitCost: Number(line.unitCost),
+      ...(norm(line.unit) !== norm(destinationUnit) || Math.abs(destinationUnitFactor - 1) > 0.0000001 ? {
+        unitConversionFactor: destinationUnitFactor,
+        unitConversionSourceUnit: String(line.unit),
+        unitConversionInventoryUnit: destinationUnit,
+        ...(line.destinationUnitConversionId ? {
+          unitConversionMappingId: String(line.destinationUnitConversionId),
+        } : {}),
+      } : {}),
     })),
   });
   if (!allInventoryLinesPosted(movements)) throw failure(409, "Stock receipt did not fully post; no transfer was finalized.");

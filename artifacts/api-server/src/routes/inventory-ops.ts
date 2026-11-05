@@ -179,10 +179,11 @@ router.patch("/stock-adjustments/:id/status", async (req, res) => {
         const snapshot = await buildAdjustmentSnapshot(client, adjustment.branch, adjustment.type, lines);
         if (snapshot.some((line, index) =>
           line.itemId !== lines[index].itemId ||
+          String(line.unit ?? "").trim().toLowerCase() !== String(lines[index].unit ?? "").trim().toLowerCase() ||
           Math.abs(line.systemQty - Number(lines[index].systemQty)) > 0.0005 ||
           Math.abs(line.unitCost - Number(lines[index].unitCost)) > 0.0005
         )) {
-          return res.status(409).json({ error: "Stock or unit cost changed after this draft was made. Create a new adjustment using the latest quantities." });
+          return res.status(409).json({ error: "Stock, stock unit, or unit cost changed after this draft was made. Create a new adjustment using the latest quantities." });
         }
       } finally {
         client.release();
@@ -230,10 +231,11 @@ router.patch("/stock-adjustments/:id/status", async (req, res) => {
       const snapshot = await buildAdjustmentSnapshot(client, adjustment.branch, adjustment.type, rawLines);
       if (snapshot.some((line, index) =>
         line.itemId !== rawLines[index].itemId ||
+        String(line.unit ?? "").trim().toLowerCase() !== String(rawLines[index].unit ?? "").trim().toLowerCase() ||
         Math.abs(line.systemQty - Number(rawLines[index].systemQty)) > 0.0005 ||
         Math.abs(line.unitCost - Number(rawLines[index].unitCost)) > 0.0005
       )) {
-        throw httpError(409, "Stock or unit cost changed after approval. Return this adjustment and create a new one from the latest quantities.");
+        throw httpError(409, "Stock, stock unit, or unit cost changed after approval. Return this adjustment and create a new one from the latest quantities.");
       }
 
       const setting = await client.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]);

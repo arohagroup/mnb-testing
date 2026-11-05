@@ -55,7 +55,11 @@ const CATEGORIES = [
   "Meat & Poultry","Seafood","Vegetables","Dairy","Dry Goods",
   "Spices","Oils & Sauces","Beverages","Bakery","Packaging",
 ];
-const UNITS = ["kg","g","L","mL","pcs","rolls","boxes","cans","bags"];
+const UNITS = ["kg","g","L","mL","pcs","rolls","boxes","cans","bags","Car"];
+const isCarUnit = (unit: unknown) =>
+  ["car", "carton", "cartons"].includes(String(unit ?? "").trim().toLowerCase());
+const isLiterUnit = (unit: unknown) =>
+  ["l", "liter", "liters", "litre", "litres"].includes(String(unit ?? "").trim().toLowerCase());
 
 function uniqueLabelOptions(values: Array<string | null | undefined>) {
   const options = new Map<string, string>();
@@ -129,7 +133,6 @@ export default function InventoryManagement() {
     : null;
   const packageIdentityChanged = Boolean(editItem && (
     form.item.trim().toLowerCase() !== editItem.item.trim().toLowerCase() ||
-    form.unit.trim().toLowerCase() !== editItem.unit.trim().toLowerCase() ||
     form.location.trim().toLowerCase() !== editItem.location.trim().toLowerCase()
   ));
   const effectiveLocationFilter = selectedLocation === "all"
@@ -183,25 +186,6 @@ export default function InventoryManagement() {
     enabled: Boolean(packageTarget && canManagePackageConversions),
     staleTime: 0,
   });
-  const savePackageConversionMutation = useMutation({
-    mutationFn: (factor: number) => {
-      if (!packageTarget) throw new Error("Choose an inventory item first.");
-      return api.inventoryItemUnitConversions.save({
-        itemName: packageTarget.item,
-        inventoryUnit: packageTarget.unit,
-        branchName: packageTarget.branchName,
-        receivingUnit: "Car",
-        factor,
-      });
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["inventory-item-unit-conversions"] }),
-      ]);
-      toast({ title: "Car factor saved", description: `This factor applies to ${packageTarget?.branchName} only and does not change existing stock or receipts.` });
-    },
-    onError: (error: any) => toast({ title: "Could not save Car factor", description: error.message, variant: "destructive" }),
-  });
   const categoryOptions = uniqueLabelOptions([
     ...CATEGORIES,
     ...savedCategoryOptions,
@@ -217,12 +201,67 @@ export default function InventoryManagement() {
     ...savedUnitOptions,
     ...(editItem?.unit ? [editItem.unit] : []),
   ]);
-  const carConversion = itemUnitConversions.find(
-    conversion => conversion.receivingUnit.trim().toLowerCase() === "car",
+  const literToCarConversion = itemUnitConversions.find(
+    conversion => isLiterUnit(conversion.inventoryUnit) && isCarUnit(conversion.receivingUnit),
   );
-  const carFactorInputValue = packageFactor || (carConversion ? String(carConversion.factor) : "");
-  const showCarFactor = Boolean(editItem &&
-    ["l", "liter", "litre", "liters", "litres"].includes(editItem.unit.trim().toLowerCase()));
+  const carToLiterConversion = itemUnitConversions.find(
+    conversion => isCarUnit(conversion.inventoryUnit) && isLiterUnit(conversion.receivingUnit),
+  );
+  const savedCarFactorLiters = literToCarConversion
+    ? Number(literToCarConversion.factor)
+    : carToLiterConversion && Number(carToLiterConversion.factor) > 0
+      ? 1 / Number(carToLiterConversion.factor)
+      : undefined;
+  const carFactorInputValue = packageFactor || (
+    savedCarFactorLiters && isCarUnit(form.unit) ? String(savedCarFactorLiters) : ""
+  );
+  const showCarFactor = Boolean(editItem && isCarUnit(form.unit));
+  const hasValidCarFactor = Number.isFinite(Number(carFactorInputValue)) && Number(carFactorInputValue) > 0;
+  const carFactorChanged = Boolean(
+    showCarFactor && hasValidCarFactor &&
+    (!savedCarFactorLiters || Math.abs(Number(carFactorInputValue) - savedCarFactorLiters) > 0.000001),
+  );
+  const unitChanged = Boolean(editItem &&
+    form.unit.trim().toLowerCase() !== editItem.unit.trim().toLowerCase());
+  const editItemHasStock = Boolean(editItem &&
+    (!Number.isFinite(Number(editItem.current_stock)) || Number(editItem.current_stock) !== 0));
+  const supportedStockUnitConversion = Boolean(
+    editItem &&
+    ((isLiterUnit(editItem.unit) && isCarUnit(form.unit)) ||
+      (isCarUnit(editItem.unit) && isLiterUnit(form.unit))),
+  );
+  const unitChangeSupported = Boolean(
+    !editItem || !unitChanged || !editItemHasStock || supportedStockUnitConversion,
+  );
+  const unitConversionPending = Boolean(editItem && (
+    (unitChanged && (editItemHasStock || supportedStockUnitConversion)) ||
+    (showCarFactor && (!savedCarFactorLiters || carFactorChanged))
+  ));
+  const conversionRatio = (() => {
+    if (!editItem) return undefined;
+    if (isLiterUnit(editItem.unit) && isCarUnit(form.unit) && hasValidCarFactor) {
+      return 1 / Number(carFactorInputValue);
+    }
+    if (isCarUnit(editItem.unit) && isLiterUnit(form.unit) && savedCarFactorLiters) {
+      return savedCarFactorLiters;
+    }
+    if (isCarUnit(editItem.unit) && isCarUnit(form.unit) &&
+        carFactorChanged && savedCarFactorLiters && hasValidCarFactor) {
+      return savedCarFactorLiters / Number(carFactorInputValue);
+    }
+    return undefined;
+  })();
+  const canChangeLockedStockUnit = Boolean(
+    editItem &&
+    (!Number.isFinite(Number(editItem.current_stock)) || Number(editItem.current_stock) !== 0) &&
+    canManagePackageConversions &&
+    (isLiterUnit(editItem.unit) || isCarUnit(editItem.unit)),
+  );
+  const unitConversionReady = Boolean(
+    !unitConversionPending ||
+    (unitChangeSupported && isCarUnit(form.unit) && hasValidCarFactor) ||
+    (unitChangeSupported && isCarUnit(editItem?.unit) && isLiterUnit(form.unit) && savedCarFactorLiters),
+  );
 
   const createMutation = useMutation({
     mutationFn: (data: any) => req("/inventory-items", { method: "POST", body: JSON.stringify(data) }),
@@ -243,6 +282,7 @@ export default function InventoryManagement() {
       req(`/inventory-items/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inv-items"] });
+      qc.invalidateQueries({ queryKey: ["inventory-item-unit-conversions"] });
       qc.invalidateQueries({ queryKey: ["inventory-units"] });
       qc.invalidateQueries({ queryKey: ["inventory-categories"] });
       setEditItem(null);
@@ -412,10 +452,18 @@ export default function InventoryManagement() {
   }
 
   function handleSubmit(isEdit: boolean) {
+    const sendingCarFactor = Boolean(
+      isEdit && editItem && isCarUnit(form.unit) &&
+      hasValidCarFactor &&
+      (unitChanged || carFactorChanged || !savedCarFactorLiters),
+    );
+    const conversionInThisSave = Boolean(isEdit && unitConversionPending);
     const payload = {
       item: form.item, category: form.category,
-      minStock: form.minStock,
-      unit: form.unit, location: form.location, unitCost: form.unitCost,
+      ...(conversionInThisSave ? {} : { minStock: form.minStock }),
+      unit: form.unit, location: form.location,
+      ...(conversionInThisSave ? {} : { unitCost: form.unitCost }),
+      ...(sendingCarFactor ? { carFactorLiters: Number(carFactorInputValue) } : {}),
     };
     if (isEdit && editItem) {
       updateMutation.mutate({ id: editItem.id, data: payload });
@@ -796,7 +844,22 @@ export default function InventoryManagement() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Minimum Stock</Label>
-                <Input type="number" value={form.minStock} onChange={e => f("minStock")(e.target.value)} placeholder="0" />
+                <Input
+                  type="number"
+                  value={
+                    unitConversionPending && conversionRatio !== undefined
+                      ? (Number(form.minStock) * conversionRatio).toFixed(3)
+                      : form.minStock
+                  }
+                  onChange={e => f("minStock")(e.target.value)}
+                  placeholder="0"
+                  disabled={unitConversionPending}
+                />
+                {unitConversionPending && conversionRatio !== undefined && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Minimum stock will convert to {isCarUnit(form.unit) ? "Car" : form.unit} when saved.
+                  </p>
+                )}
               </div>
               <div className="col-span-2 space-y-2">
                 <div className="relative flex h-5 items-center">
@@ -824,7 +887,7 @@ export default function InventoryManagement() {
                       role="combobox"
                       aria-expanded={unitDropdownOpen}
                       className="w-full justify-between font-normal"
-                      disabled={lockedStockItem}
+                      disabled={lockedStockItem && !canChangeLockedStockUnit}
                     >
                       <span className="truncate">{form.unit}</span>
                       <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -843,6 +906,13 @@ export default function InventoryManagement() {
                           customUnit => customUnit.toLowerCase() === unit.toLowerCase(),
                         );
                         const isSelected = form.unit.toLowerCase() === unit.toLowerCase();
+                        const optionDisabled =
+                          (!editItem && isCarUnit(unit)) ||
+                          (!!editItem && isCarUnit(unit) &&
+                            !(isLiterUnit(editItem.unit) || isCarUnit(editItem.unit))) ||
+                          (lockedStockItem &&
+                            (!canChangeLockedStockUnit ||
+                              !(isCarUnit(unit) || isLiterUnit(unit))));
 
                         return (
                           <div key={unit} className="flex items-center gap-1">
@@ -851,6 +921,7 @@ export default function InventoryManagement() {
                               variant="ghost"
                               className="h-9 min-w-0 flex-1 justify-between px-2 font-normal"
                               aria-pressed={isSelected}
+                              disabled={optionDisabled}
                               onClick={() => {
                                 f("unit")(unit);
                                 setUnitDropdownOpen(false);
@@ -889,7 +960,8 @@ export default function InventoryManagement() {
                   </p>
                 )}
                 {editItem && canManagePackageConversions && showCarFactor && (
-                  <div className="flex items-end gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-end gap-2">
                     <div className="min-w-0 flex-1 space-y-1">
                       <Label className="text-xs">Factor</Label>
                       <Input
@@ -898,23 +970,29 @@ export default function InventoryManagement() {
                         step="0.001"
                         value={carFactorInputValue}
                         onChange={event => setPackageFactor(event.target.value)}
-                        placeholder="Liters in 1 Car"
-                        aria-label="Liters in 1 Car"
+                        placeholder={`Liters in 1 ${form.unit}`}
+                        aria-label={`Liters in 1 ${form.unit}`}
                         disabled={packageIdentityChanged || conversionsLoading || conversionsError}
                       />
                     </div>
                     <span className="pb-2 text-xs font-medium text-muted-foreground">l</span>
-                    <Button
-                      type="button"
-                      className="h-9"
-                      disabled={packageIdentityChanged || conversionsLoading || conversionsError || !Number.isFinite(Number(carFactorInputValue)) || Number(carFactorInputValue) <= 0 || savePackageConversionMutation.isPending}
-                      onClick={() => savePackageConversionMutation.mutate(Number(carFactorInputValue))}
-                    >
-                      {savePackageConversionMutation.isPending ? "Saving…" : "Set"}
-                    </Button>
+                    </div>
+                    {unitConversionPending && conversionRatio !== undefined && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Stock: {Number(editItem.current_stock).toFixed(3)} {editItem.unit} →{" "}
+                        {(Number(editItem.current_stock) * conversionRatio).toFixed(3)} {form.unit}; unit cost:{" "}
+                        BHD {Number(editItem.unit_cost).toFixed(3)} →{" "}
+                        BHD {(Number(editItem.unit_cost) / conversionRatio).toFixed(3)} per {form.unit}.
+                      </p>
+                    )}
+                    {unitConversionPending && conversionRatio === undefined && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Saving converts stock, minimum level, and unit cost with this factor.
+                      </p>
+                    )}
                     {conversionsError && (
                       <p role="alert" className="text-xs text-destructive">
-                        {(conversionsErrorDetail as Error)?.message ?? "Could not load branch conversion."}
+                        {(conversionsErrorDetail as Error)?.message ?? "Could not load the saved factor."}
                       </p>
                     )}
                   </div>
@@ -955,8 +1033,19 @@ export default function InventoryManagement() {
                 <div className="flex h-5 items-center">
                   <Label className="text-xs">Unit Cost (BHD)</Label>
                 </div>
-                <Input type="number" step="0.001" value={form.unitCost} onChange={e => f("unitCost")(e.target.value)} placeholder="0.000" disabled={lockedStockItem} />
-                {lockedStockItem && <p className="text-[11px] text-muted-foreground">Unit cost is locked while stock is on hand to protect its accounting value.</p>}
+                <Input
+                  type="number"
+                  step="0.001"
+                  value={form.unitCost}
+                  onChange={e => f("unitCost")(e.target.value)}
+                  placeholder="0.000"
+                  disabled={lockedStockItem || unitConversionPending}
+                />
+                {unitConversionPending
+                  ? <p className="text-[11px] text-muted-foreground">Unit cost converts automatically to preserve the current stock value.</p>
+                  : lockedStockItem
+                    ? <p className="text-[11px] text-muted-foreground">Unit cost is locked while stock is on hand to protect its accounting value.</p>
+                    : null}
               </div>
             </div>
             <DialogFooter>
@@ -964,6 +1053,8 @@ export default function InventoryManagement() {
               <Button
                 disabled={
                   !form.item ||
+                  !unitChangeSupported ||
+                  !unitConversionReady ||
                   createMutation.isPending ||
                   updateMutation.isPending ||
                   createCategoryMutation.isPending ||
