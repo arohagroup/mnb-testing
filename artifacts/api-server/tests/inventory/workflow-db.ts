@@ -5,7 +5,7 @@ let snapshot: any;
 export function reset(branch = "Hoora") {
   Object.keys(state).forEach(key => delete state[key]);
   Object.assign(state, {
-    branch, financeFail: false, inventoryFail: false, financePosted: false, journalCount: 0, movementCount: 0,
+    branch, financeFail: false, inventoryFail: false, financePosted: false, financeEventExists: false, inventoryEventExists: false, journalCount: 0, movementCount: 0,
     accounts: [
       { id: "inventory", code: "INV", name: "Inventory", type: "Assets", status: "Active", branch, is_group_account: false },
       { id: "loss", code: "LOSS", name: "Inventory loss", type: "Other Expenses", status: "Active", branch, is_group_account: false },
@@ -28,6 +28,14 @@ async function query(sql: string, params: any[] = []): Promise<{ rows: any[] }> 
     return { rows: [] };
   }
   if (text.startsWith("SELECT * FROM goods_receiving WHERE")) return { rows: [structuredClone(state.grn)] };
+  if (text.startsWith("SELECT EXISTS ( SELECT 1 FROM finance_posting_events")) {
+    return { rows: [{ has_finance: state.financeEventExists, has_inventory: state.inventoryEventExists }] };
+  }
+  if (text === "SELECT * FROM accounts") return { rows: structuredClone(state.accounts) };
+  if (text.startsWith("UPDATE goods_receiving SET account_id=")) {
+    state.grn.account_id = params[0];
+    return { rows: [structuredClone(state.grn)] };
+  }
   if (text.startsWith("UPDATE goods_receiving SET status=")) { state.grn.status = params[0]; return { rows: [structuredClone(state.grn)] }; }
   if (text.startsWith("SELECT value FROM company_settings")) return { rows: [{ value: JSON.stringify({
     grniClearing: "grni", branchMappings: { [state.branch]: { inventoryAsset: "inventory", inventoryAdjustmentLoss: "loss" } },

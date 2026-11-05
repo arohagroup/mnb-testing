@@ -1824,6 +1824,30 @@ export const CreateGoodsReceiptReturnResponse = zod.object({
 
 
 /**
+ * @summary Set the receipt account on a Verified, not-yet-posted GRN
+ */
+
+
+
+export const UpdateGoodsReceivingAccountParams = zod.object({
+  "id": zod.coerce.string().min(1)
+})
+
+
+
+
+export const UpdateGoodsReceivingAccountBody = zod.object({
+  "accountId": zod.string().min(1)
+})
+
+export const UpdateGoodsReceivingAccountResponse = zod.object({
+  "id": zod.number(),
+  "accountId": zod.string(),
+  "status": zod.enum(['Verified'])
+})
+
+
+/**
  * Returns server health status
  * @summary Health check
  */

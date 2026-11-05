@@ -68,6 +68,37 @@ test("missing receipt account and legacy GRNs cannot falsely become Posted", asy
     assert.equal(state.journalCount, 0);
   }
 });
+test("verified unposted GRN can save a valid receipt account without posting stock or finance", async () => {
+  reset();
+  state.grn.account_id = null;
+  const result = await call("/goods-receiving/1/account", { accountId: "inventory" });
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.accountId, "inventory");
+  assert.equal(state.grn.status, "Verified");
+  assert.equal(state.journalCount, 0);
+  assert.equal(state.movementCount, 0);
+});
+test("receipt account correction rejects invalid accounts and any GRN with prior activity", async () => {
+  reset();
+  state.grn.account_id = null;
+  state.accounts.push(
+    { id: "inactive-account", type: "Assets", status: "Inactive", branch: "Hoora", is_group_account: false },
+    { id: "group-account", type: "Assets", status: "Active", branch: "Hoora", is_group_account: true },
+  );
+  for (const accountId of ["missing-account", "grni", "inactive-account", "group-account"]) {
+    assert.equal((await call("/goods-receiving/1/account", { accountId })).status, 400);
+  }
+  state.accounts.push({ id: "other-branch", type: "Assets", status: "Active", branch: "Riffa", is_group_account: false });
+  assert.equal((await call("/goods-receiving/1/account", { accountId: "other-branch" })).status, 400);
+  state.grn.status = "Posted";
+  assert.equal((await call("/goods-receiving/1/account", { accountId: "inventory" })).status, 409);
+  state.grn.status = "Verified";
+  state.financeEventExists = true;
+  assert.equal((await call("/goods-receiving/1/account", { accountId: "inventory" })).status, 409);
+  assert.equal(state.grn.account_id, null, "rejected corrections must not change the source");
+  assert.equal(state.journalCount, 0);
+  assert.equal(state.movementCount, 0);
+});
 test("wastage submission derives the stock unit and cost and does not deduct before approval", async () => {
   reset();
   const result = await call("/wastage", {

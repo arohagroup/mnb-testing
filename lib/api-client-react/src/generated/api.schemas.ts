@@ -556,6 +556,24 @@ export interface PaymentTotalsReport {
   unrecorded_amount: number;
 }
 
+export interface GoodsReceiptAccountUpdate {
+  /** @minLength 1 */
+  accountId: string;
+}
+
+export type GoodsReceiptAccountUpdateResultStatus = typeof GoodsReceiptAccountUpdateResultStatus[keyof typeof GoodsReceiptAccountUpdateResultStatus];
+
+
+export const GoodsReceiptAccountUpdateResultStatus = {
+  Verified: 'Verified',
+} as const;
+
+export interface GoodsReceiptAccountUpdateResult {
+  id: number;
+  accountId: string;
+  status: GoodsReceiptAccountUpdateResultStatus;
+}
+
 export interface GoodsReceiptReturnLineInput {
   /** @minimum 0 */
   sourceLineIndex: number;

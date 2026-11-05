@@ -402,6 +402,35 @@ paths:
           description: Source receipt not found or outside the staff member's branch access
         "409":
           description: Source receipt is not posted or the requested quantity exceeds the remaining returnable quantity
+  /goods-receiving/{id}/account:
+    patch:
+      operationId: updateGoodsReceivingAccount
+      tags: [procurement]
+      summary: Set the receipt account on a Verified, not-yet-posted GRN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptAccountUpdate"
+      responses:
+        "200":
+          description: Receipt account saved without posting stock or finance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptAccountUpdateResult"
+        "400":
+          description: Account is missing, inactive, a group, incompatible, or outside the branch
+        "404":
+          description: Goods receipt not found
+        "409":
+          description: GRN is not Verified and unposted
   /healthz:
     get:
       operationId: healthCheck
@@ -1226,6 +1255,24 @@ components:
           type: number
         unrecorded_amount:
           type: number
+    GoodsReceiptAccountUpdate:
+      type: object
+      required: [accountId]
+      properties:
+        accountId:
+          type: string
+          minLength: 1
+    GoodsReceiptAccountUpdateResult:
+      type: object
+      required: [id, accountId, status]
+      properties:
+        id:
+          type: number
+        accountId:
+          type: string
+        status:
+          type: string
+          enum: [Verified]
     GoodsReceiptReturnLineInput:
       type: object
       required: [sourceLineIndex, returnQty]

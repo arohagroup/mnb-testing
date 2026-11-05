@@ -53,6 +53,17 @@ const STATUS_COLORS: Record<GRNStatus, string> = {
 const emptyLine = (): GRNLine => ({ item: "", orderedQty: 0, receivedQty: 0, unit: "kg", unitCost: 0 });
 const emptyForm = (vendorName = "", poRef = "") => ({ poRef, vendor: vendorName, branch: "", accountId: "", date: "", remarks: "", vatRate: "", lines: [emptyLine()] });
 const NO_ACCOUNT_OPTION = "__no_account_selected__";
+const RECEIPT_ACCOUNT_TYPES = new Set(["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"]);
+
+function eligibleReceiptAccounts(accounts: AccountOption[], branch: string): AccountOption[] {
+  const normalizedBranch = branch.trim().toLowerCase();
+  return accounts.filter(account => {
+    const accountBranch = account.branch?.trim().toLowerCase() ?? "";
+    return account.status === "Active" && !account.isGroupAccount &&
+      RECEIPT_ACCOUNT_TYPES.has(account.type) &&
+      (!accountBranch || accountBranch === "all branches" || accountBranch === normalizedBranch);
+  });
+}
 
 function uniqueOptions(values: Array<string | null | undefined>) {
   const options = new Map<string, string>();
@@ -83,9 +94,13 @@ export default function GoodsReceiving() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<GRNStatus | null>(null);
   const [viewGRN, setViewGRN] = useState<GRN | null>(null);
+  const [viewAccountId, setViewAccountId] = useState("");
   const sourceLinkHandled = useRef(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm());
+  useEffect(() => {
+    setViewAccountId(viewGRN?.accountId ?? "");
+  }, [viewGRN?.id, viewGRN?.accountId]);
   const { data: inventoryItems = [], isLoading: inventoryItemsLoading } = useQuery<any[]>({
     queryKey: ["grn-inventory-items"],
     queryFn: () => api.operations.inventoryAll(),
@@ -163,22 +178,21 @@ export default function GoodsReceiving() {
     queryKey: ["grn-account-options"],
     queryFn: () => api.goodsReceiving.accountOptions(),
   });
+  const accountOptionsBranch = createOpen && form.branch
+    ? form.branch
+    : viewGRN?.status === "Verified" && viewGRN.grniFlow ? viewGRN.branch : "";
   const {
     data: branchAccountOptionsData = [],
     isLoading: branchAccountOptionsLoading,
     isError: branchAccountOptionsError,
   } = useQuery<AccountOption[]>({
-    queryKey: ["grn-account-options", form.branch],
-    queryFn: () => api.goodsReceiving.accountOptions(form.branch),
-    enabled: createOpen && Boolean(form.branch),
+    queryKey: ["grn-account-options", accountOptionsBranch],
+    queryFn: () => api.goodsReceiving.accountOptions(accountOptionsBranch),
+    enabled: Boolean(accountOptionsBranch),
   });
   const accountById = new Map(accountOptions.map(account => [account.id, account]));
-  const branchAccountOptions = form.branch
-    ? branchAccountOptionsData.filter(account => {
-        const accountBranch = account.branch?.trim().toLowerCase();
-        return !accountBranch || accountBranch === "all branches" || accountBranch === form.branch.trim().toLowerCase();
-      })
-    : [];
+  const branchAccountOptions = form.branch ? eligibleReceiptAccounts(branchAccountOptionsData, form.branch) : [];
+  const viewAccountOptions = viewGRN?.branch ? eligibleReceiptAccounts(branchAccountOptionsData, viewGRN.branch) : [];
 
   const { data: purchaseOrders = [] } = useQuery<any[]>({
     queryKey: ["purchase-orders"],
@@ -228,6 +242,19 @@ export default function GoodsReceiving() {
     onError: (error: Error) => toast({ title: "Status not changed", description: error.message, variant: "destructive" }),
   });
 
+  const receiptAccountMutation = useMutation({
+    mutationFn: ({ id, accountId }: { id: string; accountId: string }) => api.goodsReceiving.updateAccount(id, accountId),
+    onSuccess: (updated) => {
+      qc.invalidateQueries({ queryKey: ["goodsReceiving"] });
+      setViewGRN(prev => prev && String(prev.id) === String(updated.id) ? { ...prev, ...updated } : prev);
+      toast({
+        title: "Receipt account saved",
+        description: "No stock or finance was posted. Post the GRN separately when ready.",
+      });
+    },
+    onError: (error: Error) => toast({ title: "Receipt account not saved", description: error.message, variant: "destructive" }),
+  });
+
   const inventoryRetryMutation = useMutation({
     mutationFn: (id: string) => api.goodsReceiving.retryInventory(id),
     onSuccess: (updated) => {
@@ -247,6 +274,7 @@ export default function GoodsReceiving() {
 
   const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Math.round(Number(l.receivedQty) * Number(l.unitCost) * 1000), 0) / 1000;
   const grnPostingIssue = (g: GRN) => {
+    if (g.grniFlow && !g.accountId) return "Select a receipt account before posting this GRN.";
     const lines = Array.isArray(g.lines) ? g.lines : [];
     if (lines.some(line => !Number.isFinite(Number(line.receivedQty)) || Number(line.receivedQty) < 0 ||
         !Number.isFinite(Number(line.unitCost)) || Number(line.unitCost) < 0)) {
@@ -401,6 +429,43 @@ export default function GoodsReceiving() {
                 {viewGRN.remarks && <span className="text-sm text-muted-foreground italic border-l-2 border-primary/30 pl-3">"{viewGRN.remarks}"</span>}
               </div>
 
+              {viewGRN.status === "Verified" && viewGRN.grniFlow && (
+                <div className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3 space-y-2">
+                  <Label htmlFor="grn-view-account">Receipt account</Label>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Select
+                      value={viewAccountId || NO_ACCOUNT_OPTION}
+                      onValueChange={value => setViewAccountId(value === NO_ACCOUNT_OPTION ? "" : value)}
+                      disabled={branchAccountOptionsLoading || branchAccountOptionsError || viewAccountOptions.length === 0 || receiptAccountMutation.isPending}>
+                      <SelectTrigger id="grn-view-account" aria-label="Receipt account" data-testid="input-grn-view-account" className="w-full rounded-xl border border-input bg-background">
+                        <SelectValue placeholder={branchAccountOptionsLoading ? "Loading accounts…" : "Select receipt account"} />
+                      </SelectTrigger>
+                      <SelectContent align="start" side="bottom" className="max-h-72 w-[var(--radix-select-trigger-width)]">
+                        <SelectItem value={NO_ACCOUNT_OPTION}>Select receipt account</SelectItem>
+                        {viewAccountOptions.map(account => (
+                          <SelectItem key={account.id} value={account.id} className="whitespace-normal leading-5">
+                            {account.code} — {account.name} · {account.branch || "Shared"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm"
+                      className="rounded-xl shrink-0"
+                      data-testid="button-save-grn-account"
+                      disabled={!viewAccountId || viewAccountId === viewGRN.accountId || receiptAccountMutation.isPending}
+                      onClick={() => receiptAccountMutation.mutate({ id: viewGRN.id, accountId: viewAccountId })}>
+                      {receiptAccountMutation.isPending ? "Saving…" : "Save account"}
+                    </Button>
+                  </div>
+                  {branchAccountOptionsError && <p role="alert" className="text-xs text-destructive">Could not load branch accounts. Refresh and try again.</p>}
+                  {!branchAccountOptionsLoading && !branchAccountOptionsError && viewAccountOptions.length === 0 && (
+                    <p role="alert" className="text-xs text-destructive">No active posting accounts are available to {viewGRN.branch}. Configure a branch-compatible asset, cost, or expense account first.</p>
+                  )}
+                  <p className="text-xs text-muted-foreground">Saving only assigns the account to this Verified GRN. It does not post stock or finance; use Post to Inventory after saving.</p>
+                </div>
+              )}
+
               {/* Lines table */}
               <Card className="rounded-xl overflow-hidden border-border/50">
                 <div className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1fr] gap-2 px-4 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
@@ -490,7 +555,7 @@ export default function GoodsReceiving() {
               </div>
               {viewGRN.status === "Verified" && grnPostingIssue(viewGRN) && (
                 <p role="alert" className="text-sm text-destructive">
-                  {grnPostingIssue(viewGRN)} Finance posting and inventory updates are blocked until the valuation is corrected.
+                  {grnPostingIssue(viewGRN)} Finance posting and inventory updates are blocked until this issue is corrected.
                 </p>
               )}
             </div>

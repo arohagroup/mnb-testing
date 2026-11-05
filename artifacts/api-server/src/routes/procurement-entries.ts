@@ -6,6 +6,7 @@ import { createFinancePostingEvent } from "../lib/finance-posting";
 import { postInventoryMovement } from "../lib/inventory-posting";
 import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, receiptAccountingSnapshot } from "../lib/grni-accounting";
 import { assertProcurementBranch } from "../lib/procurement-access";
+import { isGroup } from "../lib/accounting-rules";
 import vendorInvoiceWorkflowRouter from "./vendor-invoice-workflow";
 import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 
@@ -187,6 +188,78 @@ router.post("/goods-receiving", async (req, res) => {
       JSON.stringify(lines.map((line: any) => ({ ...line, vatRate }))), remarks || ""]
   );
   res.status(201).json(camelize(rows[0]));
+});
+
+router.patch("/goods-receiving/:id/account", async (req, res) => {
+  const accountId = typeof req.body?.accountId === "string" ? req.body.accountId.trim() : "";
+  if (!accountId) {
+    res.status(400).json({ error: "Choose a receipt account." });
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      "SELECT * FROM goods_receiving WHERE id=$1 FOR UPDATE",
+      [req.params.id],
+    );
+    const row = rows[0];
+    if (!row) throw Object.assign(new Error("GRN not found"), { statusCode: 404 });
+    assertProcurementBranch(req.staff, row.branch);
+    if (row.status !== "Verified" || !row.grni_flow) {
+      throw Object.assign(new Error("Only a Verified new-flow GRN can have its receipt account changed."), { statusCode: 409 });
+    }
+
+    const existingActivity = await client.query(
+      `SELECT
+         EXISTS (
+           SELECT 1 FROM finance_posting_events
+           WHERE source_type='goods_receiving' AND source_id=$1
+         ) AS has_finance,
+         EXISTS (
+           SELECT 1 FROM inventory_transactions
+           WHERE source_type='goods_receiving' AND source_id=$1
+         ) AS has_inventory`,
+      [String(row.id)],
+    );
+    if (existingActivity.rows[0]?.has_finance || existingActivity.rows[0]?.has_inventory) {
+      throw Object.assign(new Error("This GRN already has finance or inventory activity; its receipt account cannot be changed here."), { statusCode: 409 });
+    }
+
+    const { rows: accounts } = await client.query("SELECT * FROM accounts");
+    const account = accounts.find((candidate: any) => String(candidate.id) === accountId);
+    if (!account || account.status !== "Active") {
+      throw Object.assign(new Error("Choose an active receipt account from Chart of Accounts."), { statusCode: 400 });
+    }
+    if (isGroup(account, accounts)) {
+      throw Object.assign(new Error("Choose a posting-level account, not a group account."), { statusCode: 400 });
+    }
+    if (!["Assets", "Cost of Goods Sold", "Expenses", "Other Expenses"].includes(account.type)) {
+      throw Object.assign(new Error("The receipt account must be an asset, inventory/cost, or expense account."), { statusCode: 400 });
+    }
+    const accountBranch = String(account.branch ?? "").trim().toLowerCase();
+    const receiptBranch = String(row.branch ?? "").trim().toLowerCase();
+    if (accountBranch && accountBranch !== "all branches" && accountBranch !== receiptBranch) {
+      throw Object.assign(new Error(`Choose an account assigned to ${row.branch} or All Branches.`), { statusCode: 400 });
+    }
+
+    const saved = await client.query(
+      "UPDATE goods_receiving SET account_id=$1 WHERE id=$2 RETURNING *",
+      [accountId, row.id],
+    );
+    await client.query("COMMIT");
+    res.json(camelize(saved.rows[0]));
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+    const statusCode = error.statusCode ?? 500;
+    req.log.error({ err: error }, "Could not update GRN receipt account");
+    res.status(statusCode).json({
+      error: statusCode === 500 ? "Could not update the receipt account." : error.message,
+    });
+  } finally {
+    client.release();
+  }
 });
 
 router.get("/goods-receiving/returns", async (req, res) => {

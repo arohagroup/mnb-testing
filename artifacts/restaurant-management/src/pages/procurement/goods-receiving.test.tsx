@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   accountOptions: vi.fn(),
   goodsReceivingList: vi.fn(),
   goodsReceivingCreate: vi.fn(),
+  goodsReceivingUpdateAccount: vi.fn(),
+  goodsReceivingUpdateStatus: vi.fn(),
   vendorsList: vi.fn(),
   purchaseOrdersList: vi.fn(),
   inventoryAll: vi.fn(),
@@ -23,7 +25,8 @@ vi.mock("@/lib/api", () => ({
       list: mocks.goodsReceivingList,
       accountOptions: mocks.accountOptions,
       create: mocks.goodsReceivingCreate,
-      updateStatus: vi.fn(),
+      updateAccount: mocks.goodsReceivingUpdateAccount,
+      updateStatus: mocks.goodsReceivingUpdateStatus,
     },
     vendors: { list: mocks.vendorsList },
     purchaseOrders: { list: mocks.purchaseOrdersList },
@@ -98,7 +101,7 @@ describe("Goods Receiving branch selector", () => {
     const accountSelect = await screen.findByRole("combobox", { name: "Account" });
     await user.click(accountSelect);
     expect(await screen.findByRole("option", { name: "No account selected" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: /13000 — Old Bank Account.*Inactive, Group/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /13000 — Old Bank Account/ })).toBeNull();
     await user.click(screen.getByRole("option", { name: /^12000 — Cash in Hand/ }));
     expect(accountSelect.textContent).toContain("12000 — Cash in Hand");
   });
@@ -184,5 +187,35 @@ describe("Goods Receiving branch selector", () => {
     expect(postButton.disabled).toBe(true);
     expect(screen.getByRole("alert").textContent).toMatch(/positive received quantity and unit cost/i);
     expect(mocks.goodsReceivingCreate).not.toHaveBeenCalled();
+  });
+
+  it("lets staff save a receipt account on a verified GRN without posting stock or finance", async () => {
+    const grn = {
+      id: "grn-missing-account",
+      no: "GRN-MISSING",
+      date: "2026-11-06",
+      poRef: "PO-1",
+      vendor: "Approved Supplier",
+      branch: "Hoora",
+      status: "Verified",
+      grniFlow: true,
+      accountId: null,
+      lines: [{ item: "Cooking Oil", orderedQty: 250, receivedQty: 250, unit: "Can", unitCost: 10.15 }],
+      remarks: "",
+    };
+    mocks.goodsReceivingList.mockResolvedValue([grn]);
+    mocks.goodsReceivingUpdateAccount.mockImplementation(async (_id: string, accountId: string) => ({ ...grn, accountId }));
+    const user = userEvent.setup();
+    renderPage();
+
+    fireEvent.click(await screen.findByText("GRN-MISSING"));
+    const accountSelect = await screen.findByRole("combobox", { name: "Receipt account" });
+    await user.click(accountSelect);
+    await user.click(await screen.findByRole("option", { name: /12000 — Cash in Hand/ }));
+    await user.click(screen.getByRole("button", { name: "Save account" }));
+
+    await waitFor(() => expect(mocks.goodsReceivingUpdateAccount).toHaveBeenCalledWith("grn-missing-account", "acct-cash"));
+    expect(await screen.findByRole("button", { name: "Post to Inventory" })).toBeTruthy();
+    expect(mocks.goodsReceivingUpdateStatus).not.toHaveBeenCalled();
   });
 });
