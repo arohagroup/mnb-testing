@@ -123,7 +123,6 @@ export default function InventoryManagement() {
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
   const [unitDeleteOpen, setUnitDeleteOpen] = useState(false);
   const [unitPendingDelete, setUnitPendingDelete] = useState<string | null>(null);
-  const [packageUnit, setPackageUnit] = useState("");
   const [packageFactor, setPackageFactor] = useState("");
   const packageTarget = editItem
     ? { item: editItem.item, unit: editItem.unit, branchName: editItem.location }
@@ -185,23 +184,23 @@ export default function InventoryManagement() {
     staleTime: 0,
   });
   const savePackageConversionMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (factor: number) => {
       if (!packageTarget) throw new Error("Choose an inventory item first.");
       return api.inventoryItemUnitConversions.save({
         itemName: packageTarget.item,
         inventoryUnit: packageTarget.unit,
         branchName: packageTarget.branchName,
-        receivingUnit: packageUnit.trim().replace(/\s+/g, " "),
-        factor: Number(packageFactor),
+        receivingUnit: "Car",
+        factor,
       });
     },
     onSuccess: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["inventory-item-unit-conversions"] }),
       ]);
-      toast({ title: "Receipt unit saved", description: `This factor applies to ${packageTarget?.branchName} only and does not change existing stock or receipts.` });
+      toast({ title: "Car factor saved", description: `This factor applies to ${packageTarget?.branchName} only and does not change existing stock or receipts.` });
     },
-    onError: (error: any) => toast({ title: "Could not save package size", description: error.message, variant: "destructive" }),
+    onError: (error: any) => toast({ title: "Could not save Car factor", description: error.message, variant: "destructive" }),
   });
   const categoryOptions = uniqueLabelOptions([
     ...CATEGORIES,
@@ -218,6 +217,12 @@ export default function InventoryManagement() {
     ...savedUnitOptions,
     ...(editItem?.unit ? [editItem.unit] : []),
   ]);
+  const carConversion = itemUnitConversions.find(
+    conversion => conversion.receivingUnit.trim().toLowerCase() === "car",
+  );
+  const carFactorInputValue = packageFactor || (carConversion ? String(carConversion.factor) : "");
+  const showCarFactor = Boolean(editItem &&
+    ["l", "liter", "litre", "liters", "litres"].includes(editItem.unit.trim().toLowerCase()));
 
   const createMutation = useMutation({
     mutationFn: (data: any) => req("/inventory-items", { method: "POST", body: JSON.stringify(data) }),
@@ -381,7 +386,6 @@ export default function InventoryManagement() {
 
   function openEdit(item: InvItem) {
     setEditItem(item);
-    setPackageUnit("");
     setPackageFactor("");
     setUnitEditorOpen(false); setNewUnitName("");
     setCategoryEditorOpen(false); setNewCategoryName("");
@@ -404,7 +408,6 @@ export default function InventoryManagement() {
     setCategoryDropdownOpen(false);
     setCategoryDeleteOpen(false);
     setCategoryPendingDelete(null);
-    setPackageUnit("");
     setPackageFactor("");
   }
 
@@ -885,57 +888,32 @@ export default function InventoryManagement() {
                     This unit is hidden for new items and remains on this saved item.
                   </p>
                 )}
-                {editItem && canManagePackageConversions && (
-                  <div className="flex flex-wrap items-end gap-2">
-                    <div className="w-40 space-y-1">
-                      <Label className="text-xs">Receipt Unit</Label>
-                      <Select
-                        value={packageUnit}
-                        onValueChange={unit => {
-                          setPackageUnit(unit);
-                          const saved = itemUnitConversions.find(conversion =>
-                            conversion.receivingUnit.trim().toLowerCase() === unit.trim().toLowerCase(),
-                          );
-                          setPackageFactor(saved ? String(saved.factor) : "");
-                        }}
-                        disabled={packageIdentityChanged || conversionsLoading}
-                      >
-                        <SelectTrigger className="h-9">
-                          <SelectValue placeholder="Choose unit" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Car">Carton (Car)</SelectItem>
-                        </SelectContent>
-                      </Select>
+                {editItem && canManagePackageConversions && showCarFactor && (
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Label className="text-xs">Factor</Label>
+                      <Input
+                        type="number"
+                        min="0.000001"
+                        step="0.001"
+                        value={carFactorInputValue}
+                        onChange={event => setPackageFactor(event.target.value)}
+                        placeholder="Liters in 1 Car"
+                        aria-label="Liters in 1 Car"
+                        disabled={packageIdentityChanged || conversionsLoading || conversionsError}
+                      />
                     </div>
-                    {packageUnit === "Car" && (
-                      <div className="flex min-w-0 flex-1 items-end gap-2">
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <Label className="text-xs">Factor</Label>
-                          <Input
-                            type="number"
-                            min="0.000001"
-                            step="0.001"
-                            value={packageFactor}
-                            onChange={event => setPackageFactor(event.target.value)}
-                            placeholder={["l", "liter", "litre", "liters", "litres"].includes(editItem.unit.trim().toLowerCase()) ? "Liters per carton" : `${editItem.unit} per carton`}
-                            aria-label={["l", "liter", "litre", "liters", "litres"].includes(editItem.unit.trim().toLowerCase()) ? "Liters per carton" : `${editItem.unit} per carton`}
-                            disabled={packageIdentityChanged || conversionsError}
-                          />
-                        </div>
-                        <span className="pb-2 text-xs font-medium text-muted-foreground">{editItem.unit}</span>
-                        <Button
-                          type="button"
-                          className="h-9"
-                          disabled={packageIdentityChanged || conversionsLoading || conversionsError || !packageUnit.trim() || !Number.isFinite(Number(packageFactor)) || Number(packageFactor) <= 0 || savePackageConversionMutation.isPending}
-                          onClick={() => savePackageConversionMutation.mutate()}
-                        >
-                          {savePackageConversionMutation.isPending ? "Saving…" : "Set"}
-                        </Button>
-                      </div>
-                    )}
+                    <span className="pb-2 text-xs font-medium text-muted-foreground">l</span>
+                    <Button
+                      type="button"
+                      className="h-9"
+                      disabled={packageIdentityChanged || conversionsLoading || conversionsError || !Number.isFinite(Number(carFactorInputValue)) || Number(carFactorInputValue) <= 0 || savePackageConversionMutation.isPending}
+                      onClick={() => savePackageConversionMutation.mutate(Number(carFactorInputValue))}
+                    >
+                      {savePackageConversionMutation.isPending ? "Saving…" : "Set"}
+                    </Button>
                     {conversionsError && (
-                      <p role="alert" className="w-full text-xs text-destructive">
+                      <p role="alert" className="text-xs text-destructive">
                         {(conversionsErrorDetail as Error)?.message ?? "Could not load branch conversion."}
                       </p>
                     )}
