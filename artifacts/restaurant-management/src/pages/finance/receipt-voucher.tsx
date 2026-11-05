@@ -16,7 +16,12 @@ import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/l
 const fmtBHD = (value: number) => `BHD ${Number(value || 0).toFixed(3)}`;
 const today = () => new Date().toISOString().slice(0, 10);
 const amountDue = (invoice: any) => Number(invoice.amount_due ?? invoice.amountDue ?? 0);
-const invoiceNumber = (invoice: any) => String(invoice.no ?? invoice.invoice_number ?? invoice.id);
+const invoiceNumber = (invoice: any) => String(
+  invoice.no ?? invoice.invoice_number ?? invoice.invoiceNumber ?? invoice.invoice_no ?? invoice.invoiceNo ?? invoice.id,
+);
+const invoiceCustomer = (invoice: any) => String(
+  invoice.customer_name ?? invoice.customerName ?? invoice.customer_name_full ?? invoice.customerNameFull ?? "Customer",
+);
 
 type ReceiptForm = {
   sourceType: "back_office" | "legacy";
@@ -59,7 +64,8 @@ export default function ReceiptVoucher() {
   const mappings: any = mappingsQuery.data ?? {};
   const sourceData = (receivablesQuery.data as any)?.sources;
   const invoices = useMemo(() => {
-    const backOffice = (sourceData?.back_office?.unpaid ?? []).map((invoice: any) => ({ ...invoice, sourceType: "back_office" as const }));
+    const backOfficeSource = sourceData?.backOffice ?? sourceData?.back_office;
+    const backOffice = (backOfficeSource?.unpaid ?? []).map((invoice: any) => ({ ...invoice, sourceType: "back_office" as const }));
     const legacy = (sourceData?.legacy?.unpaid ?? []).map((invoice: any) => ({ ...invoice, sourceType: "legacy" as const }));
     return [...backOffice, ...legacy];
   }, [sourceData]);
@@ -337,14 +343,14 @@ export default function ReceiptVoucher() {
                     <option value="">Select an open invoice</option>
                     {invoices.filter(invoice => invoice.sourceType === form.sourceType).map(invoice => (
                       <option key={`${invoice.sourceType}:${invoice.id}`} value={`${invoice.sourceType}:${invoice.id}`}>
-                        {invoiceNumber(invoice)} · {invoice.customer_name ?? invoice.customer_name_full ?? "Customer"} · Due {fmtBHD(amountDue(invoice))}
+                        {invoiceNumber(invoice)} · {invoiceCustomer(invoice)} · Due {fmtBHD(amountDue(invoice))}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="receipt-customer">Received From</Label>
-                  <Input id="receipt-customer" value={selectedInvoice?.customer_name ?? selectedInvoice?.customer_name_full ?? ""} placeholder="Derived from invoice" readOnly className="bg-muted/30" />
+                  <Input id="receipt-customer" value={selectedInvoice ? invoiceCustomer(selectedInvoice) : ""} placeholder="Derived from invoice" readOnly className="bg-muted/30" />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="receipt-payment-method">Pay Type</Label>
@@ -391,7 +397,7 @@ export default function ReceiptVoucher() {
                     {selectedInvoice ? (
                       <tr>
                         <td className="px-3 py-3 font-medium">{invoiceNumber(selectedInvoice)}<div className="text-xs font-normal text-muted-foreground">{form.sourceType === "back_office" ? "Back-office invoice" : "Legacy invoice"}</div></td>
-                        <td className="px-3 py-3">{selectedInvoice.customer_name ?? selectedInvoice.customer_name_full ?? "—"}</td>
+                        <td className="px-3 py-3">{invoiceCustomer(selectedInvoice)}</td>
                         <td className="px-3 py-3">{fmtBHD(amountDue(selectedInvoice))}</td>
                         <td className="px-3 py-3">
                           <div className="flex h-9 max-w-48 items-center rounded-md border bg-background">

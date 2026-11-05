@@ -58,13 +58,13 @@ describe("Receipt Voucher entry form", () => {
     mocks.receiptsCreate.mockResolvedValue({ status: "Posted" });
     mocks.accountsReceivable.mockResolvedValue({
       sources: {
-        back_office: {
+        backOffice: {
           unpaid: [{
             id: "invoice-1",
             no: "BO-001",
-            customer_name: "Sample Customer",
+            customerName: "Sample Customer",
             branch: "Hoora",
-            amount_due: 75,
+            amountDue: 75,
           }],
         },
         legacy: { unpaid: [] },
@@ -90,6 +90,7 @@ describe("Receipt Voucher entry form", () => {
     await waitFor(() => expect((screen.getByRole("button", { name: /New Receipt/ }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: /New Receipt/ }));
 
+    expect(screen.getByRole("option", { name: /BO-001 · Sample Customer · Due BHD 75\.000/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Invoice allocation"), {
       target: { value: "back_office:invoice-1" },
     });
