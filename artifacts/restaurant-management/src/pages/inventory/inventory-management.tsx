@@ -262,6 +262,17 @@ export default function InventoryManagement() {
     (unitChangeSupported && isCarUnit(form.unit) && hasValidCarFactor) ||
     (unitChangeSupported && isCarUnit(editItem?.unit) && isLiterUnit(form.unit) && savedCarFactorLiters),
   );
+  const previewConvertedQuantity = (value: string | number) => {
+    const quantity = Number(value);
+    if (!unitConversionPending || conversionRatio === undefined || !Number.isFinite(quantity)) return value;
+    return (Math.round(quantity * conversionRatio * 1000) / 1000).toFixed(3);
+  };
+  const previewStock = Number(previewConvertedQuantity(form.currentStock));
+  const previewUnitCost = unitConversionPending && conversionRatio !== undefined
+    ? previewStock > 0
+      ? (Number(form.currentStock) * Number(form.unitCost)) / previewStock
+      : Number(form.unitCost) / conversionRatio
+    : Number(form.unitCost);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => req("/inventory-items", { method: "POST", body: JSON.stringify(data) }),
@@ -832,21 +843,23 @@ export default function InventoryManagement() {
                 {lockedStockItem && <p className="text-[11px] text-muted-foreground">Branch cannot change while stock is on hand. Use Stock Transfer for a branch move.</p>}
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Current Stock</Label>
-                <Input type="number" value={form.currentStock || "0"} disabled />
+                <Label className="text-xs">Current Stock ({form.unit})</Label>
+                <Input
+                  type="number"
+                  value={previewConvertedQuantity(form.currentStock || "0")}
+                  disabled
+                />
                 <p className="text-[11px] text-muted-foreground">
-                  Stock quantities are changed through Stock Adjustments so the inventory and accounting records stay together.
+                  {unitConversionPending && conversionRatio !== undefined
+                    ? `Current stock will be saved in ${form.unit}.`
+                    : "Stock quantities are changed through Stock Adjustments so the inventory and accounting records stay together."}
                 </p>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Minimum Stock</Label>
+                <Label className="text-xs">Minimum Stock ({form.unit})</Label>
                 <Input
                   type="number"
-                  value={
-                    unitConversionPending && conversionRatio !== undefined
-                      ? (Number(form.minStock) * conversionRatio).toFixed(3)
-                      : form.minStock
-                  }
+                  value={previewConvertedQuantity(form.minStock)}
                   onChange={e => f("minStock")(e.target.value)}
                   placeholder="0"
                   disabled={unitConversionPending}
@@ -1027,18 +1040,26 @@ export default function InventoryManagement() {
               </div>
               <div className="space-y-1">
                 <div className="flex h-5 items-center">
-                  <Label className="text-xs">Unit Cost (BHD)</Label>
+                  <Label className="text-xs">Unit Cost (BHD / {form.unit})</Label>
                 </div>
                 <Input
                   type="number"
                   step="0.001"
-                  value={form.unitCost}
+                  value={
+                    unitConversionPending && conversionRatio !== undefined && Number.isFinite(previewUnitCost)
+                      ? previewUnitCost.toFixed(3)
+                      : form.unitCost
+                  }
                   onChange={e => f("unitCost")(e.target.value)}
                   placeholder="0.000"
                   disabled={lockedStockItem || unitConversionPending}
                 />
                 {unitConversionPending
-                  ? <p className="text-[11px] text-muted-foreground">Unit cost converts automatically to preserve the current stock value.</p>
+                  ? <p className="text-[11px] text-muted-foreground">
+                    {conversionRatio !== undefined && Number.isFinite(previewUnitCost)
+                      ? `Unit cost will be BHD ${previewUnitCost.toFixed(3)} per ${form.unit}; total stock value is preserved.`
+                      : "Unit cost will be recalculated per selected unit to preserve the current stock value."}
+                  </p>
                   : lockedStockItem
                     ? <p className="text-[11px] text-muted-foreground">Unit cost is locked while stock is on hand to protect its accounting value.</p>
                     : null}
