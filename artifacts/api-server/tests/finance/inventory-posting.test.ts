@@ -17,7 +17,7 @@ class FakeInventoryClient implements InventoryPostingClient {
     if (normalized.includes("pg_advisory_xact_lock")) return { rows: [] };
     if (normalized.startsWith("SELECT * FROM inventory_transactions")) return { rows: this.existing };
     if (normalized.startsWith("SELECT * FROM inventory_items")) return { rows: this.items };
-    if (normalized.startsWith("SELECT id,item_key,inventory_unit_key,receiving_unit_key,factor")) {
+    if (normalized.startsWith("SELECT id,item_key,inventory_unit_key,receiving_unit_key,branch_key,factor")) {
       if (this.conversionTableMissing) throw Object.assign(new Error("missing table"), { code: "42P01" });
       return { rows: this.conversions };
     }
@@ -135,7 +135,7 @@ test("retries a NeedsReview GRN line after the separate inventory item exists ex
 });
 
 for (const branch of ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"]) {
-  test(`${branch}: applies item-specific package sizes and preserves the receipt factor for returns`, async () => {
+  test(`${branch}: applies its branch-specific package sizes and preserves the receipt factor for returns`, async () => {
     const client = new FakeInventoryClient();
     const cookingOil = { ...item(`oil-${branch}`, "Cooking Oil", "0"), unit: "l", location: branch };
     client.items = [cookingOil];
@@ -143,6 +143,8 @@ for (const branch of ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Rif
     client.conversions = [
       {
         id: `oil-car-${branch}`,
+        branch_key: branch.toLowerCase(),
+        branch_name: branch,
         item_key: "cooking oil",
         inventory_unit_key: "l",
         receiving_unit_key: "car",
@@ -150,6 +152,8 @@ for (const branch of ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Rif
       },
       {
         id: `oil-drum-${branch}`,
+        branch_key: branch.toLowerCase(),
+        branch_name: branch,
         item_key: "cooking oil",
         inventory_unit_key: "l",
         receiving_unit_key: "drum",
@@ -219,6 +223,30 @@ test("holds an unmapped GRN package unit without changing stock", async () => {
 
   assert.equal(result.status, "NeedsReview");
   assert.match(result.reason, /Package conversion setup is not installed/);
+  assert.deepEqual(client.updated, []);
+});
+
+test("does not use another branch's package factor", async () => {
+  const client = new FakeInventoryClient();
+  client.items = [{ ...item("oil-hoora", "Cooking Oil", "0"), unit: "l" }];
+  client.conversionTableMissing = false;
+  client.conversions = [{
+    id: "oil-car-budaiya",
+    branch_key: "budaiya",
+    branch_name: "Budaiya",
+    item_key: "cooking oil",
+    inventory_unit_key: "l",
+    receiving_unit_key: "car",
+    factor: "12.000000",
+  }];
+
+  const [result] = await postInventoryMovement(client, {
+    ...request([{ itemName: "Cooking Oil", quantity: 1, unit: "Car", unitCost: 24 }]),
+    sourceType: "goods_receiving",
+  });
+
+  assert.equal(result.status, "NeedsReview");
+  assert.match(result.reason, /this branch's package factor/);
   assert.deepEqual(client.updated, []);
 });
 

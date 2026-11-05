@@ -30,7 +30,7 @@
 - [PostgreSQL development snapshots](postgres-development-snapshots.md) — verify Development/Production isolation first; mode flags and secret names do not prove separate targets.
 - [Account document links](account-document-links.md) — selected GRN accounts provide document lookup from Chart of Accounts, separate from ledger posting.
 - [GRNI workflow](grni-workflow.md) — new posted receipts accrue GRNI; full-value matched invoices clear it without duplicate stock; legacy records stay untouched.
-- [GRN package conversion rules](grn-package-conversions.md) — package factors are item-specific, admin-confirmed, and apply to future receipts only.
+- [GRN package conversion rules](grn-package-conversions.md) — factors are configured per branch and item; stock stays in its base unit.
 - [Supplier catalog safety](supplier-catalog-policy.md) — category deletion removes unused custom choices only; protect built-ins and existing supplier classifications.
 - [In-app E-Invoice scope](e-invoice-scope.md) — stay in-app; linked goods leave stock only at dispatch, while POS remains recipe-based and read-only here.
 - [Development demo dataset policy](development-demo-dataset-policy.md) — approved local-only reset scope, DEMO labelling, preservation rules and large-transaction lock limits.

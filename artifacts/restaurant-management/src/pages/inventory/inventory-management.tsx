@@ -811,9 +811,9 @@ export default function InventoryManagement() {
                 <Label className="text-xs">Minimum Stock</Label>
                 <Input type="number" value={form.minStock} onChange={e => f("minStock")(e.target.value)} placeholder="0" />
               </div>
-              <div className="space-y-1">
+              <div className="col-span-2 space-y-2">
                 <div className="relative flex h-5 items-center">
-                  <Label className="text-xs">Unit</Label>
+                  <Label className="text-xs">Stock Unit</Label>
                   <Button
                     type="button"
                     variant="ghost"
@@ -901,6 +901,132 @@ export default function InventoryManagement() {
                     This unit is hidden for new items and remains on this saved item.
                   </p>
                 )}
+                {editItem && canManagePackageConversions && (
+                  <div className="space-y-2 rounded-lg border bg-muted/20 p-2.5">
+                    <div>
+                      <p className="text-xs font-semibold">Receipt unit · {editItem.location}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Stock stays in {editItem.unit}. Set how many {editItem.unit} are in one receipt unit; this branch’s stock and posted receipts will not change.
+                      </p>
+                    </div>
+                    {packageIdentityChanged && (
+                      <p className="rounded-md bg-amber-50 p-2 text-[11px] text-amber-800">
+                        Save item, stock-unit, or branch changes first, then reopen Edit Item to change this factor.
+                      </p>
+                    )}
+                    {conversionsError && (
+                      <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-[11px] text-destructive">
+                        {(conversionsErrorDetail as Error)?.message ?? "Branch receipt-unit settings could not be loaded."}
+                      </p>
+                    )}
+                    {conversionsLoading ? (
+                      <p className="text-[11px] text-muted-foreground">Loading this branch’s receipt units…</p>
+                    ) : (
+                      <>
+                        {itemUnitConversions.map(conversion => (
+                          <div key={conversion.id} className="flex flex-wrap items-center gap-2 rounded-md bg-background p-2">
+                            {editingConversionId === conversion.id ? (
+                              <>
+                                <span className="text-xs">1 {conversion.receivingUnit} =</span>
+                                <Input
+                                  type="number"
+                                  min="0.000001"
+                                  step="0.001"
+                                  value={packageFactor}
+                                  onChange={event => setPackageFactor(event.target.value)}
+                                  className="h-8 w-24"
+                                  aria-label={`Quantity of ${editItem.unit} per ${conversion.receivingUnit}`}
+                                />
+                                <span className="text-xs">{editItem.unit}</span>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={packageIdentityChanged || !Number.isFinite(Number(packageFactor)) || Number(packageFactor) <= 0 || updatePackageConversionMutation.isPending}
+                                  onClick={() => updatePackageConversionMutation.mutate({ id: conversion.id, data: { factor: Number(packageFactor) } })}
+                                >
+                                  Save
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingConversionId(null);
+                                    setPackageFactor("");
+                                  }}
+                                >
+                                  Cancel
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <span className="min-w-0 flex-1 text-xs">
+                                  1 {conversion.receivingUnit} = {conversion.factor} {conversion.inventoryUnit}
+                                  {!conversion.isActive && " · inactive"}
+                                </span>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={packageIdentityChanged}
+                                  onClick={() => {
+                                    setEditingConversionId(conversion.id);
+                                    setPackageFactor(String(conversion.factor));
+                                  }}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={packageIdentityChanged || updatePackageConversionMutation.isPending}
+                                  onClick={() => updatePackageConversionMutation.mutate({ id: conversion.id, data: { isActive: !conversion.isActive } })}
+                                >
+                                  {conversion.isActive ? "Disable" : "Enable"}
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        ))}
+                        {!itemUnitConversions.length && !conversionsError && (
+                          <p className="text-[11px] text-muted-foreground">No receipt unit is set for this branch yet.</p>
+                        )}
+                      </>
+                    )}
+                    <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-t pt-2">
+                      <Input
+                        value={packageUnit}
+                        maxLength={64}
+                        onChange={event => setPackageUnit(event.target.value)}
+                        placeholder="Receipt unit, e.g. Car"
+                        aria-label="Receipt unit"
+                        disabled={packageIdentityChanged}
+                      />
+                      <Input
+                        type="number"
+                        min="0.000001"
+                        step="0.001"
+                        value={packageFactor}
+                        onChange={event => setPackageFactor(event.target.value)}
+                        placeholder={`${editItem.unit} per unit`}
+                        aria-label={`${editItem.unit} per receipt unit`}
+                        disabled={packageIdentityChanged}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={packageIdentityChanged || !packageUnit.trim() || !Number.isFinite(Number(packageFactor)) || Number(packageFactor) <= 0 || savePackageConversionMutation.isPending || conversionsError}
+                        onClick={() => savePackageConversionMutation.mutate()}
+                      >
+                        {savePackageConversionMutation.isPending ? "Saving…" : "Set"}
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {`1 ${packageUnit.trim() || "receipt unit"} = ${packageFactor || "?"} ${editItem.unit}`}
+                    </p>
+                  </div>
+                )}
                 {unitEditorOpen && (
                   <div className="space-y-2 pt-1">
                     <div className="flex gap-2">
@@ -941,120 +1067,6 @@ export default function InventoryManagement() {
                 {lockedStockItem && <p className="text-[11px] text-muted-foreground">Unit cost is locked while stock is on hand to protect its accounting value.</p>}
               </div>
             </div>
-            {editItem && canManagePackageConversions && (
-              <section className="space-y-3 rounded-xl border p-3" aria-label="Item package sizes">
-                <div>
-                  <h3 className="text-sm font-semibold">Supplier package sizes</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Set each package factor for {editItem.item}. It applies to future GRNs for this item across branches using {editItem.unit}; posted receipts are not recalculated.
-                  </p>
-                </div>
-                {packageIdentityChanged && (
-                  <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">
-                    Save the item name or stock-unit change first, then reopen Edit Item to manage its package factors.
-                  </p>
-                )}
-                {conversionsError && (
-                  <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-                    {(conversionsErrorDetail as Error)?.message ?? "Package conversion settings could not be loaded."}
-                  </p>
-                )}
-                {conversionsLoading ? (
-                  <p className="text-xs text-muted-foreground">Loading package sizes…</p>
-                ) : itemUnitConversions.length > 0 ? (
-                  <div className="space-y-2">
-                    {itemUnitConversions.map(conversion => (
-                      <div key={conversion.id} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 rounded-lg bg-muted/30 p-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{conversion.receivingUnit}</p>
-                          {editingConversionId === conversion.id ? (
-                            <div className="mt-1 flex items-center gap-2">
-                              <span className="text-xs">1 {conversion.receivingUnit} =</span>
-                              <Input
-                                type="number"
-                                min="0.000001"
-                                step="0.001"
-                                value={packageFactor}
-                                onChange={event => setPackageFactor(event.target.value)}
-                                className="h-8 w-24"
-                                aria-label={`Conversion factor for ${conversion.receivingUnit}`}
-                              />
-                              <span className="text-xs">{editItem.unit}</span>
-                            </div>
-                          ) : (
-                            <p className="text-xs text-muted-foreground">
-                              1 {conversion.receivingUnit} = {conversion.factor} {conversion.inventoryUnit}
-                              {!conversion.isActive && " · inactive"}
-                            </p>
-                          )}
-                        </div>
-                        {editingConversionId === conversion.id ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={packageIdentityChanged || !Number.isFinite(Number(packageFactor)) || Number(packageFactor) <= 0 || updatePackageConversionMutation.isPending}
-                            onClick={() => updatePackageConversionMutation.mutate({ id: conversion.id, data: { factor: Number(packageFactor) } })}
-                          >
-                            Save
-                          </Button>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={packageIdentityChanged}
-                            onClick={() => {
-                              setEditingConversionId(conversion.id);
-                              setPackageFactor(String(conversion.factor));
-                            }}
-                          >
-                            Edit
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={packageIdentityChanged || updatePackageConversionMutation.isPending}
-                          onClick={() => updatePackageConversionMutation.mutate({ id: conversion.id, data: { isActive: !conversion.isActive } })}
-                        >
-                          {conversion.isActive ? "Disable" : "Enable"}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                ) : !conversionsError ? (
-                  <p className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">No package sizes configured for this item yet.</p>
-                ) : null}
-                <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-t pt-3">
-                  <Input
-                    value={packageUnit}
-                    maxLength={64}
-                    onChange={event => setPackageUnit(event.target.value)}
-                    placeholder="Package unit (e.g. Carton)"
-                    aria-label="New package unit"
-                    disabled={packageIdentityChanged}
-                  />
-                  <Input
-                    type="number"
-                    min="0.000001"
-                    step="0.001"
-                    value={packageFactor}
-                    onChange={event => setPackageFactor(event.target.value)}
-                    placeholder={`Quantity in ${editItem.unit}`}
-                    aria-label="Package quantity in stock units"
-                    disabled={packageIdentityChanged}
-                  />
-                  <Button
-                    type="button"
-                    disabled={packageIdentityChanged || !packageUnit.trim() || !Number.isFinite(Number(packageFactor)) || Number(packageFactor) <= 0 || savePackageConversionMutation.isPending || conversionsError}
-                    onClick={() => savePackageConversionMutation.mutate()}
-                  >
-                    {savePackageConversionMutation.isPending ? "Saving…" : "Add"}
-                  </Button>
-                </div>
-              </section>
-            )}
             <DialogFooter>
               <Button variant="outline" onClick={closeItemDialog}>Cancel</Button>
               <Button
