@@ -558,7 +558,6 @@ export default function InventoryManagement() {
           </Button>
         </div>
       </div>
-
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
@@ -578,7 +577,6 @@ export default function InventoryManagement() {
           Stock Value includes items with valid stock and unit cost. {itemsNeedingValueReview} item{itemsNeedingValueReview === 1 ? "" : "s"} need data review and are excluded from the total.
         </p>
       )}
-
       {/* Filters */}
       <div className="flex flex-wrap gap-2 items-center">
         <div className="relative w-full sm:flex-1 sm:min-w-[180px]">
@@ -627,7 +625,6 @@ export default function InventoryManagement() {
           </Button>
         )}
       </div>
-
       {/* Table */}
       <Card>
         <div className="overflow-x-auto">
@@ -691,7 +688,6 @@ export default function InventoryManagement() {
           )}
         </div>
       </Card>
-
       {/* Add / Edit Dialog */}
       {(addOpen || !!editItem) && (
         <Dialog open onOpenChange={closeItemDialog}>
@@ -863,7 +859,7 @@ export default function InventoryManagement() {
               </div>
               <div className="col-span-2 space-y-2">
                 <div className="relative flex h-5 items-center">
-                  <Label className="text-xs">Stock Unit</Label>
+                  <Label className="text-xs">Unit</Label>
                   <Button
                     type="button"
                     variant="ghost"
