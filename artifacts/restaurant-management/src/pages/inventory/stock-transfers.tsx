@@ -104,7 +104,7 @@ export default function StockTransfers() {
       const destination = destinationMatches[0];
       const sourceCost = rowCost(source);
       const destinationStock = rowStock(destination);
-      return Number.isFinite(rowStock(source)) && rowStock(source) > 0 &&
+      return Number.isFinite(rowStock(source)) && rowStock(source) >= 0 &&
         Number.isFinite(sourceCost) && sourceCost > 0 &&
         source.unit?.trim().toLowerCase() === destination.unit?.trim().toLowerCase() &&
         Number.isFinite(destinationStock) && destinationStock >= 0 &&
@@ -159,6 +159,20 @@ export default function StockTransfers() {
   const changeLocation = (key: "from" | "to", value: string) => {
     setForm(previous => ({ ...previous, [key]: value, lines: [emptyLine()] }));
   };
+  const stockIssueForLine = (line: TransferLine) => {
+    if (!line.itemId) return "";
+    const item = transferableItems.find(row => String(row.id) === line.itemId);
+    if (!item) return "";
+    const available = rowStock(item);
+    const requested = Number(line.qty);
+    if (available <= 0) {
+      return `No stock is available at ${form.from} for ${line.item}. This transfer cannot be created.`;
+    }
+    if (Number.isFinite(requested) && requested > available) {
+      return `Requested ${requested.toFixed(3)} ${line.unit}; only ${available.toFixed(3)} ${line.unit} is available at ${form.from}.`;
+    }
+    return "";
+  };
   const selectItem = (lineIndex: number, itemId: string) => {
     const item = transferableItems.find(row => String(row.id) === itemId);
     if (!item) {
@@ -177,6 +191,11 @@ export default function StockTransfers() {
 
   const handleCreate = () => {
     if (form.from === form.to) { toast({ title: "Error", description: "From and To locations cannot be the same.", variant: "destructive" }); return; }
+    const stockIssue = form.lines.map(stockIssueForLine).find(Boolean);
+    if (stockIssue) {
+      toast({ title: "Insufficient stock", description: stockIssue, variant: "destructive" });
+      return;
+    }
     if (!form.lines.length || form.lines.some(l => !l.itemId || !Number.isFinite(l.qty) || l.qty <= 0)) {
       toast({ title: "Error", description: "Select an inventory item and enter a positive quantity for every line.", variant: "destructive" }); return;
     }
@@ -342,24 +361,36 @@ export default function StockTransfers() {
                 <div className="grid grid-cols-[3fr_1fr_1fr_1.5fr] gap-2 px-3 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                   <span>Item</span><span>Qty</span><span>Unit</span><span>Unit Cost</span>
                 </div>
-                {form.lines.map((l, i) => (
-                  <div key={i} className="grid grid-cols-[3fr_1fr_1fr_1.5fr] gap-2 px-3 py-2 border-t border-border/50 items-center">
-                    <select value={l.itemId} onChange={e => selectItem(i, e.target.value)} className="w-full min-w-0 rounded-lg border border-input bg-background px-2 py-1 text-sm h-8">
-                      <option value="">Select item</option>
-                      {transferableItems
-                        .filter(item => item.id === l.itemId || !form.lines.some((other, index) => index !== i && other.itemId === String(item.id)))
-                        .map(item => (
-                          <option key={item.id} value={item.id}>
-                            {rowName(item)} — {rowStock(item)} {item.unit} available
-                          </option>
-                        ))}
-                    </select>
-                    <Input type="number" min="0.001" step="0.001" max={l.itemId ? rowStock(transferableItems.find(item => String(item.id) === l.itemId)) : undefined}
-                      value={l.qty} onChange={e => updateLine(i, { qty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
-                    <span className="text-xs text-muted-foreground">{l.unit || "—"}</span>
-                    <span className="text-xs text-muted-foreground text-right">{l.unitCost > 0 ? `${fmtBHD(l.unitCost)} / ${l.unit}` : "—"}</span>
-                  </div>
-                ))}
+                {form.lines.map((l, i) => {
+                  const stockIssue = stockIssueForLine(l);
+                  return (
+                    <div key={i} className="border-t border-border/50">
+                      <div className="grid grid-cols-[3fr_1fr_1fr_1.5fr] gap-2 px-3 py-2 items-center">
+                        <select value={l.itemId} onChange={e => selectItem(i, e.target.value)} className="w-full min-w-0 rounded-lg border border-input bg-background px-2 py-1 text-sm h-8">
+                          <option value="">Select item</option>
+                          {transferableItems
+                            .filter(item => item.id === l.itemId || !form.lines.some((other, index) => index !== i && other.itemId === String(item.id)))
+                            .map(item => (
+                              <option key={item.id} value={item.id}>
+                                {rowName(item)} — {rowStock(item)} {item.unit} available
+                              </option>
+                            ))}
+                        </select>
+                        <Input type="number" min="0.001" step="0.001" max={l.itemId ? rowStock(transferableItems.find(item => String(item.id) === l.itemId)) : undefined}
+                          value={l.qty} onChange={e => updateLine(i, { qty: Number(e.target.value) })}
+                          aria-invalid={Boolean(stockIssue)}
+                          className={`rounded-lg text-sm h-8 ${stockIssue ? "border-destructive focus-visible:ring-destructive" : ""}`} />
+                        <span className="text-xs text-muted-foreground">{l.unit || "—"}</span>
+                        <span className="text-xs text-muted-foreground text-right">{l.unitCost > 0 ? `${fmtBHD(l.unitCost)} / ${l.unit}` : "—"}</span>
+                      </div>
+                      {stockIssue && (
+                        <p role="alert" className="px-3 pb-2 text-xs font-medium text-destructive">
+                          {stockIssue}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </Card>
             </div>
           </div>
