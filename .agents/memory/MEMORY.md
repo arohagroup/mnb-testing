@@ -34,3 +34,4 @@
 - [In-app E-Invoice scope](e-invoice-scope.md) — stay in-app; linked goods leave stock only at dispatch, while POS remains recipe-based and read-only here.
 - [Development demo dataset policy](development-demo-dataset-policy.md) — approved local-only reset scope, DEMO labelling, preservation rules and large-transaction lock limits.
 - [Neon backup client and TLS](neon-backup-client-tls.md) — use a client matching the server major and preserve verify-full TLS with a trusted CA bundle.
+- [Shallow Git history](shallow-git-history.md) — check for a shallow checkout before pushing; missing parent commits can break pushes and bundles.
