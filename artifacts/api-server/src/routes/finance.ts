@@ -880,6 +880,10 @@ router.put("/journal-entries/:id", async (req, res) => {
       await client.query("ROLLBACK");
       res.status(409).json({ error: "Only draft or returned journal entries can be edited" }); return;
     }
+    if (String(current.rows[0].reference_no ?? "").startsWith("REVERSAL:cashier_adjustment:") &&
+        b.referenceNo !== current.rows[0].reference_no) {
+      throw Object.assign(new Error("The reference on a cashier-adjustment reversal draft cannot be changed."), { statusCode: 400 });
+    }
     const accounts = await client.query(`SELECT * FROM accounts`);
     const validation = validateJournalLines(b.lines, accounts.rows, true);
     if (!validation.ok) { await client.query("ROLLBACK"); res.status(400).json({ error: validation.error }); return; }
@@ -1838,6 +1842,73 @@ router.get("/bank-transactions", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // CASHIER ADJUSTMENTS
 // ══════════════════════════════════════════════════════════════════════════════
+type CashierAdjustmentInput = {
+  date: string;
+  branch: string;
+  cashier: string;
+  shift: string;
+  expectedCash: number;
+  actualCash: number;
+  debitAccountId: string;
+  creditAccountId: string;
+  remarks: string;
+};
+
+function parseCashierAdjustmentInput(body: any): CashierAdjustmentInput {
+  const date = typeof body?.date === "string" ? body.date.trim() : "";
+  const branch = typeof body?.branch === "string" ? body.branch.trim() : "";
+  const cashier = typeof body?.cashier === "string" ? body.cashier.trim() : "";
+  const debitAccountId = typeof body?.debitAccountId === "string" ? body.debitAccountId.trim() : "";
+  const creditAccountId = typeof body?.creditAccountId === "string" ? body.creditAccountId.trim() : "";
+  const expectedCash = reviewNumber(body?.expectedCash);
+  const actualCash = reviewNumber(body?.actualCash);
+  const validAmount = (value: number | null) =>
+    value !== null && value >= 0 && value <= 999999999.999 &&
+    Math.abs(value * 1000 - Math.round(value * 1000)) <= 1e-8;
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+      !branch || !cashier || !debitAccountId || !creditAccountId ||
+      !validAmount(expectedCash) || !validAmount(actualCash)) {
+    throw Object.assign(
+      new Error("Date, branch, cashier, debit and credit accounts, and valid cash amounts are required."),
+      { statusCode: 400 },
+    );
+  }
+  if (debitAccountId === creditAccountId) {
+    throw Object.assign(new Error("Debit and credit accounts must be different."), { statusCode: 400 });
+  }
+  return {
+    date, branch, cashier, shift: typeof body?.shift === "string" ? body.shift : "",
+    expectedCash: expectedCash!, actualCash: actualCash!,
+    debitAccountId, creditAccountId,
+    remarks: typeof body?.remarks === "string" ? body.remarks.trim() : "",
+  };
+}
+
+async function validateCashierAdjustmentAccounts(client: any, input: CashierAdjustmentInput) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.branch, a.status, a.is_group_account,
+            EXISTS (SELECT 1 FROM accounts child WHERE child.parent_id = a.id) AS has_children
+     FROM accounts a
+     WHERE a.id = ANY($1::text[])
+     FOR SHARE`,
+    [[input.debitAccountId, input.creditAccountId]],
+  );
+  const accountsById = new Map(rows.map((account: any) => [account.id, account]));
+  for (const accountId of [input.debitAccountId, input.creditAccountId]) {
+    const account: any = accountsById.get(accountId);
+    if (!account) throw Object.assign(new Error("Choose accounts that exist in Chart of Accounts."), { statusCode: 400 });
+    if (account.branch !== input.branch) {
+      throw Object.assign(new Error("Both accounts must belong to the selected branch."), { statusCode: 400 });
+    }
+    if (account.status !== "Active") {
+      throw Object.assign(new Error("Both accounts must be active."), { statusCode: 400 });
+    }
+    if (account.is_group_account || account.has_children) {
+      throw Object.assign(new Error("Choose posting accounts, not group accounts."), { statusCode: 400 });
+    }
+  }
+}
+
 router.get("/cashier-adjustments", async (_req, res) => {
   try {
     const { rows } = await q(`SELECT * FROM cashier_adjustments ORDER BY date DESC, no DESC`);
@@ -1846,93 +1917,31 @@ router.get("/cashier-adjustments", async (_req, res) => {
 });
 
 router.post("/cashier-adjustments", async (req, res): Promise<void> => {
-  const b = req.body ?? {};
-  const date = typeof b.date === "string" ? b.date.trim() : "";
-  const branch = typeof b.branch === "string" ? b.branch.trim() : "";
-  const cashier = typeof b.cashier === "string" ? b.cashier.trim() : "";
-  const debitAccountId = typeof b.debitAccountId === "string" ? b.debitAccountId.trim() : "";
-  const creditAccountId = typeof b.creditAccountId === "string" ? b.creditAccountId.trim() : "";
-  const expectedCash = reviewNumber(b.expectedCash);
-  const actualCash = reviewNumber(b.actualCash);
-  const validAmount = (value: number | null) =>
-    value !== null && value >= 0 && value <= 999999999.999 &&
-    Math.abs(value * 1000 - Math.round(value * 1000)) <= 1e-8;
-
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !branch || !cashier ||
-      !debitAccountId || !creditAccountId || !validAmount(expectedCash) || !validAmount(actualCash)) {
-    res.status(400).json({ error: "Date, branch, cashier, debit and credit accounts, and valid cash amounts are required." });
-    return;
-  }
-  if (debitAccountId === creditAccountId) {
-    res.status(400).json({ error: "Debit and credit accounts must be different." });
-    return;
-  }
-
+  const actor = req.staff;
+  if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
   const client = await pool.connect();
   try {
+    const input = parseCashierAdjustmentInput(req.body);
+    assertJournalScope(actor, { branch: input.branch });
     await client.query("BEGIN");
+    await validateCashierAdjustmentAccounts(client, input);
     await client.query("SELECT pg_advisory_xact_lock(hashtext('cashier_adjustment_number'))");
-    const { rows: accountRows } = await client.query(
-      `SELECT a.id, a.branch, a.status, a.is_group_account,
-              EXISTS (SELECT 1 FROM accounts child WHERE child.parent_id = a.id) AS has_children
-       FROM accounts a
-       WHERE a.id = ANY($1::text[])
-       FOR SHARE`,
-      [[debitAccountId, creditAccountId]],
-    );
-    const accountsById = new Map(accountRows.map((account: any) => [account.id, account]));
-    for (const accountId of [debitAccountId, creditAccountId]) {
-      const account: any = accountsById.get(accountId);
-      if (!account) throw Object.assign(new Error("Choose accounts that exist in Chart of Accounts."), { statusCode: 400 });
-      if (account.branch !== branch) {
-        throw Object.assign(new Error("Both accounts must belong to the selected branch."), { statusCode: 400 });
-      }
-      if (account.status !== "Active") {
-        throw Object.assign(new Error("Both accounts must be active."), { statusCode: 400 });
-      }
-      if (account.is_group_account || account.has_children) {
-        throw Object.assign(new Error("Choose posting accounts, not group accounts."), { statusCode: 400 });
-      }
-    }
-
-    const expected = expectedCash!;
-    const actual = actualCash!;
-    const type = actual >= expected ? "Excess" : "Short";
-    const variance = Math.abs(actual - expected);
     const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM cashier_adjustments`);
     const no = `CA-${new Date().getFullYear()}-${String(Number(cnt[0].count) + 1).padStart(3, "0")}`;
     const id = randomUUID();
+    const history = [{ date: new Date().toISOString(), action: "Draft created", by: actor.name, actorId: actor.id }];
     const { rows } = await client.query(
       `INSERT INTO cashier_adjustments
-         (id,no,date,branch,cashier,shift,expected_cash,actual_cash,type,debit_account_id,credit_account_id,approved_by,remarks)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-      [id, no, date, branch, cashier, b.shift || "", expected, actual, type, debitAccountId, creditAccountId, b.approvedBy || "", b.remarks || ""],
+         (id,no,date,branch,cashier,shift,expected_cash,actual_cash,type,
+          debit_account_id,credit_account_id,status,submitted_by_id,approval_history,remarks)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Draft',$12,$13,$14) RETURNING *`,
+      [
+        id, no, input.date, input.branch, input.cashier, input.shift,
+        input.expectedCash, input.actualCash,
+        input.actualCash >= input.expectedCash ? "Excess" : "Short",
+        input.debitAccountId, input.creditAccountId, actor.id, JSON.stringify(history), input.remarks,
+      ],
     );
-
-    if (variance >= 0.0005) {
-      const postingEvent = await createFinancePostingEvent(client, {
-        sourceType: "cashier_adjustment", sourceId: id, eventType: "recorded",
-        sourcePayload: {
-          expected_cash: expected,
-          actual_cash: actual,
-          debit_account_id: debitAccountId,
-          credit_account_id: creditAccountId,
-        },
-        lines: [
-          { accountId: debitAccountId, debit: variance, credit: 0 },
-          { accountId: creditAccountId, debit: 0, credit: variance },
-        ],
-        date,
-        branch,
-        description: `Cashier adjustment ${no} (${cashier})`,
-      });
-      if (postingEvent.status !== "Posted") {
-        throw Object.assign(
-          new Error(postingEvent.reason || "The variance journal could not be posted."),
-          { statusCode: 422 },
-        );
-      }
-    }
     await client.query("COMMIT");
     res.status(201).json(rows[0]);
   } catch (e: any) {
@@ -1943,11 +1952,277 @@ router.post("/cashier-adjustments", async (req, res): Promise<void> => {
   }
 });
 
-router.delete("/cashier-adjustments/:id", async (req, res) => {
+router.put("/cashier-adjustments/:id", async (req, res): Promise<void> => {
+  const actor = req.staff;
+  if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  const client = await pool.connect();
   try {
-    await q(`DELETE FROM cashier_adjustments WHERE id=$1`, [req.params.id]);
-    res.json({ ok: true });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+    const input = parseCashierAdjustmentInput(req.body);
+    assertJournalScope(actor, { branch: input.branch });
+    await client.query("BEGIN");
+    const { rows: currentRows } = await client.query(
+      `SELECT * FROM cashier_adjustments WHERE id=$1 FOR UPDATE`,
+      [req.params.id],
+    );
+    const current = currentRows[0];
+    if (!current) throw Object.assign(new Error("Cashier adjustment not found."), { statusCode: 404 });
+    assertJournalScope(actor, current);
+    if (!["Draft", "Returned"].includes(current.status)) {
+      throw Object.assign(new Error("Only Draft or Returned adjustments can be edited."), { statusCode: 409 });
+    }
+    await validateCashierAdjustmentAccounts(client, input);
+    const history = [{ date: new Date().toISOString(), action: "Draft edited", by: actor.name, actorId: actor.id }];
+    const { rows } = await client.query(
+      `UPDATE cashier_adjustments
+       SET date=$1,branch=$2,cashier=$3,shift=$4,expected_cash=$5,actual_cash=$6,type=$7,
+           debit_account_id=$8,credit_account_id=$9,status='Draft',submitted_by_id=$10,
+           approval_history=COALESCE(approval_history,'[]'::jsonb) || $11::jsonb,
+           remarks=$12,updated_at=NOW()
+       WHERE id=$13 RETURNING *`,
+      [
+        input.date, input.branch, input.cashier, input.shift, input.expectedCash, input.actualCash,
+        input.actualCash >= input.expectedCash ? "Excess" : "Short",
+        input.debitAccountId, input.creditAccountId, actor.id, JSON.stringify(history), input.remarks, req.params.id,
+      ],
+    );
+    await client.query("COMMIT");
+    res.json(rows[0]);
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
+  }
+});
+
+router.post("/cashier-adjustments/:id/submit", async (req, res): Promise<void> => {
+  const actor = req.staff;
+  if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  const client = await pool.connect();
+  try {
+    await ensureApprovalLinkSchema();
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `SELECT * FROM cashier_adjustments WHERE id=$1 FOR UPDATE`,
+      [req.params.id],
+    );
+    const adjustment = rows[0];
+    if (!adjustment) throw Object.assign(new Error("Cashier adjustment not found."), { statusCode: 404 });
+    assertJournalScope(actor, adjustment);
+    if (!["Draft", "Returned"].includes(adjustment.status)) {
+      throw Object.assign(new Error("Only Draft or Returned adjustments can be submitted for review."), { statusCode: 409 });
+    }
+    const variance = Math.abs(Number(adjustment.actual_cash) - Number(adjustment.expected_cash));
+    if (variance < 0.0005) {
+      throw Object.assign(new Error("There is no cash variance to review or post."), { statusCode: 400 });
+    }
+    await validateCashierAdjustmentAccounts(client, {
+      date: adjustment.date,
+      branch: adjustment.branch,
+      cashier: adjustment.cashier,
+      shift: adjustment.shift,
+      expectedCash: Number(adjustment.expected_cash),
+      actualCash: Number(adjustment.actual_cash),
+      debitAccountId: adjustment.debit_account_id,
+      creditAccountId: adjustment.credit_account_id,
+      remarks: adjustment.remarks ?? "",
+    });
+    const approval = await submitForApprovalInTransaction(client, {
+      type: "Cashier Adjustment",
+      sourceType: "cashier_adjustment",
+      sourceId: adjustment.id,
+      sourceNo: adjustment.no,
+      sourcePath: "/finance/cashier-adjustment",
+      submittedById: actor.id,
+      submittedBy: actor.name,
+      date: adjustment.date,
+      amount: variance,
+      description: `${adjustment.type} cash variance for ${adjustment.cashier} at ${adjustment.branch}`,
+    });
+    await client.query(
+      `UPDATE cashier_adjustments
+       SET approval_history=COALESCE(approval_history,'[]'::jsonb) || jsonb_build_array(
+         jsonb_build_object('date',NOW(),'action','Submitted for Review','by',$1::text,'actorId',$2::text)
+       ), updated_at=NOW()
+       WHERE id=$3`,
+      [actor.name, actor.id, adjustment.id],
+    );
+    await client.query("COMMIT");
+    res.json(approval);
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
+  }
+});
+
+router.post("/cashier-adjustments/:id/post", async (req, res): Promise<void> => {
+  const actor = req.staff;
+  if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  if (!canDecideJournal(actor)) {
+    res.status(403).json({ error: "Posting cashier adjustments requires administrator Accounts & Finance access." });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `SELECT * FROM cashier_adjustments WHERE id=$1 FOR UPDATE`,
+      [req.params.id],
+    );
+    const adjustment = rows[0];
+    if (!adjustment) throw Object.assign(new Error("Cashier adjustment not found."), { statusCode: 404 });
+    assertJournalScope(actor, adjustment);
+    if (adjustment.status !== "Approved") {
+      throw Object.assign(new Error("Only an approved cashier adjustment can be posted."), { statusCode: 409 });
+    }
+    const expected = Number(adjustment.expected_cash);
+    const actual = Number(adjustment.actual_cash);
+    const variance = Math.abs(actual - expected);
+    let journalId: string | null = null;
+    let finalStatus = "No Variance";
+    if (variance >= 0.0005) {
+      const event = await createFinancePostingEvent(client, {
+        sourceType: "cashier_adjustment",
+        sourceId: adjustment.id,
+        eventType: "recorded",
+        sourcePayload: {
+          expected_cash: expected, actual_cash: actual,
+          debit_account_id: adjustment.debit_account_id,
+          credit_account_id: adjustment.credit_account_id,
+        },
+        lines: [
+          { accountId: adjustment.debit_account_id, debit: variance, credit: 0 },
+          { accountId: adjustment.credit_account_id, debit: 0, credit: variance },
+        ],
+        date: adjustment.date,
+        branch: adjustment.branch,
+        description: `Cashier adjustment ${adjustment.no} (${adjustment.cashier})`,
+        createdBy: actor.name,
+      }, { id: actor.id, name: actor.name });
+      if (event.status !== "Posted" || !event.journal_id) {
+        throw Object.assign(new Error(event.reason || "The variance journal could not be posted."), { statusCode: 422 });
+      }
+      journalId = event.journal_id;
+      finalStatus = "Posted";
+    }
+    await client.query(
+      `UPDATE cashier_adjustments
+       SET status=$1,posted_journal_id=$2,
+           approval_history=COALESCE(approval_history,'[]'::jsonb) || jsonb_build_array(
+             jsonb_build_object('date',NOW(),'action',$1::text,'by',$3::text,'actorId',$4::text)
+           ),
+           updated_at=NOW()
+       WHERE id=$5`,
+      [finalStatus, journalId, actor.name, actor.id, adjustment.id],
+    );
+    await client.query("COMMIT");
+    const { rows: updated } = await q(`SELECT * FROM cashier_adjustments WHERE id=$1`, [adjustment.id]);
+    res.json(updated[0]);
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
+  }
+});
+
+router.post("/cashier-adjustments/:id/reverse", async (req, res): Promise<void> => {
+  const actor = req.staff;
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!actor) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  if (!reason) { res.status(400).json({ error: "A reason is required to reverse a cashier adjustment." }); return; }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`cashier_adjustment_reversal:${req.params.id}`]);
+    const { rows } = await client.query(
+      `SELECT * FROM cashier_adjustments WHERE id=$1 FOR UPDATE`,
+      [req.params.id],
+    );
+    const adjustment = rows[0];
+    if (!adjustment) throw Object.assign(new Error("Cashier adjustment not found."), { statusCode: 404 });
+    assertJournalScope(actor, adjustment);
+    if (adjustment.status !== "Posted") {
+      throw Object.assign(new Error("Only posted cashier adjustments can be reversed."), { statusCode: 409 });
+    }
+    const { rows: eventRows } = await client.query(
+      `SELECT journal_id FROM finance_posting_events
+       WHERE source_type='cashier_adjustment' AND source_id=$1 AND event_type='recorded' AND status='Posted'`,
+      [adjustment.id],
+    );
+    const originalJournalId = adjustment.posted_journal_id ?? eventRows[0]?.journal_id;
+    if (!originalJournalId) {
+      throw Object.assign(new Error("This adjustment has no posted journal to reverse."), { statusCode: 409 });
+    }
+    if (adjustment.reversal_journal_id) {
+      const { rows: existingRows } = await client.query(
+        `SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE`,
+        [adjustment.reversal_journal_id],
+      );
+      const existingReversal = existingRows[0];
+      if (existingReversal && !["Rejected", "Cancelled"].includes(existingReversal.status)) {
+        throw Object.assign(new Error(`A reversal draft already exists: ${existingReversal.no} (${existingReversal.status}).`), { statusCode: 409 });
+      }
+    }
+    const { rows: originalRows } = await client.query(
+      `SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE`,
+      [originalJournalId],
+    );
+    const original = originalRows[0];
+    if (!original || original.status !== "Posted") {
+      throw Object.assign(new Error("The linked original journal is not available for reversal."), { statusCode: 409 });
+    }
+    const accounts = await client.query(`SELECT * FROM accounts`);
+    const validation = validateJournalLines(original.lines, accounts.rows, true);
+    if (!validation.ok) {
+      throw Object.assign(new Error(`Original journal cannot be reversed: ${validation.error}`), { statusCode: 409 });
+    }
+    const reversalDate = new Date().toISOString().slice(0, 10);
+    const no = await nextVoucherNumber(client, original.voucher_type || "JV", reversalDate);
+    const reversalId = randomUUID();
+    const reference = `REVERSAL:cashier_adjustment:${adjustment.id}`;
+    const reversalDescription = `Reversal of cashier adjustment ${adjustment.no} — ${reason}`;
+    const history = [{
+      date: new Date().toISOString(),
+      action: "Cashier adjustment reversal draft created",
+      by: actor.name,
+      actorId: actor.id,
+      originalJournalId: original.id,
+      originalJournalNo: original.no,
+      sourceAdjustmentId: adjustment.id,
+      sourceAdjustmentNo: adjustment.no,
+      reason,
+    }];
+    const { rows: reversalRows } = await client.query(
+      `INSERT INTO journal_entries
+         (id,no,date,branch,voucher_type,reference_no,description,status,created_by,lines,approval_history)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'Draft',$8,$9,$10)
+       RETURNING *`,
+      [
+        reversalId, no, reversalDate, adjustment.branch, original.voucher_type || "JV",
+        reference, reversalDescription, actor.name,
+        JSON.stringify(reverseJournalLines(validation.lines)), JSON.stringify(history),
+      ],
+    );
+    await client.query(
+      `UPDATE cashier_adjustments
+       SET status='Reversal Draft',reversal_journal_id=$1,reversal_reason=$2,
+           approval_history=COALESCE(approval_history,'[]'::jsonb) || jsonb_build_array(
+             jsonb_build_object('date',NOW(),'action','Reversal Draft Created','by',$3::text,'actorId',$4::text,'comment',$2::text)
+           ),updated_at=NOW()
+       WHERE id=$5`,
+      [reversalId, reason, actor.name, actor.id, adjustment.id],
+    );
+    await client.query("COMMIT");
+    res.status(201).json(reversalRows[0]);
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
+  }
 });
 
 // ══════════════════════════════════════════════════════════════════════════════

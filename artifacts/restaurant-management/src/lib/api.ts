@@ -486,7 +486,10 @@ export const api = {
   cashierAdjustments: {
     list:   ()           => request<any[]>("/cashier-adjustments"),
     create: (data: any)  => request<any>("/cashier-adjustments", { method: "POST", body: JSON.stringify(data) }),
-    delete: (id: string) => request<any>(`/cashier-adjustments/${id}`, { method: "DELETE" }),
+    update: (id: string, data: any) => request<any>(`/cashier-adjustments/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    submit: (id: string) => request<any>(`/cashier-adjustments/${id}/submit`, { method: "POST" }),
+    post: (id: string) => request<any>(`/cashier-adjustments/${id}/post`, { method: "POST" }),
+    reverse: (id: string, reason: string) => request<any>(`/cashier-adjustments/${id}/reverse`, { method: "POST", body: JSON.stringify({ reason }) }),
   },
   // Finance — Cash Closings
   cashClosings: {

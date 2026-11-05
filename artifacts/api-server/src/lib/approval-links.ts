@@ -15,7 +15,8 @@ export type ApprovalType =
   | "Vendor Creation"
   | "Asset Purchase"
   | "Journal Entry"
-  | "Petty Cash Voucher";
+  | "Petty Cash Voucher"
+  | "Cashier Adjustment";
 
 type Queryable = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -96,6 +97,7 @@ async function setSourceStatus(
     leave_request: { Approved: "Approved", Rejected: "Rejected", Returned: "Pending", Pending: "Pending" },
     vendor: { Approved: "Active", Rejected: "Inactive", Returned: "Pending", Pending: "Pending" },
     petty_cash_voucher: { Approved: "Approved", Rejected: "Rejected", Returned: "Returned", Pending: "Pending Approval" },
+    cashier_adjustment: { Approved: "Approved", Rejected: "Rejected", Returned: "Returned", Pending: "Pending Approval" },
   } as const;
 
   if (sourceType === "stock_adjustment") {
@@ -133,6 +135,18 @@ async function setSourceStatus(
     await client.query(
       `UPDATE petty_cash_vouchers SET status=$1, updated_at=NOW() WHERE id=$2`,
       [sourceStatus.petty_cash_voucher[status], sourceId],
+    );
+  } else if (sourceType === "cashier_adjustment") {
+    await client.query(
+      `UPDATE cashier_adjustments
+       SET status=$1,
+           approved_by=CASE WHEN $1='Approved' THEN $2 ELSE approved_by END,
+           approval_history=COALESCE(approval_history, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+             'date', NOW(), 'action', $1::text, 'by', $2::text, 'comment', $3::text
+           )),
+           updated_at=NOW()
+       WHERE id=$4`,
+      [sourceStatus.cashier_adjustment[status], actor, comment || "", sourceId],
     );
   } else if (sourceType === "vendor") {
     await client.query(`UPDATE vendors SET status=$1, updated_at=NOW() WHERE id=$2`, [sourceStatus.vendor[status], sourceId]);
@@ -218,6 +232,20 @@ export async function postJournalEntry(client: JournalClient, journalId: string,
     `UPDATE journal_entries SET status='Posted', approval_history=$1, updated_at=NOW() WHERE id=$2 RETURNING *`,
     [JSON.stringify(history), journalId],
   );
+  const reversalPrefix = "REVERSAL:cashier_adjustment:";
+  if (typeof originalReference === "string" && originalReference.startsWith(reversalPrefix)) {
+    const adjustmentId = originalReference.slice(reversalPrefix.length);
+    await client.query(
+      `UPDATE cashier_adjustments
+       SET status='Reversed',
+           approval_history=COALESCE(approval_history,'[]'::jsonb) || jsonb_build_array(
+             jsonb_build_object('date',NOW(),'action','Reversal Posted','by',$1::text,'actorId',$2::text,'journalId',$3::text)
+           ),
+           updated_at=NOW()
+       WHERE id=$4 AND reversal_journal_id=$3 AND status='Reversal Draft'`,
+      [actor.name, actor.id, journalId, adjustmentId],
+    );
+  }
   return updated.rows[0];
 }
 
@@ -365,6 +393,10 @@ export async function decideApproval(
     if (approval.source_type === "petty_cash_voucher" &&
         approval.submitted_by_id && approval.submitted_by_id === actor.id) {
       throw Object.assign(new Error("The voucher submitter cannot approve their own petty-cash voucher."), { statusCode: 403 });
+    }
+    if (approval.source_type === "cashier_adjustment" &&
+        approval.submitted_by_id && approval.submitted_by_id === actor.id) {
+      throw Object.assign(new Error("The cashier adjustment submitter cannot approve their own adjustment."), { statusCode: 403 });
     }
     if (approval.source_type === "journal_entry") {
       const source = await client.query("SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE", [approval.source_id]);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Plus, SlidersHorizontal, TrendingUp, TrendingDown, Eye } from "lucide-react";
+import { Search, Plus, SlidersHorizontal, TrendingUp, TrendingDown, Eye, Edit2, Send, RotateCcw } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,13 @@ export default function CashierAdjustment() {
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
   const [viewAdj, setViewAdj] = useState<any | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ branch: "", cashier: "", shift: SHIFTS[0], date: "", debitAccountId: "", creditAccountId: "", expectedCash: "", actualCash: "", approvedBy: "", remarks: "" });
+  const [editingAdj, setEditingAdj] = useState<any | null>(null);
+  const [submitTarget, setSubmitTarget] = useState<any | null>(null);
+  const [postTarget, setPostTarget] = useState<any | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<any | null>(null);
+  const [reversalReason, setReversalReason] = useState("");
+  const emptyForm = () => ({ branch: "", cashier: "", shift: SHIFTS[0], date: "", debitAccountId: "", creditAccountId: "", expectedCash: "", actualCash: "", remarks: "" });
+  const [form, setForm] = useState(emptyForm);
 
   const { data: rawAdjs, isLoading, isError } = useQuery({ queryKey: ["cashier-adjustments"], queryFn: api.cashierAdjustments.list });
   const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
@@ -46,19 +52,59 @@ export default function CashierAdjustment() {
     return account ? `${account.code} — ${account.name}` : accountId;
   };
 
-  const createMutation = useMutation({
-    mutationFn: api.cashierAdjustments.create,
+  const saveMutation = useMutation({
+    mutationFn: ({ id, data }: { id?: string; data: any }) =>
+      id ? api.cashierAdjustments.update(id, data) : api.cashierAdjustments.create(data),
     onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["cashier-adjustments"], refetchType: "all" });
+      toast({ title: "Draft saved", description: "No finance entry has been posted." });
+      setCreateOpen(false);
+      setEditingAdj(null);
+      setForm(emptyForm());
+    },
+    onError: (e: any) => toast({ title: "Could not save draft", description: e.message, variant: "destructive" }),
+  });
+  const submitMutation = useMutation({
+    mutationFn: api.cashierAdjustments.submit,
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["cashier-adjustments"], refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: ["approvals"], refetchType: "all" }),
+      ]);
+      toast({ title: "Submitted for review", description: "The adjustment will not affect Accounts & Finance until it is approved and posted." });
+      setSubmitTarget(null);
+    },
+    onError: (e: any) => toast({ title: "Could not submit for review", description: e.message, variant: "destructive" }),
+  });
+  const postMutation = useMutation({
+    mutationFn: api.cashierAdjustments.post,
+    onSuccess: async (result: any) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["cashier-adjustments"], refetchType: "all" }),
         refreshFinancePostingQueries(qc),
       ]);
       broadcastFinancePostingUpdate();
-      toast({ title: "Adjustment Recorded", description: "New cashier adjustment saved." });
-      setCreateOpen(false);
-      setForm({ branch: "", cashier: "", shift: SHIFTS[0], date: "", debitAccountId: "", creditAccountId: "", expectedCash: "", actualCash: "", approvedBy: "", remarks: "" });
+      toast({
+        title: result?.status === "No Variance" ? "Adjustment closed" : "Adjustment posted",
+        description: result?.status === "No Variance" ? "No cash difference existed, so no journal was created." : "The approved variance is now in Accounts & Finance.",
+      });
+      setPostTarget(null);
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "Could not post adjustment", description: e.message, variant: "destructive" }),
+  });
+  const reverseMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.cashierAdjustments.reverse(id, reason),
+    onSuccess: async (journal: any) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["cashier-adjustments"], refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: ["journal-entries"], refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: ["approvals"], refetchType: "all" }),
+      ]);
+      toast({ title: "Reversal draft created", description: `${journal.no} is in Journal Entries; submit it for review and post it there.` });
+      setReverseTarget(null);
+      setReversalReason("");
+    },
+    onError: (e: any) => toast({ title: "Could not create reversal", description: e.message, variant: "destructive" }),
   });
 
   const filtered = adjs.filter(a => {
@@ -86,7 +132,42 @@ export default function CashierAdjustment() {
       toast({ title: "Accounts unavailable", description: "Wait for the branch accounts to load, then try again.", variant: "destructive" });
       return;
     }
-    createMutation.mutate({ ...form, expectedCash: Number(form.expectedCash), actualCash: Number(form.actualCash) });
+    saveMutation.mutate({
+      id: editingAdj?.id,
+      data: { ...form, expectedCash: Number(form.expectedCash), actualCash: Number(form.actualCash) },
+    });
+  };
+  const openNew = () => {
+    setEditingAdj(null);
+    setForm(emptyForm());
+    setCreateOpen(true);
+  };
+  const openEdit = (adjustment: any) => {
+    setEditingAdj(adjustment);
+    setForm({
+      branch: adjustment.branch ?? "",
+      cashier: adjustment.cashier ?? "",
+      shift: adjustment.shift ?? SHIFTS[0],
+      date: adjustment.date ?? "",
+      debitAccountId: adjustment.debit_account_id ?? adjustment.debitAccountId ?? "",
+      creditAccountId: adjustment.credit_account_id ?? adjustment.creditAccountId ?? "",
+      expectedCash: String(exp(adjustment)),
+      actualCash: String(act(adjustment)),
+      remarks: adjustment.remarks ?? "",
+    });
+    setCreateOpen(true);
+  };
+  const statusStyle: Record<string, string> = {
+    Draft: "bg-slate-100 text-slate-700 border-slate-200",
+    "Pending Approval": "bg-amber-100 text-amber-800 border-amber-200",
+    Returned: "bg-orange-100 text-orange-800 border-orange-200",
+    Approved: "bg-blue-100 text-blue-800 border-blue-200",
+    Posted: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    "No Variance": "bg-muted text-muted-foreground border-border",
+    "Reversal Draft": "bg-violet-100 text-violet-800 border-violet-200",
+    Reversed: "bg-muted text-muted-foreground border-border",
+    Rejected: "bg-red-100 text-red-800 border-red-200",
+    Legacy: "bg-muted text-muted-foreground border-border",
   };
 
   return (
@@ -101,7 +182,7 @@ export default function CashierAdjustment() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search adjustments…" className="pl-9 rounded-xl" />
           </div>
-          <Button onClick={() => setCreateOpen(true)} className="rounded-xl gap-2"><Plus className="w-4 h-4" /> New Adjustment</Button>
+          <Button onClick={openNew} className="rounded-xl gap-2"><Plus className="w-4 h-4" /> New Adjustment</Button>
         </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -144,14 +225,14 @@ export default function CashierAdjustment() {
             <table className="w-full text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                  {["No","Date","Branch","Cashier","Shift","Expected","Actual","Variance","Type","Approved By","Action"].map(h => (
+                  {["No","Date","Branch","Cashier","Shift","Expected","Actual","Variance","Type","Status","Approved By","Action"].map(h => (
                     <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={11} className="text-center py-8 text-muted-foreground">No adjustments found</td></tr>
+                  <tr><td colSpan={12} className="text-center py-8 text-muted-foreground">No adjustments found</td></tr>
                 ) : filtered.map((a: any) => {
                   const variance = Math.abs(act(a) - exp(a));
                   return (
@@ -169,9 +250,33 @@ export default function CashierAdjustment() {
                           {a.type === "Short" ? <TrendingDown className="w-3 h-3 mr-1 inline"/> : <TrendingUp className="w-3 h-3 mr-1 inline"/>}{a.type}
                         </Badge>
                       </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <Badge variant="outline" className={statusStyle[a.status ?? "Legacy"] ?? statusStyle.Legacy}>
+                          {a.status ?? "Legacy"}
+                        </Badge>
+                      </td>
                       <td className="px-4 py-3 text-muted-foreground">{a.approvedBy ?? a.approved_by}</td>
                       <td className="px-4 py-3">
-                        <Button size="icon" variant="ghost" onClick={() => setViewAdj(a)} className="h-7 w-7"><Eye className="w-3.5 h-3.5"/></Button>
+                        <div className="flex items-center gap-1">
+                          <Button size="icon" variant="ghost" aria-label={`View ${a.no}`} onClick={() => setViewAdj(a)} className="h-7 w-7"><Eye className="w-3.5 h-3.5"/></Button>
+                          {["Draft", "Returned"].includes(a.status) && (
+                            <>
+                              <Button size="icon" variant="ghost" aria-label={`Edit ${a.no}`} onClick={() => openEdit(a)} className="h-7 w-7"><Edit2 className="w-3.5 h-3.5"/></Button>
+                              <Button size="sm" variant="outline" onClick={() => setSubmitTarget(a)} className="h-7 rounded-lg px-2 text-xs"><Send className="mr-1 h-3 w-3"/>Review</Button>
+                            </>
+                          )}
+                          {a.status === "Approved" && (
+                            <Button size="sm" onClick={() => setPostTarget(a)} className="h-7 rounded-lg px-2 text-xs">Post</Button>
+                          )}
+                          {a.status === "Posted" && (
+                            <Button size="sm" variant="outline" onClick={() => { setReverseTarget(a); setReversalReason(""); }} className="h-7 rounded-lg px-2 text-xs"><RotateCcw className="mr-1 h-3 w-3"/>Revert</Button>
+                          )}
+                          {a.status === "Reversal Draft" && a.reversal_journal_id && (
+                            <a href="/finance/journal-entries" className="text-xs text-primary underline-offset-2 hover:underline">
+                              {a.reversal_journal_no ?? "Open reversal draft"}
+                            </a>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -194,14 +299,30 @@ export default function CashierAdjustment() {
                 ["Expected Cash",fmtBHD(exp(viewAdj))],["Actual Cash",fmtBHD(act(viewAdj))],
                 ["Variance",fmtBHD(Math.abs(act(viewAdj)-exp(viewAdj)))],
                 ["Type",viewAdj.type],
+                ["Status",viewAdj.status ?? "Legacy"],
                 ["Debit Account",accountLabel(viewAdj.debit_account_id ?? viewAdj.debitAccountId)],
                 ["Credit Account",accountLabel(viewAdj.credit_account_id ?? viewAdj.creditAccountId)],
-                ["Approved By",viewAdj.approvedBy??viewAdj.approved_by],["Remarks",viewAdj.remarks]].map(([k,v]) => (
+                ["Approved By",viewAdj.approvedBy??viewAdj.approved_by],
+                ["Posted Journal",viewAdj.posted_journal_no ?? viewAdj.posted_journal_id ?? "—"],
+                ["Reversal Journal",viewAdj.reversal_journal_no ?? viewAdj.reversal_journal_id ?? "—"],
+                ["Reversal Reason",viewAdj.reversal_reason ?? "—"],
+                ["Remarks",viewAdj.remarks]].map(([k,v]) => (
                 <div key={k} className="flex justify-between border-b pb-2">
                   <span className="text-muted-foreground">{k}</span>
                   <span className="font-medium">{v}</span>
                 </div>
               ))}
+              {Array.isArray(viewAdj.approval_history) && viewAdj.approval_history.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <p className="font-semibold">History</p>
+                  {viewAdj.approval_history.map((entry: any, index: number) => (
+                    <div key={`${entry.date ?? "entry"}-${index}`} className="border-l-2 pl-3 text-xs text-muted-foreground">
+                      <p className="font-medium text-foreground">{entry.action} · {entry.by}</p>
+                      {entry.comment && <p>{entry.comment}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           <DialogFooter><Button variant="outline" onClick={() => setViewAdj(null)} className="rounded-xl">Close</Button></DialogFooter>
@@ -211,8 +332,8 @@ export default function CashierAdjustment() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><SlidersHorizontal className="w-5 h-5"/>New Cashier Adjustment</DialogTitle>
-            <DialogDescription>Choose the branch accounts that will receive the variance debit and credit.</DialogDescription>
+            <DialogTitle className="flex items-center gap-2"><SlidersHorizontal className="w-5 h-5"/>{editingAdj ? `Edit Draft ${editingAdj.no}` : "New Cashier Adjustment"}</DialogTitle>
+            <DialogDescription>Save as a draft, submit it for review, and post only after approval.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">
@@ -280,19 +401,83 @@ export default function CashierAdjustment() {
               <Label htmlFor="cashier-adjustment-actual">Actual Amount (BHD) *</Label>
               <Input id="cashier-adjustment-actual" type="number" step="0.001" value={form.actualCash} onChange={e => setForm(f=>({...f,actualCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="cashier-adjustment-approved-by">Approved By</Label>
-              <Input id="cashier-adjustment-approved-by" value={form.approvedBy} onChange={e => setForm(f=>({...f,approvedBy:e.target.value}))} placeholder="Manager name" className="rounded-xl"/>
-            </div>
             <div className="space-y-1.5 col-span-2">
               <Label htmlFor="cashier-adjustment-remarks">Remarks</Label>
               <Input id="cashier-adjustment-remarks" value={form.remarks} onChange={e => setForm(f=>({...f,remarks:e.target.value}))} placeholder="Notes…" className="rounded-xl"/>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} disabled={createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Saving…" : "Save"}
+            <Button variant="outline" onClick={() => { setCreateOpen(false); setEditingAdj(null); }} className="rounded-xl">Cancel</Button>
+            <Button onClick={handleSave} disabled={saveMutation.isPending} className="rounded-xl">
+              {saveMutation.isPending ? "Saving…" : "Save Draft"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!submitTarget} onOpenChange={(open) => { if (!open) setSubmitTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Submit {submitTarget?.no} for review?</DialogTitle>
+            <DialogDescription>
+              This creates a review request. It will not change account balances. A reviewer can return it for edits or approve it for posting.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSubmitTarget(null)}>Cancel</Button>
+            <Button
+              disabled={submitMutation.isPending}
+              onClick={() => submitTarget && submitMutation.mutate(submitTarget.id)}
+            >
+              {submitMutation.isPending ? "Submitting…" : "Submit for Review"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!postTarget} onOpenChange={(open) => { if (!open) setPostTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Post {postTarget?.no}?</DialogTitle>
+            <DialogDescription>
+              This posts the approved variance to the selected accounts and updates the finance reports. Posted adjustments can only be corrected with a reversal.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPostTarget(null)}>Cancel</Button>
+            <Button
+              disabled={postMutation.isPending}
+              onClick={() => postTarget && postMutation.mutate(postTarget.id)}
+            >
+              {postMutation.isPending ? "Posting…" : "Confirm Post"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!reverseTarget} onOpenChange={(open) => {
+        if (!open) { setReverseTarget(null); setReversalReason(""); }
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Revert {reverseTarget?.no}?</DialogTitle>
+            <DialogDescription>
+              This creates a separate reversal journal draft with debit and credit lines swapped. It must be reviewed and posted before the original adjustment is marked Reversed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="cashier-adjustment-reversal-reason">Reason *</Label>
+            <Input
+              id="cashier-adjustment-reversal-reason"
+              value={reversalReason}
+              onChange={event => setReversalReason(event.target.value)}
+              placeholder="Explain why this adjustment is being reversed"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setReverseTarget(null); setReversalReason(""); }}>Cancel</Button>
+            <Button
+              disabled={reverseMutation.isPending || !reversalReason.trim()}
+              onClick={() => reverseTarget && reverseMutation.mutate({ id: reverseTarget.id, reason: reversalReason.trim() })}
+            >
+              {reverseMutation.isPending ? "Creating…" : "Create Reversal Draft"}
             </Button>
           </DialogFooter>
         </DialogContent>

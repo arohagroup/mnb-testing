@@ -98,6 +98,15 @@ router.patch("/approvals/:id/status", async (req, res) => {
       if (!voucher.rows[0]) { res.status(404).json({ error: "Petty-cash voucher not found" }); return; }
       assertJournalScope(req.staff, voucher.rows[0]);
     }
+    if (approval.rows[0]?.source_type === "cashier_adjustment") {
+      if (!canApproveJournal(req.staff)) {
+        res.status(403).json({ error: "Cashier adjustment decisions require Accounts & Finance access" });
+        return;
+      }
+      const adjustment = await q("SELECT * FROM cashier_adjustments WHERE id=$1", [approval.rows[0].source_id]);
+      if (!adjustment.rows[0]) { res.status(404).json({ error: "Cashier adjustment not found" }); return; }
+      assertJournalScope(req.staff, adjustment.rows[0]);
+    }
     if (approval.rows[0]?.source_type === "wastage") {
       if (!canApproveJournal(req.staff)) {
         res.status(403).json({ error: "Wastage decisions post inventory and accounts and require Accounts & Finance approval access." });
@@ -135,6 +144,10 @@ router.post("/approvals/:id/resubmit", async (req, res) => {
     if (approval.source_type === "journal_entry") { res.status(409).json({ error: "Resubmit journals from Journal Entries after return to Draft" }); return; }
     if (approval.source_type === "petty_cash_voucher") {
       res.status(409).json({ error: "Petty-cash approvals are immutable. Create a corrected voucher instead of resubmitting the same details." });
+      return;
+    }
+    if (approval.source_type === "cashier_adjustment") {
+      res.status(409).json({ error: "Resubmit cashier adjustments from the Cashier Adjustments page after editing the returned record." });
       return;
     }
     if (!approval.source_type || !approval.source_id) {
