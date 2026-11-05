@@ -70,7 +70,7 @@ export default function ReceiptVoucher() {
     return [...backOffice, ...legacy];
   }, [sourceData]);
   const selectedInvoice = invoices.find(invoice => invoice.sourceType === form.sourceType && String(invoice.id) === form.invoiceId);
-  const selectedBranch = String(selectedInvoice?.branch ?? selectedInvoice?.location ?? "Head Office");
+  const selectedBranch = String(selectedInvoice?.branch ?? selectedInvoice?.location ?? "");
   const selectedBranchMappings = mappings.branchMappings?.[selectedBranch] ?? mappings;
   const selectedPaymentMethod = paymentMethods.find(method => String(method.id) === form.paymentMethodId);
   const depositAccountId = selectedBranchMappings.paymentMethodAccounts?.[form.paymentMethodId]
@@ -87,7 +87,7 @@ export default function ReceiptVoucher() {
   const invoiceOutstanding = selectedInvoice ? amountDue(selectedInvoice) : 0;
   const validReceiptAmount = receiptAmount > 0 && receiptAmount <= invoiceOutstanding;
   const accountingPreviewReady = Boolean(
-    selectedInvoice && form.paymentMethodId && depositAccount && receivableAccount && validReceiptAmount,
+    selectedInvoice && selectedBranch && form.paymentMethodId && depositAccount && receivableAccount && validReceiptAmount,
   );
   const accountingPreviewMessage = !selectedInvoice
     ? "Select an open invoice to preview its accounting entry."
@@ -95,6 +95,8 @@ export default function ReceiptVoucher() {
       ? "Loading the selected branch's account mappings…"
       : mappingsQuery.isError || accountsQuery.isError
         ? "Account mappings could not be loaded. Reload before recording the receipt."
+        : !selectedBranch
+          ? "This invoice has no branch. Assign an active configured branch before recording a receipt."
         : !form.paymentMethodId
           ? "Select a payment type to identify the deposit account."
           : !depositAccount || !receivableAccount
@@ -181,7 +183,7 @@ export default function ReceiptVoucher() {
   });
   const postedTotal = receipts.filter(receipt => receipt.status === "Posted").reduce((total, receipt) => total + Number(receipt.amount || 0), 0);
   const reviewCount = receipts.filter(receipt => receipt.status === "NeedsReview").length;
-  const branchOptions = [...new Set(["Head Office", ...LOCATION_NAMES, ...receipts.map(receipt => String(receipt.branch ?? "")).filter(Boolean)])].sort();
+  const branchOptions = [...LOCATION_NAMES].sort();
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6 p-4 pb-20 md:p-8">

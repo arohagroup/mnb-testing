@@ -8,6 +8,7 @@ import { postInventoryMovement } from "../lib/inventory-posting";
 import { loadTaxSettings, taxRateForCategory } from "../lib/tax-calculations";
 import { assertProcurementBranch } from "../lib/procurement-access";
 import { GRNI_FLOW, milli, buildMatchedInvoiceLines, receiptMatchDetails, validateInvoiceMatch } from "../lib/grni-accounting";
+import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
 
 const router = Router();
 const camelize = (row: any) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
@@ -142,8 +143,7 @@ async function saveInvoice(req: any, res: any, editing: boolean) {
     const item = input.item.trim();
     if (!vendor || !item) throw error("Vendor and item cannot be blank", 400);
     let accountId = input.accountId?.trim() || null;
-    let branch = current?.branch ?? req.staff?.branch ?? "Head Office";
-    if (branch === "All Branches") branch = "Head Office";
+    let branch = String(current?.branch ?? req.body?.branch ?? (req.staff?.branch === "All Branches" ? "" : req.staff?.branch) ?? "").trim();
     let matchedValue: number | null = null;
     let matchedReceiptDate: string | null = null;
     if (input.goodsReceiptId) {
@@ -155,6 +155,8 @@ async function saveInvoice(req: any, res: any, editing: boolean) {
       matchedValue = match.remainingValue;
       matchedReceiptDate = match.receipt.date ?? null;
     } else {
+      const configuredBranches = (await client.query(BRANCH_LOCATION_NAMES_SQL)).rows.map((row: any) => row.name);
+      if (!configuredBranches.includes(branch)) throw error("Choose a configured branch for this vendor invoice", 400);
       assertProcurementBranch(req.staff, branch);
       if (accountId && !(await client.query("SELECT id FROM accounts WHERE id=$1", [accountId])).rows.length) throw error("Choose an account from Chart of Accounts", 400);
     }
@@ -235,7 +237,7 @@ router.patch("/purchase-entries/:id/status", async (req, res) => {
       financePosting = await createFinancePostingEvent(client, {
         sourceType: "purchase_entry", sourceId: String(row.id), eventType: "received", sourcePayload: payload,
         ...proposal, description: `Vendor invoice ${row.no}${row.goods_receipt_id ? ` matched to GRN ${row.goods_receipt_id}` : ""}`,
-        date: row.date, branch: row.branch ?? "Head Office", createdBy: req.staff?.name,
+        date: row.date, branch: row.branch, createdBy: req.staff?.name,
       }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
       // A matched receipt already supplied the stock. Never receive it twice.
       if (!row.goods_receipt_id) await postInventoryMovement(client, {

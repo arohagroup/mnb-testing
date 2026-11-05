@@ -80,7 +80,7 @@ export default function StockTransfers() {
   useEffect(() => {
     if (locations.length < 2) return;
     setForm(previous => {
-      const from = locations.includes(previous.from) ? previous.from : (locations.includes("Central Kitchen") ? "Central Kitchen" : locations[0]);
+      const from = locations.includes(previous.from) ? previous.from : locations[0];
       const to = locations.includes(previous.to) && previous.to !== from
         ? previous.to
         : locations.find(location => location !== from) ?? "";

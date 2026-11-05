@@ -207,7 +207,7 @@ export function employeeImportDefinition(existingEmployees: any[]): ExcelImportD
   ];
   return {
     columns,
-    exampleRows: [{ name: "Sample Staff Member", employeeId: "EMP-0001", cprNumber: "00000000", nationality: "Bahraini", department: "Kitchen", branch: "Head Office", position: "Chef", dateOfJoining: "2026-01-15", phone: "+973 1700 0000", email: "staff@example.com", employmentType: "Full-time", status: "Active", basicSalary: 0 }],
+    exampleRows: [{ name: "Sample Staff Member", employeeId: "EMP-0001", cprNumber: "00000000", nationality: "Bahraini", department: "Kitchen", branch: "Hoora", position: "Chef", dateOfJoining: "2026-01-15", phone: "+973 1700 0000", email: "staff@example.com", employmentType: "Full-time", status: "Active", basicSalary: 0 }],
     buildCandidates: rows => {
       const seen = new Set<string>();
       return rowCandidates(rows, row => {
@@ -272,10 +272,7 @@ const INVENTORY_CATEGORIES = [
   "Spices", "Oils & Sauces", "Beverages", "Bakery", "Packaging",
 ];
 const INVENTORY_UNITS = ["kg", "g", "L", "mL", "pcs", "rolls", "boxes", "cans", "bags"];
-const INVENTORY_LOCATIONS = [
-  "Head Office", "Central Kitchen", "Hoora", "Isa Town", "Juffair",
-  "Mohammed Noor Bukhari Restaurant", "Muharraq", "Nuwaidrat", "Riffa", "Zallaq",
-];
+const INVENTORY_LOCATIONS = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"];
 
 export function inventoryImportDefinition(existingItems: any[]): ExcelImportDefinition {
   const columns: ExcelImportColumn[] = [
@@ -289,7 +286,7 @@ export function inventoryImportDefinition(existingItems: any[]): ExcelImportDefi
   ];
   return {
     columns,
-    exampleRows: [{ item: "Sample Olive Oil", category: "Oils & Sauces", currentStock: 0, minStock: 2, unit: "L", location: "Central Kitchen", unitCost: 1.25 }],
+    exampleRows: [{ item: "Sample Olive Oil", category: "Oils & Sauces", currentStock: 0, minStock: 2, unit: "L", location: "Hoora", unitCost: 1.25 }],
     buildCandidates: rows => {
       const seen = new Set<string>();
       return rowCandidates(rows, row => {

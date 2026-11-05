@@ -74,8 +74,8 @@ export async function validateJournalHeader(client: any, input: any, accounts: a
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !Number.isFinite(Date.parse(input.date)) ||
       new Date(input.date).toISOString().slice(0,10) !== input.date) fail("Choose a valid journal date");
   if (!SUPPORTED_VOUCHER_TYPES.includes(input.voucherType || "JV")) fail("Invalid voucher type");
-  const branches = await client.query("SELECT name FROM branches");
-  if (!["Head Office", ...branches.rows.map((b: any) => b.name)].includes(input.branch)) fail("Choose a valid journal branch");
+  const branches = await client.query("SELECT name FROM branches WHERE status='Active'");
+  if (!branches.rows.some((branch: any) => branch.name === input.branch)) fail("Choose a valid journal branch");
   for (const line of input.lines) {
     const account = accounts.find(a => a.id === line.accountId);
     if (account && ![input.branch, "All Branches"].includes(account.branch)) fail(`Account ${account.code} is not available to the journal branch`);

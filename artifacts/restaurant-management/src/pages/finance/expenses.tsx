@@ -44,7 +44,7 @@ export default function Expenses() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [expenseToDelete, setExpenseToDelete] = useState<any>(null);
-  const [form, setForm] = useState<any>({ category: "Rent", method: "Bank Transfer", branch: "Head Office" });
+  const [form, setForm] = useState<any>({ category: "Rent", method: "Bank Transfer", branch: "" });
 
   const { data: expenses, isLoading, isError } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
   const { data: branches = [] } = useBranchQuery({ queryKey: ["branches"], queryFn: api.config.branches });
@@ -57,7 +57,7 @@ export default function Expenses() {
       toast({ title: "Expense Submitted", description: "The expense is awaiting approval." });
       setCreateOpen(false);
       setEditingExpenseId(null);
-      setForm({ category: "Rent", method: "Bank Transfer", branch: "Head Office" });
+      setForm({ category: "Rent", method: "Bank Transfer", branch: "" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -105,6 +105,10 @@ export default function Expenses() {
       toast({ title: "Validation Error", description: "Description, amount, and supplier are required.", variant: "destructive" });
       return;
     }
+    if (!branches.includes(form.branch)) {
+      toast({ title: "Validation Error", description: "Choose an active configured branch.", variant: "destructive" });
+      return;
+    }
     const amount = Number(form.amount);
     if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 1000 - Math.round(amount * 1000)) > 1e-7) {
       toast({ title: "Validation Error", description: "Enter a positive amount with no more than three decimal places.", variant: "destructive" });
@@ -117,7 +121,7 @@ export default function Expenses() {
 
   const openNewExpense = () => {
     setEditingExpenseId(null);
-    setForm({ category: "Rent", method: "Bank Transfer", branch: branches[0] ?? "Head Office" });
+    setForm({ category: "Rent", method: "Bank Transfer", branch: "" });
     setCreateOpen(true);
   };
 
@@ -126,7 +130,7 @@ export default function Expenses() {
     setForm({
       category: expense.category,
       method: expense.method,
-      branch: expense.branch,
+      branch: branches.includes(expense.branch) ? expense.branch : "",
       description: expense.description,
       supplier: expense.supplier,
       amount: String(expense.amount),
@@ -272,9 +276,10 @@ export default function Expenses() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label>Branch</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.branch} onChange={e => setForm((f:any)=>({...f,branch:e.target.value}))}>
-                {[...new Set([...branches, form.branch].filter(Boolean))].map(b => <option key={b}>{b}</option>)}
+              <Label>Branch *</Label>
+              <select required className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.branch} onChange={e => setForm((f:any)=>({...f,branch:e.target.value}))}>
+                <option value="">Select branch…</option>
+                {branches.map(b => <option key={b}>{b}</option>)}
               </select>
             </div>
             <div className="col-span-2 space-y-1.5">

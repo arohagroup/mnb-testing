@@ -45,8 +45,8 @@ export function invoiceImportDefinition(customers: any[], branches: string[]): E
   return {
     columns,
     exampleRows: [
-      { group: "INV-BATCH-001", customer: customers[0]?.name ?? "Existing Customer Name", invoiceDate: "2026-01-15", dueDate: "2026-02-14", branch: branches[0] ?? "Head Office", notes: "Sample import", description: "Catering service", qty: 1, unit: "service", unitPrice: 75 },
-      { group: "INV-BATCH-001", customer: customers[0]?.name ?? "Existing Customer Name", invoiceDate: "2026-01-15", dueDate: "2026-02-14", branch: branches[0] ?? "Head Office", notes: "Sample import", description: "Delivery", qty: 1, unit: "service", unitPrice: 5 },
+      { group: "INV-BATCH-001", customer: customers[0]?.name ?? "Existing Customer Name", invoiceDate: "2026-01-15", dueDate: "2026-02-14", branch: branches[0] ?? "", notes: "Sample import", description: "Catering service", qty: 1, unit: "service", unitPrice: 75 },
+      { group: "INV-BATCH-001", customer: customers[0]?.name ?? "Existing Customer Name", invoiceDate: "2026-01-15", dueDate: "2026-02-14", branch: branches[0] ?? "", notes: "Sample import", description: "Delivery", qty: 1, unit: "service", unitPrice: 5 },
     ],
     buildCandidates: rows => groupBy(rows, "group").map(group => {
       const errors: string[] = [];
@@ -193,8 +193,8 @@ export function purchaseOrderImportDefinition(vendors: any[], branches: string[]
   return {
     columns,
     exampleRows: [
-      { group: "PO-BATCH-001", vendor: vendors[0]?.name ?? "Existing Vendor Name", date: "2026-01-15", deliveryDate: "2026-01-20", branch: branches[0] ?? "Head Office", notes: "Sample order", item: "Tomatoes", qty: 20, unit: "kg", unitPrice: 0.45 },
-      { group: "PO-BATCH-001", vendor: vendors[0]?.name ?? "Existing Vendor Name", date: "2026-01-15", deliveryDate: "2026-01-20", branch: branches[0] ?? "Head Office", notes: "Sample order", item: "Cucumbers", qty: 10, unit: "kg", unitPrice: 0.4 },
+      { group: "PO-BATCH-001", vendor: vendors[0]?.name ?? "Existing Vendor Name", date: "2026-01-15", deliveryDate: "2026-01-20", branch: branches[0] ?? "", notes: "Sample order", item: "Tomatoes", qty: 20, unit: "kg", unitPrice: 0.45 },
+      { group: "PO-BATCH-001", vendor: vendors[0]?.name ?? "Existing Vendor Name", date: "2026-01-15", deliveryDate: "2026-01-20", branch: branches[0] ?? "", notes: "Sample order", item: "Cucumbers", qty: 10, unit: "kg", unitPrice: 0.4 },
     ],
     buildCandidates: rows => groupBy(rows, "group").map(group => {
       const errors: string[] = [];
@@ -276,8 +276,8 @@ export function journalImportDefinition(accounts: any[], branches: string[]): Ex
   return {
     columns,
     exampleRows: [
-      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "Head Office", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "1000", debit: 100, credit: "", lineDescription: "Cash" },
-      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "Head Office", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "3000", debit: "", credit: 100, lineDescription: "Capital" },
+      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "1000", debit: 100, credit: "", lineDescription: "Cash" },
+      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "3000", debit: "", credit: 100, lineDescription: "Capital" },
     ],
     buildCandidates: rows => groupBy(rows, "group").map(group => {
       const errors: string[] = [];

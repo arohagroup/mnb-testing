@@ -52,7 +52,7 @@ export default function PnL() {
     queryKey: ["accounts"],
     queryFn: api.accounts.list,
   });
-  const closeBranches = [...new Set([...configuredBranches, "Head Office"])];
+  const closeBranches = [...new Set(configuredBranches)];
   useEffect(() => {
     if (!closeBranch && closeBranches.length) setCloseBranch(closeBranches[0]);
   }, [closeBranch, configuredBranches]);

@@ -174,7 +174,7 @@ export async function prepareStockTransferDraftLines(
     throw failure(400, "Choose two different transfer locations.");
   }
   const { rows: branchRows } = await client.query(
-    `SELECT name FROM branches WHERE status='Active' UNION SELECT 'Central Kitchen' AS name`,
+    `SELECT name FROM branches WHERE status='Active'`,
   );
   const locations = new Set(branchRows.map((row: any) => row.name));
   if (!locations.has(fromLocation) || !locations.has(toLocation)) {

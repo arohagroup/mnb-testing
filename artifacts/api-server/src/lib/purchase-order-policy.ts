@@ -21,7 +21,7 @@ export async function validateOrderContext(client: Queryable, staff: any, input:
   if (!branch || branch === "All Branches") invalid("Choose the receiving branch.");
   assertProcurementBranch(staff, branch);
   const locations = (await client.query(BRANCH_LOCATION_NAMES_SQL)).rows.map(row => row.name);
-  if (branch !== "Head Office" && !locations.includes(branch)) invalid("Choose a configured receiving branch.");
+  if (!locations.includes(branch)) invalid("Choose a configured receiving branch.");
   if (!vendorId) invalid("Choose an approved, active supplier.");
   const vendor = (await client.query("SELECT id,name,status FROM vendors WHERE id=$1", [vendorId])).rows[0];
   if (!vendor || vendor.status !== "Active") invalid("Choose an approved, active supplier.");

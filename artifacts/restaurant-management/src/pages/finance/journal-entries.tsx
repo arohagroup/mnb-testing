@@ -40,8 +40,8 @@ const STATUS_NEXT: Partial<Record<JournalStatus,JournalStatus>> = {
   Approved: "Posted",
 };
 
-function emptyLine(idx=0) {
-  return { id: String(Date.now()+idx), accountId:"", description:"", debit:"", credit:"", costCenter:"", branch:"Head Office" };
+function emptyLine(idx=0, branch="") {
+  return { id: String(Date.now()+idx), accountId:"", description:"", debit:"", credit:"", costCenter:"", branch };
 }
 
 export default function JournalEntries() {
@@ -64,7 +64,7 @@ export default function JournalEntries() {
   const [filterDateTo, setFilterDateTo] = useState("");
 
   // Create/edit form
-  const [formBranch, setFormBranch] = useState("Head Office");
+  const [formBranch, setFormBranch] = useState("");
   const [formDate, setFormDate] = useState(new Date().toISOString().slice(0,10));
   const [formVoucherType, setFormVoucherType] = useState("JV");
   const [formRef, setFormRef] = useState("");
@@ -99,6 +99,7 @@ export default function JournalEntries() {
   });
   const { data: accounts = [] } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
   const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const branchOptions: string[] = Array.isArray(branches) ? branches : [];
   const { data: approvalRows = [] } = useQuery({ queryKey: ["journal-approvals"], queryFn: api.finance.journalApprovals });
   const approvalMutation = useMutation({
     mutationFn: ({ id, status, comment }:{ id:string; status:string; comment:string }) => api.finance.decideJournalApproval(id, status, comment),
@@ -159,7 +160,7 @@ export default function JournalEntries() {
   });
 
   const resetForm = () => {
-    setFormBranch("Head Office"); setFormDate(new Date().toISOString().slice(0,10));
+    setFormBranch(""); setFormDate(new Date().toISOString().slice(0,10));
     setFormVoucherType("JV"); setFormRef(""); setFormDesc(""); setFormLines([emptyLine(0), emptyLine(1)]);
   };
 
@@ -172,7 +173,7 @@ export default function JournalEntries() {
   // Line helpers
   const updateLine = (id:string, field:string, value:string) =>
     setFormLines(prev => prev.map(l => l.id===id ? {...l,[field]:value} : l));
-  const addLine = () => setFormLines(prev => [...prev, emptyLine(prev.length)]);
+  const addLine = () => setFormLines(prev => [...prev, emptyLine(prev.length, formBranch)]);
   const removeLine = (id:string) => { if (formLines.length > 1) setFormLines(prev => prev.filter(l=>l.id!==id)); };
 
   const totalDebit  = formLines.reduce((s,l)=>s+(parseFloat(l.debit)||0),0);
@@ -236,12 +237,12 @@ export default function JournalEntries() {
 
   const openCreate = (template?: any) => {
     setEditingEntry(null);
-    setFormBranch(template?.branch ?? "Head Office");
+    setFormBranch(branchOptions.includes(template?.branch) ? template.branch : "");
     setFormDate(new Date().toISOString().slice(0,10));
     setFormVoucherType(template?.voucher_type ?? "JV");
     setFormRef(template ? `COPY-${template.reference_no}` : "");
     setFormDesc(template ? `Copy of ${template.description}` : "");
-    setFormLines(template ? getLines(template).map((l:any)=>({...l,id:String(Date.now()+Math.random())})) : [emptyLine(0),emptyLine(1)]);
+    setFormLines(template ? getLines(template).map((l:any)=>({...l,id:String(Date.now()+Math.random()),branch:branchOptions.includes(l.branch)?l.branch:""})) : [emptyLine(0),emptyLine(1)]);
     setView("create");
   };
 
@@ -250,15 +251,18 @@ export default function JournalEntries() {
       toast({ title: "Cannot Edit", description: `${entry.status} entries cannot be modified.`, variant: "destructive" }); return;
     }
     setEditingEntry(entry);
-    setFormBranch(entry.branch); setFormDate(entry.date); setFormVoucherType(entry.voucher_type);
+    setFormBranch(branchOptions.includes(entry.branch) ? entry.branch : ""); setFormDate(entry.date); setFormVoucherType(entry.voucher_type);
     setFormRef(entry.reference_no); setFormDesc(entry.description);
-    setFormLines(getLines(entry).length ? [...getLines(entry)] : [emptyLine(0),emptyLine(1)]);
+    setFormLines(getLines(entry).length ? getLines(entry).map((line:any)=>({...line,branch:branchOptions.includes(line.branch)?line.branch:""})) : [emptyLine(0),emptyLine(1)]);
     setView("create");
   };
 
   const handleSave = (targetStatus: JournalStatus) => {
     if (!formDate || !formDesc.trim()) {
       toast({ title: "Validation Error", description: "Date and description are required.", variant: "destructive" }); return;
+    }
+    if (!branchOptions.includes(formBranch) || formLines.some(line => !branchOptions.includes(line.branch))) {
+      toast({ title: "Validation Error", description: "Choose an active configured branch for the journal and every line.", variant: "destructive" }); return;
     }
     if (formLines.some(l=>!l.accountId)) {
       toast({ title: "Validation Error", description: "All lines must have an account.", variant: "destructive" }); return;
@@ -379,10 +383,13 @@ export default function JournalEntries() {
               <Input type="date" value={formDate} onChange={e=>setFormDate(e.target.value)} className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
-              <Label>Branch</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={formBranch} onChange={e=>setFormBranch(e.target.value)}>
-                <option>Head Office</option>
-                {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
+              <Label>Branch *</Label>
+              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={formBranch} onChange={e=>{
+                const branch=e.target.value; setFormBranch(branch);
+                setFormLines(previous=>previous.map(line=>line.branch ? line : {...line,branch}));
+              }}>
+                <option value="">Select branch…</option>
+                {branchOptions.map((b:string)=><option key={b}>{b}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -428,8 +435,8 @@ export default function JournalEntries() {
                       </td>
                       <td className="px-3 py-2 min-w-[120px]">
                         <select className="w-full border rounded-lg px-2 py-1.5 text-xs bg-background" value={l.branch} onChange={e=>updateLine(l.id,"branch",e.target.value)}>
-                          <option>Head Office</option>
-                          {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
+                          <option value="">Select branch…</option>
+                          {branchOptions.map((b:string)=><option key={b}>{b}</option>)}
                         </select>
                       </td>
                       <td className="px-3 py-2 min-w-[110px]">

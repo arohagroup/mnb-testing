@@ -884,7 +884,6 @@ router.get("/analytics/executive-overview", async (req, res): Promise<void> => {
     const accountById = new Map(accountRes.rows.map((account: any) => [String(account.id), account]));
     const branchNames = scope === null
       ? [...new Set([
-          "Head Office",
           ...accountRes.rows.map((account: any) => String(account.branch ?? "")).filter(Boolean),
           ...Object.keys(mappingConfig.branchMappings ?? {}),
         ])]

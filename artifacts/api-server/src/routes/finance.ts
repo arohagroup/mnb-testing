@@ -1719,7 +1719,7 @@ router.get("/invoice-receipts", async (req, res) => {
         invoiceSource: sourceType,
         invoiceNo: invoice?.no ?? invoice?.invoice_number ?? invoiceId,
         customerName: invoice?.customer_name ?? invoice?.customer_name_full ?? "—",
-        branch: String(payload.branch ?? invoice?.branch ?? invoice?.location ?? "Head Office"),
+        branch: String(payload.branch ?? invoice?.branch ?? invoice?.location ?? ""),
         date: String(payload.date ?? event.created_at ?? "").slice(0, 10),
         amount: num(payload.amount),
         paymentMethodId: String(payload.paymentMethodId ?? ""),
@@ -1819,7 +1819,16 @@ router.post("/invoice-receipts", async (req, res) => {
     }
 
     const receiptId = randomUUID();
-    const branch = invoice.branch ?? invoice.location ?? "Head Office";
+    const branch = String(invoice.branch ?? invoice.location ?? "").trim();
+    const configuredBranch = branch
+      ? await client.query(`SELECT 1 FROM branches WHERE name=$1 AND status='Active'`, [branch])
+      : { rows: [] };
+    if (!configuredBranch.rows.length) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(409).json({ error: "The invoice must have an active configured branch before a receipt can be recorded." });
+      return;
+    }
     const payload = {
       sourceType,
       branch,

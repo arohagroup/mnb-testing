@@ -113,6 +113,12 @@ router.get("/settings/branches", async (_req, res) => {
 router.post("/settings/branches", async (req, res) => {
   try {
     const { code, name, type, manager, address, contact, vat } = req.body;
+    if (!RESTAURANT_OUTLETS.includes(String(name ?? "").trim() as (typeof RESTAURANT_OUTLETS)[number])) {
+      return res.status(400).json({ error: "Choose one of the configured restaurant outlets." });
+    }
+    if (type && type !== "Restaurant") {
+      return res.status(400).json({ error: "Only configured restaurant outlets can be added." });
+    }
     const id = `br-${Date.now()}`;
     const { rows } = await pool.query(
       `INSERT INTO branches (id, code, name, type, manager, address, contact, vat, status)
@@ -130,6 +136,12 @@ router.put("/settings/branches/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const { code, name, type, manager, address, contact, vat } = req.body;
+    if (!RESTAURANT_OUTLETS.includes(String(name ?? "").trim() as (typeof RESTAURANT_OUTLETS)[number])) {
+      return res.status(400).json({ error: "Choose one of the configured restaurant outlets." });
+    }
+    if (type && type !== "Restaurant") {
+      return res.status(400).json({ error: "Only configured restaurant outlets can be saved." });
+    }
     const { rows } = await pool.query(
       `UPDATE branches SET code=$1, name=$2, type=$3, manager=$4, address=$5, contact=$6, vat=$7
        WHERE id=$8 RETURNING *`,

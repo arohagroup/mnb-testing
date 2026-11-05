@@ -1,6 +1,7 @@
 import { resolveFinanceMappings } from "./finance-account-mappings";
 import { money, normalizedName } from "./purchase-credit-policy";
 import type { FinancePostingClient } from "./finance-posting";
+import { RESTAURANT_OUTLETS } from "./outlets";
 
 const linesOf = (j: any): any[] => Array.isArray(j?.lines) ? j.lines : JSON.parse(j?.lines || "[]");
 const fail = (message: string, statusCode = 409): never => { throw Object.assign(new Error(message), { statusCode }); };
@@ -70,7 +71,11 @@ export async function supplierPayableReport(client: FinancePostingClient, allowe
   }
   const settings = (await client.query("SELECT value FROM company_settings WHERE key='finance_account_mappings'")).rows[0]?.value;
   const stored = typeof settings === "string" ? JSON.parse(settings) : (settings ?? {});
-  for (const branch of ["Head Office", ...Object.keys(stored.branchMappings ?? {}), ...invoices.map(i => i.branch).filter(Boolean)]) {
+  const mappedBranches = [...new Set([
+    ...Object.keys(stored.branchMappings ?? {}),
+    ...invoices.map(i => String(i.branch ?? "")).filter(Boolean),
+  ])].filter(branch => (RESTAURANT_OUTLETS as readonly string[]).includes(branch));
+  for (const branch of mappedBranches) {
     if (!global && !allowed(branch)) continue;
     const mapping = resolveFinanceMappings(stored, branch);
     if (mapping.accountsPayable) accountIds.add(String(mapping.accountsPayable));

@@ -13,7 +13,7 @@ export const accounts = pgTable("accounts", {
   classification: text("classification"),
   isGroupAccount: boolean("is_group_account").notNull().default(false),
   parentId:    text("parent_id"),
-  branch:      text("branch").notNull().default("Head Office"),
+  branch:      text("branch").notNull(),
   status:      text("status").notNull().default("Active"),
   createdBy:   text("created_by").notNull().default("Admin"),
   createdDate: text("created_date").notNull(),
@@ -163,7 +163,7 @@ export const bankAccounts = pgTable("bank_accounts", {
   accountNo: text("account_no").notNull(),
   type:      text("type").notNull().default("Current"),
   balance:   numeric("balance", { precision: 14, scale: 3 }).notNull().default("0"),
-  branch:    text("branch").notNull().default("Head Office"),
+  branch:    text("branch").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

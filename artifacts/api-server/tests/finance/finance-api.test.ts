@@ -255,7 +255,7 @@ const invoices = [
 ];
 
 const backOfficeInvoices = [
-  { id: "bo-open", no: "BO-OPEN", date: "2026-09-10", due_date: "2026-09-20", customer_name: "Back Office Customer",
+  { id: "bo-open", no: "BO-OPEN", date: "2026-09-10", due_date: "2026-09-20", customer_name: "Back Office Customer", branch: "Sentinel Outlet",
     subtotal: 50, vat: 5, total: 55, amount_due: 35, status: "Unpaid" },
   { id: "bo-paid", no: "BO-PAID", date: "2026-09-01", due_date: "2026-09-10", customer_name: "Paid Customer",
     subtotal: 100, vat: 10, total: 110, amount_due: 0, status: "Paid" },
@@ -1412,6 +1412,7 @@ test("mapped invoice receipt posts one balanced cash-to-receivables journal with
   const client = {
     async query(sql: string, params: any[] = []) {
       if (/SELECT value FROM company_settings WHERE key=\$1/i.test(sql)) return { rows: [{ value: JSON.stringify(mapping) }] };
+      if (/FROM branches\b/i.test(sql)) return { rows: [{ name: "Hoora" }] };
       if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [] };
       if (/SELECT \* FROM finance_posting_events\s+WHERE source_type=\$1/i.test(sql)) {
         return { rows: state.event ? [state.event] : [] };
@@ -1557,7 +1558,7 @@ test("posting review retries rebuild lines from current mappings and post once",
       category: "Utilities",
       amount: "25.500",
       date: "2026-09-30",
-      branch: "Main",
+      branch: "Hoora",
       description: "Water bill",
     },
   };
@@ -1569,6 +1570,7 @@ test("posting review retries rebuild lines from current mappings and post once",
   const client = {
     async query(sql: string, params: any[] = []) {
       if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [] };
+      if (/FROM branches\b/i.test(sql)) return { rows: [{ name: String(params[0] ?? "Hoora") }] };
       if (/FROM finance_posting_events\s+WHERE id=/i.test(sql)) return { rows: [state.event] };
       if (/FROM finance_posting_events\s+WHERE source_type=/i.test(sql)) return { rows: [state.event] };
       if (/FROM company_settings/i.test(sql)) {
@@ -1651,6 +1653,7 @@ test("branch mismatch names every blocked account and never creates a journal", 
   const client = {
     async query(sql: string, params: any[] = []) {
       if (/pg_advisory_xact_lock/.test(sql)) return { rows: [] };
+      if (/FROM branches\b/.test(sql)) return { rows: [{ name: String(params[0] ?? "Isa Town") }] };
       if (/SELECT \* FROM finance_posting_events/.test(sql)) return { rows: [] };
       if (/SELECT \* FROM accounts/.test(sql)) return { rows: accounts };
       if (/INSERT INTO finance_posting_events/.test(sql)) {

@@ -4,7 +4,7 @@ export function assertProcurementBranch(staff: any, branch: string | null | unde
   if (!staff) throw Object.assign(new Error("Authenticated staff session required"), { statusCode: 401 });
   const global = staff.role === "Super Admin" || staff.branch === "All Branches"
     || staff.outlets?.length === RESTAURANT_OUTLETS.length;
-  if (!global && !new Set(recordBranchesForOutlets(staff.outlets ?? [])).has(branch ?? "Head Office")) {
+  if (!global && !new Set(recordBranchesForOutlets(staff.outlets ?? [])).has(branch ?? "")) {
     throw Object.assign(new Error("Record not found for your branch"), { statusCode: 404 });
   }
 }

@@ -13,8 +13,7 @@ export type BranchAccountMovement = {
 /**
  * Calculate a location's share of a mapped account from posted, branch-tagged
  * journal activity. An opening balance is assigned only to the account's own
- * branch; an unallocated Head Office opening balance is never spread across
- * restaurants.
+ * branch; an unallocated balance is never spread across restaurants.
  */
 export function branchScopedAccountBalance(input: {
   accountBalance: number | null;

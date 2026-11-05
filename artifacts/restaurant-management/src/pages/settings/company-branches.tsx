@@ -19,7 +19,7 @@ import { api } from "@/lib/api";
 import { LOCATION_NAMES } from "@/context/location-context";
 
 type BranchStatus = "Active" | "Inactive";
-type BranchType = "Head Office" | "Restaurant";
+type BranchType = "Restaurant";
 
 interface Branch {
   id: string;
@@ -89,6 +89,9 @@ export default function CompanyBranches() {
   const restaurantBranches = branches.filter(b =>
     (LOCATION_NAMES as readonly string[]).includes(b.name)
   );
+  const availableBranchNames = LOCATION_NAMES.filter(name =>
+    !branches.some(branch => branch.name === name && branch.id !== editBranch?.id)
+  );
   const filtered = restaurantBranches.filter(b =>
     b.name.toLowerCase().includes(search.toLowerCase()) ||
     b.code.toLowerCase().includes(search.toLowerCase()) ||
@@ -130,6 +133,10 @@ export default function CompanyBranches() {
   const handleSaveBranch = async () => {
     if (!form.code.trim() || !form.name.trim() || !form.manager.trim() || !form.address.trim()) {
       toast({ title: "Validation Error", description: "Please fill in all required fields.", variant: "destructive" });
+      return;
+    }
+    if (!(LOCATION_NAMES as readonly string[]).includes(form.name)) {
+      toast({ title: "Validation Error", description: "Choose one of the configured restaurant outlets.", variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -341,9 +348,6 @@ export default function CompanyBranches() {
                     <div className="flex flex-col min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-foreground truncate">{branch.name}</span>
-                        {branch.type === "Head Office" && (
-                          <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 bg-primary/10 text-primary">HQ</Badge>
-                        )}
                       </div>
                       <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
                         <MapPin className="w-3 h-3" /> {branch.address}
@@ -394,9 +398,6 @@ export default function CompanyBranches() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">{branch.code}</span>
-                      {branch.type === "Head Office" && (
-                        <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 bg-primary/10 text-primary">HQ</Badge>
-                      )}
                     </div>
                     <p className="text-sm font-bold text-foreground mt-1.5">{branch.name}</p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
@@ -438,7 +439,7 @@ export default function CompanyBranches() {
               {editBranch ? "Edit Branch" : "Add New Branch"}
             </DialogTitle>
             <DialogDescription>
-              {editBranch ? "Update details for this location." : "Create a new restaurant branch or administrative office."}
+              {editBranch ? "Update details for this restaurant outlet." : "Create a restaurant outlet record."}
             </DialogDescription>
           </DialogHeader>
 
@@ -448,21 +449,12 @@ export default function CompanyBranches() {
                 <Label>Branch Code *</Label>
                 <Input placeholder="BR-000" value={form.code} onChange={e => setForm(p => ({ ...p, code: e.target.value }))} className="rounded-xl font-mono uppercase" />
               </div>
-              <div className="space-y-2">
-                <Label>Type</Label>
-                <select
-                  value={form.type}
-                  onChange={e => setForm(p => ({ ...p, type: e.target.value as BranchType }))}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  <option value="Restaurant">Restaurant</option>
-                  <option value="Head Office">Head Office</option>
-                </select>
-              </div>
-
               <div className="col-span-2 space-y-2">
                 <Label>Branch Name *</Label>
-                <Input placeholder="e.g. Seef Mall Branch" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="rounded-xl" />
+                <select required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">Select outlet…</option>
+                  {(editBranch && !availableBranchNames.includes(editBranch.name as any) ? [editBranch.name, ...availableBranchNames] : availableBranchNames).map(name => <option key={name}>{name}</option>)}
+                </select>
               </div>
 
               <div className="col-span-2 space-y-2">
@@ -481,7 +473,7 @@ export default function CompanyBranches() {
               </div>
               <div className="space-y-2">
                 <Label>VAT Number (Optional)</Label>
-                <Input placeholder="Leave blank to use HQ VAT" value={form.vat} onChange={e => setForm(p => ({ ...p, vat: e.target.value }))} className="rounded-xl" />
+                <Input placeholder="Leave blank to use company VAT" value={form.vat} onChange={e => setForm(p => ({ ...p, vat: e.target.value }))} className="rounded-xl" />
               </div>
             </div>
           </div>

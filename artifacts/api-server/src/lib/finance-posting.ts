@@ -478,10 +478,21 @@ export async function createFinancePostingEvent(
     return saveReview(client, eventId, request, payload, request.reason ?? "Required accounting data or mapping is missing");
   }
 
+  const postingBranch = String(request.branch ?? "").trim();
+  if (!postingBranch) {
+    return saveReview(client, eventId, request, payload, "A configured branch is required before this finance entry can post");
+  }
+  const branchExists = await client.query(
+    `SELECT 1 FROM branches WHERE name=$1 AND status='Active'`,
+    [postingBranch],
+  );
+  if (!branchExists.rows.length) {
+    return saveReview(client, eventId, request, payload, "Choose an active configured branch before this finance entry can post");
+  }
+
   const accounts = await client.query(`SELECT * FROM accounts FOR UPDATE`);
   const validation = validateJournalLines(lines, accounts.rows, true);
   if (!validation.ok) return saveReview(client, eventId, request, payload, validation.error);
-  const postingBranch = request.branch ?? "Head Office";
   const wrongBranchAccounts = validation.lines.map(line => {
     const account = accounts.rows.find((a: any) => a.id === line.accountId);
     return account?.branch && ![postingBranch, "All Branches"].includes(account.branch) ? account : null;
@@ -504,7 +515,7 @@ export async function createFinancePostingEvent(
       journalId,
       no,
       request.date ?? new Date().toISOString().slice(0, 10),
-      request.branch ?? "Head Office",
+      postingBranch,
       `${request.sourceType}:${request.sourceId}:${request.eventType}`,
       request.description,
       request.createdBy ?? actor.name,

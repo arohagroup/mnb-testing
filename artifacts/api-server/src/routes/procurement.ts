@@ -83,7 +83,8 @@ async function postVendorPayment(client: any, row: any) {
     client.query(`SELECT * FROM bank_accounts`),
   ]);
   let mappings: any = {};
-  try { mappings = resolveFinanceMappings(settings[0]?.value, row.branch ?? "Head Office"); } catch { mappings = {}; }
+  const branch = String(row.branch ?? "").trim();
+  try { if (branch) mappings = resolveFinanceMappings(settings[0]?.value, branch); } catch { mappings = {}; }
   let paymentAccount: string | undefined;
   if (row.method === "Cash") paymentAccount = mappings.cashOnHand;
   else {
@@ -104,7 +105,7 @@ async function postVendorPayment(client: any, row: any) {
       purchaseInvoiceId: row.purchase_invoice_id, payableAccountId: apAccount, branch: row.branch,
     }, lines,
     reason: lines ? undefined : "Completed vendor payment requires exact Cash or configured bank-account resolution",
-    description: `Vendor payment ${row.no || row.id}`, date: row.date, branch: row.branch,
+       description: `Vendor payment ${row.no || row.id}`, date: row.date, branch,
   });
 }
 
