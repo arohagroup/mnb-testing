@@ -715,7 +715,7 @@ router.post("/finance/posting-events/:id/retry", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 router.get("/accounts", async (_req, res) => {
   try {
-    const { rows } = await q(`SELECT * FROM accounts ORDER BY code`);
+    const { rows } = await q(`SELECT * FROM accounts ORDER BY code, branch, name`);
     const aggregate = (id: string, visited = new Set<string>()): number => {
       if (visited.has(id)) return 0;
       const next = new Set(visited).add(id);
@@ -1119,7 +1119,7 @@ router.get("/general-ledger", async (req, res) => {
       res.json(validated.data);
       return;
     }
-    const { rows: accs } = await q(`SELECT * FROM accounts ORDER BY code`);
+    const { rows: accs } = await q(`SELECT * FROM accounts ORDER BY code, branch, name`);
     const { rows: jes } = await q(`SELECT * FROM journal_entries WHERE status='Posted' ORDER BY date, no`);
     const movementTotals: Record<string, { debit: number; credit: number }> = {};
     for (const je of jes) {

@@ -50,7 +50,7 @@ export default function TrialBalance() {
     const accounts = groupedByType[type] ?? [];
     const matches = hasSearch
       ? accounts.filter((account) =>
-          [account.code, account.name, account.type]
+          [account.code, account.name, account.branch, account.type]
             .filter(Boolean)
             .some((value) => String(value).toLowerCase().includes(searchQuery)),
         )
@@ -91,6 +91,7 @@ export default function TrialBalance() {
       [
         "Code",
         "Account Name",
+        "Branch",
         "Type",
         "Opening Debit (BHD)",
         "Opening Credit (BHD)",
@@ -104,6 +105,7 @@ export default function TrialBalance() {
       ...exportAccounts.map((row) => [
         row.code ?? "",
         row.name ?? "",
+        row.branch ?? "All Branches",
         row.type ?? "",
         od(row),
         oc(row),
@@ -118,6 +120,7 @@ export default function TrialBalance() {
         "TOTAL",
         "",
         "",
+        "",
         exportOpeningDebit,
         exportOpeningCredit,
         exportPeriodDebit,
@@ -129,10 +132,10 @@ export default function TrialBalance() {
       ],
     ]);
     worksheet["!cols"] = [
-      { wch: 14 }, { wch: 34 }, { wch: 22 },
+      { wch: 14 }, { wch: 34 }, { wch: 20 }, { wch: 22 },
       ...Array.from({ length: 8 }, () => ({ wch: 20 })),
     ];
-    worksheet["!autofilter"] = { ref: `A6:K${6 + exportAccounts.length}` };
+    worksheet["!autofilter"] = { ref: `A6:L${6 + exportAccounts.length}` };
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Trial Balance");
     XLSX.writeFile(workbook, `trial-balance-${reportMonth}.xlsx`);
@@ -237,6 +240,7 @@ export default function TrialBalance() {
                 <tr>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Code</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Account Name</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Branch</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Type</th>
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Opening Debit</th>
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">Opening Credit</th>
@@ -257,7 +261,7 @@ export default function TrialBalance() {
                   return (
                   <React.Fragment key={type}>
                     <tr className="bg-muted/20">
-                      <td colSpan={3} className="px-4 py-2">
+                      <td colSpan={4} className="px-4 py-2">
                         <button
                           type="button"
                           className="flex w-full items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
@@ -293,6 +297,7 @@ export default function TrialBalance() {
                             {r.name}<ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         </td>
+                        <td className="px-4 py-2.5 text-muted-foreground text-xs">{r.branch || "All Branches"}</td>
                         <td className="px-4 py-2.5 text-muted-foreground text-xs">{r.type}</td>
                         <td className="px-4 py-2.5 text-right text-blue-700 dark:text-blue-400">{fmtBHD(od(r))}</td>
                         <td className="px-4 py-2.5 text-right text-emerald-700 dark:text-emerald-400">{fmtBHD(oc(r))}</td>
@@ -307,12 +312,12 @@ export default function TrialBalance() {
                   </React.Fragment>
                 );})}
                 {hasSearch && visibleAccountCount === 0 && (
-                  <tr><td colSpan={11} className="py-10 text-center text-muted-foreground">No accounts match “{accountSearch.trim()}”.</td></tr>
+                  <tr><td colSpan={12} className="py-10 text-center text-muted-foreground">No accounts match “{accountSearch.trim()}”.</td></tr>
                 )}
               </tbody>
               <tfoot className="bg-muted/30 border-t-2 font-bold">
                 <tr>
-                  <td colSpan={3} className="px-4 py-3">TOTAL</td>
+                  <td colSpan={4} className="px-4 py-3">TOTAL</td>
                   <td className="px-4 py-3 text-right text-blue-700">{totalOpeningDebit.toFixed(3)}</td>
                   <td className="px-4 py-3 text-right text-emerald-700">{totalOpeningCredit.toFixed(3)}</td>
                   <td className="px-4 py-3 text-right text-blue-700">{items.reduce((s,r) => s + pd(r), 0).toFixed(3)}</td>

@@ -865,6 +865,7 @@ export default function ChartOfAccounts() {
             <div className="space-y-1.5">
               <Label>Account Code *</Label>
               <Input value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))} placeholder="e.g. 1001" className="rounded-xl"/>
+              <p className="text-xs text-muted-foreground">The same account code can be used at different branches.</p>
             </div>
             <div className="space-y-1.5">
               <Label>Account Name *</Label>
@@ -898,7 +899,7 @@ export default function ChartOfAccounts() {
               <p className="text-xs text-muted-foreground">Account Level: {levelFor(form.parentId || null)} (from parent)</p>
               <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.parentId} onChange={e=>setForm(f=>({...f,parentId:e.target.value}))}>
                 <option value="">None (top-level)</option>
-                {accounts.filter(a=>a.id!==editAccount?.id && a.is_group_account && a.status==="Active" && a.type===form.type && [form.branch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+                {accounts.filter(a=>a.id!==editAccount?.id && a.is_group_account && a.status==="Active" && a.type===form.type && [form.branch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name} · {a.branch}</option>)}
               </select>
             </div>
             <div className="space-y-1.5 col-span-2">

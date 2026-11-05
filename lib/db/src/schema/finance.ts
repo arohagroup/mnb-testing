@@ -1,4 +1,4 @@
-import { pgTable, text, numeric, timestamp, jsonb, unique, boolean, primaryKey, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, numeric, timestamp, jsonb, unique, boolean, primaryKey, integer, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const accountClassifications = pgTable("account_classifications", {
   accountType: text("account_type").notNull(),
@@ -7,7 +7,7 @@ export const accountClassifications = pgTable("account_classifications", {
 
 export const accounts = pgTable("accounts", {
   id:          text("id").primaryKey(),
-  code:        text("code").notNull().unique(),
+  code:        text("code").notNull(),
   name:        text("name").notNull(),
   type:        text("type").notNull(),
   classification: text("classification"),
@@ -20,7 +20,7 @@ export const accounts = pgTable("accounts", {
   balance:     numeric("balance", { precision: 14, scale: 3 }).notNull().default("0"),
   createdAt:   timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, table => [uniqueIndex("accounts_code_branch_unique").on(table.code, table.branch)]);
 
 export const journalEntries = pgTable("journal_entries", {
   id:             text("id").primaryKey(),

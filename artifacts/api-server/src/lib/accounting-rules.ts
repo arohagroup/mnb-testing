@@ -22,7 +22,9 @@ export function isGroup(account: any, accounts: any[]) {
 export function validateAccount(input: any, accounts: any[], branches: string[], id?: string) {
   const fail = (message: string): never => { throw Object.assign(new Error(message), { statusCode: 400 }); };
   if (!input.code?.trim() || !input.name?.trim()) fail("Account code and name are required");
-  if (accounts.some(a => a.id !== id && a.code === input.code.trim())) fail("Account code must be unique");
+  if (accounts.some(a =>
+    a.id !== id && a.code === input.code.trim() && a.branch === input.branch,
+  )) fail("Account code must be unique within a branch");
   if (!ACCOUNT_CLASSIFICATIONS[input.type]?.includes(input.classification)) fail("Choose a classification belonging to the account type");
   if (!branches.includes(input.branch)) fail("Choose a valid branch");
   if (!["Active", "Inactive"].includes(input.status)) fail("Status must be Active or Inactive");

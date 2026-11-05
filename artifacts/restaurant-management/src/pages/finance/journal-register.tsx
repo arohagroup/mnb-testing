@@ -49,7 +49,6 @@ export default function JournalRegister() {
   const pageData = raw as any;
   const entries: any[] = Array.isArray(pageData?.entries) ? pageData.entries : Array.isArray(raw) ? raw : [];
   const accountById = new Map((accounts as any[]).map(account => [String(account.id), account]));
-  const accountByCode = new Map((accounts as any[]).map(account => [String(account.code), account]));
   const types: string[] = Array.isArray(pageData?.voucherTypes)
     ? pageData.voucherTypes
     : [...new Set(entries.map(e => e.voucher_type).filter(Boolean))];
@@ -64,9 +63,14 @@ export default function JournalRegister() {
   }, [page, totalPages]);
 
   const getLines = (e: any): any[] => Array.isArray(e.lines) ? e.lines : (e.lines ? JSON.parse(e.lines) : []);
-  const lineAccountLabel = (line: any) => {
+  const lineAccountLabel = (line: any, journal: any) => {
     const reference = String(line.accountId ?? line.account_id ?? "");
-    const account = accountById.get(reference) ?? accountByCode.get(reference);
+    const branch = String(line.branch ?? journal.branch ?? "");
+    const codeMatches = (accounts as any[]).filter(account => String(account.code) === reference);
+    const branchMatches = codeMatches.filter(account => String(account.branch).toLowerCase() === branch.toLowerCase());
+    const sharedMatches = codeMatches.filter(account => String(account.branch).toLowerCase() === "all branches");
+    const account = accountById.get(reference) ??
+      (branchMatches.length === 1 ? branchMatches[0] : branchMatches.length === 0 && sharedMatches.length === 1 ? sharedMatches[0] : undefined);
     const code = account?.code ?? line.accountCode ?? line.account_code;
     const name = account?.name ?? line.accountName ?? line.account_name;
     const label = [code, name]
@@ -165,9 +169,9 @@ export default function JournalRegister() {
                               <tbody className="divide-y divide-border/50">
                                 {lines.map((l:any,i:number) => (
                                   <tr key={i}>
-                                    <td className="py-1 pr-4" data-testid="journal-register-line-account">{lineAccountLabel(l)}</td>
+                                    <td className="py-1 pr-4" data-testid="journal-register-line-account">{lineAccountLabel(l, e)}</td>
                                     <td className="py-1 pr-4">{l.description||"—"}</td>
-                                    <td className="py-1 pr-4">{l.branch||"—"}</td>
+                                    <td className="py-1 pr-4">{l.branch||e.branch||"—"}</td>
                                     <td className="py-1 pr-4 text-right text-blue-700">{Number(l.debit||0)>0?fmtBHD(Number(l.debit)):"—"}</td>
                                     <td className="py-1 text-right text-emerald-700">{Number(l.credit||0)>0?fmtBHD(Number(l.credit)):"—"}</td>
                                   </tr>

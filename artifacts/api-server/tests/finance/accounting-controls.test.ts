@@ -18,6 +18,14 @@ test("account hierarchy and classification controls", () => {
   for(const patch of [{classification:"Income"},{parentId:"cash"},{parentId:"missing"},{code:"101"},{branch:"unknown"},{status:"bad"}]) {
     assert.throws(()=>validateAccount({...body,...patch},accounts,["Head Office"]));
   }
+  assert.equal(
+    validateAccount({ ...body, code: "101", branch: "Isa Town", parentId: null }, accounts, ["Head Office", "Isa Town"]).branch,
+    "Isa Town",
+  );
+  assert.throws(
+    () => validateAccount({ ...body, code: "101" }, accounts, ["Head Office"]),
+    /unique within a branch/,
+  );
   assert.throws(()=>validateAccount({...body,parentId:"cash"},accounts,["Head Office"],"group"),/Circular/);
   assert.throws(()=>validateAccount({...body,parentId:null},accounts,["Head Office"],"group"),/children/);
 });

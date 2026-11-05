@@ -54,6 +54,7 @@ export default function BankReconciliation() {
           >
             <p className="text-xs text-muted-foreground">{acc.code}</p>
             <p className="font-semibold text-sm">{acc.name}</p>
+            <p className="text-xs text-muted-foreground">{acc.branch}</p>
             <p className="text-xs font-bold mt-0.5">{fmtBHD(accBal(acc))}</p>
           </button>
         ))}

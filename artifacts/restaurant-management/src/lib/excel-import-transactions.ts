@@ -268,7 +268,7 @@ export function journalImportDefinition(accounts: any[], branches: string[]): Ex
     { key: "description", header: "Entry Description", required: true, hint: "Keep the same on every row in this journal entry." },
     { key: "voucherType", header: "Voucher Type", hint: `Choose: ${VOUCHER_TYPES.join(", ")}. Defaults to JV.` },
     { key: "referenceNo", header: "Reference No", hint: "Optional; keep the same on every row in this journal entry." },
-    { key: "accountCode", header: "Account Code", required: true, hint: "Must match an active, posting-level account." },
+    { key: "accountCode", header: "Account Code", required: true, hint: "Must match an active posting-level account for the entry's branch." },
     { key: "debit", header: "Debit (BHD)", hint: "Enter a positive debit or a positive credit, not both." },
     { key: "credit", header: "Credit (BHD)", hint: "Enter a positive credit or a positive debit, not both." },
     { key: "lineDescription", header: "Line Description", hint: "Optional." },
@@ -304,13 +304,21 @@ export function journalImportDefinition(accounts: any[], branches: string[]): Ex
         const debit = row.values.debit === "" ? 0 : excelNumber(row.values.debit);
         const credit = row.values.credit === "" ? 0 : excelNumber(row.values.credit);
         const lineDescription = excelText(row.values.lineDescription) || description;
-        const accountMatches = accounts.filter(account =>
+        const codeMatches = accounts.filter(account =>
           normalized(account.code ?? account.accountCode ?? account.account_code) === normalized(code),
         );
-        const account = accountMatches[0];
+        const branchMatches = codeMatches.filter(account =>
+          normalized(account.branch) === normalized(branch),
+        );
+        const sharedMatches = codeMatches.filter(account =>
+          normalized(account.branch) === "all branches",
+        );
+        const accountMatches = branchMatches.length ? branchMatches : sharedMatches;
+        const account = accountMatches.length === 1 ? accountMatches[0] : undefined;
         if (!code) errors.push(`Excel row ${row.rowNumber}: Account Code is required.`);
-        else if (!accountMatches.length) errors.push(`Excel row ${row.rowNumber}: Account Code does not exist.`);
-        else if (accountMatches.length > 1) errors.push(`Excel row ${row.rowNumber}: Account Code is ambiguous.`);
+        else if (!codeMatches.length) errors.push(`Excel row ${row.rowNumber}: Account Code does not exist.`);
+        else if (!accountMatches.length) errors.push(`Excel row ${row.rowNumber}: Account Code is not available to branch ${branch}.`);
+        else if (accountMatches.length > 1) errors.push(`Excel row ${row.rowNumber}: Account Code is ambiguous for branch ${branch}.`);
         else {
           const active = normalized(account.status) === "active";
           const isParent = parentIds.has(String(account.id)) || account.isGroup === true;

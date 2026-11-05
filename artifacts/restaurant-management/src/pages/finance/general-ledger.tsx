@@ -139,7 +139,7 @@ export default function GeneralLedger() {
           <span>Account</span>
           <select aria-label="Filter by account" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterAccount} onChange={e=>{setPage(1);setFilterAccount(e.target.value);}}>
             <option value="">All Accounts</option>
-            {accounts.map((a:any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+            {accounts.map((a:any) => <option key={a.id} value={a.id}>{a.code} — {a.name} · {a.branch}</option>)}
           </select>
         </label>
         <label className="grid w-[170px] gap-1.5 text-xs font-medium text-muted-foreground">

@@ -55,4 +55,32 @@ describe("Journal Register account display", () => {
     expect(screen.getByText("11000 — Cash on Hand")).toBeTruthy();
     expect(screen.queryByText("52f55e02-0651-45c5-97a5-6d935ca724f9")).toBeNull();
   });
+
+  it("resolves a repeated legacy account code using the journal branch", async () => {
+    vi.mocked(api.finance.journalRegister).mockResolvedValue([{
+      id: "journal-branch-code",
+      no: "JV-2026-006",
+      date: "2026-11-05",
+      voucher_type: "JV",
+      description: "Petty cash test",
+      branch: "Hoora",
+      status: "Posted",
+      lines: [{ accountId: "12000", debit: 10, credit: 0 }],
+    }] as any);
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      { id: "budaiya-cash", code: "12000", name: "Petty Cash — Budaiya", branch: "Budaiya" },
+      { id: "hoora-cash", code: "12000", name: "Petty Cash — Hoora", branch: "Hoora" },
+    ] as any);
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <JournalRegister />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click((await screen.findByText("JV-2026-006")).closest("tr")!);
+    expect(await screen.findByText("12000 — Petty Cash — Hoora")).toBeTruthy();
+    expect(screen.queryByText("12000 — Petty Cash — Budaiya")).toBeNull();
+  });
 });
