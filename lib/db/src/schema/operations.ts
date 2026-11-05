@@ -88,6 +88,8 @@ export const inventoryUnitSettings = pgTable("inventory_unit_settings", {
 
 export const inventoryItemUnitConversions = pgTable("inventory_item_unit_conversions", {
   id: text("id").primaryKey(),
+  branchKey: text("branch_key").notNull(),
+  branchName: text("branch_name").notNull(),
   itemKey: text("item_key").notNull(),
   itemName: text("item_name").notNull(),
   inventoryUnitKey: text("inventory_unit_key").notNull(),
@@ -102,7 +104,8 @@ export const inventoryItemUnitConversions = pgTable("inventory_item_unit_convers
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique("inventory_item_unit_conversions_unique")
-    .on(table.itemKey, table.inventoryUnitKey, table.receivingUnitKey),
+    .on(table.itemKey, table.inventoryUnitKey, table.receivingUnitKey, table.branchKey),
+  check("inventory_item_unit_conversions_branch_required", sql`length(btrim(${table.branchKey})) > 0`),
   check("inventory_item_unit_conversions_factor_positive", sql`${table.factor} > 0`),
 ]);
 

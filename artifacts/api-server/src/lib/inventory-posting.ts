@@ -152,14 +152,14 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
     conversionLookupLoaded = true;
     try {
       const { rows } = await client.query(
-        `SELECT id,item_key,inventory_unit_key,receiving_unit_key,factor
+        `SELECT id,item_key,inventory_unit_key,receiving_unit_key,branch_key,factor
          FROM inventory_item_unit_conversions
-         WHERE item_key=ANY($1::text[]) AND is_active=TRUE`,
-        [normalizedNames],
+         WHERE item_key=ANY($1::text[]) AND branch_key=$2 AND is_active=TRUE`,
+        [normalizedNames, normalize(request.branch ?? "")],
       );
       for (const row of rows) {
         configuredConversions.set(
-          `${normalize(row.item_key)}|${normalize(row.inventory_unit_key)}|${normalize(row.receiving_unit_key)}`,
+          `${normalize(row.item_key)}|${normalize(row.inventory_unit_key)}|${normalize(row.receiving_unit_key)}|${normalize(row.branch_key)}`,
           row,
         );
       }
@@ -214,7 +214,7 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
         } else if (deltaInItemUnit === undefined && request.sourceType === "goods_receiving") {
           await loadConfiguredConversions();
           const mapping = configuredConversions.get(
-            `${normalize(item.item)}|${normalize(item.unit)}|${normalize(line.unit)}`,
+            `${normalize(item.item)}|${normalize(item.unit)}|${normalize(line.unit)}|${normalize(request.branch ?? item.location)}`,
           );
           const factor = Number(mapping?.factor);
           if (mapping && Number.isFinite(factor) && factor > 0) {
@@ -230,7 +230,7 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
         if (deltaInItemUnit === undefined) {
           reason ??= conversionTableUnavailable && request.sourceType === "goods_receiving"
             ? "Package conversion setup is not installed; apply the inventory package-conversion database migration"
-            : `"${line.itemName}" unit "${line.unit}" cannot be reconciled with inventory unit "${item.unit}". An administrator must set the item-specific package size before posting`;
+            : `"${line.itemName}" receipt unit "${line.unit}" cannot be reconciled with inventory unit "${item.unit}" at ${request.branch ?? item.location}. An administrator must set this branch's package factor before posting`;
         } else {
           const currentStock = currentStockByItem.get(String(item.id)) ?? Number(item.current_stock);
           const newStock = currentStock + deltaInItemUnit;

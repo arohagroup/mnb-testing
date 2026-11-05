@@ -37,7 +37,7 @@ interface GRN {
 }
 interface InventoryItemOption { item: string; unit: string; }
 interface ItemUnitConversion {
-  id: string; itemName: string; inventoryUnit: string; receivingUnit: string; factor: number; isActive: boolean;
+  id: string; branchName: string; itemName: string; inventoryUnit: string; receivingUnit: string; factor: number; isActive: boolean;
 }
 interface AccountOption {
   id: string;
@@ -157,10 +157,12 @@ export default function GoodsReceiving() {
     ...inventoryUnits,
     ...inventoryItemOptions.map(option => option.unit),
   ]);
-  const unitOptionsForItem = (itemName: string, currentUnit: string) => uniqueOptions([
+  const unitOptionsForItem = (itemName: string, currentUnit: string, branch: string) => uniqueOptions([
     ...unitOptions,
     ...itemUnitConversions
-      .filter(conversion => conversion.isActive && conversion.itemName.trim().toLowerCase() === itemName.trim().toLowerCase())
+      .filter(conversion => conversion.isActive &&
+        conversion.itemName.trim().toLowerCase() === itemName.trim().toLowerCase() &&
+        conversion.branchName.trim().toLowerCase() === branch.trim().toLowerCase())
       .map(conversion => conversion.receivingUnit),
     currentUnit,
   ]);
@@ -176,6 +178,7 @@ export default function GoodsReceiving() {
     if (!baseUnit || basicUnitConversionExists(line.unit, baseUnit)) return null;
     return itemUnitConversions.find(conversion =>
       conversion.isActive &&
+      conversion.branchName.trim().toLowerCase() === branch.trim().toLowerCase() &&
       conversion.itemName.trim().toLowerCase() === line.item.trim().toLowerCase() &&
       conversion.inventoryUnit.trim().toLowerCase() === baseUnit.trim().toLowerCase() &&
       conversion.receivingUnit.trim().toLowerCase() === line.unit.trim().toLowerCase(),
@@ -191,7 +194,7 @@ export default function GoodsReceiving() {
         if (itemUnitConversionsError) {
           return (itemUnitConversionsErrorDetail as Error)?.message ?? "Package conversion settings could not be checked. Do not post this receipt until they are available.";
         }
-        return `No package size is configured for ${line.item}: 1 ${line.unit} must be defined in ${baseUnit}. Set it in Inventory Management → Packages before posting.`;
+        return `No receipt-unit factor is configured for ${line.item} at ${branch}: 1 ${line.unit} must be defined in ${baseUnit}. Set it beside the stock unit in Inventory Management → Edit Item before posting.`;
       }
     }
     return null;
@@ -969,7 +972,7 @@ export default function GoodsReceiving() {
                         <SelectValue placeholder="Unit" />
                       </SelectTrigger>
                       <SelectContent>
-                        {unitOptionsForItem(l.item, l.unit).map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}
+                        {unitOptionsForItem(l.item, l.unit, form.branch).map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}
                       </SelectContent>
                     </Select>
                     <Input type="number" min="0" step="0.001" value={l.unitCost} onChange={e => updateLine(i, { unitCost: Number(e.target.value) })} className="rounded-lg text-sm h-8" />

@@ -369,13 +369,14 @@ export const api = {
     updateStatus: (id: string, status: string) => request<any>(`/stock-transfers/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }).then(mapStockTransfer),
   },
   inventoryItemUnitConversions: {
-    list: (itemName?: string, inventoryUnit?: string) => {
+    list: (itemName?: string, inventoryUnit?: string, branchName?: string) => {
       const params = new URLSearchParams();
       if (itemName) params.set("itemName", itemName);
       if (inventoryUnit) params.set("inventoryUnit", inventoryUnit);
+      if (branchName) params.set("branchName", branchName);
       return request<any[]>(`/inventory/item-unit-conversions${params.size ? `?${params}` : ""}`);
     },
-    save: (data: { itemName: string; inventoryUnit: string; receivingUnit: string; factor: number }) =>
+    save: (data: { branchName: string; itemName: string; inventoryUnit: string; receivingUnit: string; factor: number }) =>
       request<any>("/inventory/item-unit-conversions", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: { factor?: number; isActive?: boolean }) =>
       request<any>(`/inventory/item-unit-conversions/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),

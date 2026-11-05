@@ -8,6 +8,7 @@ import {
   ListInventoryUnitsResponse,
 } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
+import { RESTAURANT_OUTLETS } from "../lib/outlets";
 
 const router = Router();
 
@@ -20,6 +21,11 @@ function normalizeUnit(value: string): string {
 
 function normalizeKey(value: string): string {
   return normalizeUnit(value).toLowerCase();
+}
+
+function canonicalOutlet(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return RESTAURANT_OUTLETS.find((branch) => normalizeKey(branch) === normalizeKey(value)) ?? null;
 }
 
 function isAdmin(req: any): boolean {
@@ -143,6 +149,7 @@ router.patch("/inventory/units", async (req, res) => {
 router.get("/inventory/item-unit-conversions", async (req, res) => {
   const itemName = typeof req.query.itemName === "string" ? normalizeUnit(req.query.itemName) : "";
   const inventoryUnit = typeof req.query.inventoryUnit === "string" ? normalizeUnit(req.query.inventoryUnit) : "";
+  const branchName = typeof req.query.branchName === "string" ? canonicalOutlet(req.query.branchName) : null;
   const values: string[] = [];
   const clauses: string[] = [];
   if (itemName) {
@@ -153,16 +160,21 @@ router.get("/inventory/item-unit-conversions", async (req, res) => {
     values.push(normalizeKey(inventoryUnit));
     clauses.push(`inventory_unit_key=$${values.length}`);
   }
+  if (branchName) {
+    values.push(normalizeKey(branchName));
+    clauses.push(`branch_key=$${values.length}`);
+  }
   try {
     const { rows } = await pool.query(
-      `SELECT id, item_name, inventory_unit, receiving_unit, factor, is_active, updated_at
+      `SELECT id, branch_name, item_name, inventory_unit, receiving_unit, factor, is_active, updated_at
        FROM inventory_item_unit_conversions
        ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""}
-       ORDER BY item_name, receiving_unit`,
+       ORDER BY branch_name, item_name, receiving_unit`,
       values,
     );
     return res.json(rows.map(row => ({
       id: row.id,
+      branchName: row.branch_name,
       itemName: row.item_name,
       inventoryUnit: row.inventory_unit,
       receivingUnit: row.receiving_unit,
@@ -183,27 +195,46 @@ router.post("/inventory/item-unit-conversions", async (req, res) => {
   const itemName = typeof req.body?.itemName === "string" ? normalizeUnit(req.body.itemName) : "";
   const inventoryUnit = typeof req.body?.inventoryUnit === "string" ? normalizeUnit(req.body.inventoryUnit) : "";
   const receivingUnit = typeof req.body?.receivingUnit === "string" ? normalizeUnit(req.body.receivingUnit) : "";
+  const branchName = canonicalOutlet(req.body?.branchName);
   const factor = validPackageFactor(req.body?.factor);
+  if (!branchName) {
+    return res.status(400).json({ error: "Select one of the eight restaurant branches for this package conversion." });
+  }
   if (!itemName || itemName.length > 120 || !inventoryUnit || inventoryUnit.length > 64 ||
       !receivingUnit || receivingUnit.length > 64 || !factor) {
-    return res.status(400).json({ error: "Enter an item, stock unit, package unit, and positive conversion factor." });
+    return res.status(400).json({ error: "Enter an item, stock unit, receipt unit, and positive conversion factor." });
   }
   if (normalizeKey(inventoryUnit) === normalizeKey(receivingUnit)) {
-    return res.status(400).json({ error: "Package unit must differ from the item's stock unit." });
+    return res.status(400).json({ error: "Receipt unit must differ from the item's stock unit." });
   }
 
   try {
+    const inventoryRow = await pool.query<{ location: string }>(
+      `SELECT location
+       FROM inventory_items
+       WHERE lower(regexp_replace(trim(item),'[[:space:]]+',' ','g'))=$1
+         AND lower(regexp_replace(trim(unit),'[[:space:]]+',' ','g'))=$2
+         AND lower(regexp_replace(trim(location),'[[:space:]]+',' ','g'))=$3
+       LIMIT 1`,
+      [normalizeKey(itemName), normalizeKey(inventoryUnit), normalizeKey(branchName)],
+    );
+    if (!inventoryRow.rows.length) {
+      return res.status(404).json({ error: `${itemName} with stock unit ${inventoryUnit} was not found at ${branchName}.` });
+    }
+    const savedBranchName = normalizeUnit(inventoryRow.rows[0].location);
     const { rows } = await pool.query(
       `INSERT INTO inventory_item_unit_conversions
-        (id,item_key,item_name,inventory_unit_key,inventory_unit,receiving_unit_key,receiving_unit,factor,is_active,created_by,updated_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9,$9)
-       ON CONFLICT (item_key,inventory_unit_key,receiving_unit_key)
-       DO UPDATE SET item_name=EXCLUDED.item_name, inventory_unit=EXCLUDED.inventory_unit,
+        (id,branch_key,branch_name,item_key,item_name,inventory_unit_key,inventory_unit,receiving_unit_key,receiving_unit,factor,is_active,created_by,updated_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,TRUE,$11,$11)
+       ON CONFLICT (item_key,inventory_unit_key,receiving_unit_key,branch_key)
+       DO UPDATE SET branch_name=EXCLUDED.branch_name, item_name=EXCLUDED.item_name, inventory_unit=EXCLUDED.inventory_unit,
          receiving_unit=EXCLUDED.receiving_unit, factor=EXCLUDED.factor, is_active=TRUE,
          updated_by=EXCLUDED.updated_by, updated_at=NOW()
-       RETURNING id,item_name,inventory_unit,receiving_unit,factor,is_active,updated_at`,
+       RETURNING id,branch_name,item_name,inventory_unit,receiving_unit,factor,is_active,updated_at`,
       [
         randomUUID(),
+        normalizeKey(savedBranchName),
+        savedBranchName,
         normalizeKey(itemName),
         itemName,
         normalizeKey(inventoryUnit),
@@ -217,6 +248,7 @@ router.post("/inventory/item-unit-conversions", async (req, res) => {
     const row = rows[0];
     return res.status(200).json({
       id: row.id,
+      branchName: row.branch_name,
       itemName: row.item_name,
       inventoryUnit: row.inventory_unit,
       receivingUnit: row.receiving_unit,
@@ -247,13 +279,14 @@ router.patch("/inventory/item-unit-conversions/:id", async (req, res) => {
            is_active=CASE WHEN $3::boolean IS NULL THEN is_active ELSE $3::boolean END,
            updated_by=$4, updated_at=NOW()
        WHERE id=$1
-       RETURNING id,item_name,inventory_unit,receiving_unit,factor,is_active,updated_at`,
+       RETURNING id,branch_name,item_name,inventory_unit,receiving_unit,factor,is_active,updated_at`,
       [req.params.id, factor?.toFixed(6) ?? null, hasActive ? req.body.isActive : null, req.staff?.name ?? null],
     );
     if (!rows.length) return res.status(404).json({ error: "Package conversion not found." });
     const row = rows[0];
     return res.json({
       id: row.id,
+      branchName: row.branch_name,
       itemName: row.item_name,
       inventoryUnit: row.inventory_unit,
       receivingUnit: row.receiving_unit,
