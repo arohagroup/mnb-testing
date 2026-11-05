@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Plus, Search, Receipt, ExternalLink, AlertTriangle, RotateCcw } from "lucide-react";
+import { Plus, Search, ExternalLink, AlertTriangle, RotateCcw } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -163,7 +163,7 @@ export default function ReceiptVoucher() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <div className="flex items-center gap-2">
-            <Receipt className="h-6 w-6 text-primary" />
+            <span aria-hidden="true" className="inline-flex h-7 min-w-9 items-center justify-center rounded-md bg-primary/10 px-1 text-[9px] font-bold tracking-tight text-primary">BHD</span>
             <h1 className="text-3xl font-bold tracking-tight">Receipt Voucher</h1>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Record invoice collections and review their linked finance posting.</p>
