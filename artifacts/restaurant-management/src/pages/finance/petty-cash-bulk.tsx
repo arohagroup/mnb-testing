@@ -776,7 +776,19 @@ export default function PettyCashBulk() {
                             </td>
                             <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} description`} value={line.description} onChange={(event) => updateLine(line.id, "description", event.target.value)} placeholder="Expense description" className="min-w-[190px]" /></td>
                             <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} reference`} value={line.reference} onChange={(event) => updateLine(line.id, "reference", event.target.value)} placeholder="Reference" className="min-w-[120px]" /></td>
-                            <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} outlet or cost centre`} value={line.outlet} onChange={(event) => updateLine(line.id, "outlet", event.target.value)} placeholder="Optional" className="min-w-[150px]" /></td>
+                            <td className="px-2 py-2">
+                              <select
+                                aria-label={`Line ${index + 1} outlet or cost centre`}
+                                className="h-9 min-w-[150px] rounded-md border bg-background px-2"
+                                value={line.outlet}
+                                onChange={(event) => updateLine(line.id, "outlet", event.target.value)}
+                              >
+                                <option value="">Select outlet (optional)...</option>
+                                {branches.map((branch: string) => (
+                                  <option key={branch} value={branch}>{branch}</option>
+                                ))}
+                              </select>
+                            </td>
                             <td className="px-2 py-2">
                               <select
                                 aria-label={`Line ${index + 1} VAT code`}
