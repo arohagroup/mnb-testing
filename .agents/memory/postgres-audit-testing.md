@@ -38,3 +38,9 @@ Do not assume the local PostgreSQL database has the application schema just beca
 **Why:** The local audit runner stopped before testing because its public account table was absent. Schema-only metadata from Neon allowed rollback-only local temporary fixtures without copying or changing live records.
 
 **How to apply:** Verify the local target, use authoritative column types/defaults and required fixture dependencies, isolate sequences, and roll back all local test/schema changes. Keep remote access read-only; do not redirect transaction-producing tests to the shared database.
+
+For BHD ledger checks, compare values in integer thousandths rather than with JavaScript float equality.
+
+**Why:** Binary floating-point arithmetic can make a correct three-decimal PostgreSQL balance appear unequal to an expected balance after a large debit or credit.
+
+**How to apply:** Convert stored and expected BHD values to rounded thousandths before asserting balances or deltas. If a post-commit check fails, inspect the saved journals and balances read-only before considering any retry.
