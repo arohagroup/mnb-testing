@@ -17,20 +17,28 @@ function parseEmployeeHrDetails(value: unknown): EmployeeHrDetails | null {
   const textFields = [
     ["arabicName", 200], ["division", 100], ["qprJobTitle", 120], ["startDate", 10],
     ["grade", 80], ["loginUser", 120], ["sponsor", 160], ["workLocation", 160],
+    ["dateOfBirth", 10], ["gender", 40], ["maritalStatus", 40], ["payType", 60],
+    ["bankName", 120], ["bankAccount", 80], ["accountName", 120], ["iban", 80],
+    ["probationConfirmedDate", 10], ["passportReference", 120],
   ] as const;
   for (const [field, maxLength] of textFields) {
     const text = details[field];
     if (text != null && (typeof text !== "string" || text.length > maxLength)) return null;
   }
-  if (typeof details.startDate === "string" && details.startDate !== "" &&
-      !/^\d{4}-\d{2}-\d{2}$/.test(details.startDate)) return null;
+  for (const field of ["startDate", "dateOfBirth", "probationConfirmedDate"] as const) {
+    const date = details[field];
+    if (typeof date === "string" && date !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  }
   if (details.workingHoursPerDay != null && !isFiniteNonNegative(details.workingHoursPerDay, 24)) return null;
   if (details.probationMonths != null && !isFiniteNonNegative(details.probationMonths, 60)) return null;
   if (details.onCostPercent != null && !isFiniteNonNegative(details.onCostPercent, 1000)) return null;
   if (details.internalCost != null && !isFiniteNonNegative(details.internalCost, 1_000_000_000_000)) return null;
-  if (details.emailPayroll != null && typeof details.emailPayroll !== "boolean") return null;
+  for (const field of ["emailPayroll", "registeredInLmra", "temporary", "leftEmployee", "probationConfirmed"] as const) {
+    if (details[field] != null && typeof details[field] !== "boolean") return null;
+  }
 
   let salaryComponents: EmployeeSalaryComponent[] | undefined;
+  let documents: EmployeeHrDetails["documents"];
   if (details.salaryComponents != null) {
     if (!Array.isArray(details.salaryComponents) || details.salaryComponents.length > 100) return null;
     salaryComponents = [];
@@ -62,6 +70,39 @@ function parseEmployeeHrDetails(value: unknown): EmployeeHrDetails | null {
         (basicSalaryRows.length === 1 &&
           (basicSalaryRows[0].type !== "Allowance" || basicSalaryRows[0].unit !== "Monthly"))) return null;
   }
+  if (details.documents != null) {
+    if (!Array.isArray(details.documents) || details.documents.length > 50) return null;
+    documents = [];
+    const documentIds = new Set<string>();
+    for (const raw of details.documents) {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+      const document = raw as Record<string, unknown>;
+      if (typeof document.id !== "string" || !document.id.trim() || document.id.length > 80 ||
+          documentIds.has(document.id) ||
+          typeof document.documentType !== "string" || !document.documentType.trim() || document.documentType.length > 100) return null;
+      documentIds.add(document.id);
+      const textKeys = ["cutoffNumber", "currentNumber", "heldBy"] as const;
+      for (const field of textKeys) {
+        if (document[field] != null && (typeof document[field] !== "string" || String(document[field]).length > 120)) return null;
+      }
+      const dateKeys = ["cutoffIssueDate", "cutoffExpiryDate", "currentIssueDate", "currentExpiryDate"] as const;
+      for (const field of dateKeys) {
+        const date = document[field];
+        if (date != null && (typeof date !== "string" || (date !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(date)))) return null;
+      }
+      documents.push({
+        id: document.id,
+        documentType: document.documentType.trim(),
+        cutoffNumber: String(document.cutoffNumber ?? ""),
+        cutoffIssueDate: String(document.cutoffIssueDate ?? ""),
+        cutoffExpiryDate: String(document.cutoffExpiryDate ?? ""),
+        currentNumber: String(document.currentNumber ?? ""),
+        currentIssueDate: String(document.currentIssueDate ?? ""),
+        currentExpiryDate: String(document.currentExpiryDate ?? ""),
+        heldBy: String(document.heldBy ?? ""),
+      });
+    }
+  }
 
   return {
     arabicName: details.arabicName as string | undefined,
@@ -78,6 +119,21 @@ function parseEmployeeHrDetails(value: unknown): EmployeeHrDetails | null {
     onCostPercent: details.onCostPercent as number | undefined,
     internalCost: details.internalCost as number | undefined,
     salaryComponents,
+    dateOfBirth: details.dateOfBirth as string | undefined,
+    gender: details.gender as string | undefined,
+    maritalStatus: details.maritalStatus as string | undefined,
+    payType: details.payType as string | undefined,
+    bankName: details.bankName as string | undefined,
+    bankAccount: details.bankAccount as string | undefined,
+    accountName: details.accountName as string | undefined,
+    iban: details.iban as string | undefined,
+    registeredInLmra: details.registeredInLmra as boolean | undefined,
+    temporary: details.temporary as boolean | undefined,
+    leftEmployee: details.leftEmployee as boolean | undefined,
+    probationConfirmed: details.probationConfirmed as boolean | undefined,
+    probationConfirmedDate: details.probationConfirmedDate as string | undefined,
+    passportReference: details.passportReference as string | undefined,
+    documents,
   };
 }
 

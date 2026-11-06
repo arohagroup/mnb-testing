@@ -17,7 +17,7 @@ import { employeeImportDefinition } from "@/lib/excel-import-master-data";
 import { averageEmployeeSalary } from "@/lib/hr-metrics";
 import { buildEmployeeExportRows } from "@/lib/employee-export";
 import { EmployeeMasterForm } from "./employee-master-form";
-import { employeeSalaryComponents, serializeEmployeeHrDetails } from "@/lib/employee-master";
+import { employeeDocumentsForForm, employeeSalaryComponents, serializeEmployeeHrDetails } from "@/lib/employee-master";
 import * as XLSX from "xlsx";
 
 const STATUS_COLORS: Record<Employee["status"], string> = {
@@ -87,6 +87,9 @@ export default function Employees() {
       return;
     }
     const basicSalary = Math.round((Number(form.basicSalary ?? 0) + Number.EPSILON) * 1000) / 1000;
+    const documents = employeeDocumentsForForm(form.hrDetails, form);
+    const currentDocumentNumber = (type: string, fallback?: string | null) =>
+      documents.find(document => document.documentType.trim().toLowerCase() === type.toLowerCase())?.currentNumber ?? fallback ?? "";
     saveMutation.mutate({
       ...form,
       name,
@@ -95,7 +98,10 @@ export default function Employees() {
       jobTitle: position,
       basicSalary,
       dateOfJoining: form.dateOfJoining ?? form.joinDate ?? "",
-      hrDetails: serializeEmployeeHrDetails(form.hrDetails, basicSalary),
+      cprNumber: currentDocumentNumber("CPR", form.cprNumber),
+      passportNumber: currentDocumentNumber("Passport", form.passportNumber),
+      visaNumber: currentDocumentNumber("Visa", form.visaNumber),
+      hrDetails: serializeEmployeeHrDetails({ ...form.hrDetails, documents }, basicSalary),
     });
   };
   const downloadEmployeesExcel = () => {
@@ -255,6 +261,20 @@ export default function Employees() {
                 ...(viewEmp.hrDetails?.sponsor ? [{ label: "Sponsor", value: viewEmp.hrDetails.sponsor }] : []),
                 ...(viewEmp.hrDetails?.workLocation ? [{ label: "Work Location", value: viewEmp.hrDetails.workLocation }] : []),
                 ...(viewEmp.hrDetails?.loginUser ? [{ label: "Login User", value: viewEmp.hrDetails.loginUser }] : []),
+                ...(viewEmp.hrDetails?.dateOfBirth ? [{ label: "Date of Birth", value: viewEmp.hrDetails.dateOfBirth }] : []),
+                ...(viewEmp.hrDetails?.gender ? [{ label: "Gender", value: viewEmp.hrDetails.gender }] : []),
+                ...(viewEmp.hrDetails?.maritalStatus ? [{ label: "Marital Status", value: viewEmp.hrDetails.maritalStatus }] : []),
+                ...(viewEmp.hrDetails?.payType ? [{ label: "Pay Type", value: viewEmp.hrDetails.payType }] : []),
+                ...(viewEmp.hrDetails?.bankName ? [{ label: "Bank Name", value: viewEmp.hrDetails.bankName }] : []),
+                ...(viewEmp.hrDetails?.bankAccount ? [{ label: "Bank Account", value: viewEmp.hrDetails.bankAccount }] : []),
+                ...(viewEmp.hrDetails?.accountName ? [{ label: "Account Name", value: viewEmp.hrDetails.accountName }] : []),
+                ...(viewEmp.hrDetails?.iban ? [{ label: "IBAN", value: viewEmp.hrDetails.iban }] : []),
+                { label: "Registered in LMRA", value: viewEmp.hrDetails?.registeredInLmra ? "Yes" : "No" },
+                { label: "Temporary", value: viewEmp.hrDetails?.temporary ? "Yes" : "No" },
+                { label: "Left Employee", value: viewEmp.hrDetails?.leftEmployee ? "Yes" : "No" },
+                { label: "Probation Confirmed", value: viewEmp.hrDetails?.probationConfirmed ? "Yes" : "No" },
+                ...(viewEmp.hrDetails?.probationConfirmedDate ? [{ label: "Probation Confirm Date", value: viewEmp.hrDetails.probationConfirmedDate }] : []),
+                ...(viewEmp.hrDetails?.passportReference ? [{ label: "Passport Ref #", value: viewEmp.hrDetails.passportReference }] : []),
               ].map(f => (
                 <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
                   <p className="text-xs text-muted-foreground">{f.label}</p>
@@ -262,6 +282,27 @@ export default function Employees() {
                 </div>
               ))}
             </div>
+            {viewEmp.hrDetails?.documents?.length ? (
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2 text-left">Document</th><th className="px-3 py-2 text-left">Cut-off No.</th><th className="px-3 py-2 text-left">Cut-off Issue</th><th className="px-3 py-2 text-left">Cut-off Expiry</th><th className="px-3 py-2 text-left">Current No.</th><th className="px-3 py-2 text-left">Current Issue</th><th className="px-3 py-2 text-left">Current Expiry</th><th className="px-3 py-2 text-left">Held By</th></tr></thead>
+                  <tbody className="divide-y">
+                    {viewEmp.hrDetails.documents.map(document => (
+                      <tr key={document.id}>
+                        <td className="px-3 py-2">{document.documentType}</td>
+                        <td className="px-3 py-2 font-mono">{document.cutoffNumber || "—"}</td>
+                        <td className="px-3 py-2">{document.cutoffIssueDate || "—"}</td>
+                        <td className="px-3 py-2">{document.cutoffExpiryDate || "—"}</td>
+                        <td className="px-3 py-2 font-mono">{document.currentNumber || "—"}</td>
+                        <td className="px-3 py-2">{document.currentIssueDate || "—"}</td>
+                        <td className="px-3 py-2">{document.currentExpiryDate || "—"}</td>
+                        <td className="px-3 py-2">{document.heldBy || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
             {hasSavedHrDetails && <div className="space-y-2 border-t pt-3">
               <div className="flex flex-wrap justify-between gap-2 text-sm">
                 <span className="font-semibold">Salary details</span>

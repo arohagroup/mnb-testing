@@ -116,6 +116,18 @@ export type EmployeeSalaryComponent = {
   currentAmount: number;
 };
 
+export type EmployeeDocumentDetails = {
+  id: string;
+  documentType: string;
+  cutoffNumber: string;
+  cutoffIssueDate: string;
+  cutoffExpiryDate: string;
+  currentNumber: string;
+  currentIssueDate: string;
+  currentExpiryDate: string;
+  heldBy: string;
+};
+
 export type EmployeeHrDetails = {
   arabicName?: string;
   division?: string;
@@ -131,6 +143,21 @@ export type EmployeeHrDetails = {
   onCostPercent?: number;
   internalCost?: number;
   salaryComponents?: EmployeeSalaryComponent[];
+  dateOfBirth?: string;
+  gender?: string;
+  maritalStatus?: string;
+  payType?: string;
+  bankName?: string;
+  bankAccount?: string;
+  accountName?: string;
+  iban?: string;
+  registeredInLmra?: boolean;
+  temporary?: boolean;
+  leftEmployee?: boolean;
+  probationConfirmed?: boolean;
+  probationConfirmedDate?: string;
+  passportReference?: string;
+  documents?: EmployeeDocumentDetails[];
 };
 
 export interface Employee {

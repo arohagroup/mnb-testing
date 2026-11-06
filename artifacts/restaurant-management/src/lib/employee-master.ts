@@ -1,4 +1,4 @@
-import type { EmployeeHrDetails, EmployeeSalaryComponent } from "@/data/shared-data";
+import type { EmployeeDocumentDetails, EmployeeHrDetails, EmployeeSalaryComponent } from "@/data/shared-data";
 
 export const DEFAULT_SALARY_COMPONENTS: EmployeeSalaryComponent[] = [
   { id: "basic-salary", type: "Allowance", name: "Basic Salary", unit: "Monthly", openingAmount: 0, currentAmount: 0 },
@@ -14,6 +14,31 @@ export const DEFAULT_SALARY_COMPONENTS: EmployeeSalaryComponent[] = [
   { id: "penalty", type: "Deduction", name: "Penalty", unit: "Monthly", openingAmount: 0, currentAmount: 0 },
   { id: "gosi-salary", type: "Deduction", name: "GOSI Salary", unit: "Percentage", openingAmount: 0, currentAmount: 0 },
 ];
+
+export const DEFAULT_EMPLOYEE_DOCUMENT_TYPES = ["Employment Agreement", "CPR", "Passport", "Visa"];
+
+export function employeeDocumentsForForm(
+  hrDetails: EmployeeHrDetails | undefined,
+  core: { cprNumber?: string; passportNumber?: string | null; visaNumber?: string | null } = {},
+): EmployeeDocumentDetails[] {
+  if (Array.isArray(hrDetails?.documents)) {
+    return hrDetails.documents.map(document => ({ ...document }));
+  }
+  return DEFAULT_EMPLOYEE_DOCUMENT_TYPES.map((documentType, index) => ({
+    id: `document-${index + 1}`,
+    documentType,
+    cutoffNumber: "",
+    cutoffIssueDate: "",
+    cutoffExpiryDate: "",
+    currentNumber: documentType === "CPR" ? core.cprNumber ?? ""
+      : documentType === "Passport" ? core.passportNumber ?? ""
+      : documentType === "Visa" ? core.visaNumber ?? ""
+      : "",
+    currentIssueDate: "",
+    currentExpiryDate: "",
+    heldBy: "",
+  }));
+}
 
 function roundToThree(value: number): number {
   return Math.round((Number(value || 0) + Number.EPSILON) * 1000) / 1000;

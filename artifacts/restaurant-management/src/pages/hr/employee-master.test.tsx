@@ -5,6 +5,7 @@ import type { Employee } from "@/data/shared-data";
 import { EmployeeMasterForm } from "./employee-master-form";
 import {
   DEFAULT_SALARY_COMPONENTS,
+  employeeDocumentsForForm,
   employeeSalaryComponents,
   monthlyGrossSalary,
   serializeEmployeeHrDetails,
@@ -43,6 +44,19 @@ describe("employee master details", () => {
     expect(toDateInputValue("")).toBe("");
   });
 
+  it("starts the document grid with CPR, passport, and visa numbers from employee master", () => {
+    const documents = employeeDocumentsForForm(undefined, {
+      cprNumber: "CPR-123",
+      passportNumber: "P-456",
+      visaNumber: "V-789",
+    });
+    expect(documents.map(document => document.documentType)).toEqual([
+      "Employment Agreement", "CPR", "Passport", "Visa",
+    ]);
+    expect(documents.find(document => document.documentType === "CPR")?.currentNumber).toBe("CPR-123");
+    expect(documents.find(document => document.documentType === "Passport")?.currentNumber).toBe("P-456");
+  });
+
   it("shows the employee-master fields and links current Basic Salary to the payroll field", () => {
     function Harness() {
       const [form, setForm] = useState<Partial<Employee>>({
@@ -51,6 +65,7 @@ describe("employee master details", () => {
         position: "Chef",
         jobTitle: "Chef",
         basicSalary: 400,
+        cprNumber: "CPR-123",
         department: "Kitchen",
         branch: "Hoora",
         status: "Active",
@@ -68,6 +83,25 @@ describe("employee master details", () => {
     expect(screen.getByText("Division")).toBeTruthy();
     expect(screen.getByText("Date of Join")).toBeTruthy();
     expect(screen.getByText("Working Hours per Day")).toBeTruthy();
+    expect(screen.getByText("Date of Birth")).toBeTruthy();
+    expect(screen.getByText("Gender")).toBeTruthy();
+    expect(screen.getByText("Marital Status")).toBeTruthy();
+    expect(screen.getByText("Pay Type")).toBeTruthy();
+    expect(screen.getByText("Bank Name")).toBeTruthy();
+    expect(screen.getByText("Bank Account")).toBeTruthy();
+    expect(screen.getByText("Account Name")).toBeTruthy();
+    expect(screen.getByText("IBAN")).toBeTruthy();
+    expect(screen.getByText("Registered in LMRA")).toBeTruthy();
+    expect(screen.getByText("Temporary")).toBeTruthy();
+    expect(screen.getByText("Left Employee")).toBeTruthy();
+    expect(screen.getByText("Probation Confirmed")).toBeTruthy();
+    expect(screen.getByText("Confirm Date")).toBeTruthy();
+    expect(screen.getByText("Passport Ref #")).toBeTruthy();
+    expect(screen.getByText("Documents")).toBeTruthy();
+    const cprDocumentInput = screen.getByLabelText("CPR current document number") as HTMLInputElement;
+    expect(cprDocumentInput.value).toBe("CPR-123");
+    fireEvent.change(cprDocumentInput, { target: { value: "CPR-456" } });
+    expect(JSON.parse(screen.getByTestId("employee-form-state").textContent ?? "{}").cprNumber).toBe("CPR-456");
 
     fireEvent.click(screen.getByRole("tab", { name: "Salary details" }));
     expect(screen.getByText("Email Payroll")).toBeTruthy();

@@ -3,8 +3,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Employee, EmployeeHrDetails } from "@/data/shared-data";
-import { employeeSalaryComponents, monthlyGrossSalary, toDateInputValue } from "@/lib/employee-master";
+import type { Employee, EmployeeDocumentDetails, EmployeeHrDetails } from "@/data/shared-data";
+import { employeeDocumentsForForm, employeeSalaryComponents, monthlyGrossSalary, toDateInputValue } from "@/lib/employee-master";
 
 const DEPARTMENTS = ["Store Operations", "Warehouse", "Office", "Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
 const BRANCHES = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"];
@@ -21,6 +21,7 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
   const [tab, setTab] = useState<"general" | "salary">("general");
   const details = form.hrDetails ?? {};
   const components = employeeSalaryComponents(details, Number(form.basicSalary ?? 0));
+  const documents = employeeDocumentsForForm(details, form);
 
   const setDetail = (key: keyof EmployeeHrDetails, value: unknown) => {
     setForm(current => ({
@@ -35,6 +36,66 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
   };
   const setBasicSalary = (value: number) => {
     setForm(current => ({ ...current, basicSalary: value }));
+  };
+  const updateDocument = (id: string, patch: Partial<EmployeeDocumentDetails>) => {
+    const updatedDocuments = documents.map(document =>
+      document.id === id ? { ...document, ...patch } : document,
+    );
+    const updated = updatedDocuments.find(document => document.id === id);
+    if (!updated) return;
+    const type = updated?.documentType.trim().toLowerCase();
+    const coreDocumentFields = type === "cpr" ? { cprNumber: updated.currentNumber }
+      : type === "passport" ? { passportNumber: updated.currentNumber }
+      : type === "visa" ? { visaNumber: updated.currentNumber }
+      : {};
+    setForm(current => ({
+      ...current,
+      ...coreDocumentFields,
+      hrDetails: { ...(current.hrDetails ?? {}), documents: updatedDocuments },
+    }));
+  };
+  const updateCprNumber = (cprNumber: string) => {
+    const updatedDocuments = documents.map(document =>
+      document.documentType.trim().toLowerCase() === "cpr"
+        ? { ...document, currentNumber: cprNumber }
+        : document,
+    );
+    setForm(current => ({
+      ...current,
+      cprNumber,
+      hrDetails: { ...(current.hrDetails ?? {}), documents: updatedDocuments },
+    }));
+  };
+  const removeDocument = (id: string) => {
+    const removed = documents.find(document => document.id === id);
+    const updatedDocuments = documents.filter(document => document.id !== id);
+    const type = removed?.documentType.trim().toLowerCase();
+    const clearCoreField = type === "cpr" ? { cprNumber: "" }
+      : type === "passport" ? { passportNumber: "" }
+      : type === "visa" ? { visaNumber: "" }
+      : {};
+    setForm(current => ({
+      ...current,
+      ...clearCoreField,
+      hrDetails: { ...(current.hrDetails ?? {}), documents: updatedDocuments },
+    }));
+  };
+  const setEmployeeStatus = (status: Employee["status"]) => {
+    setForm(current => ({
+      ...current,
+      status,
+      hrDetails: {
+        ...(current.hrDetails ?? {}),
+        ...(status === "Inactive" ? {} : { leftEmployee: false }),
+      },
+    }));
+  };
+  const setLeftEmployee = (leftEmployee: boolean) => {
+    setForm(current => ({
+      ...current,
+      status: leftEmployee ? "Inactive" : current.status,
+      hrDetails: { ...(current.hrDetails ?? {}), leftEmployee },
+    }));
   };
   const textField = (
     label: string,
@@ -89,7 +150,7 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
             <select
               id="employee-status"
               value={form.status ?? "Active"}
-              onChange={event => setForm(current => ({ ...current, status: event.target.value as Employee["status"] }))}
+              onChange={event => setEmployeeStatus(event.target.value as Employee["status"])}
               className={selectClassName}
             >
               <option value="Active">Active</option><option value="On Leave">On Leave</option><option value="Inactive">Inactive</option>
@@ -183,7 +244,7 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-cpr">CPR Number</Label>
-            <Input id="employee-cpr" value={form.cprNumber ?? ""} onChange={event => setForm(current => ({ ...current, cprNumber: event.target.value }))} className="rounded-xl font-mono text-sm" />
+            <Input id="employee-cpr" value={form.cprNumber ?? ""} onChange={event => updateCprNumber(event.target.value)} className="rounded-xl font-mono text-sm" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-phone">Phone</Label>
@@ -192,6 +253,111 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="employee-email">Email</Label>
             <Input id="employee-email" type="email" value={form.email ?? ""} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} className="rounded-xl" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-date-of-birth">Date of Birth</Label>
+            <Input id="employee-date-of-birth" type="date" value={details.dateOfBirth ?? ""} onChange={event => setDetail("dateOfBirth", event.target.value)} className="rounded-xl" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-gender">Gender</Label>
+            <select id="employee-gender" value={details.gender ?? ""} onChange={event => setDetail("gender", event.target.value)} className={selectClassName}>
+              <option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option><option>Not specified</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-marital-status">Marital Status</Label>
+            <select id="employee-marital-status" value={details.maritalStatus ?? ""} onChange={event => setDetail("maritalStatus", event.target.value)} className={selectClassName}>
+              <option value="">Select status</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-pay-type">Pay Type</Label>
+            <Input id="employee-pay-type" value={details.payType ?? ""} onChange={event => setDetail("payType", event.target.value)} placeholder="e.g. SAL / Bank Transfer" className="rounded-xl" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-bank-name">Bank Name</Label>
+            <Input id="employee-bank-name" value={details.bankName ?? ""} onChange={event => setDetail("bankName", event.target.value)} className="rounded-xl" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-bank-account">Bank Account</Label>
+            <Input id="employee-bank-account" value={details.bankAccount ?? ""} onChange={event => setDetail("bankAccount", event.target.value)} className="rounded-xl font-mono" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-account-name">Account Name</Label>
+            <Input id="employee-account-name" value={details.accountName ?? ""} onChange={event => setDetail("accountName", event.target.value)} className="rounded-xl" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="employee-iban">IBAN</Label>
+            <Input id="employee-iban" value={details.iban ?? ""} onChange={event => setDetail("iban", event.target.value)} className="rounded-xl font-mono" />
+          </div>
+          <label htmlFor="employee-registered-lmra" className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+            <input id="employee-registered-lmra" type="checkbox" checked={Boolean(details.registeredInLmra)} onChange={event => setDetail("registeredInLmra", event.target.checked)} className="h-4 w-4 accent-primary" />
+            Registered in LMRA
+          </label>
+          <label htmlFor="employee-temporary" className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+            <input id="employee-temporary" type="checkbox" checked={Boolean(details.temporary)} onChange={event => setDetail("temporary", event.target.checked)} className="h-4 w-4 accent-primary" />
+            Temporary
+          </label>
+          <label htmlFor="employee-left" className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+            <input id="employee-left" type="checkbox" checked={Boolean(details.leftEmployee)} onChange={event => setLeftEmployee(event.target.checked)} className="h-4 w-4 accent-primary" />
+            Left Employee
+          </label>
+          <label htmlFor="employee-probation-confirmed" className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+            <input id="employee-probation-confirmed" type="checkbox" checked={Boolean(details.probationConfirmed)} onChange={event => setDetail("probationConfirmed", event.target.checked)} className="h-4 w-4 accent-primary" />
+            Probation Confirmed
+          </label>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-probation-confirm-date">Confirm Date</Label>
+            <Input id="employee-probation-confirm-date" type="date" value={details.probationConfirmedDate ?? ""} onChange={event => setDetail("probationConfirmedDate", event.target.value)} className="rounded-xl" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="employee-passport-reference">Passport Ref #</Label>
+            <Input id="employee-passport-reference" value={details.passportReference ?? ""} onChange={event => setDetail("passportReference", event.target.value)} className="rounded-xl" />
+          </div>
+          <div className="space-y-3 sm:col-span-2 rounded-xl border p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold">Documents</h3>
+                <p className="text-xs text-muted-foreground">Keep prior cut-off details and current document details together.</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5 rounded-lg" onClick={() => setDetail("documents", [
+                ...documents,
+                { id: `document-${crypto.randomUUID()}`, documentType: "Other", cutoffNumber: "", cutoffIssueDate: "", cutoffExpiryDate: "", currentNumber: "", currentIssueDate: "", currentExpiryDate: "", heldBy: "" },
+              ])}>
+                <Plus className="h-4 w-4" /> Add document
+              </Button>
+            </div>
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full min-w-[1060px] text-xs">
+                <thead className="bg-muted/50 text-muted-foreground">
+                  <tr>
+                    <th rowSpan={2} className="px-2 py-2 text-left font-medium">Document Type</th>
+                    <th colSpan={3} className="px-2 py-2 text-center font-medium">As on cut-off date</th>
+                    <th colSpan={4} className="px-2 py-2 text-center font-medium">Current</th>
+                    <th rowSpan={2} className="w-9 px-1 py-2"><span className="sr-only">Remove</span></th>
+                  </tr>
+                  <tr>
+                    <th className="px-2 py-2 text-left font-medium">Document No.</th><th className="px-2 py-2 text-left font-medium">Issue Date</th><th className="px-2 py-2 text-left font-medium">Expiry Date</th>
+                    <th className="px-2 py-2 text-left font-medium">Document No.</th><th className="px-2 py-2 text-left font-medium">Issue Date</th><th className="px-2 py-2 text-left font-medium">Expiry Date</th><th className="px-2 py-2 text-left font-medium">Held By</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {documents.map(document => (
+                    <tr key={document.id}>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} document type`} value={document.documentType} onChange={event => updateDocument(document.id, { documentType: event.target.value })} className="h-8 min-w-32 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} cut-off document number`} value={document.cutoffNumber} onChange={event => updateDocument(document.id, { cutoffNumber: event.target.value })} className="h-8 min-w-28 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} cut-off issue date`} type="date" value={document.cutoffIssueDate} onChange={event => updateDocument(document.id, { cutoffIssueDate: event.target.value })} className="h-8 min-w-32 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} cut-off expiry date`} type="date" value={document.cutoffExpiryDate} onChange={event => updateDocument(document.id, { cutoffExpiryDate: event.target.value })} className="h-8 min-w-32 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} current document number`} value={document.currentNumber} onChange={event => updateDocument(document.id, { currentNumber: event.target.value })} className="h-8 min-w-28 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} current issue date`} type="date" value={document.currentIssueDate} onChange={event => updateDocument(document.id, { currentIssueDate: event.target.value })} className="h-8 min-w-32 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} current expiry date`} type="date" value={document.currentExpiryDate} onChange={event => updateDocument(document.id, { currentExpiryDate: event.target.value })} className="h-8 min-w-32 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-2 py-2"><Input aria-label={`${document.documentType} held by`} value={document.heldBy} onChange={event => updateDocument(document.id, { heldBy: event.target.value })} className="h-8 min-w-24 rounded-lg px-2 text-xs" /></td>
+                      <td className="px-1 py-2 text-center"><Button type="button" variant="ghost" size="icon" aria-label={`Remove ${document.documentType} document`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeDocument(document.id)}><Trash2 className="h-3.5 w-3.5" /></Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       ) : (
