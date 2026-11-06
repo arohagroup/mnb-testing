@@ -16,18 +16,10 @@ import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { employeeImportDefinition } from "@/lib/excel-import-master-data";
 import { averageEmployeeSalary } from "@/lib/hr-metrics";
 import { buildEmployeeExportRows } from "@/lib/employee-export";
+import { EmployeeMasterForm } from "./employee-master-form";
+import { employeeSalaryComponents, serializeEmployeeHrDetails } from "@/lib/employee-master";
 import * as XLSX from "xlsx";
 
-const DEPARTMENTS  = ["Store Operations", "Warehouse", "Office", "Kitchen", "Front of House", "Management", "Delivery", "Finance", "Procurement", "HR"];
-const BRANCHES     = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"];
-const POSITIONS    = ["Chef", "Line Cook", "Dishwasher", "Waiter", "Cashier", "Delivery Driver", "Manager", "HR Manager", "Accountant", "Procurement Officer", "Barista", "Warehouse Associate", "Inventory Clerk", "HR Coordinator", "Office Administrator"];
-const NATIONALITIES = ["Bahraini", "Indian", "Pakistani", "Bangladeshi", "Filipino", "Egyptian", "Sri Lankan", "Nepalese", "Other"];
-
-const EMPLOYMENT_COLORS: Record<"Full-time" | "Part-time" | "Contract", string> = {
-  "Full-time": "bg-emerald-100 text-emerald-700 border-emerald-200",
-  "Part-time": "bg-blue-100 text-blue-700 border-blue-200",
-  "Contract":  "bg-amber-100 text-amber-700 border-amber-200",
-};
 const STATUS_COLORS: Record<Employee["status"], string> = {
   Active:   "bg-emerald-100 text-emerald-700 border-emerald-200",
   Inactive: "bg-slate-100 text-slate-600 border-slate-200",
@@ -73,6 +65,10 @@ export default function Employees() {
 
   const departments = [...new Set((employees as Employee[]).map(e => e.department))];
   const avgSalary = averageEmployeeSalary(employees as Employee[]);
+  const hasSavedHrDetails = Boolean(viewEmp && Object.keys(viewEmp.hrDetails ?? {}).length);
+  const viewSalaryComponents = viewEmp && hasSavedHrDetails
+    ? employeeSalaryComponents(viewEmp.hrDetails, Number(viewEmp.basicSalary ?? 0))
+    : [];
 
   const openCreate = () => {
     setForm({ department: "Store Operations", branch: "Hoora", position: "Chef", employmentType: "Full-time", status: "Active", nationality: "Indian" });
@@ -84,11 +80,23 @@ export default function Employees() {
     setEditEmp(emp);
   };
   const handleSave = () => {
-    if (!form.name || !form.position) {
+    const name = String(form.name ?? form.fullName ?? "").trim();
+    const position = String(form.position ?? form.jobTitle ?? "").trim();
+    if (!name || !position) {
       toast({ title: "Validation Error", description: "Name and Position are required.", variant: "destructive" });
       return;
     }
-    saveMutation.mutate(form);
+    const basicSalary = Math.round((Number(form.basicSalary ?? 0) + Number.EPSILON) * 1000) / 1000;
+    saveMutation.mutate({
+      ...form,
+      name,
+      fullName: name,
+      position,
+      jobTitle: position,
+      basicSalary,
+      dateOfJoining: form.dateOfJoining ?? form.joinDate ?? "",
+      hrDetails: serializeEmployeeHrDetails(form.hrDetails, basicSalary),
+    });
   };
   const downloadEmployeesExcel = () => {
     try {
@@ -237,6 +245,16 @@ export default function Employees() {
                 ...(viewEmp.cprNumber ? [{ label: "CPR No.", value: viewEmp.cprNumber }] : []),
                 ...(viewEmp.phone     ? [{ label: "Phone",   value: viewEmp.phone }]     : []),
                 ...(viewEmp.email     ? [{ label: "Email",   value: viewEmp.email }]     : []),
+                ...(viewEmp.hrDetails?.arabicName ? [{ label: "Arabic Name", value: viewEmp.hrDetails.arabicName }] : []),
+                ...(viewEmp.hrDetails?.division ? [{ label: "Division", value: viewEmp.hrDetails.division }] : []),
+                ...(viewEmp.hrDetails?.qprJobTitle ? [{ label: "QPR Job Title", value: viewEmp.hrDetails.qprJobTitle }] : []),
+                ...(viewEmp.hrDetails?.startDate ? [{ label: "Start Date", value: viewEmp.hrDetails.startDate }] : []),
+                ...(viewEmp.hrDetails?.grade ? [{ label: "Grade", value: viewEmp.hrDetails.grade }] : []),
+                ...(viewEmp.hrDetails?.workingHoursPerDay != null ? [{ label: "Working Hours per Day", value: String(viewEmp.hrDetails.workingHoursPerDay) }] : []),
+                ...(viewEmp.hrDetails?.probationMonths != null ? [{ label: "Probation Period", value: `${viewEmp.hrDetails.probationMonths} months` }] : []),
+                ...(viewEmp.hrDetails?.sponsor ? [{ label: "Sponsor", value: viewEmp.hrDetails.sponsor }] : []),
+                ...(viewEmp.hrDetails?.workLocation ? [{ label: "Work Location", value: viewEmp.hrDetails.workLocation }] : []),
+                ...(viewEmp.hrDetails?.loginUser ? [{ label: "Login User", value: viewEmp.hrDetails.loginUser }] : []),
               ].map(f => (
                 <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
                   <p className="text-xs text-muted-foreground">{f.label}</p>
@@ -244,6 +262,36 @@ export default function Employees() {
                 </div>
               ))}
             </div>
+            {hasSavedHrDetails && <div className="space-y-2 border-t pt-3">
+              <div className="flex flex-wrap justify-between gap-2 text-sm">
+                <span className="font-semibold">Salary details</span>
+                <span className="text-muted-foreground">{viewEmp.hrDetails?.emailPayroll ? "Email Payroll enabled" : "Email Payroll disabled"}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-xl bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">On Cost</p><p className="font-semibold">{Number(viewEmp.hrDetails?.onCostPercent ?? 0)}%</p></div>
+                <div className="rounded-xl bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">Internal Cost</p><p className="font-semibold">{fmtBHD(Number(viewEmp.hrDetails?.internalCost ?? 0))}</p></div>
+              </div>
+              {viewSalaryComponents.length > 0 && (
+                <div className="overflow-x-auto rounded-xl border">
+                  <table className="w-full text-xs">
+                    <thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2 text-left">Component</th><th className="px-3 py-2 text-left">Type / Unit</th><th className="px-3 py-2 text-right">Opening</th><th className="px-3 py-2 text-right">Current</th></tr></thead>
+                    <tbody className="divide-y">
+                      {viewSalaryComponents.map(component => (
+                        <tr key={component.id}>
+                          <td className="px-3 py-2">{component.name}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{component.type} · {component.unit}</td>
+                          <td className="px-3 py-2 text-right">{component.unit === "Percentage" ? `${component.openingAmount}%` : fmtBHD(component.openingAmount)}</td>
+                          <td className="px-3 py-2 text-right">{component.unit === "Percentage"
+                            ? `${component.id === "basic-salary" ? viewEmp.basicSalary : component.currentAmount}%`
+                            : fmtBHD(component.id === "basic-salary" ? viewEmp.basicSalary : component.currentAmount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">Only Basic Salary is used by current payroll calculations.</p>
+            </div>}
             </>
           )}
           <DialogFooter className="gap-2 border-t pt-4">
@@ -255,50 +303,12 @@ export default function Employees() {
 
       {/* Create / Edit */}
       <Dialog open={createOpen || !!editEmp} onOpenChange={v => { if (!v) { setCreateOpen(false); setEditEmp(null); } }}>
-        <DialogContent className="sm:max-w-[580px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[960px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editEmp ? "Edit Employee" : "Add Employee"}</DialogTitle><DialogDescription>{editEmp ? "Update employee record." : "Enter new employee details."}</DialogDescription></DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2 col-span-2"><Label>Full Name *</Label><Input value={form.name ?? ""} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="rounded-xl" /></div>
-              <div className="space-y-2"><Label>Position *</Label>
-                <select value={form.position} onChange={e => setForm(p => ({ ...p, position: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {POSITIONS.map(p => <option key={p}>{p}</option>)}
-                </select>
-              </div>
-              <div className="space-y-2"><Label>Department</Label>
-                <select value={form.department} onChange={e => setForm(p => ({ ...p, department: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {DEPARTMENTS.map(d => <option key={d}>{d}</option>)}
-                </select>
-              </div>
-              <div className="space-y-2"><Label>Branch</Label>
-                <select value={form.branch} onChange={e => setForm(p => ({ ...p, branch: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {BRANCHES.map(b => <option key={b}>{b}</option>)}
-                </select>
-              </div>
-              <div className="space-y-2"><Label>Employment Type</Label>
-                <select value={form.employmentType} onChange={e => setForm(p => ({ ...p, employmentType: e.target.value as Employee["employmentType"] }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option>Full-time</option><option>Part-time</option><option>Contract</option>
-                </select>
-              </div>
-              <div className="space-y-2"><Label>Nationality</Label>
-                <select value={form.nationality} onChange={e => setForm(p => ({ ...p, nationality: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  {NATIONALITIES.map(n => <option key={n}>{n}</option>)}
-                </select>
-              </div>
-              <div className="space-y-2"><Label>Basic Salary (BHD)</Label><Input type="number" min="0" step="0.001" value={form.basicSalary ?? ""} onChange={e => setForm(p => ({ ...p, basicSalary: Number(e.target.value) }))} placeholder="0.000" className="rounded-xl" /></div>
-              <div className="space-y-2"><Label>CPR Number</Label><Input value={form.cprNumber ?? ""} onChange={e => setForm(p => ({ ...p, cprNumber: e.target.value }))} className="rounded-xl font-mono text-sm" /></div>
-              <div className="space-y-2"><Label>Phone</Label><Input value={form.phone ?? ""} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} className="rounded-xl" /></div>
-              <div className="space-y-2 col-span-2"><Label>Email</Label><Input type="email" value={form.email ?? ""} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="rounded-xl" /></div>
-              <div className="space-y-2"><Label>Status</Label>
-                <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value as Employee["status"] }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option value="Active">Active</option><option value="On Leave">On Leave</option><option value="Inactive">Inactive</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <EmployeeMasterForm form={form} setForm={setForm} />
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => { setCreateOpen(false); setEditEmp(null); }} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} className="rounded-xl bg-primary hover:bg-primary/90">{editEmp ? "Save Changes" : "Add Employee"}</Button>
+            <Button onClick={handleSave} disabled={saveMutation.isPending} className="rounded-xl bg-primary hover:bg-primary/90">{saveMutation.isPending ? "Saving..." : editEmp ? "Save Changes" : "Add Employee"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

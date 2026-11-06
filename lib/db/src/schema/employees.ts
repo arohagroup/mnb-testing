@@ -1,4 +1,30 @@
-import { pgTable, text, numeric, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, numeric, timestamp, jsonb } from "drizzle-orm/pg-core";
+
+export type EmployeeSalaryComponent = {
+  id: string;
+  type: "Allowance" | "Deduction";
+  name: string;
+  unit: "Monthly" | "Hourly" | "Percentage";
+  openingAmount: number;
+  currentAmount: number;
+};
+
+export type EmployeeHrDetails = {
+  arabicName?: string;
+  division?: string;
+  qprJobTitle?: string;
+  startDate?: string;
+  workingHoursPerDay?: number | null;
+  grade?: string;
+  probationMonths?: number | null;
+  loginUser?: string;
+  sponsor?: string;
+  workLocation?: string;
+  emailPayroll?: boolean;
+  onCostPercent?: number;
+  internalCost?: number;
+  salaryComponents?: EmployeeSalaryComponent[];
+};
 
 export const employees = pgTable("employees", {
   id: text("id").primaryKey(),
@@ -18,6 +44,7 @@ export const employees = pgTable("employees", {
   employmentType: text("employment_type").default("Full-time"),
   phone: text("phone"),
   email: text("email"),
+  hrDetails: jsonb("hr_details").$type<EmployeeHrDetails>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

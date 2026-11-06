@@ -7,6 +7,12 @@ Monthly payroll uses the employee master’s basic salary as a fixed amount. Att
 
 **Why:** The user explicitly selected fixed monthly salary with attendance and approved timesheets used as checks.
 
+Salary-detail components stored on the employee master are reference data only unless a separate payroll policy is approved. Current payroll continues to use Basic Salary and must not automatically apply the stored allowances, deductions, percentages, or internal cost.
+
+**Why:** The user approved adding employee-master salary fields while keeping the existing payroll calculations unchanged.
+
+**How to apply:** Do not map new salary-detail components into payroll generation or journal posting without explicit policy approval.
+
 New shifts must have an explicit work date and outlet. Keep legacy undated shifts as templates until a manager assigns a date; never infer dates for historical rows. Reject overlapping shifts for the same employee. Approved leave excuses a scheduled day during payroll attendance review, but must not create a synthetic attendance record or change fixed salary. Attendance recorded as present/late during approved leave is a review conflict.
 
 **Why:** The user selected fixed monthly salary and finance-after-approval posting. Keeping leave separate from attendance preserves the audit trail, and explicit dates prevent old roster templates from being mistaken for current schedules.

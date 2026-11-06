@@ -107,6 +107,32 @@ export const CUSTOMERS: Customer[] = [
 export type EmployeeStatus = "Active" | "On Leave" | "Inactive";
 export type Department = "Front of House" | "Kitchen" | "Management" | "Delivery" | "Finance" | "Procurement" | "HR";
 
+export type EmployeeSalaryComponent = {
+  id: string;
+  type: "Allowance" | "Deduction";
+  name: string;
+  unit: "Monthly" | "Hourly" | "Percentage";
+  openingAmount: number;
+  currentAmount: number;
+};
+
+export type EmployeeHrDetails = {
+  arabicName?: string;
+  division?: string;
+  qprJobTitle?: string;
+  startDate?: string;
+  workingHoursPerDay?: number | null;
+  grade?: string;
+  probationMonths?: number | null;
+  loginUser?: string;
+  sponsor?: string;
+  workLocation?: string;
+  emailPayroll?: boolean;
+  onCostPercent?: number;
+  internalCost?: number;
+  salaryComponents?: EmployeeSalaryComponent[];
+};
+
 export interface Employee {
   id: string;
   empId: string;
@@ -130,6 +156,7 @@ export interface Employee {
   employmentType?: "Full-time" | "Part-time" | "Contract";
   phone?: string;
   email?: string;
+  hrDetails?: EmployeeHrDetails;
   documents?: { passport: boolean; cpr: boolean; visa: boolean; contract: boolean };
 }
 

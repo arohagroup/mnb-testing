@@ -94,10 +94,15 @@ export type TaxSettings = {
 function mapEmployee(e: any) {
   return {
     ...e,
+    fullName: e.fullName ?? e.name,
     name: e.fullName ?? e.name,
+    empId: e.empId ?? e.employeeId,
     employeeId: e.empId ?? e.employeeId,
+    jobTitle: e.jobTitle ?? e.position,
     position: e.jobTitle ?? e.position,
+    joinDate: e.dateOfJoining ?? e.joinDate,
     basicSalary: Number(e.basicSalary ?? e.basic_salary ?? 0),
+    hrDetails: e.hrDetails ?? e.hr_details ?? {},
   };
 }
 function mapPO(o: any) {
