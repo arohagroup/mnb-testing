@@ -15,6 +15,12 @@ Create a new source record and its approval in the same database transaction usi
 
 **How to apply:** Begin a transaction on one client, insert the source, submit its approval through that same client, and commit. Use explicit casts such as `$n::text` for text fields passed into JSON builders.
 
+New employee records and employee edits require approval before they become live. Keep a new hire Inactive and preserve the current employee row while an edit is pending; only an authorized HR reviewer for every affected outlet, other than the submitter, may approve it. Returned or rejected changes must not affect payroll or the live employee record.
+
+**Why:** The user chose review for both new employees and edits; the existing HR leave workflow establishes branch-scoped review and prevents self-approval.
+
+**How to apply:** Store the complete proposed employee snapshot separately, link it to one approval record transactionally, and apply it only on approval. Resubmissions must preserve source identity and audit history. Payroll remains based on the approved Basic Salary only.
+
 New GRNs must use an approved, active supplier. Pending or inactive suppliers must not be selectable, and no manual supplier-name fallback should bypass that restriction.
 
 **Why:** The user explicitly requested approved vendors only in the GRN vendor selector.

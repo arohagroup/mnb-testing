@@ -16,7 +16,8 @@ export type ApprovalType =
   | "Asset Purchase"
   | "Journal Entry"
   | "Petty Cash Voucher"
-  | "Cashier Adjustment";
+  | "Cashier Adjustment"
+  | "Employee Change";
 
 type Queryable = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -89,6 +90,7 @@ async function setSourceStatus(
   status: ApprovalStatus,
   actor: string,
   comment: string,
+  actorId?: string,
 ) {
   const sourceStatus = {
     stock_adjustment: { Approved: "Approved", Rejected: "Rejected", Returned: "Draft", Pending: "Pending" },
@@ -147,6 +149,90 @@ async function setSourceStatus(
            updated_at=NOW()
        WHERE id=$4`,
       [sourceStatus.cashier_adjustment[status], actor, comment || "", sourceId],
+    );
+  } else if (sourceType === "employee_change") {
+    const { rows } = await client.query(
+      `SELECT r.*, e.emp_id
+       FROM employee_change_requests r
+       JOIN employees e ON e.id=r.employee_id
+       WHERE r.id=$1 FOR UPDATE OF r,e`,
+      [sourceId],
+    );
+    const request = rows[0];
+    if (!request) throw Object.assign(new Error("Employee change request not found."), { statusCode: 404 });
+
+    if (status === "Pending") {
+      await client.query(
+        `UPDATE employee_change_requests
+         SET status='Pending', comment='', updated_at=NOW(),
+             history=COALESCE(history,'[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+               'status','Pending'::text,'actor',$1::text,'actorId',$2::text,'at',NOW()
+             ))
+         WHERE id=$3`,
+        [actor, actorId ?? "", sourceId],
+      );
+      return;
+    }
+
+    if (request.status !== "Pending") {
+      throw Object.assign(new Error("Only pending employee changes can be decided."), { statusCode: 409 });
+    }
+
+    if (status === "Approved") {
+      const { validateEmployeeRecord } = await import("./employee-validation");
+      const validated = validateEmployeeRecord(request.proposed_data);
+      if (!validated.ok) {
+        throw Object.assign(new Error(`Employee details failed final validation: ${validated.error}`), { statusCode: 400 });
+      }
+      const record = validated.value;
+      if (request.action === "Edit" && record.empId && record.empId !== request.emp_id) {
+        throw Object.assign(new Error("An employee number cannot be changed through an edit request."), { statusCode: 409 });
+      }
+      const code = record.empId ?? request.emp_id;
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`employee-cpr:${record.cprNumber.toLowerCase()}`]);
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`employee-id:${code.toLowerCase()}`]);
+      const conflicts = await client.query(
+        `SELECT id FROM employees
+         WHERE id<>$1 AND (lower(cpr_number)=lower($2) OR lower(emp_id)=lower($3))
+         LIMIT 1`,
+        [request.employee_id, record.cprNumber, code],
+      );
+      const pendingConflicts = await client.query(
+        `SELECT id FROM employee_change_requests
+         WHERE id<>$1 AND status='Pending' AND employee_id<>$2
+           AND (lower(proposed_data->>'cprNumber')=lower($3)
+             OR lower(proposed_data->>'empId')=lower($4))
+         LIMIT 1`,
+        [sourceId, request.employee_id, record.cprNumber, code],
+      );
+      if (conflicts.rows.length || pendingConflicts.rows.length) {
+        throw Object.assign(new Error("Another employee or pending request already uses this CPR or staff number."), { statusCode: 409 });
+      }
+      const updatedEmployee = await client.query(
+        `UPDATE employees SET
+           emp_id=$1, full_name=$2, cpr_number=$3, passport_number=$4, visa_number=$5,
+           nationality=$6, department=$7, branch=$8, manager=$9, job_title=$10,
+           date_of_joining=$11, status=$12, basic_salary=$13, employment_type=$14,
+           phone=$15, email=$16, hr_details=$17::jsonb, updated_at=NOW()
+         WHERE id=$18 RETURNING id`,
+        [
+          code, record.fullName, record.cprNumber, record.passportNumber, record.visaNumber,
+          record.nationality, record.department, record.branch, record.manager, record.jobTitle,
+          record.dateOfJoining, record.status, record.basicSalary, record.employmentType,
+          record.phone, record.email, JSON.stringify(record.hrDetails), request.employee_id,
+        ],
+      );
+      if (!updatedEmployee.rows[0]) throw Object.assign(new Error("Employee record not found."), { statusCode: 404 });
+    }
+
+    await client.query(
+      `UPDATE employee_change_requests
+       SET status=$1, decided_by_id=$2, decided_by=$3, comment=$4, updated_at=NOW(),
+           history=COALESCE(history,'[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+             'status',$1::text,'actor',$3::text,'actorId',$2::text,'comment',$4::text,'at',NOW()
+           ))
+       WHERE id=$5`,
+      [status, actorId ?? "", actor, comment || "", sourceId],
     );
   } else if (sourceType === "vendor") {
     await client.query(`UPDATE vendors SET status=$1, updated_at=NOW() WHERE id=$2`, [sourceStatus.vendor[status], sourceId]);
@@ -345,7 +431,7 @@ export async function submitForApprovalInTransaction(
     );
     row = created.rows[0];
   }
-  await setSourceStatus(client, input.sourceType, input.sourceId, "Pending", input.submittedBy, "");
+  await setSourceStatus(client, input.sourceType, input.sourceId, "Pending", input.submittedBy, "", input.submittedById);
   return row;
 }
 
@@ -394,9 +480,9 @@ export async function decideApproval(
         approval.submitted_by_id && approval.submitted_by_id === actor.id) {
       throw Object.assign(new Error("The voucher submitter cannot approve their own petty-cash voucher."), { statusCode: 403 });
     }
-    if (approval.source_type === "cashier_adjustment" &&
+    if ((approval.source_type === "cashier_adjustment" || approval.source_type === "employee_change") &&
         approval.submitted_by_id && approval.submitted_by_id === actor.id) {
-      throw Object.assign(new Error("The cashier adjustment submitter cannot approve their own adjustment."), { statusCode: 403 });
+      throw Object.assign(new Error("The request submitter cannot approve their own request."), { statusCode: 403 });
     }
     if (approval.source_type === "journal_entry") {
       const source = await client.query("SELECT * FROM journal_entries WHERE id=$1 FOR UPDATE", [approval.source_id]);
@@ -414,7 +500,7 @@ export async function decideApproval(
       throw error;
     }
     if (approval.source_type && approval.source_id) {
-      await setSourceStatus(client, approval.source_type, approval.source_id, status, actor.name, comment);
+      await setSourceStatus(client, approval.source_type, approval.source_id, status, actor.name, comment, actor.id);
       if (status === "Approved" && approval.source_type === "wastage") {
         const { postApprovedWastage } = await import("./wastage-posting");
         await postApprovedWastage(client, String(approval.source_id), actor);

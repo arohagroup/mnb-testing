@@ -19,6 +19,7 @@ export default defineConfig({
       "../api-server/tests/sales-report-cutoff.test.ts",
       "../api-server/tests/hr-rules.test.ts",
       "../api-server/tests/hr-workforce-overview.test.ts",
+      "../api-server/tests/hr-employee-validation.test.ts",
       "../api-server/tests/journal-integrity.test.ts",
     ],
     setupFiles: ["src/test/setup.ts"],

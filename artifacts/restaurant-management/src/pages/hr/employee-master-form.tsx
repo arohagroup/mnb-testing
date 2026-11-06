@@ -15,9 +15,10 @@ const selectClassName = "w-full rounded-xl border border-input bg-background px-
 type Props = {
   form: Partial<Employee>;
   setForm: Dispatch<SetStateAction<Partial<Employee>>>;
+  errors?: Record<string, string>;
 };
 
-export function EmployeeMasterForm({ form, setForm }: Props) {
+export function EmployeeMasterForm({ form, setForm, errors = {} }: Props) {
   const [tab, setTab] = useState<"general" | "salary">("general");
   const details = form.hrDetails ?? {};
   const components = employeeSalaryComponents(details, Number(form.basicSalary ?? 0));
@@ -118,6 +119,11 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
   );
   return (
     <div className="space-y-4 py-2">
+      {Object.keys(errors).length > 0 && (
+        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+          {Object.values(errors).map((message, index) => <p key={`${message}-${index}`}>{message}</p>)}
+        </div>
+      )}
       <div role="tablist" aria-label="Employee details" className="flex gap-2 border-b">
         <button
           type="button"
@@ -149,52 +155,62 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
             <Label htmlFor="employee-status">Status</Label>
             <select
               id="employee-status"
+              aria-invalid={Boolean(errors.status)}
               value={form.status ?? "Active"}
               onChange={event => setEmployeeStatus(event.target.value as Employee["status"])}
-              className={selectClassName}
+              className={`${selectClassName} ${errors.status ? "border-destructive" : ""}`}
             >
               <option value="Active">Active</option><option value="On Leave">On Leave</option><option value="Inactive">Inactive</option>
             </select>
+            {errors.status && <p className="text-xs text-destructive">{errors.status}</p>}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="employee-staff-name">Staff Name *</Label>
-            <Input id="employee-staff-name" value={form.name ?? form.fullName ?? ""} onChange={event => setForm(current => ({ ...current, name: event.target.value, fullName: event.target.value }))} className="rounded-xl" />
+             <Label htmlFor="employee-staff-name">Staff Name *</Label>
+             <Input id="employee-staff-name" aria-invalid={Boolean(errors.name)} value={form.name ?? form.fullName ?? ""} onChange={event => setForm(current => ({ ...current, name: event.target.value, fullName: event.target.value }))} className={`rounded-xl ${errors.name ? "border-destructive" : ""}`} />
+             {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="employee-department">Department</Label>
-            <select id="employee-department" value={form.department ?? DEPARTMENTS[0]} onChange={event => setForm(current => ({ ...current, department: event.target.value }))} className={selectClassName}>
+             <Label htmlFor="employee-department">Department *</Label>
+             <select id="employee-department" aria-invalid={Boolean(errors.department)} value={form.department ?? DEPARTMENTS[0]} onChange={event => setForm(current => ({ ...current, department: event.target.value }))} className={`${selectClassName} ${errors.department ? "border-destructive" : ""}`}>
               {DEPARTMENTS.map(department => <option key={department}>{department}</option>)}
             </select>
+             {errors.department && <p className="text-xs text-destructive">{errors.department}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-division">Division</Label>
             <Input id="employee-division" value={details.division ?? ""} onChange={event => setDetail("division", event.target.value)} placeholder="e.g. Administration" className="rounded-xl" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="employee-job-title">Job Title *</Label>
+               <Label htmlFor="employee-job-title">Job Title *</Label>
             <select
               id="employee-job-title"
               value={form.position ?? form.jobTitle ?? POSITIONS[0]}
               onChange={event => setForm(current => ({ ...current, position: event.target.value, jobTitle: event.target.value }))}
-              className={selectClassName}
+               aria-invalid={Boolean(errors.position)}
+               className={`${selectClassName} ${errors.position ? "border-destructive" : ""}`}
             >
               {POSITIONS.map(position => <option key={position}>{position}</option>)}
             </select>
+             {errors.position && <p className="text-xs text-destructive">{errors.position}</p>}
           </div>
           {textField("QPR Job Title", "qprJobTitle", "Optional organizational title")}
           <div className="space-y-1.5">
-            <Label htmlFor="employee-date-of-join">Date of Join</Label>
+             <Label htmlFor="employee-date-of-join">Date of Join</Label>
             <Input
               id="employee-date-of-join"
               type="date"
+               required
+               aria-invalid={Boolean(errors.dateOfJoining)}
               value={toDateInputValue(form.dateOfJoining ?? form.joinDate)}
               onChange={event => setForm(current => ({ ...current, dateOfJoining: event.target.value, joinDate: event.target.value }))}
-              className="rounded-xl"
+               className={`rounded-xl ${errors.dateOfJoining ? "border-destructive" : ""}`}
             />
+             {errors.dateOfJoining && <p className="text-xs text-destructive">{errors.dateOfJoining}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-start-date">Start Date</Label>
-            <Input id="employee-start-date" type="date" value={details.startDate ?? ""} onChange={event => setDetail("startDate", event.target.value)} className="rounded-xl" />
+            <Input id="employee-start-date" type="date" aria-invalid={Boolean(errors.startDate)} value={details.startDate ?? ""} onChange={event => setDetail("startDate", event.target.value)} className={`rounded-xl ${errors.startDate ? "border-destructive" : ""}`} />
+            {errors.startDate && <p className="text-xs text-destructive">{errors.startDate}</p>}
           </div>
           {textField("Arabic Name", "arabicName", "اسم الموظف", { dir: "rtl", maxLength: 200 })}
           {textField("Grade", "grade", "Optional grade")}
@@ -219,10 +235,11 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="employee-branch">Branch / Sponsor Location</Label>
-            <select id="employee-branch" value={form.branch ?? "Hoora"} onChange={event => setForm(current => ({ ...current, branch: event.target.value }))} className={selectClassName}>
+             <Label htmlFor="employee-branch">Branch / Sponsor Location *</Label>
+             <select id="employee-branch" aria-invalid={Boolean(errors.branch)} value={form.branch ?? "Hoora"} onChange={event => setForm(current => ({ ...current, branch: event.target.value }))} className={`${selectClassName} ${errors.branch ? "border-destructive" : ""}`}>
               {BRANCHES.map(branch => <option key={branch}>{branch}</option>)}
             </select>
+             {errors.branch && <p className="text-xs text-destructive">{errors.branch}</p>}
           </div>
           {textField("Sponsor", "sponsor", "Optional sponsor")}
           <div className="space-y-1.5">
@@ -237,14 +254,16 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="employee-nationality">Nationality</Label>
-            <select id="employee-nationality" value={form.nationality ?? "Other"} onChange={event => setForm(current => ({ ...current, nationality: event.target.value }))} className={selectClassName}>
+             <Label htmlFor="employee-nationality">Nationality *</Label>
+             <select id="employee-nationality" aria-invalid={Boolean(errors.nationality)} value={form.nationality ?? "Other"} onChange={event => setForm(current => ({ ...current, nationality: event.target.value }))} className={`${selectClassName} ${errors.nationality ? "border-destructive" : ""}`}>
               {NATIONALITIES.map(nationality => <option key={nationality}>{nationality}</option>)}
             </select>
+             {errors.nationality && <p className="text-xs text-destructive">{errors.nationality}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="employee-cpr">CPR Number</Label>
-            <Input id="employee-cpr" value={form.cprNumber ?? ""} onChange={event => updateCprNumber(event.target.value)} className="rounded-xl font-mono text-sm" />
+             <Label htmlFor="employee-cpr">CPR Number *</Label>
+             <Input id="employee-cpr" aria-invalid={Boolean(errors.cprNumber)} value={form.cprNumber ?? ""} onChange={event => updateCprNumber(event.target.value)} className={`rounded-xl font-mono text-sm ${errors.cprNumber ? "border-destructive" : ""}`} />
+             {errors.cprNumber && <p className="text-xs text-destructive">{errors.cprNumber}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-phone">Phone</Label>
@@ -252,11 +271,13 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="employee-email">Email</Label>
-            <Input id="employee-email" type="email" value={form.email ?? ""} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} className="rounded-xl" />
+             <Input id="employee-email" type="email" aria-invalid={Boolean(errors.email)} value={form.email ?? ""} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} className={`rounded-xl ${errors.email ? "border-destructive" : ""}`} />
+             {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-date-of-birth">Date of Birth</Label>
-            <Input id="employee-date-of-birth" type="date" value={details.dateOfBirth ?? ""} onChange={event => setDetail("dateOfBirth", event.target.value)} className="rounded-xl" />
+            <Input id="employee-date-of-birth" type="date" aria-invalid={Boolean(errors.dateOfBirth)} value={details.dateOfBirth ?? ""} onChange={event => setDetail("dateOfBirth", event.target.value)} className={`rounded-xl ${errors.dateOfBirth ? "border-destructive" : ""}`} />
+            {errors.dateOfBirth && <p className="text-xs text-destructive">{errors.dateOfBirth}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-gender">Gender</Label>
@@ -308,7 +329,8 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
           </label>
           <div className="space-y-1.5">
             <Label htmlFor="employee-probation-confirm-date">Confirm Date</Label>
-            <Input id="employee-probation-confirm-date" type="date" value={details.probationConfirmedDate ?? ""} onChange={event => setDetail("probationConfirmedDate", event.target.value)} className="rounded-xl" />
+            <Input id="employee-probation-confirm-date" type="date" aria-invalid={Boolean(errors.probationConfirmedDate)} value={details.probationConfirmedDate ?? ""} onChange={event => setDetail("probationConfirmedDate", event.target.value)} className={`rounded-xl ${errors.probationConfirmedDate ? "border-destructive" : ""}`} />
+            {errors.probationConfirmedDate && <p className="text-xs text-destructive">{errors.probationConfirmedDate}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="employee-passport-reference">Passport Ref #</Label>
@@ -461,10 +483,11 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
                       {component.id === "basic-salary" || component.name.toLowerCase() === "basic salary" ? (
                         <Input
                           aria-label="Basic Salary current amount"
+                          aria-invalid={Boolean(errors.basicSalary)}
                           type="number" min="0" step="0.001"
                           value={form.basicSalary ?? 0}
                           onChange={event => setBasicSalary(Number(event.target.value || 0))}
-                          className="h-8 min-w-28 rounded-lg px-2 text-right text-xs"
+                          className={`h-8 min-w-28 rounded-lg px-2 text-right text-xs ${errors.basicSalary ? "border-destructive" : ""}`}
                         />
                       ) : (
                         <Input
@@ -495,6 +518,7 @@ export function EmployeeMasterForm({ form, setForm }: Props) {
               </tbody>
             </table>
           </div>
+          {errors.basicSalary && <p className="text-xs text-destructive">{errors.basicSalary}</p>}
 
           <div className="flex flex-wrap justify-end gap-6 rounded-xl bg-muted/30 px-4 py-3 text-sm">
             <div><span className="text-muted-foreground">Opening Gross Salary</span><strong className="ml-2">BHD {monthlyGrossSalary(components, "openingAmount").toFixed(3)}</strong></div>

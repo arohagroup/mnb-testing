@@ -103,6 +103,9 @@ function mapEmployee(e: any) {
     joinDate: e.dateOfJoining ?? e.joinDate,
     basicSalary: Number(e.basicSalary ?? e.basic_salary ?? 0),
     hrDetails: e.hrDetails ?? e.hr_details ?? {},
+    approvalStatus: e.approvalStatus ?? e.approval_status ?? null,
+    approvalRequestId: e.approvalRequestId ?? e.approval_request_id ?? null,
+    approvalSubmitterId: e.approvalSubmitterId ?? e.approval_submitter_id ?? null,
   };
 }
 function mapPO(o: any) {
@@ -244,6 +247,17 @@ export const api = {
     create: (data: any)  => request<any>("/employees", { method: "POST", body: JSON.stringify({ fullName: data.name, empId: data.employeeId, jobTitle: data.position, ...data }) }).then(mapEmployee),
     update: (id: string, data: any) => request<any>(`/employees/${id}`, { method: "PUT", body: JSON.stringify({ fullName: data.name, empId: data.employeeId, jobTitle: data.position, ...data }) }).then(mapEmployee),
     delete: (id: string) => request<any>(`/employees/${id}`, { method: "DELETE" }),
+  },
+  employeeChanges: {
+    list: () => request<any[]>("/hr/employee-changes"),
+    decide: (id: string, status: "Approved" | "Returned" | "Rejected", comment: string) =>
+      request<any>(`/hr/employee-changes/${encodeURIComponent(id)}/decision`, {
+        method: "POST", body: JSON.stringify({ status, comment }),
+      }),
+    resubmit: (id: string, proposedData: any) =>
+      request<any>(`/hr/employee-changes/${encodeURIComponent(id)}/resubmit`, {
+        method: "POST", body: JSON.stringify({ proposedData }),
+      }),
   },
   // Expenses
   expenses: {

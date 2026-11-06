@@ -15,9 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/lib/api";
-import { useQueryClient } from "@tanstack/react-query";
 
-type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Wastage" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher";
+type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Wastage" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher" | "Employee Change";
 type ApprovalStatus = "Pending" | "Approved" | "Rejected" | "Returned";
 
 interface ApprovalRequest {
@@ -53,12 +52,12 @@ const TYPE_COLORS: Record<ApprovalType, string> = {
   "Asset Purchase": "bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-900/30 dark:text-fuchsia-400",
   "Journal Entry": "bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400",
   "Petty Cash Voucher": "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400",
+  "Employee Change": "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400",
 };
 
-const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Wastage", "Vendor Creation", "Asset Purchase", "Journal Entry", "Petty Cash Voucher"];
+const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Wastage", "Vendor Creation", "Asset Purchase", "Journal Entry", "Petty Cash Voucher", "Employee Change"];
 
 export default function Approvals() {
-  const queryClient = useQueryClient();
   const { toast } = useToast();
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,7 +100,6 @@ export default function Approvals() {
     setSaving(true);
     try {
       const updated = await api.approvals.updateStatus(actionDialog.request.id, newStatus, comment);
-      queryClient.invalidateQueries();
       setApprovals(prev => prev.map(a => a.id === updated.id ? updated : a));
       if (selected?.id === updated.id) setSelected(updated);
       toast({ title: `Request ${actionDialog.type}d`, description: `${actionDialog.request.id} has been marked as ${newStatus}.` });
@@ -195,7 +193,9 @@ export default function Approvals() {
                 </span>
                 <span className="text-right"><Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[req.status]}`}>{req.status}</Badge></span>
                 <span className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
-                  {req.status === "Pending" ? (
+                  {req.type === "Employee Change" ? (
+                    <a href={req.sourcePath ?? "/hr/employees"} onClick={event => event.stopPropagation()} className="text-xs font-medium text-primary hover:underline">Review in HR</a>
+                  ) : req.status === "Pending" ? (
                     <>
                       <Button
                         size="sm"
@@ -242,7 +242,9 @@ export default function Approvals() {
               <span className="text-muted-foreground">{req.date}</span>
               <span className="font-bold text-foreground">{req.amount !== null ? `BHD ${req.amount.toFixed(3)}` : "-"}</span>
             </div>
-            {req.status === "Pending" && (
+            {req.type === "Employee Change" && req.status === "Pending" ? (
+              <a href={req.sourcePath ?? "/hr/employees"} className="mt-2 block text-center text-xs font-medium text-primary hover:underline" onClick={event => event.stopPropagation()}>Review this change in HR</a>
+            ) : req.status === "Pending" && (
               <div className="flex gap-2 pt-2" onClick={e => e.stopPropagation()}>
                 <Button size="sm" className="h-8 flex-1 rounded-lg bg-emerald-600 text-xs text-white hover:bg-emerald-700"
                   onClick={() => setActionDialog({ open: true, type: "Approve", request: req })}>
@@ -306,7 +308,7 @@ export default function Approvals() {
                   <div className="col-span-2 text-xs text-muted-foreground">Decision by {selected.decidedBy}</div>
                 )}
               </div>
-              {selected.status === "Pending" && (
+              {selected.status === "Pending" && selected.type !== "Employee Change" && (
                 <div className="border-t border-border pt-4 space-y-3">
                   <Label className="text-sm font-semibold">Take Action</Label>
                   <div className="grid grid-cols-3 gap-2">
@@ -322,7 +324,7 @@ export default function Approvals() {
                   </div>
                 </div>
               )}
-              {selected.sourcePath && selected.type !== "Petty Cash Voucher" && (selected.status === "Returned" || selected.status === "Rejected") && (
+              {selected.sourcePath && selected.type !== "Petty Cash Voucher" && selected.type !== "Employee Change" && (selected.status === "Returned" || selected.status === "Rejected") && (
                 <div className="border-t border-border pt-4">
                   <Button className="w-full rounded-xl" disabled={saving} onClick={() => handleResubmit(selected)}>
                     <Undo2 className="w-4 h-4 mr-2" /> {saving ? "Resubmitting…" : "Resubmit for Approval"}

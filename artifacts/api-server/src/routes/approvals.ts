@@ -107,6 +107,10 @@ router.patch("/approvals/:id/status", async (req, res) => {
       if (!adjustment.rows[0]) { res.status(404).json({ error: "Cashier adjustment not found" }); return; }
       assertJournalScope(req.staff, adjustment.rows[0]);
     }
+    if (approval.rows[0]?.source_type === "employee_change") {
+      res.status(409).json({ error: "Review employee changes in HR → Employees, where outlet access and submitter separation are checked." });
+      return;
+    }
     if (approval.rows[0]?.source_type === "wastage") {
       if (!canApproveJournal(req.staff)) {
         res.status(403).json({ error: "Wastage decisions post inventory and accounts and require Accounts & Finance approval access." });
@@ -148,6 +152,10 @@ router.post("/approvals/:id/resubmit", async (req, res) => {
     }
     if (approval.source_type === "cashier_adjustment") {
       res.status(409).json({ error: "Resubmit cashier adjustments from the Cashier Adjustments page after editing the returned record." });
+      return;
+    }
+    if (approval.source_type === "employee_change") {
+      res.status(409).json({ error: "Edit and resubmit employee changes from HR → Employees." });
       return;
     }
     if (!approval.source_type || !approval.source_id) {

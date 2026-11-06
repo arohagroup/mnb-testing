@@ -179,6 +179,9 @@ export interface Employee {
   joinDate: string;     // alias for dateOfJoining
   status: EmployeeStatus;
   isDemo?: boolean;
+  approvalStatus?: "Pending" | "Approved" | "Rejected" | "Returned" | null;
+  approvalRequestId?: string | null;
+  approvalSubmitterId?: string | null;
   basicSalary: number;
   employmentType?: "Full-time" | "Part-time" | "Contract";
   phone?: string;
