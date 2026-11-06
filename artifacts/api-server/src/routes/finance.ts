@@ -21,6 +21,7 @@ import { getPosPaymentTotals } from "../lib/pos-payments";
 import { orderBalances } from "../lib/purchase-credit-policy";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import { correctFixedAssetPosting } from "../lib/fixed-asset-correction";
 import { buildGrniReceiptLines, GRNI_FLOW, receiptAccountingSnapshot } from "../lib/grni-accounting";
 import { hasModulePermission } from "../middlewares/authorization";
 import {
@@ -329,6 +330,9 @@ export function validateAccountMappings(
     }
     if (account.type !== expectedType) {
       return { ok: false, error: `${field} must reference an account of type ${expectedType}` };
+    }
+    if (field === "fixedAssets" && account.classification !== "Fixed Assets") {
+      return { ok: false, error: "fixedAssets must reference an account classified as Fixed Assets" };
     }
   }
   if (input.bankAccounts !== undefined) {
@@ -686,6 +690,42 @@ router.post("/finance/posting-events/:id/correct-grn-account", async (req, res) 
   } catch (e: any) {
     await client.query("ROLLBACK").catch(() => undefined);
     res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally {
+    client.release();
+  }
+});
+
+router.post("/finance/fixed-assets/:id/correct-posting", async (req, res) => {
+  if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  if (!hasModulePermission(req.staff, "finance") || !canDecideJournal(req.staff)) {
+    res.status(403).json({ error: "An administrator with Accounts & Finance approval access is required" });
+    return;
+  }
+  const reason = String(req.body?.reason ?? "").trim();
+  if (reason.length < 8 || reason.length > 1000) {
+    res.status(400).json({ error: "Enter a correction reason between 8 and 1000 characters" });
+    return;
+  }
+  const correctionDate = String(req.body?.date ?? new Date().toISOString().slice(0, 10)).trim();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const actor = {
+      id: String(req.staff.id),
+      name: String(req.staff.name ?? req.staff.username ?? "Finance administrator"),
+    };
+    const result = await correctFixedAssetPosting(
+      client,
+      String(req.params.id),
+      actor,
+      correctionDate,
+      reason,
+    );
+    await client.query("COMMIT");
+    res.status(result.alreadyCorrected ? 200 : 201).json(result);
+  } catch (error: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(error.statusCode ?? 500).json({ error: error.message ?? "Could not correct the fixed-asset posting" });
   } finally {
     client.release();
   }

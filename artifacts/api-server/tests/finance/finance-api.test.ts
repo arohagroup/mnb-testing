@@ -163,6 +163,8 @@ import invoicingRouter from "../../src/routes/invoicing";
 import { setFinanceTestQueryHandler, setInvoiceTestFixtures } from "./finance-test-db";
 import { postJournalEntry, reverseJournalLines, validateJournalLines } from "../../src/lib/approval-links";
 import { buildInvoiceReceiptLines, createFinancePostingEvent, isFinancePostingEventRetryable, retryFinancePostingEvent } from "../../src/lib/finance-posting";
+import { correctFixedAssetPosting } from "../../src/lib/fixed-asset-correction";
+import { isFixedAssetPostingAccount } from "../../src/lib/accounting-rules";
 import { validateAccountMappings } from "../../src/routes/finance";
 import { resolveFinanceMappings } from "../../src/lib/finance-account-mappings";
 import { mapPosOrderToEInvoice } from "../../src/lib/pos-einvoice";
@@ -1310,7 +1312,8 @@ test("journal validation rejects malformed and floating-point-invalid lines", ()
 
 test("account mapping validation requires active postable leaf accounts and exact types", () => {
   const validAccounts = [
-    { id: "cash", code: "1000", type: "Assets", status: "Active" },
+    { id: "cash", code: "1000", type: "Assets", classification: "Current Assets", status: "Active", branch: "Hoora" },
+    { id: "fixed", code: "15000", type: "Assets", classification: "Fixed Assets", status: "Active", branch: "Hoora" },
     { id: "sales", code: "4000", type: "Revenue", status: "Active" },
     { id: "gift-liability", code: "2100", type: "Liabilities", status: "Active" },
     { id: "inactive", code: "1001", type: "Assets", status: "Inactive" },
@@ -1324,10 +1327,142 @@ test("account mapping validation requires active postable leaf accounts and exac
   assert.equal(validateAccountMappings({ payrollPayable: "sales" }, validAccounts, []).ok, false);
   assert.equal(validateAccountMappings({ cashOnHand: "inactive" }, validAccounts, []).ok, false);
   assert.equal(validateAccountMappings({ cashOnHand: "parent" }, validAccounts, []).ok, false);
+  assert.equal(validateAccountMappings({ fixedAssets: "cash" }, validAccounts, []).ok, false);
+  assert.equal(validateAccountMappings({ fixedAssets: "fixed" }, validAccounts, []).ok, true);
+  assert.equal(validateAccountMappings({
+    branchMappings: { Hoora: { fixedAssets: "cash" } },
+  }, validAccounts, []).ok, false);
+  assert.equal(isFixedAssetPostingAccount(validAccounts[1], validAccounts, "Hoora"), true);
+  assert.equal(isFixedAssetPostingAccount(validAccounts[0], validAccounts, "Hoora"), false);
+  assert.equal(isFixedAssetPostingAccount(validAccounts[1], validAccounts, "Budaiya"), false);
   assert.equal(validateAccountMappings({ bankAccounts: { "bank-2": "cash" } }, validAccounts, [{ id: "bank-1" }]).ok, false);
   assert.equal(validateAccountMappings({
     paymentMethodAccounts: { "pm-1": "cash", "pm-6": "gift-liability" },
   }, validAccounts, []).ok, true);
+});
+
+test("fixed asset correction reverses and reposts once without deleting the source journal", async () => {
+  const state: any = {
+    asset: {
+      id: "fa-0003-id", code: "FA-0003", branch: "Hoora", approval_status: "Approved",
+      purchase_value: "25000.000", history: [],
+    },
+    accounts: [
+      { id: "cash", code: "POS-CASH", name: "Cash on Hand", type: "Assets",
+        classification: "Current Assets", status: "Active", branch: "Hoora", balance: 25000 },
+      { id: "ap", code: "21000", name: "Accounts Payable", type: "Liabilities",
+        classification: "Current Liabilities", status: "Active", branch: "Hoora", balance: 25000 },
+      { id: "fixed", code: "15000", name: "Fixed Assets", type: "Assets",
+        classification: "Fixed Assets", status: "Active", branch: "Hoora", balance: 0 },
+    ],
+    journals: [{
+      id: "original-journal", no: "AUTO-ORIGINAL", date: "2026-11-04", branch: "Hoora",
+      voucher_type: "JV", reference_no: "asset_purchase:fa-0003-id:approved",
+      description: "Asset purchase FA-0003", status: "Posted", created_by: "Finance automation",
+      lines: [
+        { accountId: "cash", debit: 25000, credit: 0 },
+        { accountId: "ap", debit: 0, credit: 25000 },
+      ],
+      approval_history: [{ action: "Posted" }],
+    }],
+    events: [{
+      id: "original-event", source_type: "asset_purchase", source_id: "fa-0003-id",
+      event_type: "approved", journal_id: "original-journal", status: "Posted",
+    }],
+  };
+  const client = {
+    async query(sql: string, params: any[] = []) {
+      if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [] };
+      if (/FROM fixed_assets WHERE id=\$1 FOR UPDATE/i.test(sql)) return { rows: [state.asset] };
+      if (/FROM finance_posting_events\s+WHERE source_type='asset_purchase_correction'/i.test(sql)) {
+        return { rows: state.events.filter((event: any) =>
+          event.source_type === "asset_purchase_correction" && params[1].includes(event.event_type)) };
+      }
+      if (/FROM finance_posting_events\s+WHERE source_type='asset_purchase'/i.test(sql)) {
+        return { rows: state.events.filter((event: any) =>
+          event.source_type === "asset_purchase" && event.source_id === params[0] && event.event_type === "approved") };
+      }
+      if (/FROM finance_posting_events\s+WHERE source_type=\$1/i.test(sql)) {
+        return { rows: state.events.filter((event: any) =>
+          event.source_type === params[0] && event.source_id === params[1] && event.event_type === params[2]) };
+      }
+      if (/FROM journal_entries WHERE id=\$1 FOR UPDATE/i.test(sql)) {
+        return { rows: state.journals.filter((journal: any) => journal.id === params[0]) };
+      }
+      if (/FROM branches WHERE name=\$1/i.test(sql)) return { rows: [{ name: params[0] }] };
+      if (/FROM accounts FOR UPDATE/i.test(sql) || /SELECT \* FROM accounts$/i.test(sql)) return { rows: state.accounts };
+      if (/FROM company_settings WHERE key=\$1/i.test(sql)) {
+        return { rows: [{
+          value: JSON.stringify({
+            branchMappings: { Hoora: { fixedAssets: "fixed", accountsPayable: "ap" } },
+          }),
+        }] };
+      }
+      if (/INSERT INTO journal_entries/i.test(sql)) {
+        const journal = {
+          id: params[0], no: params[1], date: params[2], branch: params[3],
+          voucher_type: "JV", reference_no: params[4], description: params[5],
+          status: "Approved", created_by: params[6], lines: JSON.parse(params[7]),
+          approval_history: [],
+        };
+        state.journals.push(journal);
+        return { rows: [] };
+      }
+      if (/UPDATE accounts SET balance/i.test(sql)) {
+        const account = state.accounts.find((row: any) => row.id === params[1]);
+        account.balance += Number(params[0]);
+        return { rows: [account] };
+      }
+      if (/UPDATE journal_entries SET status='Posted'/i.test(sql)) {
+        const journal = state.journals.find((row: any) => row.id === params[1]);
+        journal.status = "Posted";
+        journal.approval_history = JSON.parse(params[0]);
+        return { rows: [journal] };
+      }
+      if (/INSERT INTO finance_posting_events/i.test(sql)) {
+        const event = {
+          id: params[0], source_type: params[1], source_id: params[2],
+          event_type: params[3], journal_id: params[4], status: "Posted",
+          reason: null, source_payload: JSON.parse(params[5]),
+        };
+        state.events.push(event);
+        return { rows: [event] };
+      }
+      if (/UPDATE fixed_assets SET history=/i.test(sql)) {
+        state.asset.history = JSON.parse(params[0]);
+        return { rows: [state.asset] };
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  };
+
+  const actor = { id: "test-admin", name: "Finance administrator" };
+  const first = await correctFixedAssetPosting(client, state.asset.id, actor, "2026-11-06");
+  assert.equal(first.status, "Posted");
+  assert.equal(first.alreadyCorrected, false);
+  assert.equal(state.journals.length, 3);
+  assert.equal(state.journals[0].status, "Posted");
+  assert.deepEqual(state.journals[1].lines, [
+    { accountId: "cash", debit: 0, credit: 25000 },
+    { accountId: "ap", debit: 25000, credit: 0 },
+  ]);
+  assert.deepEqual(state.journals[2].lines, [
+    { accountId: "fixed", debit: 25000, credit: 0 },
+    { accountId: "ap", debit: 0, credit: 25000 },
+  ]);
+  assert.equal(state.accounts.find((account: any) => account.id === "cash").balance, 0);
+  assert.equal(state.accounts.find((account: any) => account.id === "fixed").balance, 25000);
+  assert.equal(state.accounts.find((account: any) => account.id === "ap").balance, 25000);
+  assert.equal(state.events.filter((event: any) => event.source_type === "asset_purchase_correction").length, 2);
+  assert.equal(state.asset.history.length, 1);
+
+  const retry = await correctFixedAssetPosting(client, state.asset.id, actor, "2026-11-06");
+  assert.equal(retry.status, "Posted");
+  assert.equal(retry.alreadyCorrected, true);
+  assert.equal(retry.originalJournalId, "original-journal");
+  assert.equal(state.journals.length, 3);
+  assert.equal(state.events.filter((event: any) => event.source_type === "asset_purchase_correction").length, 2);
+  assert.equal(state.asset.history.length, 1);
 });
 
 test("account mapping validation preserves legacy tender references without treating them as current account IDs", () => {

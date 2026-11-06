@@ -170,6 +170,7 @@ describe("Chart of Accounts GRN links", () => {
       { id: "ho-cash", code: "12000", name: "Head Office cash", type: "Assets", status: "Active", branch: "Head Office" },
       { id: "ck-cash", code: "12000-RF", name: "Riffa cash", type: "Assets", status: "Active", branch: "Riffa" },
       { id: "hoora-cash", code: "12000-HOORA", name: "Hoora cash", type: "Assets", status: "Active", branch: "Hoora" },
+      { id: "riffa-fixed", code: "15000", name: "Fixed Assets", type: "Assets", classification: "Fixed Assets", status: "Active", branch: "Riffa" },
     ] as any);
     vi.mocked(api.accounts.classifications).mockResolvedValue({});
     vi.mocked(api.config.branches).mockResolvedValue(["Riffa", "Hoora"] as any);
@@ -190,11 +191,18 @@ describe("Chart of Accounts GRN links", () => {
     const petty = screen.getByLabelText("Petty cash", { exact: false });
     expect(within(petty).queryByRole("option", { name: "12000 — Head Office cash" })).toBeNull();
     await user.selectOptions(petty, "ck-cash");
+    const fixedAssets = screen.getByLabelText(/Fixed assets/);
+    expect(within(fixedAssets).queryByRole("option", { name: "12000-RF — Riffa cash" })).toBeNull();
+    expect(within(fixedAssets).getByRole("option", { name: "15000 — Fixed Assets" })).toBeTruthy();
+    await user.selectOptions(fixedAssets, "riffa-fixed");
     expect(screen.getByText("Fuel")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save mappings" }));
     await waitFor(() => expect(vi.mocked(api.finance.updateAccountMappings).mock.calls[0]?.[0]).toEqual({
       pettyCash: "ho-cash",
-      branchMappings: { Hoora: { pettyCash: "hoora-cash" }, Riffa: { pettyCash: "ck-cash" } },
+      branchMappings: {
+        Hoora: { pettyCash: "hoora-cash" },
+        Riffa: { pettyCash: "ck-cash", fixedAssets: "riffa-fixed" },
+      },
     }));
   });
 });

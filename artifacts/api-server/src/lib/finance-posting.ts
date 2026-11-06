@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolveFinanceMappings } from "./finance-account-mappings";
 import { postJournalEntry, validateJournalLines } from "./approval-links";
+import { isFixedAssetPostingAccount, isGroup } from "./accounting-rules";
 import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, buildMatchedInvoiceLines } from "./grni-accounting";
 
 export type FinancePostingClient = {
@@ -188,12 +189,25 @@ async function buildRetryLines(
 
   if (sourceType === "asset_purchase" && eventType === "approved") {
     const accountId = mappings.fixedAssets;
+    const payableId = mappings.accountsPayable;
     const amount = amountOf("purchase_value", "purchaseValue");
+    const { rows: accounts } = await client.query("SELECT * FROM accounts");
+    const fixedAssetAccount = accounts.find((account: any) => String(account.id) === String(accountId));
+    const payableAccount = accounts.find((account: any) => String(account.id) === String(payableId));
+    const validFixedAsset = isFixedAssetPostingAccount(fixedAssetAccount, accounts, String(payload.branch ?? ""));
+    const validPayable = payableAccount && payableAccount.status === "Active" &&
+      payableAccount.type === "Liabilities" && !isGroup(payableAccount, accounts) &&
+      [String(payload.branch ?? ""), "All Branches"].includes(String(payableAccount.branch));
     return {
       supported: true,
-      lines: accountId && mappings.accountsPayable && Number.isFinite(amount)
-        ? [{ accountId, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
+      lines: validFixedAsset && validPayable && Number.isFinite(amount) && amount > 0
+        ? [{ accountId, debit: amount, credit: 0 }, { accountId: payableId, debit: 0, credit: amount }]
         : undefined,
+      reason: !validFixedAsset
+        ? "Fixed-asset posting requires an active branch-compatible account classified as Fixed Assets."
+        : !validPayable
+          ? "A valid branch-compatible Accounts Payable account is required for the asset purchase."
+          : undefined,
     };
   }
 

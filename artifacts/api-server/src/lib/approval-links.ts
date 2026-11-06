@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { resolveFinanceMappings } from "./finance-account-mappings";
-import { isGroup } from "./accounting-rules";
+import { isFixedAssetPostingAccount, isGroup } from "./accounting-rules";
 
 export const APPROVAL_STATUSES = ["Pending", "Approved", "Rejected", "Returned"] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
@@ -478,13 +478,25 @@ async function createApprovedSourcePosting(
   if (!row) return;
   mappings = resolveFinanceMappings(mappings, row.branch);
   const amount = Number(row.purchase_value ?? row.purchaseValue);
+  const { rows: accounts } = await client.query("SELECT * FROM accounts FOR UPDATE");
+  const fixedAssetAccount = accounts.find((account: any) => String(account.id) === String(mappings.fixedAssets));
+  const payableAccount = accounts.find((account: any) => String(account.id) === String(mappings.accountsPayable));
+  const fixedAssetValid = isFixedAssetPostingAccount(fixedAssetAccount, accounts, String(row.branch));
+  const payableValid = payableAccount && payableAccount.status === "Active" &&
+    payableAccount.type === "Liabilities" && !isGroup(payableAccount, accounts) &&
+    [String(row.branch), "All Branches"].includes(String(payableAccount.branch));
+  const accountProblem = !fixedAssetValid
+    ? "Choose an active, branch-compatible posting account classified as Fixed Assets."
+    : !payableValid
+      ? "Choose an active, branch-compatible Accounts Payable liability account."
+      : undefined;
   return createFinancePostingEvent(client, {
     sourceType, sourceId, eventType: "approved",
     sourcePayload: { purchase_value: row.purchase_value ?? row.purchaseValue },
     description: `Asset purchase ${row.code || sourceId}`,
     date: row.purchase_date ?? row.purchaseDate, branch: row.branch, createdBy: actor.name,
-    reason: mappingError ?? (mappings.fixedAssets && mappings.accountsPayable ? undefined : "Fixed-assets and accounts-payable mappings are required"),
-    lines: mappings.fixedAssets && mappings.accountsPayable
+    reason: mappingError ?? accountProblem,
+    lines: !accountProblem && mappings.fixedAssets && mappings.accountsPayable
       ? [{ accountId: mappings.fixedAssets, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
       : undefined,
   }, actor);

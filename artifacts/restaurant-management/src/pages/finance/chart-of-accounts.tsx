@@ -465,7 +465,9 @@ export default function ChartOfAccounts() {
               <select data-testid={`select-mapping-${field}`} className="w-full border rounded-lg px-3 py-2 bg-background" value={selectedMappings[field] || ""}
                 onChange={e => updateSelectedMappings(prev => ({ ...prev, [field]: e.target.value || undefined }))}>
                 <option value="">Not configured</option>
-                {mappingAccounts.filter(a => a.type === type).map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+                {mappingAccounts
+                  .filter(a => a.type === type && (field !== "fixedAssets" || a.classification === "Fixed Assets"))
+                  .map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
               </select>
             </label>
           ))}

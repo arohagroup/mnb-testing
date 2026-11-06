@@ -19,6 +19,17 @@ export function isGroup(account: any, accounts: any[]) {
     accounts.some(a => (a.parent_id ?? a.parentId) === account.id);
 }
 
+export function isFixedAssetPostingAccount(account: any, accounts: any[], branch?: string) {
+  return Boolean(
+    account &&
+    account.status === "Active" &&
+    account.type === "Assets" &&
+    account.classification === "Fixed Assets" &&
+    !isGroup(account, accounts) &&
+    (!branch || [branch, "All Branches"].includes(account.branch)),
+  );
+}
+
 export function validateAccount(input: any, accounts: any[], branches: string[], id?: string) {
   const fail = (message: string): never => { throw Object.assign(new Error(message), { statusCode: 400 }); };
   if (!input.code?.trim() || !input.name?.trim()) fail("Account code and name are required");
