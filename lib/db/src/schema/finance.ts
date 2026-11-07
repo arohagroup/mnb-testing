@@ -1,4 +1,4 @@
-import { pgTable, text, numeric, timestamp, jsonb, unique, boolean, primaryKey, integer, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, numeric, timestamp, jsonb, unique, boolean, primaryKey, integer, serial, date, index, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const accountClassifications = pgTable("account_classifications", {
   accountType: text("account_type").notNull(),
@@ -156,31 +156,90 @@ export const fixedAssets = pgTable("fixed_assets", {
 });
 
 export const bankAccounts = pgTable("bank_accounts", {
-  id:        text("id").primaryKey(),
-  code:      text("code").notNull().unique(),
-  name:      text("name").notNull(),
-  bankName:  text("bank_name").notNull(),
-  accountNo: text("account_no").notNull(),
-  type:      text("type").notNull().default("Current"),
-  balance:   numeric("balance", { precision: 14, scale: 3 }).notNull().default("0"),
-  branch:    text("branch").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  id:             text("id").primaryKey(),
+  code:           text("code").notNull(),
+  name:           text("name").notNull(),
+  bankName:       text("bank_name").notNull(),
+  accountNumber:  text("account_number").default(""),
+  currency:       text("currency").default("BHD"),
+  openingBalance: numeric("opening_balance", { precision: 14, scale: 3 }).default("0"),
+  currentBalance: numeric("current_balance", { precision: 14, scale: 3 }).default("0"),
+  branch:         text("branch").default(""),
+  status:         text("status").default("Active"),
+  createdAt:      timestamp("created_at", { withTimezone: false }).defaultNow(),
 });
 
 export const bankTransactions = pgTable("bank_transactions", {
-  id:            text("id").primaryKey(),
-  date:          text("date").notNull(),
-  reference:     text("reference").notNull().default(""),
-  description:   text("description").notNull(),
-  debit:         numeric("debit",   { precision: 12, scale: 3 }).notNull().default("0"),
-  credit:        numeric("credit",  { precision: 12, scale: 3 }).notNull().default("0"),
-  balance:       numeric("balance", { precision: 14, scale: 3 }).notNull().default("0"),
+  id:            serial("id").primaryKey(),
   bankAccountId: text("bank_account_id").notNull(),
-  type:          text("type").notNull().default("Other"),
-  reconciled:    text("reconciled").notNull().default("No"),
-  createdAt:     timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  date:          text("date").notNull(),
+  description:   text("description").notNull(),
+  reference:     text("reference").default(""),
+  debit:         numeric("debit",   { precision: 14, scale: 3 }).default("0"),
+  credit:        numeric("credit",  { precision: 14, scale: 3 }).default("0"),
+  balance:       numeric("balance", { precision: 14, scale: 3 }).default("0"),
+  reconciled:    boolean("reconciled").default(false),
+  createdAt:     timestamp("created_at", { withTimezone: false }).defaultNow(),
 });
+
+export const bankReconciliationSessions = pgTable("bank_reconciliation_sessions", {
+  id:                        text("id").primaryKey(),
+  no:                        text("no").notNull().unique(),
+  bankAccountId:             text("bank_account_id").notNull().references(() => bankAccounts.id, { onDelete: "restrict" }),
+  ledgerAccountId:           text("ledger_account_id").notNull().references(() => accounts.id, { onDelete: "restrict" }),
+  ledgerAccountCodeSnapshot: text("ledger_account_code_snapshot").notNull(),
+  ledgerAccountNameSnapshot: text("ledger_account_name_snapshot").notNull(),
+  branch:                    text("branch").notNull(),
+  periodFrom:                date("period_from", { mode: "string" }).notNull(),
+  periodTo:                  date("period_to", { mode: "string" }).notNull(),
+  statementOpeningBalance:   numeric("statement_opening_balance", { precision: 14, scale: 3 }).notNull(),
+  statementClosingBalance:   numeric("statement_closing_balance", { precision: 14, scale: 3 }).notNull(),
+  status:                    text("status").notNull().default("In Progress"),
+  createdById:               text("created_by_id").notNull(),
+  createdBy:                 text("created_by").notNull(),
+  completedById:             text("completed_by_id"),
+  completedBy:               text("completed_by"),
+  createdAt:                 timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt:               timestamp("completed_at", { withTimezone: true }),
+}, table => [
+  index("bank_reconciliation_sessions_account_period_idx").on(table.bankAccountId, table.periodFrom, table.periodTo),
+  index("bank_reconciliation_sessions_branch_status_idx").on(table.branch, table.status),
+]);
+
+export const bankReconciliationStatementLines = pgTable("bank_reconciliation_statement_lines", {
+  id:                text("id").primaryKey(),
+  sessionId:         text("session_id").notNull().references(() => bankReconciliationSessions.id, { onDelete: "restrict" }),
+  lineNo:            integer("line_no").notNull(),
+  transactionNumber: text("transaction_number").notNull().default(""),
+  reference:         text("reference").notNull().default(""),
+  date:              date("date", { mode: "string" }).notNull(),
+  description:       text("description").notNull(),
+  payee:             text("payee").notNull().default(""),
+  debit:             numeric("debit", { precision: 14, scale: 3 }).notNull().default("0"),
+  credit:            numeric("credit", { precision: 14, scale: 3 }).notNull().default("0"),
+  chequeNumber:      text("cheque_number").notNull().default(""),
+  chequeBank:        text("cheque_bank").notNull().default(""),
+  createdById:       text("created_by_id").notNull(),
+  createdAt:         timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  uniqueIndex("bank_reconciliation_statement_lines_session_line_unique").on(table.sessionId, table.lineNo),
+  index("bank_reconciliation_statement_lines_date_idx").on(table.sessionId, table.date),
+]);
+
+export const bankReconciliationMatches = pgTable("bank_reconciliation_matches", {
+  id:               text("id").primaryKey(),
+  sessionId:        text("session_id").notNull().references(() => bankReconciliationSessions.id, { onDelete: "restrict" }),
+  statementLineId:  text("statement_line_id").notNull().references(() => bankReconciliationStatementLines.id, { onDelete: "restrict" }),
+  journalEntryId:   text("journal_entry_id").notNull().references(() => journalEntries.id, { onDelete: "restrict" }),
+  journalLineIndex: integer("journal_line_index").notNull(),
+  matchedById:      text("matched_by_id").notNull(),
+  matchedBy:        text("matched_by").notNull(),
+  matchedAt:        timestamp("matched_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  uniqueIndex("bank_reconciliation_matches_statement_unique").on(table.sessionId, table.statementLineId),
+  uniqueIndex("bank_reconciliation_matches_journal_line_unique").on(table.journalEntryId, table.journalLineIndex),
+  index("bank_reconciliation_matches_session_idx").on(table.sessionId),
+]);
 
 export type Account             = typeof accounts.$inferSelect;
 export type JournalEntry        = typeof journalEntries.$inferSelect;
@@ -191,3 +250,6 @@ export type PettyCashVoucher    = typeof pettyCashVouchers.$inferSelect;
 export type FixedAsset          = typeof fixedAssets.$inferSelect;
 export type BankAccount         = typeof bankAccounts.$inferSelect;
 export type BankTransaction     = typeof bankTransactions.$inferSelect;
+export type BankReconciliationSession = typeof bankReconciliationSessions.$inferSelect;
+export type BankReconciliationStatementLine = typeof bankReconciliationStatementLines.$inferSelect;
+export type BankReconciliationMatch = typeof bankReconciliationMatches.$inferSelect;
