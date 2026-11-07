@@ -23,6 +23,13 @@ const isDate = (value: unknown): value is string => {
   const parsed = new Date(`${date}T00:00:00.000Z`);
   return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === date;
 };
+const dateOnly = (value: unknown): string => {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.valueOf())) fail("Stored calendar date is invalid.", 500);
+    return value.toISOString().slice(0, 10);
+  }
+  return String(value ?? "").slice(0, 10);
+};
 const normalize = (value: unknown, label: string, max: number) => {
   const text = String(value ?? "").trim();
   if (!text || text.length > max) fail(`${label} is required and must be ${max} characters or fewer.`);
@@ -124,8 +131,8 @@ function presentSession(row: any) {
     ledgerAccountId: String(row.ledger_account_id),
     ledgerAccountCode: row.ledger_account_code_snapshot,
     ledgerAccountName: row.ledger_account_name_snapshot,
-    periodFrom: String(row.period_from).slice(0, 10),
-    periodTo: String(row.period_to).slice(0, 10),
+    periodFrom: dateOnly(row.period_from),
+    periodTo: dateOnly(row.period_to),
     statementOpeningBalance: Number(row.statement_opening_balance),
     statementClosingBalance: Number(row.statement_closing_balance),
     status: row.status,
@@ -177,7 +184,7 @@ async function loadSessionDetail(db: any, req: any, sessionRow: any) {
       lineNo: row.line_no,
       transactionNumber: row.transaction_number,
       reference: row.reference,
-      date: String(row.date).slice(0, 10),
+      date: dateOnly(row.date),
       description: row.description,
       payee: row.payee,
       debit: Number(row.debit),
@@ -190,7 +197,7 @@ async function loadSessionDetail(db: any, req: any, sessionRow: any) {
         journalLineIndex: Number(row.matched_journal_line_index),
         voucher: row.matched_voucher,
         voucherType: row.matched_voucher_type,
-        date: String(row.matched_book_date).slice(0, 10),
+        date: dateOnly(row.matched_book_date),
         branch: row.matched_book_branch,
         reference: row.matched_reference,
         description: line?.description ?? row.matched_journal_description,
@@ -233,7 +240,7 @@ async function loadSessionDetail(db: any, req: any, sessionRow: any) {
     journalLineIndex: Number(row.journal_line_index),
     voucher: row.voucher,
     voucherType: row.voucher_type,
-    date: String(row.date).slice(0, 10),
+    date: dateOnly(row.date),
     branch: row.branch,
     reference: row.line_reference ?? "",
     description: row.line_description ?? row.journal_description,
@@ -506,7 +513,7 @@ router.post("/bank-reconciliations/:id/statement-lines", async (req, res) => {
     await client.query("BEGIN");
     const session = await getSession(client, req, req.params.id, true);
     if (session.status !== "In Progress") fail("Statement lines cannot be changed after reconciliation is completed.", 409);
-    const normalized = incoming.map((line: any) => normalizeStatementLine(line, String(session.period_from).slice(0, 10), String(session.period_to).slice(0, 10)));
+    const normalized = incoming.map((line: any) => normalizeStatementLine(line, dateOnly(session.period_from), dateOnly(session.period_to)));
     const { rows: maxRows } = await q(client,
       `SELECT COALESCE(MAX(line_no),0) AS max_line FROM bank_reconciliation_statement_lines WHERE session_id=$1`,
       [session.id],
@@ -595,7 +602,7 @@ router.post("/bank-reconciliations/:id/matches", async (req, res) => {
     );
     const book = bookRows[0];
     if (!book || book.status !== "Posted" || book.branch !== session.branch ||
-        book.account_id !== session.ledger_account_id || String(book.date) > String(session.period_to).slice(0, 10)) {
+        book.account_id !== session.ledger_account_id || dateOnly(book.date) > dateOnly(session.period_to)) {
       fail("Choose a posted line for this bank account's mapped asset account and branch.", 400);
     }
     if (!isOppositeBankBookMatch(statement, book)) {

@@ -32,6 +32,12 @@ Registered in `artifacts/api-server/src/routes/index.ts`.
 - quotations — GET, POST, PATCH /quotations/:id/status
 - sales-returns — GET, POST, PATCH /sales-returns/:id/status
 
+## PostgreSQL calendar dates
+The `pg` driver can return PostgreSQL `DATE` columns as JavaScript `Date` objects; `String(date).slice(0, 10)` is not a valid ISO calendar date and breaks comparisons.
+
+**Why:** Reconciliation period checks rejected a valid in-period statement line when database dates were stringified as weekday/month text.
+**How to apply:** Normalize date-only values to `YYYY-MM-DD` using UTC ISO formatting when they arrive as `Date` objects, or configure date columns to stay in string mode.
+
 ## Frontend Pages — All Live DB Data
 | Page | Status |
 |---|---|
