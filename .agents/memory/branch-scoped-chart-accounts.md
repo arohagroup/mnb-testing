@@ -1,10 +1,10 @@
 ---
 name: Branch-scoped chart accounts
-description: The same account code and name may exist at multiple outlets, while each outlet keeps its own account row.
+description: Shared accounts use one All Branches entry; only explicitly branch-specific accounts need separate records.
 ---
 
-Use a consistent code and display name for the same logical account at different outlets. Keep one account record per branch so balances and journal history remain separate; do not merge records just to remove outlet names from labels.
+For an account belonging to all outlets, create one record with branch `All Branches` and reuse its ID across branch transactions and mappings. Do not duplicate the shared account once per outlet. Retain the actual transaction branch on documents and journals.
 
-**Why:** The user chose shared codes and names for each logical account across all outlets, and approved normalizing branch-specific Chart of Accounts rows while preserving each branch record and financial history.
+**Why:** The user explicitly changed the earlier per-branch import approach: “branch should be all branch create one entry ... it should be used across all the branch,” and “Let's not create duplicate entries for each branch one by one if it belongs to all the branches.”
 
-**How to apply:** Enforce code uniqueness within a branch, resolve code-only references using the transaction's branch, and preserve account IDs for postings and history. Show the branch separately wherever users select or compare accounts.
+**How to apply:** Allow active shared posting accounts alongside the selected outlet's accounts in selectors and posting validation. Bank-account masters still identify their actual outlet, independently of a shared chart account. Create branch-specific chart records only when explicitly required; never merge existing account history without separate approval.

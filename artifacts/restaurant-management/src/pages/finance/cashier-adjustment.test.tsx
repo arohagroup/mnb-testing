@@ -33,7 +33,7 @@ function renderWithQuery(ui: ReactElement) {
 describe("Cashier adjustment account selection", () => {
   afterEach(() => vi.clearAllMocks());
 
-  it("offers active posting accounts for the chosen branch and submits the selected debit and credit accounts", async () => {
+  it("offers branch and shared posting accounts and submits a shared account without a branch copy", async () => {
     const user = userEvent.setup();
     vi.mocked(api.cashierAdjustments.list).mockResolvedValue([]);
     vi.mocked(api.cashierAdjustments.create).mockResolvedValue({ id: "adjustment-1" } as any);
@@ -42,6 +42,7 @@ describe("Cashier adjustment account selection", () => {
     vi.mocked(api.accounts.list).mockResolvedValue([
       { id: "hoora-cash", code: "12000", name: "Cash in Hand", branch: "Hoora", status: "Active", is_group_account: false },
       { id: "hoora-overage", code: "42000", name: "Cash Overage", branch: "Hoora", status: "Active", is_group_account: false },
+      { id: "shared-cash", code: "12010", name: "Shared Cash", branch: "All Branches", status: "Active", is_group_account: false },
       { id: "hoora-group", code: "10000", name: "Assets", branch: "Hoora", status: "Active", is_group_account: true },
       { id: "hoora-inactive", code: "43000", name: "Inactive Account", branch: "Hoora", status: "Inactive", is_group_account: false },
       { id: "riffa-cash", code: "12000", name: "Cash in Hand", branch: "Riffa", status: "Active", is_group_account: false },
@@ -53,10 +54,10 @@ describe("Cashier adjustment account selection", () => {
     await user.selectOptions(screen.getByLabelText("Branch *"), "Hoora");
     const debit = screen.getByLabelText("Debit Account *") as HTMLSelectElement;
     const credit = screen.getByLabelText("Credit Account *") as HTMLSelectElement;
-    expect(Array.from(debit.options).map(option => option.value)).toEqual(["", "hoora-cash", "hoora-overage"]);
-    expect(Array.from(credit.options).map(option => option.value)).toEqual(["", "hoora-cash", "hoora-overage"]);
+    expect(Array.from(debit.options).map(option => option.value)).toEqual(["", "hoora-cash", "hoora-overage", "shared-cash"]);
+    expect(Array.from(credit.options).map(option => option.value)).toEqual(["", "hoora-cash", "hoora-overage", "shared-cash"]);
 
-    await user.selectOptions(debit, "hoora-cash");
+    await user.selectOptions(debit, "shared-cash");
     await user.selectOptions(credit, "hoora-overage");
     fireEvent.change(screen.getByLabelText("Date *"), { target: { value: "2026-11-05" } });
     await user.type(screen.getByLabelText("Cashier *"), "Test Cashier");
@@ -67,7 +68,7 @@ describe("Cashier adjustment account selection", () => {
     await waitFor(() => {
       expect(vi.mocked(api.cashierAdjustments.create).mock.calls[0]?.[0]).toMatchObject({
         branch: "Hoora",
-        debitAccountId: "hoora-cash",
+        debitAccountId: "shared-cash",
         creditAccountId: "hoora-overage",
         expectedCash: 100,
         actualCash: 97,

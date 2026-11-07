@@ -1,3 +1,13 @@
+import { isGroup } from "./accounting-rules";
+
+export function isBankPostingAccount(account: any, accounts: any[], branch: string) {
+  return Boolean(
+    account && branch && branch !== "All Branches" &&
+    account.status === "Active" && account.type === "Assets" &&
+    [branch, "All Branches"].includes(account.branch) && !isGroup(account, accounts),
+  );
+}
+
 export type NormalizedStatementLine = {
   transactionNumber: string;
   reference: string;

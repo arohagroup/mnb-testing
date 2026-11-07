@@ -2,9 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildBankReconciliationSummary,
+  isBankPostingAccount,
   isOppositeBankBookMatch,
   normalizeStatementLine,
 } from "../../src/lib/bank-reconciliation";
+
+test("shared bank ledger accounts are available across branches without accepting another outlet's accounts", () => {
+  const shared = { id: "shared", branch: "All Branches", type: "Assets", status: "Active", is_group_account: false };
+  for (const branch of ["Hoora", "Budaiya", "Juffair"]) {
+    assert.equal(isBankPostingAccount(shared, [shared], branch), true);
+  }
+  assert.equal(isBankPostingAccount({ ...shared, branch: "Hoora" }, [], "Budaiya"), false);
+  assert.equal(isBankPostingAccount({ ...shared, branch: "Hoora" }, [], "Hoora"), true);
+  assert.equal(isBankPostingAccount({ ...shared, status: "Inactive" }, [], "Hoora"), false);
+  assert.equal(isBankPostingAccount({ ...shared, type: "Liabilities" }, [], "Hoora"), false);
+  assert.equal(isBankPostingAccount({ ...shared, is_group_account: true }, [], "Hoora"), false);
+  assert.equal(isBankPostingAccount(shared, [shared, { id: "child", parent_id: shared.id }], "Hoora"), false);
+  assert.equal(isBankPostingAccount(shared, [shared], "All Branches"), false);
+});
 
 test("normalizes a BHD statement withdrawal and rejects ambiguous amounts", () => {
   const line = normalizeStatementLine({

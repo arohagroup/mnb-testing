@@ -41,7 +41,7 @@ export default function CashierAdjustment() {
   const adjs: any[] = Array.isArray(rawAdjs) ? rawAdjs : [];
   const accounts: any[] = Array.isArray(rawAccounts) ? rawAccounts : [];
   const branchAccounts = accounts.filter(account =>
-    account.branch === form.branch &&
+    Boolean(form.branch) && [form.branch, "All Branches"].includes(account.branch) &&
     (account.status ?? "Active") === "Active" &&
     account.is_group_account !== true &&
     account.isGroupAccount !== true,

@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
-import { assertJournalScope, isGroup } from "../lib/accounting-rules";
+import { assertJournalScope } from "../lib/accounting-rules";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 import {
   buildBankReconciliationSummary,
+  isBankPostingAccount,
   isOppositeBankBookMatch,
   normalizeStatementLine,
   toMilliBhd,
@@ -311,8 +312,8 @@ router.post("/bank-accounts", async (req, res) => {
     const root = await financeMappingRoot(client, true, true);
     const { rows: accounts } = await q(client, `SELECT * FROM accounts`);
     const ledger = accounts.find((account: any) => String(account.id) === ledgerAccountId);
-    if (!ledger || ledger.status !== "Active" || ledger.type !== "Assets" || ledger.branch !== branch || isGroup(ledger, accounts)) {
-      fail("Choose an active, branch-specific posting account from Assets in Chart of Accounts.");
+    if (!isBankPostingAccount(ledger, accounts, branch)) {
+      fail("Choose an active Assets posting account for this branch or All Branches.");
     }
     const mapping = accountMappingFor(root, branch);
     if (Object.entries(mapping).some(([id, accountId]) => id !== "__loaded" && String(accountId) === ledgerAccountId)) {
@@ -402,8 +403,8 @@ router.post("/bank-reconciliations", async (req, res) => {
     if (!ledgerAccountId) fail("Map this bank account to an active branch asset account in Chart of Accounts before starting reconciliation.", 409);
     const { rows: accounts } = await q(client, `SELECT * FROM accounts`);
     const ledger = accounts.find((account: any) => String(account.id) === String(ledgerAccountId));
-    if (!ledger || ledger.status !== "Active" || ledger.type !== "Assets" || ledger.branch !== bank.branch || isGroup(ledger, accounts)) {
-      fail("The bank account's Chart of Accounts mapping is missing, inactive, or not a branch posting asset account.", 409);
+    if (!isBankPostingAccount(ledger, accounts, bank.branch)) {
+      fail("The bank account's mapping must be an active Assets posting account for this branch or All Branches.", 409);
     }
     const overlap = await q(client,
       `SELECT id FROM bank_reconciliation_sessions

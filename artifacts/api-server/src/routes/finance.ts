@@ -1990,8 +1990,8 @@ async function validateCashierAdjustmentAccounts(client: any, input: CashierAdju
   for (const accountId of [input.debitAccountId, input.creditAccountId]) {
     const account: any = accountsById.get(accountId);
     if (!account) throw Object.assign(new Error("Choose accounts that exist in Chart of Accounts."), { statusCode: 400 });
-    if (account.branch !== input.branch) {
-      throw Object.assign(new Error("Both accounts must belong to the selected branch."), { statusCode: 400 });
+    if (![input.branch, "All Branches"].includes(account.branch)) {
+      throw Object.assign(new Error("Both accounts must belong to the selected branch or All Branches."), { statusCode: 400 });
     }
     if (account.status !== "Active") {
       throw Object.assign(new Error("Both accounts must be active."), { statusCode: 400 });

@@ -119,6 +119,7 @@ export default function BankReconciliation() {
     query: { enabled: Boolean(sessionId), queryKey: getGetBankReconciliationSessionQueryKey(sessionId) },
   });
   const [accountDialog, setAccountDialog] = useState(false);
+  const [bankBranch, setBankBranch] = useState("");
   const [sessionDialog, setSessionDialog] = useState(false);
   const [lineDialog, setLineDialog] = useState(false);
   const [balanceEdit, setBalanceEdit] = useState(false);
@@ -172,8 +173,9 @@ export default function BankReconciliation() {
     const status = text(item.status).toLowerCase();
     const branch = text(item.branch ?? item.branchName ?? item.branch_name);
     const group = item.isGroupAccount ?? item.is_group_account ?? item.isGroup;
-    return category === "assets" && status === "active" && (LOCATION_NAMES as readonly string[]).includes(branch) && !group;
-  }), [chartAccounts]);
+    return category === "assets" && status === "active" &&
+      Boolean(bankBranch) && [bankBranch, "All Branches"].includes(branch) && !group;
+  }), [chartAccounts, bankBranch]);
   const selectedStatement = statementLines.find(line => line.id === statementSelected);
   const filteredBookLines = useMemo(() => {
     const search = bookSearch.trim().toLowerCase();
@@ -199,7 +201,7 @@ export default function BankReconciliation() {
       name: String(form.get("name")).trim(),
       bankName: String(form.get("bankName")).trim(),
       accountNumber: String(form.get("accountNumber") || "").trim() || undefined,
-      branch: text(mapping.branch ?? mapping.branchName ?? mapping.branch_name),
+      branch: bankBranch,
       ledgerAccountId: mapping.id,
     } }, {
       onSuccess: result => {
@@ -388,7 +390,7 @@ export default function BankReconciliation() {
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8efe7] text-[#52735a]"><Landmark className="h-5 w-5" /></div>
             <div className="flex-1">
               <h3 className="font-semibold text-[#35443a]">Start with a mapped BHD account</h3>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-[#758078]">Add a BHD bank account and map it to an active, branch-specific Assets posting account in your Chart of Accounts. Then create a statement period to begin matching.</p>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-[#758078]">Add a BHD bank account and map it to an active Assets posting account for its branch or All Branches. Then create a statement period to begin matching.</p>
               {chartError && <button onClick={() => void refetchChart()} className="mt-2 text-xs font-semibold text-[#496c51] underline">Retry loading posting accounts</button>}
             </div>
             <Button onClick={() => setAccountDialog(true)} className="shrink-0 rounded-lg bg-[#315d42] text-white hover:bg-[#254b34]"><Plus className="mr-2 h-4 w-4" /> Add BHD account</Button>
@@ -415,7 +417,7 @@ export default function BankReconciliation() {
             </Button>
           </section>
           {!bankAccountCanStart && <p className="rounded-lg border border-[#eadbb8] bg-[#fcf7e9] px-3.5 py-2.5 text-xs text-[#816b3f]">
-            This bank account is inactive or has no active branch-specific Assets mapping. Update the account mapping before reconciling.
+            This bank account is inactive or has no active Assets mapping for its branch or All Branches. Update the account mapping before reconciling.
           </p>}
 
           <section className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Reconciliation sessions">
@@ -636,13 +638,17 @@ export default function BankReconciliation() {
               <ModalField label="Account name"><Input className="h-10" name="name" placeholder="Hoora operating account" required maxLength={120} /></ModalField>
               <ModalField label="Bank name"><Input className="h-10" name="bankName" placeholder="Bank name" required maxLength={120} /></ModalField>
               <ModalField label="Account number · hidden"><Input className="h-10 font-mono" name="accountNumber" type="password" autoComplete="off" placeholder="Optional — only last four stored" maxLength={64} /></ModalField>
-              <ModalField label="Branch-specific Assets account"><select className={fieldClass} name="ledgerAccountId" required defaultValue="">
+              <ModalField label="Branch"><select className={fieldClass} name="branch" value={bankBranch} onChange={event => setBankBranch(event.target.value)} required>
+                <option value="" disabled>Select a branch</option>
+                {LOCATION_NAMES.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+              </select></ModalField>
+              <ModalField label="Assets posting account"><select key={bankBranch} className={fieldClass} name="ledgerAccountId" required defaultValue="" disabled={!bankBranch}>
                 <option value="" disabled>Select a posting account</option>
                 {eligiblePostingAccounts.map((item: any) => <option key={item.id} value={item.id}>{item.branch ?? item.branchName ?? item.branch_name} · {item.code} · {item.name}</option>)}
               </select></ModalField>
               <ModalField label="Currency"><div className={`${fieldClass} flex items-center justify-between bg-[#f1f4ef] font-medium`}><span>BHD · Bahraini dinar</span><LockKeyhole className="h-3.5 w-3.5 text-[#8b948b]" /></div></ModalField>
             </div>
-            {!eligiblePostingAccounts.length && <p className="rounded-lg border border-[#eadbb8] bg-[#fcf7e9] p-3 text-xs leading-5 text-[#816b3f]">No active branch-specific Assets posting accounts are available. Add or activate one in Chart of Accounts first.</p>}
+            {!eligiblePostingAccounts.length && <p className="rounded-lg border border-[#eadbb8] bg-[#fcf7e9] p-3 text-xs leading-5 text-[#816b3f]">{bankBranch ? "No active Assets posting accounts are available for this branch or All Branches. Add or activate one in Chart of Accounts first." : "Select the bank account's branch to see its available posting accounts, including All Branches accounts."}</p>}
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setAccountDialog(false)}>Cancel</Button>
               <Button type="submit" disabled={accountCreate.isPending || !eligiblePostingAccounts.length} className="bg-[#315d42] text-white hover:bg-[#254b34]">{accountCreate.isPending && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />} Add account</Button>
