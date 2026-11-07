@@ -30,8 +30,8 @@ export async function run(client: any) {
     await client.query(`INSERT INTO tax_settings(section,data) VALUES
       ('vat','{"vatRegistered":true,"vatRate":10,"vatInclusive":false}'),
       ('service','{"serviceChargeEnabled":false,"serviceChargeRate":0}'),('categories','{}')`);
-    await client.query(`INSERT INTO menu_items(id,name,category_id,category_name,price,available)
-      VALUES('configured-meal','Configured Test Meal',1,'Food',10,true)`);
+    await client.query(`INSERT INTO menu_items(id,name,category_id,category_name,price,vat_treatment,available)
+      VALUES('configured-meal','Configured Test Meal',1,'Food',10,'standard',true)`);
     await client.query(`INSERT INTO recipes(id,name,menu_item,yield_portions,ingredients)
       VALUES(1,'Configured Test Recipe','Configured Test Meal',1,'[{"name":"Test Rice","quantity":100,"unit":"g"}]')`);
     const opening = new Map<string, number>();

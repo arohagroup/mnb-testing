@@ -25,7 +25,7 @@ type OrderType = "dine-in" | "takeaway" | "delivery";
 type PosMode = "cashier" | "waiter";
 
 interface PosItem {
-  id: string; code: string; name: string; price: number; category: string;
+  id: string; code: string; name: string; price: number; category: string; vatTreatment?: "standard" | "zero" | null;
   image: string; available: boolean; popular: boolean; veg: boolean;
 }
 interface CartItem { item: PosItem; qty: number; note: string; }
@@ -309,7 +309,7 @@ export default function PosTerminal() {
       const cat = i.categoryName ?? "Menu";
       if (!countPerCat[cat]) countPerCat[cat] = 0;
       const popular = countPerCat[cat]++ < 2;
-      return { id: i.id, code: i.id, name: i.name, price: Number(i.price), category: cat, image: i.image ?? "", available: true, popular, veg: false };
+      return { id: i.id, code: i.id, name: i.name, price: Number(i.price), category: cat, vatTreatment: i.vatTreatment ?? null, image: i.image ?? "", available: true, popular, veg: false };
     });
   })();
   const FAVORITES_IDS = POS_ITEMS.filter(i => i.popular).map(i => i.id);
@@ -406,15 +406,19 @@ export default function PosTerminal() {
           unitPrice: roundMilli(item.price),
           lineTotal: roundMilli(item.price * qty),
           category: item.category,
-          taxRate: categoryRate(item.category),
-          taxAmount: roundMilli(item.price * qty * categoryRate(item.category) / 100),
+          vatTreatment: item.vatTreatment,
+          taxRate: taxRateForItem(item),
+          taxAmount: roundMilli(item.price * qty * taxRateForItem(item) / 100),
         })),
         subtotal: roundMilli(subtotal),
         discount: roundMilli(discountAmt),
         vat: roundMilli(vatAmt),
         serviceCharge: roundMilli(serviceAmt),
         discountPercent: discount,
-        taxSnapshot: { vatRegistered, vatRate, vatInclusive, applyVatToServiceCharge, applyVatToDelivery, categoryRates },
+        taxSnapshot: {
+          vatRegistered, vatRate, vatInclusive, applyVatToServiceCharge, applyVatToDelivery,
+          menuItemVatTreatments: cart.map(({ item }) => ({ itemId: item.id, vatTreatment: item.vatTreatment })),
+        },
         calculationSnapshot: { subtotal: roundMilli(subtotal), discount: roundMilli(discountAmt), vat: roundMilli(vatAmt), serviceCharge: roundMilli(serviceAmt), total: orderAmount },
       });
       return saved;
@@ -450,23 +454,19 @@ export default function PosTerminal() {
   // ── Computed ────────────────────────────────────────────────────────────────
   const vat = taxSettings?.vat ?? {};
   const service = taxSettings?.service ?? {};
-  const categoryRates = taxSettings?.categories ?? {};
   const vatRegistered = vat.vatRegistered === true;
   const vatRate = Number(vat.vatRate ?? 0);
   const vatInclusive = !!vat.vatInclusive;
   const applyVatToServiceCharge = vat.applyVatToServiceCharge === true;
   const applyVatToDelivery = vat.applyVatToDelivery === true;
-  const categoryRate = (category: string) => {
-    const normalized = category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-    const found = Object.entries(categoryRates).find(([key]) => key.toLowerCase() === normalized);
-    return Number(found?.[1] ?? vatRate);
-  };
+  const taxRateForItem = (item: Pick<PosItem, "vatTreatment">) =>
+    item.vatTreatment === "zero" ? 0 : item.vatTreatment === "standard" ? (vatRegistered ? vatRate : 0) : 0;
   const toMilli = (n: number) => Math.round((n + Number.EPSILON) * 1000);
   const roundMilli = (n: number) => toMilli(n) / 1000;
   const saleLines = cart.map(({ item, qty }) => {
     const unitPrice = roundMilli(item.price);
     const lineTotalMilli = toMilli(unitPrice * qty);
-    return { unitPrice, lineTotalMilli, category: item.category };
+    return { unitPrice, lineTotalMilli, itemId: item.id, vatTreatment: item.vatTreatment };
   });
   const subtotalMilli = saleLines.reduce((sum, line) => sum + line.lineTotalMilli, 0);
   const subtotal = subtotalMilli / 1000;
@@ -483,7 +483,7 @@ export default function PosTerminal() {
   const discountedSubtotal = subtotal - discountAmt;
   const itemVatMilli = vatRegistered && (orderType !== "delivery" || applyVatToDelivery)
     ? discountedLines.reduce((sum, line) => {
-        const rate = categoryRate(line.category);
+        const rate = line.vatTreatment === "zero" ? 0 : line.vatTreatment === "standard" ? vatRate : 0;
         const discountedBase = line.discountedMilli / 1000;
         const lineVat = vatInclusive
           ? discountedBase * rate / (100 + rate)
@@ -515,6 +515,9 @@ export default function PosTerminal() {
   const paymentValidationMessage = (() => {
     if (taxLoading) return "Loading tax settings…";
     if (taxError || !taxSettings) return "Tax settings could not be loaded. Try again before completing checkout.";
+    if (cart.some(({ item }) => item.vatTreatment !== "standard" && item.vatTreatment !== "zero")) {
+      return "Set each item's tax rate in Menu Management before checkout.";
+    }
     if (paymentMethodsLoading) return "Loading configured payment methods…";
     if (paymentMethodsError) return "Payment methods could not be loaded. Try again before completing checkout.";
     if (!paymentMethods.length) return "No enabled payment methods are configured.";
@@ -579,7 +582,7 @@ export default function PosTerminal() {
 
   // ── Cart actions ─────────────────────────────────────────────────────────────
   const addToCart = useCallback((item: PosItem) => {
-    if (!item.available) return;
+    if (!item.available || !item.vatTreatment) return;
     setCart(prev => {
       const idx = prev.findIndex(ci => ci.item.id === item.id);
       if (idx >= 0) { const n = [...prev]; n[idx] = { ...n[idx], qty: n[idx].qty + 1 }; return n; }
@@ -800,9 +803,9 @@ export default function PosTerminal() {
                 return (
                   <button key={item.id}
                     onClick={() => addToCart(item)}
-                    disabled={!item.available}
+                    disabled={!item.available || !item.vatTreatment}
                     className={`relative rounded-2xl overflow-hidden border transition-all text-left group shadow-sm aspect-[4/3] ${
-                      !item.available
+                      !item.available || !item.vatTreatment
                         ? "border-gray-200 opacity-50 cursor-not-allowed"
                         : inCart
                           ? "border-red-400 shadow-red-100 shadow-md ring-1 ring-red-300"
@@ -837,6 +840,11 @@ export default function PosTerminal() {
                         <span className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded-lg">UNAVAILABLE</span>
                       </div>
                     )}
+                    {!item.vatTreatment && item.available && (
+                      <div className="absolute top-2 left-2 z-10 rounded-lg bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">
+                        TAX RATE NOT SET
+                      </div>
+                    )}
                     {/* Cart qty badge */}
                     {inCart && (
                       <div className="absolute bottom-9 right-2 z-10 bg-gradient-to-br from-red-600 to-rose-500 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-sm">
@@ -849,6 +857,9 @@ export default function PosTerminal() {
                       <div className="text-white font-bold text-sm mt-0.5 drop-shadow">
                         <span className="text-white/70 text-[10px] font-medium mr-0.5">BHD</span>
                         {item.price.toFixed(3)}
+                      </div>
+                      <div className="text-white/80 text-[10px] mt-0.5">
+                        {item.vatTreatment === "standard" ? `Standard · ${vatRate}%` : item.vatTreatment === "zero" ? "Zero Rated · 0%" : "Select tax rate in Menu Management"}
                       </div>
                     </div>
                   </button>

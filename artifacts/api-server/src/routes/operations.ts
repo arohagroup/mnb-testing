@@ -302,12 +302,22 @@ router.post("/orders", async (req, res): Promise<void> => {
     if (items?.length) {
       try {
         const settings = await loadTaxSettings(client);
+        const itemIds = [...new Set(items.map((item: any) => String(item.itemId)))];
+        const { rows: menuRows } = await client.query(
+          `SELECT id, vat_treatment
+           FROM menu_items WHERE id = ANY($1::text[]) AND available = TRUE FOR SHARE`,
+          [itemIds],
+        );
+        if (menuRows.length !== itemIds.length) {
+          throw new Error("Some menu items are unavailable. Refresh the menu and try again.");
+        }
+        const menuById = new Map(menuRows.map((item: any) => [String(item.id), item.vat_treatment]));
         const requestedDiscountPercent = discountPercent ??
           (Number(subtotal) > 0 ? Number(discount ?? 0) / Number(subtotal) * 100 : 0);
         taxCalculation = calculatePosTax(settings, {
           items: items.map((item: any) => ({
             ...item,
-            category: item.category ?? "",
+            vatTreatment: menuById.get(String(item.itemId)),
           })),
           discountPercent: requestedDiscountPercent,
           orderType: orderType ?? "dine-in",
@@ -472,7 +482,7 @@ router.post("/orders", async (req, res): Promise<void> => {
     });
   } catch (error: any) {
     if (transactionOpen) await client.query("ROLLBACK").catch(() => undefined);
-    req.log.error({ err: error }, "Unable to complete POS order");
+    req.log?.error({ err: error }, "Unable to complete POS order");
     res.status(error.statusCode ?? 500).json({ error: error.statusCode ? error.message : "The order could not be saved. No payment record was created." });
   } finally {
     client.release();

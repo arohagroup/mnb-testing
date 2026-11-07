@@ -4,6 +4,7 @@ import { menuCategories, menuItems } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router = Router();
+const MENU_VAT_TREATMENTS = new Set(["standard", "zero"]);
 
 router.get("/menu/categories", async (req, res) => {
   try {
@@ -26,6 +27,10 @@ router.get("/menu/items", async (req, res) => {
 router.post("/menu/items", async (req, res) => {
   try {
     const { id, ...body } = req.body;
+    if (!MENU_VAT_TREATMENTS.has(String(body.vatTreatment ?? ""))) {
+      res.status(400).json({ error: "Choose Standard Rated or Zero Rated for this menu item." });
+      return;
+    }
     const newId = id || `item-${Date.now()}`;
     const [row] = await db.insert(menuItems).values({ id: newId, ...body }).returning();
     res.status(201).json(row);
@@ -37,6 +42,10 @@ router.post("/menu/items", async (req, res) => {
 router.put("/menu/items/:id", async (req, res) => {
   try {
     const { id, createdAt, updatedAt, ...body } = req.body;
+    if (!MENU_VAT_TREATMENTS.has(String(body.vatTreatment ?? ""))) {
+      res.status(400).json({ error: "Choose Standard Rated or Zero Rated for this menu item." });
+      return;
+    }
     const [row] = await db.update(menuItems).set({ ...body, updatedAt: new Date() })
       .where(eq(menuItems.id, req.params.id)).returning();
     res.json(row);

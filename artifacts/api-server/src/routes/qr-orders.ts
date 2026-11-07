@@ -11,7 +11,9 @@ publicQrRouter.get("/public/qr-menu", async (req, res): Promise<void> => {
   try {
     const table = (await pool.query("SELECT id,number,location FROM restaurant_tables WHERE id=$1", [String(req.query.table ?? "")])).rows[0];
     if (!table) { res.status(404).json({ error: "This table QR code is invalid. Please ask a staff member." }); return; }
-    const menu = (await pool.query("SELECT id,name,category_name,price FROM menu_items WHERE available=true ORDER BY category_name,name")).rows;
+    const menu = (await pool.query(
+      "SELECT id,name,category_name,price,vat_treatment FROM menu_items WHERE available=true AND vat_treatment IN ('standard','zero') ORDER BY category_name,name",
+    )).rows;
     res.set("Cache-Control", "no-store").json({ tableId: table.id, tableNumber: table.number, branch: table.location,
       items: menu.map(row => ({ id: row.id, name: row.name, category: row.category_name, price: Number(row.price) })) });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
@@ -39,11 +41,17 @@ publicQrRouter.post("/public/qr-orders", async (req, res): Promise<void> => {
       "SELECT count(*) FROM qr_order_requests WHERE table_id=$1 AND created_at>now()-interval '1 hour'", [body.tableId],
     )).rows[0];
     if (Number(count.count) >= 20) throw Object.assign(new Error("Too many requests for this table. Please ask a staff member."), { statusCode: 429 });
-    const menu = (await client.query("SELECT id,name,category_name,price FROM menu_items WHERE id=ANY($1::text[]) AND available=true", [body.items.map(item => item.itemId)])).rows;
+    const menu = (await client.query(
+      "SELECT id,name,category_name,price,vat_treatment FROM menu_items WHERE id=ANY($1::text[]) AND available=true",
+      [body.items.map(item => item.itemId)],
+    )).rows;
     if (menu.length !== body.items.length) throw Object.assign(new Error("Some items are no longer available. Refresh the menu."), { statusCode: 409 });
+    if (menu.some(item => item.vat_treatment !== "standard" && item.vat_treatment !== "zero")) {
+      throw Object.assign(new Error("Some menu items need a tax rate selected in Menu Management."), { statusCode: 409 });
+    }
     const items = body.items.map(line => {
       const item = menu.find(item => item.id === line.itemId)!;
-      return { ...line, name: item.name, category: item.category_name, unitPrice: Number(item.price) };
+      return { ...line, name: item.name, category: item.category_name, vatTreatment: item.vat_treatment, unitPrice: Number(item.price) };
     });
     const tax = calculatePosTax(await loadTaxSettings(client), { items, discountPercent: 0, orderType: "dine-in" });
     const result = (await client.query(

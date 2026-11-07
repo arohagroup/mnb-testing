@@ -5,7 +5,7 @@ import { pool } from "@workspace/db";
 import { CreateVendorInvoiceBody } from "@workspace/api-zod";
 import { createFinancePostingEvent } from "../lib/finance-posting";
 import { postInventoryMovement } from "../lib/inventory-posting";
-import { loadTaxSettings, taxRateForCategory } from "../lib/tax-calculations";
+import { getConfiguredInvoiceVatRate, loadTaxSettings } from "../lib/tax-calculations";
 import { assertProcurementBranch } from "../lib/procurement-access";
 import { GRNI_FLOW, milli, buildMatchedInvoiceLines, receiptMatchDetails, validateInvoiceMatch } from "../lib/grni-accounting";
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
@@ -134,7 +134,7 @@ async function saveInvoice(req: any, res: any, editing: boolean) {
     const qty = input.quantity;
     const price = input.unitPrice;
     const category = input.category || "Other";
-    const vat = input.vat ?? taxRateForCategory(await loadTaxSettings(client), category);
+    const vat = input.vat ?? getConfiguredInvoiceVatRate(await loadTaxSettings(client));
     if (!Number.isFinite(vat) || vat < 0 || vat > 1000) throw error("VAT settings are invalid", 400);
     const net = milli(qty * price) / 1000;
     const total = milli(net + net * vat / 100) / 1000;

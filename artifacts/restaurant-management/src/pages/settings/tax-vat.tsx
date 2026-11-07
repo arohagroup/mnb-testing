@@ -19,18 +19,14 @@ type TaxConfig = { vat?: any; service?: any; categories?: any; rounding?: any };
 const TABS = [
   { id:"vat",        label:"VAT Settings",     icon:Receipt  },
   { id:"service",    label:"Service Charge",   icon:Percent  },
-  { id:"categories", label:"Category Rates",   icon:LayoutList },
+  { id:"itemRates",  label:"Menu Item Rates",  icon:LayoutList },
   { id:"rounding",   label:"Rounding Rules",   icon:RefreshCw },
 ] as const;
-
-const CAT_LABELS: Record<string,string> = {
-  food:"Food & Mains", beverages:"Beverages", alcohol:"Alcohol", tobacco:"Tobacco Products", delivery_fee:"Delivery Fee",
-};
 
 export default function TaxVatSettings() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery<TaxConfig>({ queryKey: ["tax-settings"], queryFn: fetchTax });
-  const [tab, setTab]   = useState<"vat"|"service"|"categories"|"rounding">("vat");
+  const [tab, setTab]   = useState<"vat"|"service"|"itemRates"|"rounding">("vat");
   const [dirty, setDirty] = useState<Record<string,any>>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved]   = useState<string|null>(null);
@@ -38,9 +34,6 @@ export default function TaxVatSettings() {
   const current = (section: string): any => dirty[section] ?? data?.[section as keyof TaxConfig] ?? {};
   const patch = (section: string, key: string, val: any) =>
     setDirty(d => ({ ...d, [section]: { ...current(section), [key]: val } }));
-  const patchCat = (cat: string, val: number) =>
-    setDirty(d => ({ ...d, categories: { ...current("categories"), [cat]: val } }));
-
   const save = async (section: string) => {
     setSaving(true);
     await saveSection(section, dirty[section] ?? current(section));
@@ -149,33 +142,29 @@ export default function TaxVatSettings() {
               );
             })()}
 
-            {/* Category rates */}
-            {tab === "categories" && (() => {
-              const g = current("categories");
+            {/* Menu item rates */}
+            {tab === "itemRates" && (() => {
+              const standardRate = Number(data?.vat?.vatRate ?? 10);
               return (
                 <Card className="border-0 shadow-sm">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-base">Category-Level Tax Rates</CardTitle>
-                    <SaveBtn section="categories" />
+                    <CardTitle className="text-base">Available Menu Item Tax Rates</CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <p className="text-xs text-gray-400 mb-4">Override the standard VAT rate per menu category. Leave at standard rate if not applicable.</p>
-                    <div className="space-y-4">
-                      {Object.entries(CAT_LABELS).map(([cat, label]) => (
-                        <div key={cat} className="flex items-center gap-4">
-                          <div className="flex-1">
-                            <p className="text-sm font-medium text-gray-800">{label}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Input type="number" step="0.5" min={0} max={100} value={g[cat] ?? 10}
-                              onChange={e => patchCat(cat, Number(e.target.value))}
-                              className="bg-white w-24 text-right" />
-                            <span className="text-sm text-gray-400">%</span>
-                          </div>
-                          {(g[cat] ?? 10) === 0 && <span className="text-xs bg-green-50 text-green-600 px-2 py-0.5 rounded-full">Zero-rated</span>}
-                          {(g[cat] ?? 10) === 100 && <span className="text-xs bg-red-50 text-red-500 px-2 py-0.5 rounded-full">Excise</span>}
-                        </div>
-                      ))}
+                  <CardContent className="space-y-4">
+                    <p className="text-sm text-gray-500">
+                      Choose one of these rates for each menu item in Menu Management. Past transactions keep their recorded tax.
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-gray-200 p-4">
+                        <p className="font-semibold text-gray-800">Standard Rated</p>
+                        <p className="mt-1 text-sm text-gray-500">Uses the configured standard VAT rate.</p>
+                        <p className="mt-3 text-lg font-bold text-gray-900">{standardRate}%</p>
+                      </div>
+                      <div className="rounded-xl border border-gray-200 p-4">
+                        <p className="font-semibold text-gray-800">Zero Rated</p>
+                        <p className="mt-1 text-sm text-gray-500">No VAT is added to the menu item.</p>
+                        <p className="mt-3 text-lg font-bold text-gray-900">0%</p>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

@@ -132,13 +132,6 @@ async function init() {
       applyToTakeaway: false,
       applyToDelivery: false,
     },
-    categories: {
-      food: 10,
-      beverages: 10,
-      alcohol: 0,
-      tobacco: 100,
-      delivery_fee: 10,
-    },
     rounding: {
       enabled: true,
       method: "nearest_0.1",

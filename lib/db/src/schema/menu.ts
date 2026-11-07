@@ -13,6 +13,7 @@ export const menuItems = pgTable("menu_items", {
   categoryName: text("category_name").notNull(),
   name: text("name").notNull(),
   price: numeric("price", { precision: 12, scale: 3 }).notNull(),
+  vatTreatment: text("vat_treatment"),
   image: text("image"),
   available: boolean("available").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

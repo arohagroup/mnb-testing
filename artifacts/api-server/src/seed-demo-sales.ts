@@ -38,7 +38,7 @@ async function seedDemoSales() {
   if (!databaseName) throw new Error("Unable to identify the selected development database.");
 
   const { rows: menuRows } = await pool.query(
-    `SELECT id, name, category_name, price::float AS price
+    `SELECT id, name, category_name, price::float AS price, vat_treatment
      FROM menu_items
      WHERE id = ANY($1::text[]) AND available = TRUE`,
     [DEMO_FIXTURES.map((fixture) => fixture.menuItemId)],
@@ -81,11 +81,21 @@ async function seedDemoSales() {
         name: string;
         category_name: string;
         price: number;
+        vat_treatment: string | null;
       };
+      let vatTreatment: "standard" | "zero";
+      if (menuItem.vat_treatment === "standard") {
+        vatTreatment = "standard";
+      } else if (menuItem.vat_treatment === "zero") {
+        vatTreatment = "zero";
+      } else {
+        throw new Error(`Menu item ${menuItem.id} needs a tax rate choice before it can be used in demo sales.`);
+      }
       const cart = [{
         itemId: String(menuItem.id),
         name: String(menuItem.name),
         category: String(menuItem.category_name ?? ""),
+        vatTreatment,
         quantity: 1,
         unitPrice: Number(menuItem.price),
         lineTotal: Number(menuItem.price),

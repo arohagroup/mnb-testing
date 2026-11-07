@@ -48,15 +48,21 @@ async function fakeClientQuery(sql: string, params: any[] = []) {
     return { ...emptyResult, command: "ROLLBACK" };
   }
   if (normalized.startsWith("select pg_advisory_xact_lock")) return emptyResult;
+  if (normalized.startsWith("select 1 from branches where name=")) {
+    return { ...emptyResult, rows: [{ "?column?": 1 }] };
+  }
   if (normalized.startsWith("select section, data from tax_settings")) {
     return {
       ...emptyResult,
       rows: [
         { section: "vat", data: { vatRegistered: false, vatRate: 0, vatInclusive: false, applyVatToServiceCharge: false } },
         { section: "service", data: { serviceChargeEnabled: false, serviceChargeRate: 0, applyToTakeaway: false, applyToDelivery: false } },
-        { section: "categories", data: {} },
       ],
     };
+  }
+  if (normalized.startsWith("select id, vat_treatment from menu_items")) {
+    const ids = params[0] as string[];
+    return { ...emptyResult, rows: ids.map(id => ({ id, vat_treatment: "standard" })) };
   }
   if (normalized.startsWith("select value from company_settings")) {
     return { ...emptyResult, rows: posPaymentTestState.financeMappings && Object.keys(posPaymentTestState.financeMappings).length

@@ -23,7 +23,7 @@ const methods = [
   { id: "disabled-id", name: "Disabled method", type: "online", enabled: false },
 ];
 
-test("POS tax uses configured category VAT, discounts, service charge, and delivery exemption", () => {
+test("POS tax uses each item's VAT class, discounts, service charge, and delivery exemption", () => {
   const settings = {
     vat: {
       vatRegistered: true,
@@ -38,31 +38,42 @@ test("POS tax uses configured category VAT, discounts, service charge, and deliv
       applyToTakeaway: true,
       applyToDelivery: false,
     },
-    categories: { food: 10, beverage: 5 },
   };
   const sale = calculatePosTax(settings, {
     items: [
-      { itemId: "meal", name: "Meal", category: "Food", quantity: 2, unitPrice: 11, lineTotal: 22 },
-      { itemId: "drink", name: "Drink", category: "Beverage", quantity: 1, unitPrice: 10, lineTotal: 10 },
+      { itemId: "meal", name: "Meal", vatTreatment: "standard", category: "Food", quantity: 2, unitPrice: 11, lineTotal: 22 },
+      { itemId: "drink", name: "Drink", vatTreatment: "zero", category: "Beverage", quantity: 1, unitPrice: 10, lineTotal: 10 },
     ],
     discountPercent: 10,
     orderType: "dine-in",
   });
   assert.equal(sale.subtotal, 32);
   assert.equal(sale.discount, 3.2);
-  assert.equal(sale.itemVat, 2.43);
+  assert.equal(sale.itemVat, 1.98);
   assert.equal(sale.serviceCharge, 1.44);
   assert.equal(sale.serviceChargeVat, 0.144);
-  assert.equal(sale.total, 32.814);
+  assert.equal(sale.total, 32.364);
 
   const delivery = calculatePosTax(settings, {
-    items: [{ itemId: "meal", name: "Meal", category: "Food", quantity: 1, unitPrice: 10, lineTotal: 10 }],
+    items: [{ itemId: "meal", name: "Meal", vatTreatment: "standard", category: "Food", quantity: 1, unitPrice: 10, lineTotal: 10 }],
     discountPercent: 0,
     orderType: "delivery",
   });
   assert.equal(delivery.itemVat, 0);
   assert.equal(delivery.serviceCharge, 0);
   assert.equal(delivery.total, 10);
+});
+
+test("POS tax rejects menu items without an explicit VAT class", () => {
+  const settings = {
+    vat: { vatRegistered: true, vatRate: 10, vatInclusive: false, applyVatToDelivery: true, applyVatToServiceCharge: false },
+    service: { serviceChargeEnabled: false, serviceChargeRate: 0, applyToTakeaway: false, applyToDelivery: false },
+  };
+  assert.throws(() => calculatePosTax(settings, {
+    items: [{ itemId: "meal", name: "Meal", vatTreatment: null as any, quantity: 1, unitPrice: 1 }],
+    discountPercent: 0,
+    orderType: "dine-in",
+  }), /Choose Standard Rated or Zero Rated/);
 });
 
 const app = express();

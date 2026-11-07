@@ -15,7 +15,6 @@ export type TaxSettings = {
     applyToTakeaway: boolean;
     applyToDelivery: boolean;
   };
-  categories: Record<string, number>;
 };
 
 const roundMilli = (value: number) => Math.round((value + Number.EPSILON) * 1000) / 1000;
@@ -40,7 +39,7 @@ function readRate(value: unknown, fallback: number) {
 }
 
 export async function loadTaxSettings(client: Pick<FinancePostingClient, "query">): Promise<TaxSettings> {
-  const { rows } = await client.query(`SELECT section, data FROM tax_settings WHERE section = ANY($1::text[])`, [["vat", "service", "categories"]]);
+  const { rows } = await client.query(`SELECT section, data FROM tax_settings WHERE section = ANY($1::text[])`, [["vat", "service"]]);
   const sections: Record<string, Record<string, any>> = {};
   for (const row of rows) sections[String(row.section)] = parseSection(row.data);
   if (!sections.vat || !sections.service) {
@@ -49,7 +48,6 @@ export async function loadTaxSettings(client: Pick<FinancePostingClient, "query"
 
   const vat = sections.vat;
   const service = sections.service;
-  const categories = sections.categories ?? {};
   const vatRate = Number(vat.vatRate);
   const serviceRate = Number(service.serviceChargeRate);
   if (vat.vatRegistered === true && (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 1000)) {
@@ -74,12 +72,6 @@ export async function loadTaxSettings(client: Pick<FinancePostingClient, "query"
       applyToTakeaway: service.applyToTakeaway === true,
       applyToDelivery: service.applyToDelivery === true,
     },
-    categories: Object.fromEntries(
-      Object.entries(categories).flatMap(([key, value]) => {
-        const rate = Number(value);
-        return key && Number.isFinite(rate) && rate >= 0 && rate <= 1000 ? [[normalizeTaxCategory(key), rate]] : [];
-      }),
-    ),
   };
 }
 
@@ -87,10 +79,13 @@ export function normalizeTaxCategory(value: unknown) {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 
-export function taxRateForCategory(settings: TaxSettings, category: unknown) {
+export function taxRateForTreatment(settings: TaxSettings, treatment: unknown) {
+  if (treatment === "zero") return 0;
+  if (treatment !== "standard") {
+    throw new Error("Choose Standard Rated or Zero Rated for every menu item before checkout");
+  }
   if (!settings.vat.vatRegistered) return 0;
-  const key = normalizeTaxCategory(category);
-  return settings.categories[key] ?? settings.vat.vatRate;
+  return settings.vat.vatRate;
 }
 
 export function getConfiguredInvoiceVatRate(settings: TaxSettings) {
@@ -98,7 +93,7 @@ export function getConfiguredInvoiceVatRate(settings: TaxSettings) {
 }
 
 export type PosTaxInput = {
-  items: Array<{ itemId: string; name: string; category?: string; quantity: number; unitPrice: number; lineTotal?: number }>;
+  items: Array<{ itemId: string; name: string; vatTreatment: "standard" | "zero"; category?: string; quantity: number; unitPrice: number; lineTotal?: number }>;
   discountPercent: number;
   orderType: string;
 };
@@ -114,14 +109,20 @@ export function calculatePosTax(settings: TaxSettings, input: PosTaxInput) {
     const quantity = Number(item.quantity);
     const unitPrice = Number(item.unitPrice);
     const computedMilli = toMilli(quantity * unitPrice);
+    if (item.vatTreatment !== "standard" && item.vatTreatment !== "zero") {
+      throw new Error("Choose Standard Rated or Zero Rated for every menu item before checkout");
+    }
     if (!item.itemId || !item.name || !Number.isFinite(quantity) || quantity <= 0 ||
         !Number.isFinite(unitPrice) || unitPrice < 0 || computedMilli < 0 ||
         (item.lineTotal !== undefined && toMilli(Number(item.lineTotal)) !== computedMilli)) {
-      throw new Error("POS cart contains an invalid item or line total");
+      throw new Error("POS cart contains an invalid item, tax rate choice, or line total");
     }
+    const vatRate = taxRateForTreatment(settings, item.vatTreatment);
     return {
       itemId: item.itemId,
       name: item.name,
+      vatTreatment: item.vatTreatment,
+      vatRate,
       category: item.category ?? "",
       quantity,
       unitPrice: roundMilli(unitPrice),
@@ -149,7 +150,7 @@ export function calculatePosTax(settings: TaxSettings, input: PosTaxInput) {
   const baseAfterDiscountMilli = subtotalMilli - discountMilli;
   const itemVatMilli = discountedItems.reduce((sum, item) => {
     const deliveryVatApplies = orderType !== "delivery" || settings.vat.applyVatToDelivery;
-    const rate = deliveryVatApplies ? taxRateForCategory(settings, item.category) : 0;
+    const rate = deliveryVatApplies ? taxRateForTreatment(settings, item.vatTreatment) : 0;
     const base = fromMilli(item.discountedMilli);
     const vat = settings.vat.vatInclusive
       ? base * rate / (100 + rate)
@@ -186,7 +187,7 @@ export function calculatePosTax(settings: TaxSettings, input: PosTaxInput) {
       vatRegistered: settings.vat.vatRegistered,
       vatRate: settings.vat.vatRate,
       vatInclusive: settings.vat.vatInclusive,
-      categoryRates: settings.categories,
+      menuItemVatTreatments: items.map(item => ({ itemId: item.itemId, vatTreatment: item.vatTreatment })),
       applyVatToServiceCharge: settings.vat.applyVatToServiceCharge,
       serviceChargeEnabled: settings.service.serviceChargeEnabled,
       serviceChargeRate: settings.service.serviceChargeRate,

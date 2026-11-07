@@ -14,7 +14,8 @@ import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { menuImportDefinition } from "@/lib/excel-import-master-data";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-type MenuItem = { id: string; name: string; price: number; image: string | null; categoryName?: string; available?: boolean };
+type VatTreatment = "" | "standard" | "zero";
+type MenuItem = { id: string; name: string; price: number; image: string | null; categoryName?: string; available?: boolean; vatTreatment?: "standard" | "zero" | null };
 
 // ─── Category emoji + gradient helpers ───────────────────────────────────────
 const CATEGORY_META: Record<string, { emoji: string; bg: string }> = {
@@ -34,7 +35,7 @@ const getCategoryMeta = (category: string) =>
   CATEGORY_META[category] ?? { emoji: '🍽️', bg: 'linear-gradient(135deg, #F3F4F6 0%, #E5E7EB 100%)' };
 
 // ─── Empty form state ─────────────────────────────────────────────────────────
-const emptyForm = () => ({ name: '', price: '', image: '' });
+const emptyForm = () => ({ name: '', price: '', image: '', vatTreatment: '' as VatTreatment });
 
 export default function Pos() {
   const { selectedLocation } = useLocationContext();
@@ -82,7 +83,7 @@ export default function Pos() {
   // ── Open edit dialog ─────────────────────────────────────────────────────
   const openEdit = (item: MenuItem) => {
     setEditingItem(item);
-    setForm({ name: item.name, price: String(item.price), image: item.image ?? '' });
+    setForm({ name: item.name, price: String(item.price), image: item.image ?? '', vatTreatment: item.vatTreatment ?? '' });
     setFormError('');
     setDeleteConfirm(false);
     setDialogOpen(true);
@@ -93,12 +94,13 @@ export default function Pos() {
     if (!form.name.trim()) { setFormError('Name is required.'); return; }
     const price = parseFloat(form.price);
     if (isNaN(price) || price < 0) { setFormError('Enter a valid price.'); return; }
+    if (!form.vatTreatment) { setFormError('Choose Standard Rated or Zero Rated for this item.'); return; }
 
     if (editingItem) {
       // Update existing
       updateMutation.mutate({
         id: editingItem.id,
-        data: { name: form.name.trim(), price, image: form.image.trim() || null },
+        data: { name: form.name.trim(), price, image: form.image.trim() || null, vatTreatment: form.vatTreatment },
       }, { onSuccess: () => setDialogOpen(false) });
     } else {
       // Add new
@@ -107,6 +109,7 @@ export default function Pos() {
         name: form.name.trim(),
         price,
         image: form.image.trim() || null,
+          vatTreatment: form.vatTreatment,
         categoryId: cat?.id,
         categoryName: activecat,
         available: true,
@@ -220,6 +223,9 @@ export default function Pos() {
                         <span className="text-white/70 text-[10px] font-medium mr-0.5">BHD</span>
                         {Number(item.price).toFixed(3)}
                       </div>
+                      <div className="mt-1 text-[10px] font-medium text-white/80">
+                        {item.vatTreatment === "standard" ? "Standard Rated" : item.vatTreatment === "zero" ? "Zero Rated" : "Tax rate not set"}
+                      </div>
                     </div>
 
                     {/* Edit button */}
@@ -276,6 +282,22 @@ export default function Pos() {
                   step="0.001"
                 />
               </div>
+            </div>
+
+            {/* Item tax treatment */}
+            <div className="space-y-1.5">
+              <Label htmlFor="item-vat-treatment" className="font-semibold text-sm">Tax Rate *</Label>
+              <select
+                id="item-vat-treatment"
+                value={form.vatTreatment}
+                onChange={e => { setForm(f => ({ ...f, vatTreatment: e.target.value as VatTreatment })); setFormError(''); }}
+                className="w-full rounded-xl border border-border bg-background px-3 h-11 text-sm"
+              >
+                <option value="">Choose tax rate</option>
+                <option value="standard">Standard Rated</option>
+                <option value="zero">Zero Rated</option>
+              </select>
+              <p className="text-xs text-muted-foreground">Standard uses the configured VAT rate; Zero Rated applies 0%.</p>
             </div>
 
             {/* Image URL */}

@@ -30,7 +30,7 @@ export async function run(client:any) {
     ('vat','{"vatRegistered":true,"vatRate":10,"vatInclusive":false}'),
     ('service','{"serviceChargeEnabled":false,"serviceChargeRate":0}'),('categories','{}')`);
   await client.query(`INSERT INTO restaurant_tables(id,number,zone,location,capacity,status) VALUES('table','1','Dining','Hoora',4,'Available')`);
-  await client.query(`INSERT INTO menu_items(id,name,category_id,category_name,price,available) VALUES('meal','Rice Meal',1,'Food',5,true)`);
+  await client.query(`INSERT INTO menu_items(id,name,category_id,category_name,price,vat_treatment,available) VALUES('meal','Rice Meal',1,'Food',5,'standard',true)`);
   await client.query(`INSERT INTO inventory_items(id,item,category,current_stock,min_stock,unit,unit_cost,location,status)
     VALUES('rice','Rice','Food','10','1','kg',2,'Hoora','OK')`);
   // Only schema metadata is inspected; the fixture remains wholly inside temporary tables.

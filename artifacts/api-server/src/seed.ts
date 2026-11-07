@@ -116,6 +116,7 @@ export async function runSeed() {
       category_name TEXT NOT NULL,
       name          TEXT NOT NULL,
       price         NUMERIC(12,3) NOT NULL,
+      vat_treatment TEXT,
       image         TEXT,
       available     BOOLEAN NOT NULL DEFAULT TRUE,
       created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),

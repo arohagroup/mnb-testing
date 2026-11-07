@@ -20,3 +20,9 @@ Ingredient-cost retries must reuse the valuation captured when stock was consume
 **Why:** Editing a recipe or unit cost later must not rewrite the cost of a completed sale or consume stock twice.
 
 **How to apply:** Require reliable recipes, units, quantities, cost evidence and branch account mappings. Missing source evidence stays in review; a mapping-only retry must not repeat stock movements.
+
+POS menu items use only two explicit VAT treatments: Standard Rated at the configured VAT rate, or Zero Rated at 0%. Never infer a treatment from the menu category; an unclassified item cannot be sold.
+
+**Why:** The user asked to replace category-based tax overrides with an explicit per-item choice, including removing the legacy category excise override.
+
+**How to apply:** Require the saved menu-item choice for POS/QR tax calculations and leave historical order tax snapshots unchanged.

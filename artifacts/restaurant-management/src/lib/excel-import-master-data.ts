@@ -15,11 +15,12 @@ export function menuImportDefinition(categories: any[], existingItems: any[]): E
     { key: "name", header: "Item Name", required: true, hint: "The menu item name." },
     { key: "category", header: "Category", required: true, hint: `Use one of: ${categoryNames.join(", ") || "existing menu categories"}.` },
     { key: "price", header: "Price (BHD)", required: true, hint: "Must be zero or greater." },
+    { key: "vatTreatment", header: "Tax Rate", required: true, hint: "Enter Standard Rated or Zero Rated." },
     { key: "image", header: "Image URL", hint: "Optional public image URL." },
   ];
   return {
     columns,
-    exampleRows: [{ name: "Sample Chicken Wrap", category: categoryNames[0] ?? "Main Course", price: 2.5, image: "" }],
+    exampleRows: [{ name: "Sample Chicken Wrap", category: categoryNames[0] ?? "Main Course", price: 2.5, vatTreatment: "Standard Rated", image: "" }],
     buildCandidates: rows => {
       const seen = new Set<string>();
       return rowCandidates(rows, row => {
@@ -28,12 +29,19 @@ export function menuImportDefinition(categories: any[], existingItems: any[]): E
         const enteredCategory = excelText(values.category);
         const category = categories.find(item => normalized(item.name) === normalized(enteredCategory));
         const price = excelNumber(values.price);
+        const enteredVatTreatment = normalized(values.vatTreatment);
+        const vatTreatment = enteredVatTreatment === "standard rated" || enteredVatTreatment === "standard"
+          ? "standard"
+          : enteredVatTreatment === "zero rated" || enteredVatTreatment === "zero"
+            ? "zero"
+            : "";
         const image = excelText(values.image);
         const errors: string[] = [];
         if (!name) errors.push("Item name is required.");
         if (!enteredCategory) errors.push("Category is required.");
         else if (!category) errors.push("Category must match an existing menu category.");
         if (price === null || price < 0) errors.push("Price must be a valid number of zero or greater.");
+        if (!vatTreatment) errors.push("Tax Rate must be Standard Rated or Zero Rated.");
         const key = `${normalized(name)}|${normalized(enteredCategory)}`;
         if (name && enteredCategory && seen.has(key)) errors.push("This item and category appear more than once in the file.");
         if (name && enteredCategory && existingItems.some(item =>
@@ -43,6 +51,7 @@ export function menuImportDefinition(categories: any[], existingItems: any[]): E
         const data = {
           name,
           price: price ?? 0,
+          vatTreatment,
           image: image || null,
           categoryId: category?.id,
           categoryName: category?.name ?? enteredCategory,
@@ -50,7 +59,7 @@ export function menuImportDefinition(categories: any[], existingItems: any[]): E
         };
         return {
           label: `Row ${row.rowNumber}: ${name || "Unnamed item"}`,
-          preview: { Item: name || "—", Category: (category?.name ?? enteredCategory) || "—", Price: price ?? "—" },
+          preview: { Item: name || "—", Category: (category?.name ?? enteredCategory) || "—", Price: price ?? "—", "Tax Rate": vatTreatment === "standard" ? "Standard Rated" : vatTreatment === "zero" ? "Zero Rated" : "—" },
           errors,
           data: errors.length ? undefined : data,
         };
