@@ -51,13 +51,6 @@ const MAPPING_LABELS: Record<string, string> = {
   openingBalanceEquity:"Opening stock equity", inventoryAdjustmentGain:"Stock adjustment gain", inventoryAdjustmentLoss:"Stock adjustment loss",
   interbranchReceivable:"Due from branches (stock transfers)", interbranchPayable:"Due to branches (stock transfers)",
 };
-type FirstEligibleMappingAssignment = { branch: string; field: string; account: string };
-type FirstEligibleMappingPlan = {
-  mappings: Record<string, any>;
-  assignments: FirstEligibleMappingAssignment[];
-  unresolved: Array<{ branch: string; field: string }>;
-  branchCount: number;
-};
 function postingReviewGuidance(event: any, details: any) {
   const sourceType = String(event.sourceType || event.source_type || "");
   if (details.accountCorrection) {
@@ -212,7 +205,6 @@ export default function ChartOfAccounts() {
       ? { ...previous, branchMappings: { ...previous.branchMappings, [mappingBranch]: update(previous.branchMappings?.[mappingBranch] || {}) } }
       : update(previous));
   const [mappingError, setMappingError] = useState("");
-  const [firstEligibleMappingPlan, setFirstEligibleMappingPlan] = useState<FirstEligibleMappingPlan | null>(null);
   const postingRetry = useMutation({
     mutationFn: api.finance.retryPostingEvent,
     onSuccess: (result: any) => {
@@ -298,9 +290,7 @@ export default function ChartOfAccounts() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance-account-mappings"] });
       qc.invalidateQueries({ queryKey: ["accounts"] });
-      setMappingError("");
-      setFirstEligibleMappingPlan(null);
-      toast({ title: "Account mappings saved" });
+      setMappingError(""); toast({ title: "Account mappings saved" });
     },
     onError: (e: any) => {
       let message = e.message;
@@ -419,102 +409,6 @@ export default function ChartOfAccounts() {
     ...configuredPurchaseCategories,
     ...Object.keys(selectedMappings.purchaseCategoryAccounts || {}),
   ]));
-  const buildFirstEligibleMappingPlan = (): FirstEligibleMappingPlan => {
-    const mappings = JSON.parse(JSON.stringify(mappingData ?? {})) as Record<string, any>;
-    const branchOverrides = mappings.branchMappings && typeof mappings.branchMappings === "object"
-      ? { ...mappings.branchMappings }
-      : {};
-    const assignments: FirstEligibleMappingAssignment[] = [];
-    const unresolved: Array<{ branch: string; field: string }> = [];
-    const expenseCategoriesForAllBranches = Array.from(new Set([
-      ...configuredExpenseCategories,
-      ...Object.keys(mappings.expenseCategoryAccounts ?? {}),
-      ...Object.values(branchOverrides).flatMap((scope: any) => Object.keys(scope?.expenseCategoryAccounts ?? {})),
-    ]));
-    const purchaseCategoriesForAllBranches = Array.from(new Set([
-      ...configuredPurchaseCategories,
-      ...Object.keys(mappings.purchaseCategoryAccounts ?? {}),
-      ...Object.values(branchOverrides).flatMap((scope: any) => Object.keys(scope?.purchaseCategoryAccounts ?? {})),
-    ]));
-
-    for (const branch of mappingBranches) {
-      const scope = { ...(branchOverrides[branch] ?? {}) };
-      const eligibleForBranch = leafAccounts.filter(account => [branch, "All Branches"].includes(account.branch));
-      const fill = (
-        field: string,
-        label: string,
-        allowedTypes: string[],
-        constraint?: (account: any) => boolean,
-      ) => {
-        if (scope[field]) return;
-        const account = eligibleForBranch.find(candidate =>
-          allowedTypes.includes(candidate.type) && (!constraint || constraint(candidate)),
-        );
-        if (!account) {
-          unresolved.push({ branch, field: label });
-          return;
-        }
-        scope[field] = String(account.id);
-        assignments.push({ branch, field: label, account: `${account.code} — ${account.name}` });
-      };
-      const fillNested = (
-        group: string,
-        key: string,
-        label: string,
-        allowedTypes: string[],
-        constraint?: (account: any) => boolean,
-      ) => {
-        const values = { ...(scope[group] ?? {}) };
-        if (values[key]) return;
-        const account = eligibleForBranch.find(candidate =>
-          allowedTypes.includes(candidate.type) && (!constraint || constraint(candidate)),
-        );
-        if (!account) {
-          unresolved.push({ branch, field: label });
-          return;
-        }
-        values[key] = String(account.id);
-        scope[group] = values;
-        assignments.push({ branch, field: label, account: `${account.code} — ${account.name}` });
-      };
-
-      for (const [field, type] of Object.entries(MAPPING_TYPES)) {
-        fill(
-          field,
-          MAPPING_LABELS[field] || field,
-          [type],
-          field === "fixedAssets" ? account => account.classification === "Fixed Assets" : undefined,
-        );
-      }
-      fill("vatInputControl", "Input VAT control", ["Assets"]);
-      for (const bank of bankAccounts) {
-        fillNested("bankAccounts", String(bank.id), `Bank ${bank.code || bank.name || bank.id}`, ["Assets"]);
-      }
-      for (const [id, label] of paymentOptions) {
-        fillNested(
-          "paymentMethodAccounts",
-          String(id),
-          `Payment ${label}`,
-          id === "pm-6" ? ["Assets", "Liabilities"] : ["Assets"],
-        );
-      }
-      for (const category of expenseCategoriesForAllBranches) {
-        fillNested("expenseCategoryAccounts", category, `Expense ${category}`, ["Expenses"]);
-      }
-      for (const category of purchaseCategoriesForAllBranches) {
-        fillNested(
-          "purchaseCategoryAccounts",
-          category,
-          `Purchase ${category}`,
-          ["Assets", "Cost of Goods Sold", "Expenses"],
-        );
-      }
-      branchOverrides[branch] = scope;
-    }
-
-    if (Object.keys(branchOverrides).length) mappings.branchMappings = branchOverrides;
-    return { mappings, assignments, unresolved, branchCount: mappingBranches.length };
-  };
   const unavailableOption = (value: string, eligibleAccounts: any[]) => {
     if (!value || eligibleAccounts.some(account => String(account.id) === value)) return null;
     const account = accounts.find(candidate => String(candidate.id) === value);
@@ -604,23 +498,11 @@ export default function ChartOfAccounts() {
             <h2 className="font-semibold">Finance account mappings</h2>
             <p className="text-sm text-muted-foreground">Choose active leaf accounts for automated finance postings. No defaults are assumed.</p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              data-testid="button-fill-first-eligible-mappings"
-              onClick={() => setFirstEligibleMappingPlan(buildFirstEligibleMappingPlan())}
-              disabled={mappingMutation.isPending || mappingsLoading || mappingsError || accountsError || branchesLoading || branchesError}
-              className="rounded-xl"
-            >
-              Fill blanks with first eligible
-            </Button>
-            <Button onClick={() => {
-              mappingMutation.mutate(cleanMappingForm(mappingForm));
-            }} disabled={mappingMutation.isPending || mappingsLoading || mappingsError} className="rounded-xl" data-testid="button-save-finance-mappings">
-              {mappingMutation.isPending ? "Saving…" : "Save mappings"}
-            </Button>
-          </div>
+          <Button onClick={() => {
+            mappingMutation.mutate(cleanMappingForm(mappingForm));
+          }} disabled={mappingMutation.isPending || mappingsLoading || mappingsError} className="rounded-xl" data-testid="button-save-finance-mappings">
+            {mappingMutation.isPending ? "Saving…" : "Save mappings"}
+          </Button>
         </div>
         {unavailableMappingReferences.length > 0 && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-4">
           <p className="font-medium">
@@ -1133,79 +1015,6 @@ export default function ChartOfAccounts() {
             <Button variant="outline" onClick={()=>setDeleteId(null)} className="rounded-xl">Cancel</Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="rounded-xl">
               {deleteMutation.isPending?"Deactivating…":"Deactivate"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!firstEligibleMappingPlan} onOpenChange={open => !open && setFirstEligibleMappingPlan(null)}>
-        <DialogContent className="max-w-2xl rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>Fill blank branch mappings?</DialogTitle>
-            <DialogDescription>
-              This will save {firstEligibleMappingPlan?.assignments.length ?? 0} blank mappings across {firstEligibleMappingPlan?.branchCount ?? 0} branches using the first eligible account in each dropdown. Existing mappings are preserved.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-64 overflow-y-auto space-y-3 text-sm">
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
-              Account type and branch eligibility are checked, but the first account’s name may not match the mapping’s business purpose. Since this preview is connected to live accounting, saving can affect future automatic postings and reports.
-            </p>
-            {Boolean(firstEligibleMappingPlan?.assignments.length) && (
-              <div>
-                <p className="font-medium mb-1">First assignments to be saved</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  {firstEligibleMappingPlan?.assignments.slice(0, 8).map((assignment, index) => (
-                    <li key={`${assignment.branch}-${assignment.field}-${index}`}>
-                      {assignment.branch} · {assignment.field}: {assignment.account}
-                    </li>
-                  ))}
-                  {(firstEligibleMappingPlan?.assignments.length ?? 0) > 8 && (
-                    <li>and {(firstEligibleMappingPlan?.assignments.length ?? 0) - 8} more</li>
-                  )}
-                </ul>
-              </div>
-            )}
-            {Boolean(firstEligibleMappingPlan?.unresolved.length) && (
-              <div>
-                <p className="font-medium mb-1">
-                  {firstEligibleMappingPlan?.unresolved.length} fields have no eligible account and will remain unconfigured
-                </p>
-                <ul className="list-disc pl-5 space-y-1">
-                  {firstEligibleMappingPlan?.unresolved.slice(0, 8).map((item, index) => (
-                    <li key={`${item.branch}-${item.field}-${index}`}>{item.branch} · {item.field}</li>
-                  ))}
-                  {(firstEligibleMappingPlan?.unresolved.length ?? 0) > 8 && (
-                    <li>and {(firstEligibleMappingPlan?.unresolved.length ?? 0) - 8} more</li>
-                  )}
-                </ul>
-              </div>
-            )}
-            {!firstEligibleMappingPlan?.assignments.length && (
-              <p>There are no blank mappings with an eligible account to fill.</p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              data-testid="button-cancel-first-eligible-mappings"
-              onClick={() => setFirstEligibleMappingPlan(null)}
-              className="rounded-xl"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              data-testid="button-confirm-first-eligible-mappings"
-              onClick={() => {
-                if (firstEligibleMappingPlan?.assignments.length) {
-                  mappingMutation.mutate(cleanMappingForm(firstEligibleMappingPlan.mappings));
-                }
-              }}
-              disabled={!firstEligibleMappingPlan?.assignments.length || mappingMutation.isPending}
-              className="rounded-xl"
-            >
-              {mappingMutation.isPending ? "Saving…" : "Fill and save"}
             </Button>
           </DialogFooter>
         </DialogContent>

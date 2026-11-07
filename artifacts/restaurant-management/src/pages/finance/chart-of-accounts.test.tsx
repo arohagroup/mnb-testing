@@ -206,45 +206,4 @@ describe("Chart of Accounts GRN links", () => {
     }));
   });
 
-  it("fills blank branch mappings with the first eligible account and preserves saved choices", async () => {
-    const user = userEvent.setup();
-    vi.mocked(api.accounts.list).mockResolvedValue([
-      { id: "riffa-first-asset", code: "1001", name: "Riffa first asset", type: "Assets", status: "Active", branch: "Riffa" },
-      { id: "riffa-second-asset", code: "1002", name: "Riffa second asset", type: "Assets", status: "Active", branch: "Riffa" },
-      { id: "riffa-liability", code: "2001", name: "Riffa liability", type: "Liabilities", status: "Active", branch: "Riffa" },
-      { id: "riffa-revenue", code: "4001", name: "Riffa revenue", type: "Revenue", status: "Active", branch: "Riffa" },
-      { id: "riffa-expense", code: "6001", name: "Riffa expense", type: "Expenses", status: "Active", branch: "Riffa" },
-      { id: "hoora-first-asset", code: "1001-H", name: "Hoora first asset", type: "Assets", status: "Active", branch: "Hoora" },
-      { id: "hoora-second-asset", code: "1002-H", name: "Hoora second asset", type: "Assets", status: "Active", branch: "Hoora" },
-      { id: "hoora-liability", code: "2001-H", name: "Hoora liability", type: "Liabilities", status: "Active", branch: "Hoora" },
-      { id: "hoora-revenue", code: "4001-H", name: "Hoora revenue", type: "Revenue", status: "Active", branch: "Hoora" },
-      { id: "hoora-expense", code: "6001-H", name: "Hoora expense", type: "Expenses", status: "Active", branch: "Hoora" },
-    ] as any);
-    vi.mocked(api.accounts.classifications).mockResolvedValue({});
-    vi.mocked(api.config.branches).mockResolvedValue(["Riffa", "Hoora"] as any);
-    vi.mocked(api.finance.accountMappings).mockResolvedValue({
-      branchMappings: { Hoora: { cashOnHand: "hoora-second-asset" } },
-    } as any);
-    vi.mocked(api.finance.updateAccountMappings).mockResolvedValue({} as any);
-    vi.mocked(api.finance.bankAccounts).mockResolvedValue([]);
-    vi.mocked(api.finance.postingEvents).mockResolvedValue({ events: [] } as any);
-    vi.mocked(api.paymentMethods.list).mockResolvedValue([]);
-    vi.mocked(api.expenses.list).mockResolvedValue([]);
-    vi.mocked(api.pettyCash.list).mockResolvedValue([]);
-    vi.mocked(api.purchaseEntries.list).mockResolvedValue([]);
-
-    renderWithQuery(<ChartOfAccounts />);
-    const fillButton = await screen.findByRole("button", { name: "Fill blanks with first eligible" });
-    await waitFor(() => expect((fillButton as HTMLButtonElement).disabled).toBe(false));
-    await user.click(fillButton);
-    expect(await screen.findByText(/using the first eligible account in each dropdown/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Fill and save" }));
-
-    await waitFor(() => expect(api.finance.updateAccountMappings).toHaveBeenCalledTimes(1));
-    const savedMappings = vi.mocked(api.finance.updateAccountMappings).mock.calls[0]?.[0] as any;
-    expect(savedMappings.branchMappings.Riffa.cashOnHand).toBe("riffa-first-asset");
-    expect(savedMappings.branchMappings.Hoora.cashOnHand).toBe("hoora-second-asset");
-    expect(savedMappings.branchMappings.Riffa.payrollExpense).toBe("riffa-expense");
-    expect(savedMappings.branchMappings.Hoora.payrollExpense).toBe("hoora-expense");
-  });
 });
