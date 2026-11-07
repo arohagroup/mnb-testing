@@ -1,7 +1,7 @@
 -- Bank statements are reconciled against posted ledger lines; matching never
 -- creates or changes a journal entry. Currency is intentionally BHD-only.
 
-CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_code_unique
+CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_code_lower_unique
   ON bank_accounts (lower(code));
 
 CREATE TABLE IF NOT EXISTS bank_reconciliation_sessions (
