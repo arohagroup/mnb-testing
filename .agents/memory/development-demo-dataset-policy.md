@@ -11,6 +11,14 @@ The user states that all current application data is dummy data and there is no 
 
 **Why:** The user clarified that the client knows the data is synthetic and asked not to display DEMO badges.
 
+## Empty-chart rebuilding boundary
+
+Do not undo the user's approved clean-chart reset through automatic seeds, backup restoration, or rebuilding finance mappings from old payloads. Inventory item quantities were intentionally retained as current snapshots while their related opening and finance history was removed.
+
+**Why:** On 2026-11-07, the user requested an empty Chart of Accounts, said replacement accounts would be added later, and explicitly approved deleting the linked accounting sources while retaining selected unrelated operational records and stock quantities.
+
+**How to apply:** Wait for explicit replacement-chart and mapping instructions. Establish any new inventory opening balances through a separately approved workflow, not by recreating deleted history. Preservation statements in the older one-time cleanup sections below are historical and do not override the later authorized reset.
+
 ## Temporary demo journal correction
 
 The user explicitly authorized one temporary, synthetic correction in both the current development and production databases so the client demo shows positive revenue. This is not blanket permission to alter production financial records. Preserve the original journals; reconcile or replace the demo corrections against real source transactions before live operations, when the normal finance flow must be followed.
