@@ -1638,6 +1638,298 @@ export const SaveFinanceAccountMappingsResponse = zod.object({
 }))
 
 
+/**
+ * @summary List branch-scoped BHD bank accounts and their chart-of-accounts mappings
+ */
+export const ListBankAccountsResponseItem = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "bankName": zod.string(),
+  "accountNumberMasked": zod.string().optional(),
+  "branch": zod.string(),
+  "currency": zod.enum(['BHD']),
+  "status": zod.string(),
+  "ledgerAccountId": zod.string().nullish(),
+  "ledgerAccountCode": zod.string().nullish(),
+  "ledgerAccountName": zod.string().nullish()
+})
+export const ListBankAccountsResponse = zod.array(ListBankAccountsResponseItem)
+
+
+/**
+ * @summary Add a BHD bank account linked to a branch asset account
+ */
+export const createBankAccountBodyCodeMin = 2;
+export const createBankAccountBodyCodeMax = 32;
+
+export const createBankAccountBodyNameMax = 120;
+
+export const createBankAccountBodyBankNameMax = 120;
+
+export const createBankAccountBodyAccountNumberMax = 64;
+
+export const createBankAccountBodyBranchMax = 80;
+
+
+
+
+export const CreateBankAccountBody = zod.object({
+  "code": zod.string().min(createBankAccountBodyCodeMin).max(createBankAccountBodyCodeMax),
+  "name": zod.string().min(1).max(createBankAccountBodyNameMax),
+  "bankName": zod.string().min(1).max(createBankAccountBodyBankNameMax),
+  "accountNumber": zod.string().max(createBankAccountBodyAccountNumberMax).optional(),
+  "branch": zod.string().min(1).max(createBankAccountBodyBranchMax),
+  "ledgerAccountId": zod.string().min(1)
+})
+
+export const CreateBankAccountResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "bankName": zod.string(),
+  "accountNumberMasked": zod.string().optional(),
+  "branch": zod.string(),
+  "currency": zod.enum(['BHD']),
+  "status": zod.string(),
+  "ledgerAccountId": zod.string().nullish(),
+  "ledgerAccountCode": zod.string().nullish(),
+  "ledgerAccountName": zod.string().nullish()
+})
+
+
+/**
+ * @summary Load branch-scoped bank accounts and reconciliation sessions
+ */
+export const GetBankReconciliationHomeResponse = zod.object({
+  "accounts": zod.array(zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "bankName": zod.string(),
+  "accountNumberMasked": zod.string().optional(),
+  "branch": zod.string(),
+  "currency": zod.enum(['BHD']),
+  "status": zod.string(),
+  "ledgerAccountId": zod.string().nullish(),
+  "ledgerAccountCode": zod.string().nullish(),
+  "ledgerAccountName": zod.string().nullish()
+})),
+  "sessions": zod.array(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "bankAccountId": zod.string(),
+  "bankAccountName": zod.string(),
+  "bankName": zod.string(),
+  "branch": zod.string(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "status": zod.string()
+}))
+})
+
+
+/**
+ * @summary Start a BHD bank reconciliation period
+ */
+
+
+
+export const CreateBankReconciliationBody = zod.object({
+  "bankAccountId": zod.string().min(1),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "statementOpeningBalance": zod.number(),
+  "statementClosingBalance": zod.number()
+})
+
+export const CreateBankReconciliationResponse = zod.object({
+  "session": zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "bankAccountId": zod.string(),
+  "bankAccountName": zod.string(),
+  "bankName": zod.string(),
+  "branch": zod.string(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "status": zod.string()
+}),
+  "statementLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "bookLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "summary": zod.record(zod.string(), zod.unknown())
+})
+
+
+/**
+ * @summary Load statement lines, posted book entries, and reconciliation totals
+ */
+export const GetBankReconciliationSessionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetBankReconciliationSessionResponse = zod.object({
+  "session": zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "bankAccountId": zod.string(),
+  "bankAccountName": zod.string(),
+  "bankName": zod.string(),
+  "branch": zod.string(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "status": zod.string()
+}),
+  "statementLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "bookLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "summary": zod.record(zod.string(), zod.unknown())
+})
+
+
+/**
+ * @summary Correct statement balances before completing a reconciliation
+ */
+export const UpdateBankReconciliationSessionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateBankReconciliationSessionBody = zod.object({
+  "statementOpeningBalance": zod.number().optional(),
+  "statementClosingBalance": zod.number().optional()
+})
+
+export const UpdateBankReconciliationSessionResponse = zod.object({
+  "session": zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "bankAccountId": zod.string(),
+  "bankAccountName": zod.string(),
+  "bankName": zod.string(),
+  "branch": zod.string(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "status": zod.string()
+}),
+  "statementLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "bookLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "summary": zod.record(zod.string(), zod.unknown())
+})
+
+
+/**
+ * @summary Add manually entered or imported bank statement lines
+ */
+export const CreateBankReconciliationStatementLinesParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const createBankReconciliationStatementLinesBodyLinesItemTransactionNumberMax = 80;
+
+export const createBankReconciliationStatementLinesBodyLinesItemReferenceMax = 120;
+
+export const createBankReconciliationStatementLinesBodyLinesItemDescriptionMax = 240;
+
+export const createBankReconciliationStatementLinesBodyLinesItemPayeeMax = 160;
+
+export const createBankReconciliationStatementLinesBodyLinesItemDebitMin = 0;
+
+export const createBankReconciliationStatementLinesBodyLinesItemCreditMin = 0;
+
+export const createBankReconciliationStatementLinesBodyLinesItemChequeNumberMax = 80;
+
+export const createBankReconciliationStatementLinesBodyLinesItemChequeBankMax = 120;
+
+export const createBankReconciliationStatementLinesBodyLinesMax = 500;
+
+
+
+export const CreateBankReconciliationStatementLinesBody = zod.object({
+  "lines": zod.array(zod.object({
+  "transactionNumber": zod.string().max(createBankReconciliationStatementLinesBodyLinesItemTransactionNumberMax).optional(),
+  "reference": zod.string().max(createBankReconciliationStatementLinesBodyLinesItemReferenceMax).optional(),
+  "date": zod.coerce.date(),
+  "description": zod.string().min(1).max(createBankReconciliationStatementLinesBodyLinesItemDescriptionMax),
+  "payee": zod.string().max(createBankReconciliationStatementLinesBodyLinesItemPayeeMax).optional(),
+  "debit": zod.number().min(createBankReconciliationStatementLinesBodyLinesItemDebitMin),
+  "credit": zod.number().min(createBankReconciliationStatementLinesBodyLinesItemCreditMin),
+  "chequeNumber": zod.string().max(createBankReconciliationStatementLinesBodyLinesItemChequeNumberMax).optional(),
+  "chequeBank": zod.string().max(createBankReconciliationStatementLinesBodyLinesItemChequeBankMax).optional()
+})).min(1).max(createBankReconciliationStatementLinesBodyLinesMax)
+})
+
+export const CreateBankReconciliationStatementLinesResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary Remove an unmatched statement line before completion
+ */
+export const DeleteBankReconciliationStatementLineParams = zod.object({
+  "id": zod.coerce.string(),
+  "lineId": zod.coerce.string()
+})
+
+export const DeleteBankReconciliationStatementLineResponse = zod.void()
+
+
+/**
+ * @summary Match one statement line to one posted bank ledger line
+ */
+export const MatchBankReconciliationLineParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+
+export const matchBankReconciliationLineBodyJournalLineIndexMin = 0;
+export const matchBankReconciliationLineBodyJournalLineIndexMultipleOf = 1;
+
+
+
+export const MatchBankReconciliationLineBody = zod.object({
+  "statementLineId": zod.string().min(1),
+  "journalEntryId": zod.string().min(1),
+  "journalLineIndex": zod.number().min(matchBankReconciliationLineBodyJournalLineIndexMin).multipleOf(matchBankReconciliationLineBodyJournalLineIndexMultipleOf)
+})
+
+export const MatchBankReconciliationLineResponse = zod.void()
+
+
+/**
+ * @summary Remove a match while the reconciliation is still open
+ */
+export const UnmatchBankReconciliationLineParams = zod.object({
+  "id": zod.coerce.string(),
+  "matchId": zod.coerce.string()
+})
+
+export const UnmatchBankReconciliationLineResponse = zod.void()
+
+
+/**
+ * @summary Complete a balanced bank reconciliation without posting journals
+ */
+export const CompleteBankReconciliationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const CompleteBankReconciliationResponse = zod.object({
+  "session": zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "bankAccountId": zod.string(),
+  "bankAccountName": zod.string(),
+  "bankName": zod.string(),
+  "branch": zod.string(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "status": zod.string()
+}),
+  "statementLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "bookLines": zod.array(zod.record(zod.string(), zod.unknown())),
+  "summary": zod.record(zod.string(), zod.unknown())
+})
+
+
 export const GetPublicQrMenuQueryParams = zod.object({
   "table": zod.coerce.string()
 })

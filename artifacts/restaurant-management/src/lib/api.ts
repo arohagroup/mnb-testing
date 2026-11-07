@@ -500,7 +500,6 @@ export const api = {
     vatReports:         ()  => request<any>("/vat-reports"),
     bankAccounts:       ()  => request<any[]>("/bank-accounts"),
     bankTransactions:   (account?: string) => request<any[]>(`/bank-transactions${account ? `?account=${encodeURIComponent(account)}` : ""}`),
-    reconcileTxn:       (id: string, reconciled: string) => request<any>(`/bank-transactions/${id}/reconcile`, { method: "PATCH", body: JSON.stringify({ reconciled }) }),
   },
   // Finance — Cashier Adjustments
   cashierAdjustments: {

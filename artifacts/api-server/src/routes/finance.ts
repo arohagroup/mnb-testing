@@ -1923,13 +1923,6 @@ router.post("/invoice-receipts", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // CASH & BANK LEDGER
 // ══════════════════════════════════════════════════════════════════════════════
-router.get("/bank-accounts", async (_req, res) => {
-  try {
-    const { rows } = await q(`SELECT * FROM bank_accounts ORDER BY code`);
-    res.json(rows);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
-});
-
 router.get("/bank-transactions", async (req, res) => {
   try {
     const { account } = req.query;
@@ -2411,54 +2404,6 @@ router.get("/revenue-management", async (_req, res) => {
       by_channel: Object.entries(byChannel).map(([name, value])=> ({ name, value })),
       invoices: invs,
     });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
-});
-
-// ══════════════════════════════════════════════════════════════════════════════
-// BANK RECONCILIATION
-// ══════════════════════════════════════════════════════════════════════════════
-router.get("/bank-reconciliation", async (_req, res) => {
-  try {
-    const { rows: accs } = await q(`SELECT * FROM bank_accounts ORDER BY code`);
-    const { rows: txns } = await q(`SELECT * FROM bank_transactions ORDER BY date,id`);
-    res.json({ accounts: accs, transactions: txns });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
-});
-
-router.patch("/bank-transactions/:id/reconcile", async (req, res) => {
-  try {
-    const { rows: txnRows } = await q(`SELECT * FROM bank_transactions WHERE id=$1`, [req.params.id]);
-    const txn = txnRows[0];
-    if (!txn) { res.status(404).json({ error: "Bank transaction not found" }); return; }
-
-    let matchedSourceType: string | null = null;
-    let matchedSourceId: string | null = null;
-    if (req.body.reconciled === "Yes") {
-      const amount = Number(txn.debit) > 0 ? Number(txn.debit) : Number(txn.credit);
-      const { rows: bankAccount } = await q(`SELECT * FROM bank_accounts WHERE id=$1`, [txn.bank_account_id]);
-      const bankName = bankAccount[0]?.bank_name ?? bankAccount[0]?.name;
-      // Best-effort match only: an exact reference hit first, otherwise the same
-      // bank and amount within a few days. No match found still allows manual
-      // reconciliation — this only adds visibility, it never blocks the toggle.
-      const { rows: byReference } = txn.reference
-        ? await q(
-            `SELECT id FROM vendor_payments WHERE reference=$1 AND status='Completed' AND ABS(amount-$2) < 0.001 LIMIT 1`,
-            [txn.reference, amount],
-          )
-        : { rows: [] };
-      const match = byReference[0] ?? (await q(
-        `SELECT id FROM vendor_payments
-         WHERE status='Completed' AND ABS(amount-$1) < 0.001 AND ABS(date::date - $2::date) <= 3
-           AND ($3::text IS NULL OR bank=$3) LIMIT 1`,
-        [amount, txn.date, bankName ?? null],
-      )).rows[0];
-      if (match) { matchedSourceType = "vendor_payment"; matchedSourceId = String(match.id); }
-    }
-    const { rows } = await q(
-      `UPDATE bank_transactions SET reconciled=$1, matched_source_type=$2, matched_source_id=$3 WHERE id=$4 RETURNING *`,
-      [req.body.reconciled, matchedSourceType, matchedSourceId, req.params.id],
-    );
-    res.json(rows[0]);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

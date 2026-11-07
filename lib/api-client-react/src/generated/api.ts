@@ -27,6 +27,13 @@ import type {
 import type {
   AccountGoodsReceiptNote,
   BalanceSheetRow,
+  BankAccountRegisterItem,
+  BankReconciliationHome,
+  BankReconciliationSessionDetail,
+  CreateBankAccountInput,
+  CreateBankReconciliationInput,
+  CreateBankReconciliationStatementLines201,
+  CreateBankReconciliationStatementLinesInput,
   CreateInvoiceReceiptInput,
   CreateWastageRequest201,
   DemoDatasetStatus,
@@ -65,6 +72,7 @@ import type {
   ListJournalEntriesPageParams,
   ListJournalRegisterPageParams,
   ListWastageRequests200Item,
+  MatchBankReconciliationLineInput,
   Order,
   OrderInput,
   PaymentMethod,
@@ -89,6 +97,7 @@ import type {
   SupplierOptionInput,
   SupplierOptions,
   SupplierPayableReport,
+  UpdateBankReconciliationInput,
   UpdateInventoryItemUnitConversionInput,
   VendorInvoiceInput,
   WastageSubmissionInput
@@ -3345,6 +3354,978 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSaveFinanceAccountMappingsMutationOptions(options), queryClient);
+    }
+
+export const getListBankAccountsUrl = () => {
+
+
+
+
+  return `/api/bank-accounts`
+}
+
+/**
+ * @summary List branch-scoped BHD bank accounts and their chart-of-accounts mappings
+ */
+export const listBankAccounts = async ( options?: Parameters<typeof customFetch>[1]): Promise<BankAccountRegisterItem[]> => {
+
+  return customFetch<BankAccountRegisterItem[]>(getListBankAccountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBankAccountsQueryKey = () => {
+    return [
+    `/api/bank-accounts`
+    ] as const;
+    }
+
+
+export const getListBankAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBankAccountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBankAccounts>>> = ({ signal }) => listBankAccounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBankAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listBankAccounts>>>
+export type ListBankAccountsQueryError = ErrorType<unknown>
+
+
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBankAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listBankAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBankAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listBankAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List branch-scoped BHD bank accounts and their chart-of-accounts mappings
+ */
+
+export function useListBankAccounts<TData = Awaited<ReturnType<typeof listBankAccounts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBankAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBankAccountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateBankAccountUrl = () => {
+
+
+
+
+  return `/api/bank-accounts`
+}
+
+/**
+ * @summary Add a BHD bank account linked to a branch asset account
+ */
+export const createBankAccount = async (createBankAccountInput: CreateBankAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<BankAccountRegisterItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<BankAccountRegisterItem>(getCreateBankAccountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createBankAccountInput)
+  }
+);}
+
+
+
+
+
+export const getCreateBankAccountMutationKey = () => ['createBankAccount'] as const;
+
+export const getCreateBankAccountMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankAccount>>, TError,CreateBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBankAccount>>, TError,CreateBankAccountMutationVariables, TContext> => {
+
+const mutationKey = getCreateBankAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBankAccount>>, CreateBankAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBankAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBankAccountMutationResult = NonNullable<Awaited<ReturnType<typeof createBankAccount>>>
+    export type CreateBankAccountMutationBody = BodyType<CreateBankAccountInput>
+    export type CreateBankAccountMutationError = ErrorType<void>
+    export type CreateBankAccountMutationVariables = {data: BodyType<CreateBankAccountInput>}
+
+    /**
+ * @summary Add a BHD bank account linked to a branch asset account
+ */
+export const useCreateBankAccount = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankAccount>>, TError,CreateBankAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createBankAccount>>,
+        TError,
+        CreateBankAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateBankAccountMutationOptions(options), queryClient);
+    }
+
+export const getGetBankReconciliationHomeUrl = () => {
+
+
+
+
+  return `/api/bank-reconciliation`
+}
+
+/**
+ * @summary Load branch-scoped bank accounts and reconciliation sessions
+ */
+export const getBankReconciliationHome = async ( options?: Parameters<typeof customFetch>[1]): Promise<BankReconciliationHome> => {
+
+  return customFetch<BankReconciliationHome>(getGetBankReconciliationHomeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBankReconciliationHomeQueryKey = () => {
+    return [
+    `/api/bank-reconciliation`
+    ] as const;
+    }
+
+
+export const getGetBankReconciliationHomeQueryOptions = <TData = Awaited<ReturnType<typeof getBankReconciliationHome>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationHome>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBankReconciliationHomeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBankReconciliationHome>>> = ({ signal }) => getBankReconciliationHome({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationHome>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBankReconciliationHomeQueryResult = NonNullable<Awaited<ReturnType<typeof getBankReconciliationHome>>>
+export type GetBankReconciliationHomeQueryError = ErrorType<unknown>
+
+
+export function useGetBankReconciliationHome<TData = Awaited<ReturnType<typeof getBankReconciliationHome>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationHome>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBankReconciliationHome>>,
+          TError,
+          Awaited<ReturnType<typeof getBankReconciliationHome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBankReconciliationHome<TData = Awaited<ReturnType<typeof getBankReconciliationHome>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationHome>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBankReconciliationHome>>,
+          TError,
+          Awaited<ReturnType<typeof getBankReconciliationHome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBankReconciliationHome<TData = Awaited<ReturnType<typeof getBankReconciliationHome>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationHome>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Load branch-scoped bank accounts and reconciliation sessions
+ */
+
+export function useGetBankReconciliationHome<TData = Awaited<ReturnType<typeof getBankReconciliationHome>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationHome>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBankReconciliationHomeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateBankReconciliationUrl = () => {
+
+
+
+
+  return `/api/bank-reconciliations`
+}
+
+/**
+ * @summary Start a BHD bank reconciliation period
+ */
+export const createBankReconciliation = async (createBankReconciliationInput: CreateBankReconciliationInput, options?: Parameters<typeof customFetch>[1]): Promise<BankReconciliationSessionDetail> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<BankReconciliationSessionDetail>(getCreateBankReconciliationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createBankReconciliationInput)
+  }
+);}
+
+
+
+
+
+export const getCreateBankReconciliationMutationKey = () => ['createBankReconciliation'] as const;
+
+export const getCreateBankReconciliationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankReconciliation>>, TError,CreateBankReconciliationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBankReconciliation>>, TError,CreateBankReconciliationMutationVariables, TContext> => {
+
+const mutationKey = getCreateBankReconciliationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBankReconciliation>>, CreateBankReconciliationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBankReconciliation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBankReconciliationMutationResult = NonNullable<Awaited<ReturnType<typeof createBankReconciliation>>>
+    export type CreateBankReconciliationMutationBody = BodyType<CreateBankReconciliationInput>
+    export type CreateBankReconciliationMutationError = ErrorType<void>
+    export type CreateBankReconciliationMutationVariables = {data: BodyType<CreateBankReconciliationInput>}
+
+    /**
+ * @summary Start a BHD bank reconciliation period
+ */
+export const useCreateBankReconciliation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankReconciliation>>, TError,CreateBankReconciliationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createBankReconciliation>>,
+        TError,
+        CreateBankReconciliationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateBankReconciliationMutationOptions(options), queryClient);
+    }
+
+export const getGetBankReconciliationSessionUrl = (id: string,) => {
+
+
+
+
+  return `/api/bank-reconciliations/${id}`
+}
+
+/**
+ * @summary Load statement lines, posted book entries, and reconciliation totals
+ */
+export const getBankReconciliationSession = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<BankReconciliationSessionDetail> => {
+
+  return customFetch<BankReconciliationSessionDetail>(getGetBankReconciliationSessionUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBankReconciliationSessionQueryKey = (id: string,) => {
+    return [
+    `/api/bank-reconciliations/${id}`
+    ] as const;
+    }
+
+
+export const getGetBankReconciliationSessionQueryOptions = <TData = Awaited<ReturnType<typeof getBankReconciliationSession>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationSession>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBankReconciliationSessionQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBankReconciliationSession>>> = ({ signal }) => getBankReconciliationSession(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationSession>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBankReconciliationSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getBankReconciliationSession>>>
+export type GetBankReconciliationSessionQueryError = ErrorType<void>
+
+
+export function useGetBankReconciliationSession<TData = Awaited<ReturnType<typeof getBankReconciliationSession>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationSession>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBankReconciliationSession>>,
+          TError,
+          Awaited<ReturnType<typeof getBankReconciliationSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBankReconciliationSession<TData = Awaited<ReturnType<typeof getBankReconciliationSession>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationSession>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBankReconciliationSession>>,
+          TError,
+          Awaited<ReturnType<typeof getBankReconciliationSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBankReconciliationSession<TData = Awaited<ReturnType<typeof getBankReconciliationSession>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationSession>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Load statement lines, posted book entries, and reconciliation totals
+ */
+
+export function useGetBankReconciliationSession<TData = Awaited<ReturnType<typeof getBankReconciliationSession>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBankReconciliationSession>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBankReconciliationSessionQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateBankReconciliationSessionUrl = (id: string,) => {
+
+
+
+
+  return `/api/bank-reconciliations/${id}`
+}
+
+/**
+ * @summary Correct statement balances before completing a reconciliation
+ */
+export const updateBankReconciliationSession = async (id: string,
+    updateBankReconciliationInput: UpdateBankReconciliationInput, options?: Parameters<typeof customFetch>[1]): Promise<BankReconciliationSessionDetail> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<BankReconciliationSessionDetail>(getUpdateBankReconciliationSessionUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateBankReconciliationInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateBankReconciliationSessionMutationKey = () => ['updateBankReconciliationSession'] as const;
+
+export const getUpdateBankReconciliationSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBankReconciliationSession>>, TError,UpdateBankReconciliationSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBankReconciliationSession>>, TError,UpdateBankReconciliationSessionMutationVariables, TContext> => {
+
+const mutationKey = getUpdateBankReconciliationSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBankReconciliationSession>>, UpdateBankReconciliationSessionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateBankReconciliationSession(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBankReconciliationSessionMutationResult = NonNullable<Awaited<ReturnType<typeof updateBankReconciliationSession>>>
+    export type UpdateBankReconciliationSessionMutationBody = BodyType<UpdateBankReconciliationInput>
+    export type UpdateBankReconciliationSessionMutationError = ErrorType<void>
+    export type UpdateBankReconciliationSessionMutationVariables = {id: string;data: BodyType<UpdateBankReconciliationInput>}
+
+    /**
+ * @summary Correct statement balances before completing a reconciliation
+ */
+export const useUpdateBankReconciliationSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBankReconciliationSession>>, TError,UpdateBankReconciliationSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateBankReconciliationSession>>,
+        TError,
+        UpdateBankReconciliationSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateBankReconciliationSessionMutationOptions(options), queryClient);
+    }
+
+export const getCreateBankReconciliationStatementLinesUrl = (id: string,) => {
+
+
+
+
+  return `/api/bank-reconciliations/${id}/statement-lines`
+}
+
+/**
+ * @summary Add manually entered or imported bank statement lines
+ */
+export const createBankReconciliationStatementLines = async (id: string,
+    createBankReconciliationStatementLinesInput: CreateBankReconciliationStatementLinesInput, options?: Parameters<typeof customFetch>[1]): Promise<CreateBankReconciliationStatementLines201> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CreateBankReconciliationStatementLines201>(getCreateBankReconciliationStatementLinesUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createBankReconciliationStatementLinesInput)
+  }
+);}
+
+
+
+
+
+export const getCreateBankReconciliationStatementLinesMutationKey = () => ['createBankReconciliationStatementLines'] as const;
+
+export const getCreateBankReconciliationStatementLinesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankReconciliationStatementLines>>, TError,CreateBankReconciliationStatementLinesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBankReconciliationStatementLines>>, TError,CreateBankReconciliationStatementLinesMutationVariables, TContext> => {
+
+const mutationKey = getCreateBankReconciliationStatementLinesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBankReconciliationStatementLines>>, CreateBankReconciliationStatementLinesMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createBankReconciliationStatementLines(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBankReconciliationStatementLinesMutationResult = NonNullable<Awaited<ReturnType<typeof createBankReconciliationStatementLines>>>
+    export type CreateBankReconciliationStatementLinesMutationBody = BodyType<CreateBankReconciliationStatementLinesInput>
+    export type CreateBankReconciliationStatementLinesMutationError = ErrorType<void>
+    export type CreateBankReconciliationStatementLinesMutationVariables = {id: string;data: BodyType<CreateBankReconciliationStatementLinesInput>}
+
+    /**
+ * @summary Add manually entered or imported bank statement lines
+ */
+export const useCreateBankReconciliationStatementLines = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBankReconciliationStatementLines>>, TError,CreateBankReconciliationStatementLinesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createBankReconciliationStatementLines>>,
+        TError,
+        CreateBankReconciliationStatementLinesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateBankReconciliationStatementLinesMutationOptions(options), queryClient);
+    }
+
+export const getDeleteBankReconciliationStatementLineUrl = (id: string,
+    lineId: string,) => {
+
+
+
+
+  return `/api/bank-reconciliations/${id}/statement-lines/${lineId}`
+}
+
+/**
+ * @summary Remove an unmatched statement line before completion
+ */
+export const deleteBankReconciliationStatementLine = async (id: string,
+    lineId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteBankReconciliationStatementLineUrl(id,lineId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteBankReconciliationStatementLineMutationKey = () => ['deleteBankReconciliationStatementLine'] as const;
+
+export const getDeleteBankReconciliationStatementLineMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBankReconciliationStatementLine>>, TError,DeleteBankReconciliationStatementLineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBankReconciliationStatementLine>>, TError,DeleteBankReconciliationStatementLineMutationVariables, TContext> => {
+
+const mutationKey = getDeleteBankReconciliationStatementLineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBankReconciliationStatementLine>>, DeleteBankReconciliationStatementLineMutationVariables> = (props) => {
+          const {id,lineId} = props ?? {};
+
+          return  deleteBankReconciliationStatementLine(id,lineId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBankReconciliationStatementLineMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBankReconciliationStatementLine>>>
+
+    export type DeleteBankReconciliationStatementLineMutationError = ErrorType<void>
+    export type DeleteBankReconciliationStatementLineMutationVariables = {id: string;lineId: string}
+
+    /**
+ * @summary Remove an unmatched statement line before completion
+ */
+export const useDeleteBankReconciliationStatementLine = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBankReconciliationStatementLine>>, TError,DeleteBankReconciliationStatementLineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBankReconciliationStatementLine>>,
+        TError,
+        DeleteBankReconciliationStatementLineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteBankReconciliationStatementLineMutationOptions(options), queryClient);
+    }
+
+export const getMatchBankReconciliationLineUrl = (id: string,) => {
+
+
+
+
+  return `/api/bank-reconciliations/${id}/matches`
+}
+
+/**
+ * @summary Match one statement line to one posted bank ledger line
+ */
+export const matchBankReconciliationLine = async (id: string,
+    matchBankReconciliationLineInput: MatchBankReconciliationLineInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getMatchBankReconciliationLineUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(matchBankReconciliationLineInput)
+  }
+);}
+
+
+
+
+
+export const getMatchBankReconciliationLineMutationKey = () => ['matchBankReconciliationLine'] as const;
+
+export const getMatchBankReconciliationLineMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof matchBankReconciliationLine>>, TError,MatchBankReconciliationLineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof matchBankReconciliationLine>>, TError,MatchBankReconciliationLineMutationVariables, TContext> => {
+
+const mutationKey = getMatchBankReconciliationLineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof matchBankReconciliationLine>>, MatchBankReconciliationLineMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  matchBankReconciliationLine(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MatchBankReconciliationLineMutationResult = NonNullable<Awaited<ReturnType<typeof matchBankReconciliationLine>>>
+    export type MatchBankReconciliationLineMutationBody = BodyType<MatchBankReconciliationLineInput>
+    export type MatchBankReconciliationLineMutationError = ErrorType<void>
+    export type MatchBankReconciliationLineMutationVariables = {id: string;data: BodyType<MatchBankReconciliationLineInput>}
+
+    /**
+ * @summary Match one statement line to one posted bank ledger line
+ */
+export const useMatchBankReconciliationLine = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof matchBankReconciliationLine>>, TError,MatchBankReconciliationLineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof matchBankReconciliationLine>>,
+        TError,
+        MatchBankReconciliationLineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMatchBankReconciliationLineMutationOptions(options), queryClient);
+    }
+
+export const getUnmatchBankReconciliationLineUrl = (id: string,
+    matchId: string,) => {
+
+
+
+
+  return `/api/bank-reconciliations/${id}/matches/${matchId}`
+}
+
+/**
+ * @summary Remove a match while the reconciliation is still open
+ */
+export const unmatchBankReconciliationLine = async (id: string,
+    matchId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUnmatchBankReconciliationLineUrl(id,matchId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnmatchBankReconciliationLineMutationKey = () => ['unmatchBankReconciliationLine'] as const;
+
+export const getUnmatchBankReconciliationLineMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unmatchBankReconciliationLine>>, TError,UnmatchBankReconciliationLineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unmatchBankReconciliationLine>>, TError,UnmatchBankReconciliationLineMutationVariables, TContext> => {
+
+const mutationKey = getUnmatchBankReconciliationLineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unmatchBankReconciliationLine>>, UnmatchBankReconciliationLineMutationVariables> = (props) => {
+          const {id,matchId} = props ?? {};
+
+          return  unmatchBankReconciliationLine(id,matchId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnmatchBankReconciliationLineMutationResult = NonNullable<Awaited<ReturnType<typeof unmatchBankReconciliationLine>>>
+
+    export type UnmatchBankReconciliationLineMutationError = ErrorType<void>
+    export type UnmatchBankReconciliationLineMutationVariables = {id: string;matchId: string}
+
+    /**
+ * @summary Remove a match while the reconciliation is still open
+ */
+export const useUnmatchBankReconciliationLine = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unmatchBankReconciliationLine>>, TError,UnmatchBankReconciliationLineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unmatchBankReconciliationLine>>,
+        TError,
+        UnmatchBankReconciliationLineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnmatchBankReconciliationLineMutationOptions(options), queryClient);
+    }
+
+export const getCompleteBankReconciliationUrl = (id: string,) => {
+
+
+
+
+  return `/api/bank-reconciliations/${id}/complete`
+}
+
+/**
+ * @summary Complete a balanced bank reconciliation without posting journals
+ */
+export const completeBankReconciliation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<BankReconciliationSessionDetail> => {
+
+  return customFetch<BankReconciliationSessionDetail>(getCompleteBankReconciliationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompleteBankReconciliationMutationKey = () => ['completeBankReconciliation'] as const;
+
+export const getCompleteBankReconciliationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeBankReconciliation>>, TError,CompleteBankReconciliationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeBankReconciliation>>, TError,CompleteBankReconciliationMutationVariables, TContext> => {
+
+const mutationKey = getCompleteBankReconciliationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeBankReconciliation>>, CompleteBankReconciliationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  completeBankReconciliation(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteBankReconciliationMutationResult = NonNullable<Awaited<ReturnType<typeof completeBankReconciliation>>>
+
+    export type CompleteBankReconciliationMutationError = ErrorType<void>
+    export type CompleteBankReconciliationMutationVariables = {id: string}
+
+    /**
+ * @summary Complete a balanced bank reconciliation without posting journals
+ */
+export const useCompleteBankReconciliation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeBankReconciliation>>, TError,CompleteBankReconciliationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeBankReconciliation>>,
+        TError,
+        CompleteBankReconciliationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteBankReconciliationMutationOptions(options), queryClient);
     }
 
 export const getGetPublicQrMenuUrl = (params: GetPublicQrMenuParams,) => {

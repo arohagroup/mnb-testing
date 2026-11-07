@@ -785,6 +785,143 @@ export interface GoodsReceiptReturn {
   createdAt: string;
 }
 
+export interface CreateBankAccountInput {
+  /**
+     * @minLength 2
+     * @maxLength 32
+     */
+  code: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  bankName: string;
+  /** @maxLength 64 */
+  accountNumber?: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  branch: string;
+  /** @minLength 1 */
+  ledgerAccountId: string;
+}
+
+export type BankAccountRegisterItemCurrency = typeof BankAccountRegisterItemCurrency[keyof typeof BankAccountRegisterItemCurrency];
+
+
+export const BankAccountRegisterItemCurrency = {
+  BHD: 'BHD',
+} as const;
+
+export interface BankAccountRegisterItem {
+  id: string;
+  code: string;
+  name: string;
+  bankName: string;
+  accountNumberMasked?: string;
+  branch: string;
+  currency: BankAccountRegisterItemCurrency;
+  status: string;
+  /** @nullable */
+  ledgerAccountId?: string | null;
+  /** @nullable */
+  ledgerAccountCode?: string | null;
+  /** @nullable */
+  ledgerAccountName?: string | null;
+  [key: string]: unknown;
+ }
+
+export interface CreateBankReconciliationInput {
+  /** @minLength 1 */
+  bankAccountId: string;
+  periodFrom: string;
+  periodTo: string;
+  statementOpeningBalance: number;
+  statementClosingBalance: number;
+}
+
+export interface UpdateBankReconciliationInput {
+  statementOpeningBalance?: number;
+  statementClosingBalance?: number;
+}
+
+export interface BankReconciliationSessionListItem {
+  id: string;
+  no: string;
+  bankAccountId: string;
+  bankAccountName: string;
+  bankName: string;
+  branch: string;
+  periodFrom: string;
+  periodTo: string;
+  status: string;
+  [key: string]: unknown;
+ }
+
+export interface BankReconciliationHome {
+  accounts: BankAccountRegisterItem[];
+  sessions: BankReconciliationSessionListItem[];
+}
+
+export type BankReconciliationSessionDetailStatementLinesItem = { [key: string]: unknown };
+
+export type BankReconciliationSessionDetailBookLinesItem = { [key: string]: unknown };
+
+export type BankReconciliationSessionDetailSummary = { [key: string]: unknown };
+
+export interface BankReconciliationSessionDetail {
+  session: BankReconciliationSessionListItem;
+  statementLines: BankReconciliationSessionDetailStatementLinesItem[];
+  bookLines: BankReconciliationSessionDetailBookLinesItem[];
+  summary: BankReconciliationSessionDetailSummary;
+}
+
+export interface BankReconciliationStatementLineInput {
+  /** @maxLength 80 */
+  transactionNumber?: string;
+  /** @maxLength 120 */
+  reference?: string;
+  date: string;
+  /**
+     * @minLength 1
+     * @maxLength 240
+     */
+  description: string;
+  /** @maxLength 160 */
+  payee?: string;
+  /** @minimum 0 */
+  debit: number;
+  /** @minimum 0 */
+  credit: number;
+  /** @maxLength 80 */
+  chequeNumber?: string;
+  /** @maxLength 120 */
+  chequeBank?: string;
+}
+
+export interface CreateBankReconciliationStatementLinesInput {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  lines: BankReconciliationStatementLineInput[];
+}
+
+export interface MatchBankReconciliationLineInput {
+  /** @minLength 1 */
+  statementLineId: string;
+  /** @minLength 1 */
+  journalEntryId: string;
+  /** @minimum 0 */
+  journalLineIndex: number;
+}
+
 export type PurchaseOrderInputLinesItem = {
   item: string;
   /** @exclusiveMinimum 0 */
@@ -1577,6 +1714,8 @@ export const GetProcurementWorkspaceView = {
 } as const;
 
 export type GetAccountClassifications200 = {[key: string]: string[]};
+
+export type CreateBankReconciliationStatementLines201 = { [key: string]: unknown };
 
 export type GetPublicQrMenuParams = {
 table: string;

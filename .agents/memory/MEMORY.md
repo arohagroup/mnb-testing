@@ -37,6 +37,7 @@
 - [Neon backup client and TLS](neon-backup-client-tls.md) — use a client matching the server major and preserve verify-full TLS with a trusted CA bundle.
 - [Shallow Git history](shallow-git-history.md) — check for a shallow checkout before pushing; missing parent commits can break pushes and bundles.
 - [Branch-scoped chart accounts](branch-scoped-chart-accounts.md) — reuse account codes and names across outlets while keeping separate branch records and branch-aware lookups.
+- [Bank reconciliation currency](bank-reconciliation-currency.md) — bank accounts and statement reconciliation are BHD-only.
 - [Dummy location labels](dummy-location-labels.md) — the user identified Head Office, Central Kitchen, and Adliya Block 338 as dummy locations to remove.
 - [Receipt voucher scope](receipt-voucher-scope.md) — follow the existing invoice-linked MnB receipt behavior; do not infer Catalyst-only accounting features.
 - [Radix Select UI testing](radix-select-testing.md) — JSDOM needs pointer-capture and scrollIntoView polyfills to exercise Radix Select menus reliably.

@@ -2,7 +2,7 @@
 -- creates or changes a journal entry. Currency is intentionally BHD-only.
 
 CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_code_unique
-  ON bank_accounts (code);
+  ON bank_accounts (lower(code));
 
 CREATE TABLE IF NOT EXISTS bank_reconciliation_sessions (
   id text PRIMARY KEY,
