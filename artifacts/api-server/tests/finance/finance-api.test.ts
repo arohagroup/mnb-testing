@@ -157,6 +157,7 @@ test("POS invoice view excludes sales without complete saved evidence", () => {
   }), null);
 });
 import express from "express";
+import bankReconciliationRouter from "../../src/routes/bank-reconciliation";
 import expensesRouter from "../../src/routes/expenses";
 import financeRouter from "../../src/routes/finance";
 import invoicingRouter from "../../src/routes/invoicing";
@@ -325,6 +326,7 @@ const posInvoiceRows = [{
 let postingEventRows: any[] = posFinanceEvents;
 let accountGoodsReceiptRows: any[] = [];
 let expenseLifecycleFixture: { expense: any; approval: any; hasPosting: boolean } | null = null;
+let financeMappingSetting: any = null;
 
 const purchaseEntries = [
   { id: 1, no: "PUR-VAT-SENTINEL", date: "2026-09-14", vendor_name: "Supplier", item: "Produce",
@@ -332,6 +334,9 @@ const purchaseEntries = [
 ];
 
 function rowsFor(sql: string, params: unknown[] = []): unknown[] {
+  if (/SELECT value FROM company_settings WHERE key=\$1/i.test(sql) && params[0] === "finance_account_mappings") {
+    return financeMappingSetting ? [{ value: financeMappingSetting }] : [];
+  }
   if (expenseLifecycleFixture && /SELECT \* FROM approvals WHERE source_type='expense'/i.test(sql)) {
     return [expenseLifecycleFixture.approval];
   }
@@ -503,12 +508,15 @@ const app = express();
 app.use(express.json());
 app.use((req: any, _res, next) => {
   if (req.path === "/year-end-close/draft" || req.path === "/pnl" ||
+      req.path.startsWith("/bank-accounts") || req.path.startsWith("/bank-reconciliation") ||
+      req.path.startsWith("/bank-reconciliations") ||
       (req.path.startsWith("/finance/posting-events/") && req.method === "POST") ||
       (req.path.startsWith("/expenses/") && ["PUT", "DELETE"].includes(req.method))) {
     req.staff = { id: "finance-test-admin", name: "Finance Test Admin", role: "Super Admin", branch: "All Branches", outlets: [] };
   }
   next();
 });
+app.use(bankReconciliationRouter);
 app.use(financeRouter);
 app.use(expensesRouter);
 app.use(invoicingRouter);
@@ -1339,6 +1347,22 @@ test("account mapping validation requires active postable leaf accounts and exac
   assert.equal(validateAccountMappings({
     paymentMethodAccounts: { "pm-1": "cash", "pm-6": "gift-liability" },
   }, validAccounts, []).ok, true);
+});
+
+test("account mappings read preserves saved references for review while writes remain validated", async () => {
+  const savedMappings = {
+    accountsReceivable: "removed-account-id",
+    branchMappings: { Hoora: { cashOnHand: "acct-cash-sentinel" } },
+  };
+  financeMappingSetting = JSON.stringify(savedMappings);
+  try {
+    const { response, body } = await getJson("/finance/account-mappings");
+    assert.equal(response.status, 200);
+    assert.deepEqual(body, savedMappings);
+    assert.equal(validateAccountMappings(savedMappings, accounts, []).ok, false);
+  } finally {
+    financeMappingSetting = null;
+  }
 });
 
 test("fixed asset correction reverses and reposts once without deleting the source journal", async () => {

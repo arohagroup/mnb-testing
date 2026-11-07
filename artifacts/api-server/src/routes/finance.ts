@@ -418,11 +418,10 @@ async function readAccountMappings(branch?: string) {
 router.get("/finance/account-mappings", async (_req, res) => {
   try {
     const mappings = await readAccountMappings();
-    if (Object.keys(mappings).length) {
-      const [accounts, bankAccounts] = await Promise.all([q(`SELECT * FROM accounts`), q(`SELECT * FROM bank_accounts`)]);
-      const validation = validateAccountMappings(mappings, accounts.rows, bankAccounts.rows);
-      if (!validation.ok) { res.status(409).json({ error: `Stored account mappings require review: ${validation.error}` }); return; }
-    }
+    // Reads must return saved values even when an account was later removed or
+    // deactivated. The Chart of Accounts screen needs those references to let
+    // an administrator review and repair them; writes and actual postings
+    // continue to enforce account validity.
     res.json(mappings);
   } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
 });

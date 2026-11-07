@@ -100,6 +100,30 @@ const cleanMappingForm = (value: Record<string, any>): Record<string, any> => Ob
   Object.entries(value).filter(([key, item]) => key !== "__loaded" && item !== "" && item !== undefined)
     .map(([key, item]) => [key, item && typeof item === "object" ? cleanMappingForm(item) : item]),
 );
+const collectMappingReferences = (configuration: Record<string, any>) => {
+  const references: Array<{ scope: string; field: string; id: string }> = [];
+  const collectSet = (scope: string, mapping: Record<string, any>) => {
+    for (const field of [...Object.keys(MAPPING_TYPES), "vatInputControl"]) {
+      if (typeof mapping?.[field] === "string" && mapping[field]) {
+        references.push({ scope, field, id: mapping[field] });
+      }
+    }
+    for (const group of ["bankAccounts", "paymentMethodAccounts", "expenseCategoryAccounts", "purchaseCategoryAccounts"]) {
+      for (const [key, id] of Object.entries(mapping?.[group] ?? {})) {
+        if (typeof id === "string" && id) references.push({ scope, field: `${group}.${key}`, id });
+      }
+    }
+  };
+
+  const { branchMappings, ...base } = configuration ?? {};
+  collectSet("", base);
+  if (branchMappings && typeof branchMappings === "object" && !Array.isArray(branchMappings)) {
+    for (const [scope, mapping] of Object.entries(branchMappings)) {
+      if (mapping && typeof mapping === "object" && !Array.isArray(mapping)) collectSet(scope, mapping as Record<string, any>);
+    }
+  }
+  return references;
+};
 
 const mappingTypesFor = (field: string) => {
   if (field === "expenseCategoryAccounts") return ["Expenses"];
@@ -217,6 +241,23 @@ export default function ChartOfAccounts() {
     const parentIds = new Set(accounts.map(a => a.parentId ?? a.parent_id).filter(Boolean));
     return accounts.filter(a => a.status === "Active" && !a.is_group_account && !parentIds.has(a.id));
   }, [accounts]);
+  const unavailableMappingReferences = useMemo(() => {
+    const allowedTypesFor = (field: string) => {
+      if (field === "vatInputControl" || field.startsWith("bankAccounts.")) return ["Assets"];
+      if (field.startsWith("paymentMethodAccounts.")) return ["Assets", "Liabilities"];
+      if (field.startsWith("expenseCategoryAccounts.")) return ["Expenses"];
+      if (field.startsWith("purchaseCategoryAccounts.")) return ["Assets", "Cost of Goods Sold", "Expenses"];
+      return MAPPING_TYPES[field] ? [MAPPING_TYPES[field]] : [];
+    };
+    return collectMappingReferences(mappingForm).filter(({ scope, field, id }) => {
+      const account = leafAccounts.find(candidate => String(candidate.id) === id);
+      const allowedTypes = allowedTypesFor(field);
+      return !account ||
+        (allowedTypes.length > 0 && !allowedTypes.includes(account.type)) ||
+        (field === "fixedAssets" && account.classification !== "Fixed Assets") ||
+        (Boolean(scope) && ![scope, "All Branches"].includes(account.branch));
+    });
+  }, [leafAccounts, mappingForm]);
   const receiptCorrectionAccounts = useMemo(() => {
     const branch = accountCorrectionEvent?.reviewDetails?.branch;
     const currentId = String(accountCorrectionEvent?.reviewDetails?.account?.id ?? "");
@@ -360,12 +401,32 @@ export default function ChartOfAccounts() {
   })));
   const configuredExpenseCategories = expenseCategories.length ? expenseCategories : EXPENSE_CATEGORY_FALLBACKS;
   const configuredPurchaseCategories = purchaseCategories.length ? purchaseCategories : PURCHASE_CATEGORY_FALLBACKS;
-  const accountSelect = (field: string, value: string, onChange: (value: string) => void, allowedTypes = mappingTypesFor(field)) => (
-    <select className="w-full border rounded-lg px-3 py-2 bg-background" value={value || ""} onChange={e => onChange(e.target.value)}>
-      <option value="">Not configured</option>
-       {mappingAccounts.filter(a => allowedTypes.includes(a.type)).map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-    </select>
-  );
+  const visibleExpenseCategories = Array.from(new Set([
+    ...configuredExpenseCategories,
+    ...Object.keys(selectedMappings.expenseCategoryAccounts || {}),
+  ]));
+  const visiblePurchaseCategories = Array.from(new Set([
+    ...configuredPurchaseCategories,
+    ...Object.keys(selectedMappings.purchaseCategoryAccounts || {}),
+  ]));
+  const unavailableOption = (value: string, eligibleAccounts: any[]) => {
+    if (!value || eligibleAccounts.some(account => String(account.id) === value)) return null;
+    const account = accounts.find(candidate => String(candidate.id) === value);
+    const label = account
+      ? `${account.code} — ${account.name} (not eligible for this mapping)`
+      : `Missing account record (${value})`;
+    return <option value={value} key={`unavailable-${value}`}>{label}</option>;
+  };
+  const accountSelect = (field: string, value: string, onChange: (value: string) => void, allowedTypes = mappingTypesFor(field)) => {
+    const eligibleAccounts = mappingAccounts.filter(a => allowedTypes.includes(a.type));
+    return (
+      <select className="w-full border rounded-lg px-3 py-2 bg-background" value={value || ""} onChange={e => onChange(e.target.value)}>
+        <option value="">Not configured</option>
+        {unavailableOption(value, eligibleAccounts)}
+        {eligibleAccounts.map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+      </select>
+    );
+  };
   const setNestedMapping = (group: string, key: string, value: string) =>
     updateSelectedMappings(prev => ({ ...prev, [group]: { ...(prev[group] || {}), [key]: value || undefined } }));
 
@@ -443,6 +504,25 @@ export default function ChartOfAccounts() {
             {mappingMutation.isPending ? "Saving…" : "Save mappings"}
           </Button>
         </div>
+        {unavailableMappingReferences.length > 0 && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-4">
+          <p className="font-medium">
+            Saved mappings loaded. {unavailableMappingReferences.length} account reference{unavailableMappingReferences.length === 1 ? "" : "s"} need review.
+          </p>
+          <p className="mt-1">
+            Missing, inactive, parent, wrong-type, or wrong-branch selections are shown in their fields so they are not mistaken for blank mappings.
+            Choose valid branch-compatible leaf accounts before saving. No accounts or mappings were changed automatically.
+          </p>
+          <ul className="mt-2 list-disc pl-5 text-xs">
+            {unavailableMappingReferences.slice(0, 8).map(({ scope, field, id }) => (
+              <li key={`${scope}:${field}:${id}`}>
+                {scope ? `${scope} · ` : "Base · "}{field}: {accounts.find(account => String(account.id) === id)
+                  ? `${accounts.find(account => String(account.id) === id).code} — ${accounts.find(account => String(account.id) === id).name}`
+                  : `missing account ${id}`}
+              </li>
+            ))}
+            {unavailableMappingReferences.length > 8 && <li>and {unavailableMappingReferences.length - 8} more</li>}
+          </ul>
+        </div>}
         {mappingError && <p className="text-sm text-destructive mb-3">{mappingError}</p>}
         {mappingsError && <p role="alert" className="text-sm text-destructive mb-3">Unable to load account mappings. Please try again.</p>}
         <label className="block max-w-md space-y-1.5 text-sm mb-4">
@@ -459,18 +539,19 @@ export default function ChartOfAccounts() {
             : "Base mappings are unchanged unless you edit them. Select a branch to configure its separate posting accounts."}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {Object.entries(MAPPING_TYPES).map(([field, type]) => (
-            <label key={field} className="space-y-1.5 text-sm">
+          {Object.entries(MAPPING_TYPES).map(([field, type]) => {
+            const eligibleAccounts = mappingAccounts
+              .filter(a => a.type === type && (field !== "fixedAssets" || a.classification === "Fixed Assets"));
+            return <label key={field} className="space-y-1.5 text-sm">
               <span className="font-medium">{MAPPING_LABELS[field]} <span className="text-muted-foreground">({type})</span></span>
               <select data-testid={`select-mapping-${field}`} className="w-full border rounded-lg px-3 py-2 bg-background" value={selectedMappings[field] || ""}
                 onChange={e => updateSelectedMappings(prev => ({ ...prev, [field]: e.target.value || undefined }))}>
                 <option value="">Not configured</option>
-                {mappingAccounts
-                  .filter(a => a.type === type && (field !== "fixedAssets" || a.classification === "Fixed Assets"))
-                  .map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+                {unavailableOption(selectedMappings[field], eligibleAccounts)}
+                {eligibleAccounts.map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
               </select>
-            </label>
-          ))}
+            </label>;
+          })}
         </div>
         {Array.isArray(bankAccounts) && bankAccounts.length > 0 && (
           <div className="mt-5 pt-4 border-t">
@@ -482,6 +563,7 @@ export default function ChartOfAccounts() {
                   <select className="w-full border rounded-lg px-3 py-2 bg-background" value={(selectedMappings.bankAccounts || {})[bank.id] || ""}
                     onChange={e => setNestedMapping("bankAccounts", bank.id, e.target.value)}>
                     <option value="">Not configured</option>
+                    {unavailableOption((selectedMappings.bankAccounts || {})[bank.id], mappingAccounts.filter(a => a.type === "Assets"))}
                     {mappingAccounts.filter(a => a.type === "Assets").map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
                   </select>
                 </label>
@@ -507,7 +589,7 @@ export default function ChartOfAccounts() {
           <div>
             <h3 className="font-medium text-sm mb-3">Expense category mappings</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {configuredExpenseCategories.map(category => <label key={category} className="space-y-1.5 text-sm">
+              {visibleExpenseCategories.map(category => <label key={category} className="space-y-1.5 text-sm">
                 <span className="font-medium">{category}</span>
                 {accountSelect("expenseCategoryAccounts", selectedMappings.expenseCategoryAccounts?.[category], value => setNestedMapping("expenseCategoryAccounts", category, value))}
               </label>)}
@@ -516,7 +598,7 @@ export default function ChartOfAccounts() {
           <div>
             <h3 className="font-medium text-sm mb-3">Purchase category mappings</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {configuredPurchaseCategories.map(category => <label key={category} className="space-y-1.5 text-sm">
+              {visiblePurchaseCategories.map(category => <label key={category} className="space-y-1.5 text-sm">
                 <span className="font-medium">{category}</span>
                 {accountSelect("purchaseCategoryAccounts", selectedMappings.purchaseCategoryAccounts?.[category], value => setNestedMapping("purchaseCategoryAccounts", category, value))}
               </label>)}

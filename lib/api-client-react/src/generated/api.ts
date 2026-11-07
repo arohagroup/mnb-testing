@@ -3209,7 +3209,7 @@ export const getGetFinanceAccountMappingsQueryKey = () => {
     }
 
 
-export const getGetFinanceAccountMappingsQueryOptions = <TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFinanceAccountMappingsQueryOptions = <TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -3228,10 +3228,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFinanceAccountMappingsQueryResult = NonNullable<Awaited<ReturnType<typeof getFinanceAccountMappings>>>
-export type GetFinanceAccountMappingsQueryError = ErrorType<void>
+export type GetFinanceAccountMappingsQueryError = ErrorType<unknown>
 
 
-export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFinanceAccountMappings>>,
@@ -3241,7 +3241,7 @@ export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof g
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFinanceAccountMappings>>,
@@ -3251,12 +3251,12 @@ export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof g
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<void>>(
+export function useGetFinanceAccountMappings<TData = Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFinanceAccountMappings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

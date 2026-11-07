@@ -49,6 +49,14 @@ test("startup does not repopulate retired sample branches", async () => {
   assert.doesNotMatch(settings, /Al Zain Head Office|Seef Mall Branch|Adliya Block 338|Amwaj Lagoon|Sitra Mall/);
 });
 
+test("Chart of Accounts displays saved finance mappings that need repair", async () => {
+  const source = await readFile(path.join(pagesDir, "chart-of-accounts.tsx"), "utf8");
+  assert.match(source, /Saved mappings loaded\./);
+  assert.match(source, /Missing account record/);
+  assert.match(source, /not eligible for this mapping/);
+  assert.match(source, /No accounts or mappings were changed automatically/);
+});
+
 test("finance API client endpoints are present in the server routes", async () => {
   const client = await readFile(
     path.join(root, "artifacts/restaurant-management/src/lib/api.ts"),
@@ -56,6 +64,10 @@ test("finance API client endpoints are present in the server routes", async () =
   );
   const financeRoutes = await readFile(
     path.join(root, "artifacts/api-server/src/routes/finance.ts"),
+    "utf8",
+  );
+  const bankRoutes = await readFile(
+    path.join(root, "artifacts/api-server/src/routes/bank-reconciliation.ts"),
     "utf8",
   );
   const expenseRoutes = await readFile(
@@ -90,7 +102,9 @@ test("finance API client endpoints are present in the server routes", async () =
     assert.ok(client.includes(`"${endpoint}"`) || client.includes(`\`${endpoint}`),
       `shared API client is missing ${endpoint}`);
     assert.ok(
-      financeRoutes.includes(`"${endpoint}"`) || expenseRoutes.includes(`"${endpoint}"`),
+      financeRoutes.includes(`"${endpoint}"`) ||
+        bankRoutes.includes(`"${endpoint}"`) ||
+        expenseRoutes.includes(`"${endpoint}"`),
       `server route is missing ${endpoint}`,
     );
   }

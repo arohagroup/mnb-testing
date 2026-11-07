@@ -8,13 +8,11 @@ paths:
       operationId: getFinanceAccountMappings
       responses:
         "200":
-          description: Base mappings and explicit branch overrides
+          description: Saved base mappings and branch overrides, including references that need review
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/FinanceMappingConfiguration"
-        "409":
-          description: Stored mappings contain invalid account references
     put:
       operationId: saveFinanceAccountMappings
       requestBody:
