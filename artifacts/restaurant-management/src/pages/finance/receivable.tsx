@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { OpeningBalanceSummary } from "@/components/finance/opening-balance-summary";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
@@ -62,7 +63,10 @@ export default function Receivable() {
     return (inv.no||"").toLowerCase().includes(q) || (inv.customer_name||inv.customer_name_full||"").toLowerCase().includes(q);
   });
 
-  const totalOutstanding = unpaid.reduce((s,inv)=>s+amountDue(inv),0);
+  const openingRows: any[] = (data as any)?.openingBalances ?? (data as any)?.opening_balances ?? [];
+  const openingDebts = openingRows.filter(row => Number(row.netBalance) > 0);
+  const invoiceOutstanding = unpaid.reduce((s,inv)=>s+amountDue(inv),0);
+  const totalOutstanding = invoiceOutstanding + openingDebts.reduce((sum, row) => sum + Number(row.netBalance), 0);
   const filteredOutstanding = filtered.reduce((s,inv)=>s+amountDue(inv),0);
   const paidInvoices = all.filter(i=>i.status==="Paid");
   const totalMarkedPaid = paidInvoices.reduce((s,i)=>s+Number(i.paid_amount ?? i.paidAmount ?? i.total ?? i.grand_total ?? 0),0);
@@ -78,7 +82,7 @@ export default function Receivable() {
   };
 
   const buckets = { current:0, d30_60:0, d61_90:0, over90:0 };
-  for (const inv of unpaid) {
+  for (const inv of [...unpaid, ...openingDebts.map(row => ({ ...row, amount_due: Number(row.netBalance) }))]) {
     const dueDate = agingDate(inv);
     const timestamp = dueDate ? new Date(dueDate).getTime() : Number.NaN;
     if (!Number.isFinite(timestamp)) continue;
@@ -121,7 +125,7 @@ export default function Receivable() {
         <Card className="rounded-2xl border p-5 bg-muted/30">
           <p className="text-sm text-muted-foreground">Open Invoice Amount</p>
           <p className="text-xl font-bold text-primary mt-1">{fmtBHD(totalOutstanding)}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">{unpaid.length} open invoices · {source === "back_office" ? "back-office" : "legacy"} source</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{unpaid.length} open invoices · {openingDebts.length} opening positions · {source === "back_office" ? "back-office" : "legacy"} source</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20">
           <p className="text-sm text-muted-foreground">Current (≤30 days)</p>
@@ -191,6 +195,7 @@ export default function Receivable() {
           </div>
         </Card>
       )}
+      {!isLoading && data !== undefined && <OpeningBalanceSummary party="customer" search={search} lines={(data as any)?.opening_balances ?? (data as any)?.openingBalances} />}
       {isError && data !== undefined && (
         <p role="status" className="text-sm text-amber-700">Could not refresh accounts receivable. Showing the last loaded data.</p>
       )}
@@ -204,8 +209,8 @@ export default function Receivable() {
         <Card className="rounded-2xl border p-5 bg-muted/30">
           <p className="text-sm text-muted-foreground">Marked-Paid Share</p>
           <p className="text-2xl font-bold mt-1">
-            {(totalMarkedPaid + totalOutstanding) > 0
-              ? ((totalMarkedPaid/(totalMarkedPaid+totalOutstanding))*100).toFixed(1)
+            {(totalMarkedPaid + invoiceOutstanding) > 0
+              ? ((totalMarkedPaid/(totalMarkedPaid+invoiceOutstanding))*100).toFixed(1)
               : "0.0"}%
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">Based on invoice status and open amount</p>

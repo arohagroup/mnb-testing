@@ -38,6 +38,7 @@
 - [Neon backup client and TLS](neon-backup-client-tls.md) — use a client matching the server major and preserve verify-full TLS with a trusted CA bundle.
 - [Shallow Git history](shallow-git-history.md) — check for a shallow checkout before pushing; missing parent commits can break pushes and bundles.
 - [Shared chart accounts](branch-scoped-chart-accounts.md) — All Branches means one shared record, not one copy per outlet; documents and journals retain their actual branch.
+- [Opening balance policy](opening-balance-policy.md) — Div. is separate from branch; approved openings feed finance without duplicating AP/AR controls.
 - [Bank reconciliation currency](bank-reconciliation-currency.md) — bank accounts and statement reconciliation are BHD-only.
 - [Dummy location labels](dummy-location-labels.md) — the user identified Head Office, Central Kitchen, and Adliya Block 338 as dummy locations to remove.
 - [Receipt voucher scope](receipt-voucher-scope.md) — follow the existing invoice-linked MnB receipt behavior; do not infer Catalyst-only accounting features.

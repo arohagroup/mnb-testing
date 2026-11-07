@@ -3,6 +3,8 @@ import type { QueryClient } from "@tanstack/react-query";
 const FINANCE_POSTING_QUERY_KEYS = [
   ["accounts"],
   ["accounts-receivable"],
+  ["accounts-payable"],
+  ["/api/finance/opening-balances"],
   ["invoice-receipts"],
   ["invoices"],
   ["finance-posting-events"],

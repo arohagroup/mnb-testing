@@ -8,6 +8,903 @@
 import * as zod from 'zod';
 
 
+export const GetAccountsReceivableResponse = zod.object({
+  "sources": zod.record(zod.string(), zod.unknown()),
+  "opening_balances": zod.array(zod.object({
+  "id": zod.string(),
+  "batchId": zod.string(),
+  "batchNo": zod.string(),
+  "branch": zod.string(),
+  "division": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "date": zod.string(),
+  "transactionNo": zod.string(),
+  "reference": zod.string(),
+  "description": zod.string(),
+  "debit": zod.number(),
+  "credit": zod.number(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "netBalance": zod.number(),
+  "ledgerAccountId": zod.string(),
+  "journalId": zod.string()
+}))
+})
+
+
+
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDivisionMax = 100;
+
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemTransactionNoMax = 100;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemReferenceMax = 200;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDescriptionMax = 1000;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDebitMin = 0;
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDebitMax = 99999999999.999;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemCreditMin = 0;
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemCreditMax = 99999999999.999;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesMax = 200;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDivisionMax = 100;
+
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneTransactionNoMax = 100;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneReferenceMax = 200;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDescriptionMax = 1000;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDebitMin = 0;
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDebitMax = 99999999999.999;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneCreditMin = 0;
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneCreditMax = 99999999999.999;
+
+export const getOpeningBalanceWorkspaceResponseBatchesItemTwoSettlementsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetOpeningBalanceWorkspaceResponse = zod.object({
+  "batches": zod.array(zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDateRegExp),
+  "division": zod.string().min(1).max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemTransactionNoMax),
+  "reference": zod.string().max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemReferenceMax).optional(),
+  "description": zod.string().max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDebitMin).max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDebitMax),
+  "credit": zod.number().min(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemCreditMin).max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemCreditMax)
+})).min(1).max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "comment": zod.string(),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDateRegExp),
+  "division": zod.string().min(1).max(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneTransactionNoMax),
+  "reference": zod.string().max(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneReferenceMax).optional(),
+  "description": zod.string().max(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDescriptionMax).optional(),
+  "debit": zod.number().min(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDebitMin).max(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneDebitMax),
+  "credit": zod.number().min(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneCreditMin).max(getOpeningBalanceWorkspaceResponseBatchesItemTwoLinesItemOneCreditMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "ledgerAccountId": zod.string(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "journalId": zod.string().nullable()
+}))),
+  "settlements": zod.array(zod.object({
+  "id": zod.string(),
+  "lineId": zod.string(),
+  "date": zod.string().regex(getOpeningBalanceWorkspaceResponseBatchesItemTwoSettlementsItemDateRegExp),
+  "amount": zod.number(),
+  "cashAccountId": zod.string(),
+  "reference": zod.string(),
+  "status": zod.enum(['Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "journalId": zod.string().nullable(),
+  "comment": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "action": zod.string(),
+  "by": zod.string(),
+  "at": zod.string(),
+  "comment": zod.string().optional()
+}))
+}))),
+  "accounts": zod.array(zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string()
+}).and(zod.object({
+  "type": zod.string(),
+  "branch": zod.string(),
+  "isControl": zod.boolean()
+}))),
+  "vendors": zod.array(zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string()
+})),
+  "customers": zod.array(zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string()
+})),
+  "branches": zod.array(zod.string()),
+  "canApprove": zod.boolean(),
+  "staffId": zod.string()
+})
+
+
+
+
+export const createOpeningBalanceBatchBodyLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createOpeningBalanceBatchBodyLinesItemDivisionMax = 100;
+
+
+export const createOpeningBalanceBatchBodyLinesItemTransactionNoMax = 100;
+
+export const createOpeningBalanceBatchBodyLinesItemReferenceMax = 200;
+
+export const createOpeningBalanceBatchBodyLinesItemDescriptionMax = 1000;
+
+export const createOpeningBalanceBatchBodyLinesItemDebitMin = 0;
+export const createOpeningBalanceBatchBodyLinesItemDebitMax = 99999999999.999;
+
+export const createOpeningBalanceBatchBodyLinesItemCreditMin = 0;
+export const createOpeningBalanceBatchBodyLinesItemCreditMax = 99999999999.999;
+
+export const createOpeningBalanceBatchBodyLinesMax = 200;
+
+
+
+export const CreateOpeningBalanceBatchBody = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(createOpeningBalanceBatchBodyLinesItemDateRegExp),
+  "division": zod.string().min(1).max(createOpeningBalanceBatchBodyLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(createOpeningBalanceBatchBodyLinesItemTransactionNoMax),
+  "reference": zod.string().max(createOpeningBalanceBatchBodyLinesItemReferenceMax).optional(),
+  "description": zod.string().max(createOpeningBalanceBatchBodyLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(createOpeningBalanceBatchBodyLinesItemDebitMin).max(createOpeningBalanceBatchBodyLinesItemDebitMax),
+  "credit": zod.number().min(createOpeningBalanceBatchBodyLinesItemCreditMin).max(createOpeningBalanceBatchBodyLinesItemCreditMax)
+})).min(1).max(createOpeningBalanceBatchBodyLinesMax)
+})
+
+
+
+export const createOpeningBalanceBatchResponseOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createOpeningBalanceBatchResponseOneLinesItemDivisionMax = 100;
+
+
+export const createOpeningBalanceBatchResponseOneLinesItemTransactionNoMax = 100;
+
+export const createOpeningBalanceBatchResponseOneLinesItemReferenceMax = 200;
+
+export const createOpeningBalanceBatchResponseOneLinesItemDescriptionMax = 1000;
+
+export const createOpeningBalanceBatchResponseOneLinesItemDebitMin = 0;
+export const createOpeningBalanceBatchResponseOneLinesItemDebitMax = 99999999999.999;
+
+export const createOpeningBalanceBatchResponseOneLinesItemCreditMin = 0;
+export const createOpeningBalanceBatchResponseOneLinesItemCreditMax = 99999999999.999;
+
+export const createOpeningBalanceBatchResponseOneLinesMax = 200;
+
+export const createOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax = 100;
+
+
+export const createOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax = 100;
+
+export const createOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax = 200;
+
+export const createOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax = 1000;
+
+export const createOpeningBalanceBatchResponseTwoLinesItemOneDebitMin = 0;
+export const createOpeningBalanceBatchResponseTwoLinesItemOneDebitMax = 99999999999.999;
+
+export const createOpeningBalanceBatchResponseTwoLinesItemOneCreditMin = 0;
+export const createOpeningBalanceBatchResponseTwoLinesItemOneCreditMax = 99999999999.999;
+
+export const createOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreateOpeningBalanceBatchResponse = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(createOpeningBalanceBatchResponseOneLinesItemDateRegExp),
+  "division": zod.string().min(1).max(createOpeningBalanceBatchResponseOneLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(createOpeningBalanceBatchResponseOneLinesItemTransactionNoMax),
+  "reference": zod.string().max(createOpeningBalanceBatchResponseOneLinesItemReferenceMax).optional(),
+  "description": zod.string().max(createOpeningBalanceBatchResponseOneLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(createOpeningBalanceBatchResponseOneLinesItemDebitMin).max(createOpeningBalanceBatchResponseOneLinesItemDebitMax),
+  "credit": zod.number().min(createOpeningBalanceBatchResponseOneLinesItemCreditMin).max(createOpeningBalanceBatchResponseOneLinesItemCreditMax)
+})).min(1).max(createOpeningBalanceBatchResponseOneLinesMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "comment": zod.string(),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(createOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp),
+  "division": zod.string().min(1).max(createOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(createOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax),
+  "reference": zod.string().max(createOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax).optional(),
+  "description": zod.string().max(createOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax).optional(),
+  "debit": zod.number().min(createOpeningBalanceBatchResponseTwoLinesItemOneDebitMin).max(createOpeningBalanceBatchResponseTwoLinesItemOneDebitMax),
+  "credit": zod.number().min(createOpeningBalanceBatchResponseTwoLinesItemOneCreditMin).max(createOpeningBalanceBatchResponseTwoLinesItemOneCreditMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "ledgerAccountId": zod.string(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "journalId": zod.string().nullable()
+}))),
+  "settlements": zod.array(zod.object({
+  "id": zod.string(),
+  "lineId": zod.string(),
+  "date": zod.string().regex(createOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp),
+  "amount": zod.number(),
+  "cashAccountId": zod.string(),
+  "reference": zod.string(),
+  "status": zod.enum(['Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "journalId": zod.string().nullable(),
+  "comment": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "action": zod.string(),
+  "by": zod.string(),
+  "at": zod.string(),
+  "comment": zod.string().optional()
+}))
+}))
+
+
+export const UpdateOpeningBalanceBatchParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+
+export const updateOpeningBalanceBatchBodyLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateOpeningBalanceBatchBodyLinesItemDivisionMax = 100;
+
+
+export const updateOpeningBalanceBatchBodyLinesItemTransactionNoMax = 100;
+
+export const updateOpeningBalanceBatchBodyLinesItemReferenceMax = 200;
+
+export const updateOpeningBalanceBatchBodyLinesItemDescriptionMax = 1000;
+
+export const updateOpeningBalanceBatchBodyLinesItemDebitMin = 0;
+export const updateOpeningBalanceBatchBodyLinesItemDebitMax = 99999999999.999;
+
+export const updateOpeningBalanceBatchBodyLinesItemCreditMin = 0;
+export const updateOpeningBalanceBatchBodyLinesItemCreditMax = 99999999999.999;
+
+export const updateOpeningBalanceBatchBodyLinesMax = 200;
+
+
+
+export const UpdateOpeningBalanceBatchBody = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(updateOpeningBalanceBatchBodyLinesItemDateRegExp),
+  "division": zod.string().min(1).max(updateOpeningBalanceBatchBodyLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(updateOpeningBalanceBatchBodyLinesItemTransactionNoMax),
+  "reference": zod.string().max(updateOpeningBalanceBatchBodyLinesItemReferenceMax).optional(),
+  "description": zod.string().max(updateOpeningBalanceBatchBodyLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(updateOpeningBalanceBatchBodyLinesItemDebitMin).max(updateOpeningBalanceBatchBodyLinesItemDebitMax),
+  "credit": zod.number().min(updateOpeningBalanceBatchBodyLinesItemCreditMin).max(updateOpeningBalanceBatchBodyLinesItemCreditMax)
+})).min(1).max(updateOpeningBalanceBatchBodyLinesMax)
+})
+
+
+
+export const updateOpeningBalanceBatchResponseOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateOpeningBalanceBatchResponseOneLinesItemDivisionMax = 100;
+
+
+export const updateOpeningBalanceBatchResponseOneLinesItemTransactionNoMax = 100;
+
+export const updateOpeningBalanceBatchResponseOneLinesItemReferenceMax = 200;
+
+export const updateOpeningBalanceBatchResponseOneLinesItemDescriptionMax = 1000;
+
+export const updateOpeningBalanceBatchResponseOneLinesItemDebitMin = 0;
+export const updateOpeningBalanceBatchResponseOneLinesItemDebitMax = 99999999999.999;
+
+export const updateOpeningBalanceBatchResponseOneLinesItemCreditMin = 0;
+export const updateOpeningBalanceBatchResponseOneLinesItemCreditMax = 99999999999.999;
+
+export const updateOpeningBalanceBatchResponseOneLinesMax = 200;
+
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax = 100;
+
+
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax = 100;
+
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax = 200;
+
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax = 1000;
+
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneDebitMin = 0;
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneDebitMax = 99999999999.999;
+
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneCreditMin = 0;
+export const updateOpeningBalanceBatchResponseTwoLinesItemOneCreditMax = 99999999999.999;
+
+export const updateOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateOpeningBalanceBatchResponse = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(updateOpeningBalanceBatchResponseOneLinesItemDateRegExp),
+  "division": zod.string().min(1).max(updateOpeningBalanceBatchResponseOneLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(updateOpeningBalanceBatchResponseOneLinesItemTransactionNoMax),
+  "reference": zod.string().max(updateOpeningBalanceBatchResponseOneLinesItemReferenceMax).optional(),
+  "description": zod.string().max(updateOpeningBalanceBatchResponseOneLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(updateOpeningBalanceBatchResponseOneLinesItemDebitMin).max(updateOpeningBalanceBatchResponseOneLinesItemDebitMax),
+  "credit": zod.number().min(updateOpeningBalanceBatchResponseOneLinesItemCreditMin).max(updateOpeningBalanceBatchResponseOneLinesItemCreditMax)
+})).min(1).max(updateOpeningBalanceBatchResponseOneLinesMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "comment": zod.string(),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(updateOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp),
+  "division": zod.string().min(1).max(updateOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(updateOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax),
+  "reference": zod.string().max(updateOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax).optional(),
+  "description": zod.string().max(updateOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax).optional(),
+  "debit": zod.number().min(updateOpeningBalanceBatchResponseTwoLinesItemOneDebitMin).max(updateOpeningBalanceBatchResponseTwoLinesItemOneDebitMax),
+  "credit": zod.number().min(updateOpeningBalanceBatchResponseTwoLinesItemOneCreditMin).max(updateOpeningBalanceBatchResponseTwoLinesItemOneCreditMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "ledgerAccountId": zod.string(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "journalId": zod.string().nullable()
+}))),
+  "settlements": zod.array(zod.object({
+  "id": zod.string(),
+  "lineId": zod.string(),
+  "date": zod.string().regex(updateOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp),
+  "amount": zod.number(),
+  "cashAccountId": zod.string(),
+  "reference": zod.string(),
+  "status": zod.enum(['Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "journalId": zod.string().nullable(),
+  "comment": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "action": zod.string(),
+  "by": zod.string(),
+  "at": zod.string(),
+  "comment": zod.string().optional()
+}))
+}))
+
+
+export const DeleteOpeningBalanceBatchParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteOpeningBalanceBatchResponse = zod.void()
+
+
+export const SubmitOpeningBalanceBatchParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+
+export const submitOpeningBalanceBatchResponseOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const submitOpeningBalanceBatchResponseOneLinesItemDivisionMax = 100;
+
+
+export const submitOpeningBalanceBatchResponseOneLinesItemTransactionNoMax = 100;
+
+export const submitOpeningBalanceBatchResponseOneLinesItemReferenceMax = 200;
+
+export const submitOpeningBalanceBatchResponseOneLinesItemDescriptionMax = 1000;
+
+export const submitOpeningBalanceBatchResponseOneLinesItemDebitMin = 0;
+export const submitOpeningBalanceBatchResponseOneLinesItemDebitMax = 99999999999.999;
+
+export const submitOpeningBalanceBatchResponseOneLinesItemCreditMin = 0;
+export const submitOpeningBalanceBatchResponseOneLinesItemCreditMax = 99999999999.999;
+
+export const submitOpeningBalanceBatchResponseOneLinesMax = 200;
+
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax = 100;
+
+
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax = 100;
+
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax = 200;
+
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax = 1000;
+
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneDebitMin = 0;
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneDebitMax = 99999999999.999;
+
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneCreditMin = 0;
+export const submitOpeningBalanceBatchResponseTwoLinesItemOneCreditMax = 99999999999.999;
+
+export const submitOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const SubmitOpeningBalanceBatchResponse = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(submitOpeningBalanceBatchResponseOneLinesItemDateRegExp),
+  "division": zod.string().min(1).max(submitOpeningBalanceBatchResponseOneLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(submitOpeningBalanceBatchResponseOneLinesItemTransactionNoMax),
+  "reference": zod.string().max(submitOpeningBalanceBatchResponseOneLinesItemReferenceMax).optional(),
+  "description": zod.string().max(submitOpeningBalanceBatchResponseOneLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(submitOpeningBalanceBatchResponseOneLinesItemDebitMin).max(submitOpeningBalanceBatchResponseOneLinesItemDebitMax),
+  "credit": zod.number().min(submitOpeningBalanceBatchResponseOneLinesItemCreditMin).max(submitOpeningBalanceBatchResponseOneLinesItemCreditMax)
+})).min(1).max(submitOpeningBalanceBatchResponseOneLinesMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "comment": zod.string(),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(submitOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp),
+  "division": zod.string().min(1).max(submitOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(submitOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax),
+  "reference": zod.string().max(submitOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax).optional(),
+  "description": zod.string().max(submitOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax).optional(),
+  "debit": zod.number().min(submitOpeningBalanceBatchResponseTwoLinesItemOneDebitMin).max(submitOpeningBalanceBatchResponseTwoLinesItemOneDebitMax),
+  "credit": zod.number().min(submitOpeningBalanceBatchResponseTwoLinesItemOneCreditMin).max(submitOpeningBalanceBatchResponseTwoLinesItemOneCreditMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "ledgerAccountId": zod.string(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "journalId": zod.string().nullable()
+}))),
+  "settlements": zod.array(zod.object({
+  "id": zod.string(),
+  "lineId": zod.string(),
+  "date": zod.string().regex(submitOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp),
+  "amount": zod.number(),
+  "cashAccountId": zod.string(),
+  "reference": zod.string(),
+  "status": zod.enum(['Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "journalId": zod.string().nullable(),
+  "comment": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "action": zod.string(),
+  "by": zod.string(),
+  "at": zod.string(),
+  "comment": zod.string().optional()
+}))
+}))
+
+
+export const DecideOpeningBalanceBatchParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const decideOpeningBalanceBatchBodyCommentMax = 1000;
+
+
+
+export const DecideOpeningBalanceBatchBody = zod.object({
+  "status": zod.enum(['Approved', 'Rejected', 'Returned']),
+  "comment": zod.string().max(decideOpeningBalanceBatchBodyCommentMax).optional()
+})
+
+
+
+export const decideOpeningBalanceBatchResponseOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const decideOpeningBalanceBatchResponseOneLinesItemDivisionMax = 100;
+
+
+export const decideOpeningBalanceBatchResponseOneLinesItemTransactionNoMax = 100;
+
+export const decideOpeningBalanceBatchResponseOneLinesItemReferenceMax = 200;
+
+export const decideOpeningBalanceBatchResponseOneLinesItemDescriptionMax = 1000;
+
+export const decideOpeningBalanceBatchResponseOneLinesItemDebitMin = 0;
+export const decideOpeningBalanceBatchResponseOneLinesItemDebitMax = 99999999999.999;
+
+export const decideOpeningBalanceBatchResponseOneLinesItemCreditMin = 0;
+export const decideOpeningBalanceBatchResponseOneLinesItemCreditMax = 99999999999.999;
+
+export const decideOpeningBalanceBatchResponseOneLinesMax = 200;
+
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax = 100;
+
+
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax = 100;
+
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax = 200;
+
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax = 1000;
+
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneDebitMin = 0;
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneDebitMax = 99999999999.999;
+
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneCreditMin = 0;
+export const decideOpeningBalanceBatchResponseTwoLinesItemOneCreditMax = 99999999999.999;
+
+export const decideOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const DecideOpeningBalanceBatchResponse = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(decideOpeningBalanceBatchResponseOneLinesItemDateRegExp),
+  "division": zod.string().min(1).max(decideOpeningBalanceBatchResponseOneLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(decideOpeningBalanceBatchResponseOneLinesItemTransactionNoMax),
+  "reference": zod.string().max(decideOpeningBalanceBatchResponseOneLinesItemReferenceMax).optional(),
+  "description": zod.string().max(decideOpeningBalanceBatchResponseOneLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(decideOpeningBalanceBatchResponseOneLinesItemDebitMin).max(decideOpeningBalanceBatchResponseOneLinesItemDebitMax),
+  "credit": zod.number().min(decideOpeningBalanceBatchResponseOneLinesItemCreditMin).max(decideOpeningBalanceBatchResponseOneLinesItemCreditMax)
+})).min(1).max(decideOpeningBalanceBatchResponseOneLinesMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "comment": zod.string(),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(decideOpeningBalanceBatchResponseTwoLinesItemOneDateRegExp),
+  "division": zod.string().min(1).max(decideOpeningBalanceBatchResponseTwoLinesItemOneDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(decideOpeningBalanceBatchResponseTwoLinesItemOneTransactionNoMax),
+  "reference": zod.string().max(decideOpeningBalanceBatchResponseTwoLinesItemOneReferenceMax).optional(),
+  "description": zod.string().max(decideOpeningBalanceBatchResponseTwoLinesItemOneDescriptionMax).optional(),
+  "debit": zod.number().min(decideOpeningBalanceBatchResponseTwoLinesItemOneDebitMin).max(decideOpeningBalanceBatchResponseTwoLinesItemOneDebitMax),
+  "credit": zod.number().min(decideOpeningBalanceBatchResponseTwoLinesItemOneCreditMin).max(decideOpeningBalanceBatchResponseTwoLinesItemOneCreditMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "ledgerAccountId": zod.string(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "journalId": zod.string().nullable()
+}))),
+  "settlements": zod.array(zod.object({
+  "id": zod.string(),
+  "lineId": zod.string(),
+  "date": zod.string().regex(decideOpeningBalanceBatchResponseTwoSettlementsItemDateRegExp),
+  "amount": zod.number(),
+  "cashAccountId": zod.string(),
+  "reference": zod.string(),
+  "status": zod.enum(['Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "journalId": zod.string().nullable(),
+  "comment": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "action": zod.string(),
+  "by": zod.string(),
+  "at": zod.string(),
+  "comment": zod.string().optional()
+}))
+}))
+
+
+export const CreateOpeningBalanceSettlementParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+export const createOpeningBalanceSettlementBodyDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createOpeningBalanceSettlementBodyAmountExclusiveMin = 0;
+export const createOpeningBalanceSettlementBodyAmountMax = 99999999999.999;
+
+
+export const createOpeningBalanceSettlementBodyReferenceMax = 200;
+
+
+
+export const CreateOpeningBalanceSettlementBody = zod.object({
+  "lineId": zod.string().min(1),
+  "date": zod.string().regex(createOpeningBalanceSettlementBodyDateRegExp),
+  "amount": zod.number().gt(createOpeningBalanceSettlementBodyAmountExclusiveMin).max(createOpeningBalanceSettlementBodyAmountMax),
+  "cashAccountId": zod.string().min(1),
+  "reference": zod.string().min(1).max(createOpeningBalanceSettlementBodyReferenceMax)
+})
+
+
+
+export const createOpeningBalanceSettlementResponseOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createOpeningBalanceSettlementResponseOneLinesItemDivisionMax = 100;
+
+
+export const createOpeningBalanceSettlementResponseOneLinesItemTransactionNoMax = 100;
+
+export const createOpeningBalanceSettlementResponseOneLinesItemReferenceMax = 200;
+
+export const createOpeningBalanceSettlementResponseOneLinesItemDescriptionMax = 1000;
+
+export const createOpeningBalanceSettlementResponseOneLinesItemDebitMin = 0;
+export const createOpeningBalanceSettlementResponseOneLinesItemDebitMax = 99999999999.999;
+
+export const createOpeningBalanceSettlementResponseOneLinesItemCreditMin = 0;
+export const createOpeningBalanceSettlementResponseOneLinesItemCreditMax = 99999999999.999;
+
+export const createOpeningBalanceSettlementResponseOneLinesMax = 200;
+
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneDivisionMax = 100;
+
+
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneTransactionNoMax = 100;
+
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneReferenceMax = 200;
+
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneDescriptionMax = 1000;
+
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneDebitMin = 0;
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneDebitMax = 99999999999.999;
+
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneCreditMin = 0;
+export const createOpeningBalanceSettlementResponseTwoLinesItemOneCreditMax = 99999999999.999;
+
+export const createOpeningBalanceSettlementResponseTwoSettlementsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreateOpeningBalanceSettlementResponse = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(createOpeningBalanceSettlementResponseOneLinesItemDateRegExp),
+  "division": zod.string().min(1).max(createOpeningBalanceSettlementResponseOneLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(createOpeningBalanceSettlementResponseOneLinesItemTransactionNoMax),
+  "reference": zod.string().max(createOpeningBalanceSettlementResponseOneLinesItemReferenceMax).optional(),
+  "description": zod.string().max(createOpeningBalanceSettlementResponseOneLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(createOpeningBalanceSettlementResponseOneLinesItemDebitMin).max(createOpeningBalanceSettlementResponseOneLinesItemDebitMax),
+  "credit": zod.number().min(createOpeningBalanceSettlementResponseOneLinesItemCreditMin).max(createOpeningBalanceSettlementResponseOneLinesItemCreditMax)
+})).min(1).max(createOpeningBalanceSettlementResponseOneLinesMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "comment": zod.string(),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(createOpeningBalanceSettlementResponseTwoLinesItemOneDateRegExp),
+  "division": zod.string().min(1).max(createOpeningBalanceSettlementResponseTwoLinesItemOneDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(createOpeningBalanceSettlementResponseTwoLinesItemOneTransactionNoMax),
+  "reference": zod.string().max(createOpeningBalanceSettlementResponseTwoLinesItemOneReferenceMax).optional(),
+  "description": zod.string().max(createOpeningBalanceSettlementResponseTwoLinesItemOneDescriptionMax).optional(),
+  "debit": zod.number().min(createOpeningBalanceSettlementResponseTwoLinesItemOneDebitMin).max(createOpeningBalanceSettlementResponseTwoLinesItemOneDebitMax),
+  "credit": zod.number().min(createOpeningBalanceSettlementResponseTwoLinesItemOneCreditMin).max(createOpeningBalanceSettlementResponseTwoLinesItemOneCreditMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "ledgerAccountId": zod.string(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "journalId": zod.string().nullable()
+}))),
+  "settlements": zod.array(zod.object({
+  "id": zod.string(),
+  "lineId": zod.string(),
+  "date": zod.string().regex(createOpeningBalanceSettlementResponseTwoSettlementsItemDateRegExp),
+  "amount": zod.number(),
+  "cashAccountId": zod.string(),
+  "reference": zod.string(),
+  "status": zod.enum(['Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "journalId": zod.string().nullable(),
+  "comment": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "action": zod.string(),
+  "by": zod.string(),
+  "at": zod.string(),
+  "comment": zod.string().optional()
+}))
+}))
+
+
+export const DecideOpeningBalanceSettlementParams = zod.object({
+  "settlementId": zod.coerce.string()
+})
+
+export const decideOpeningBalanceSettlementBodyCommentMax = 1000;
+
+
+
+export const DecideOpeningBalanceSettlementBody = zod.object({
+  "status": zod.enum(['Approved', 'Rejected', 'Returned']),
+  "comment": zod.string().max(decideOpeningBalanceSettlementBodyCommentMax).optional()
+})
+
+
+
+export const decideOpeningBalanceSettlementResponseOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const decideOpeningBalanceSettlementResponseOneLinesItemDivisionMax = 100;
+
+
+export const decideOpeningBalanceSettlementResponseOneLinesItemTransactionNoMax = 100;
+
+export const decideOpeningBalanceSettlementResponseOneLinesItemReferenceMax = 200;
+
+export const decideOpeningBalanceSettlementResponseOneLinesItemDescriptionMax = 1000;
+
+export const decideOpeningBalanceSettlementResponseOneLinesItemDebitMin = 0;
+export const decideOpeningBalanceSettlementResponseOneLinesItemDebitMax = 99999999999.999;
+
+export const decideOpeningBalanceSettlementResponseOneLinesItemCreditMin = 0;
+export const decideOpeningBalanceSettlementResponseOneLinesItemCreditMax = 99999999999.999;
+
+export const decideOpeningBalanceSettlementResponseOneLinesMax = 200;
+
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneDivisionMax = 100;
+
+
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneTransactionNoMax = 100;
+
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneReferenceMax = 200;
+
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneDescriptionMax = 1000;
+
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneDebitMin = 0;
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneDebitMax = 99999999999.999;
+
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneCreditMin = 0;
+export const decideOpeningBalanceSettlementResponseTwoLinesItemOneCreditMax = 99999999999.999;
+
+export const decideOpeningBalanceSettlementResponseTwoSettlementsItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const DecideOpeningBalanceSettlementResponse = zod.object({
+  "kind": zod.enum(['vendor', 'customer', 'gl']),
+  "branch": zod.string().min(1),
+  "controlAccountId": zod.string().nullish(),
+  "offsetAccountId": zod.string().min(1),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(decideOpeningBalanceSettlementResponseOneLinesItemDateRegExp),
+  "division": zod.string().min(1).max(decideOpeningBalanceSettlementResponseOneLinesItemDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(decideOpeningBalanceSettlementResponseOneLinesItemTransactionNoMax),
+  "reference": zod.string().max(decideOpeningBalanceSettlementResponseOneLinesItemReferenceMax).optional(),
+  "description": zod.string().max(decideOpeningBalanceSettlementResponseOneLinesItemDescriptionMax).optional(),
+  "debit": zod.number().min(decideOpeningBalanceSettlementResponseOneLinesItemDebitMin).max(decideOpeningBalanceSettlementResponseOneLinesItemDebitMax),
+  "credit": zod.number().min(decideOpeningBalanceSettlementResponseOneLinesItemCreditMin).max(decideOpeningBalanceSettlementResponseOneLinesItemCreditMax)
+})).min(1).max(decideOpeningBalanceSettlementResponseOneLinesMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "no": zod.string(),
+  "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "comment": zod.string(),
+  "lines": zod.array(zod.object({
+  "date": zod.string().regex(decideOpeningBalanceSettlementResponseTwoLinesItemOneDateRegExp),
+  "division": zod.string().min(1).max(decideOpeningBalanceSettlementResponseTwoLinesItemOneDivisionMax),
+  "entityId": zod.string().min(1),
+  "transactionNo": zod.string().min(1).max(decideOpeningBalanceSettlementResponseTwoLinesItemOneTransactionNoMax),
+  "reference": zod.string().max(decideOpeningBalanceSettlementResponseTwoLinesItemOneReferenceMax).optional(),
+  "description": zod.string().max(decideOpeningBalanceSettlementResponseTwoLinesItemOneDescriptionMax).optional(),
+  "debit": zod.number().min(decideOpeningBalanceSettlementResponseTwoLinesItemOneDebitMin).max(decideOpeningBalanceSettlementResponseTwoLinesItemOneDebitMax),
+  "credit": zod.number().min(decideOpeningBalanceSettlementResponseTwoLinesItemOneCreditMin).max(decideOpeningBalanceSettlementResponseTwoLinesItemOneCreditMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "ledgerAccountId": zod.string(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "journalId": zod.string().nullable()
+}))),
+  "settlements": zod.array(zod.object({
+  "id": zod.string(),
+  "lineId": zod.string(),
+  "date": zod.string().regex(decideOpeningBalanceSettlementResponseTwoSettlementsItemDateRegExp),
+  "amount": zod.number(),
+  "cashAccountId": zod.string(),
+  "reference": zod.string(),
+  "status": zod.enum(['Pending', 'Posted', 'Rejected', 'Returned']),
+  "createdById": zod.string(),
+  "createdBy": zod.string(),
+  "journalId": zod.string().nullable(),
+  "comment": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "action": zod.string(),
+  "by": zod.string(),
+  "at": zod.string(),
+  "comment": zod.string().optional()
+}))
+}))
+
+
 /**
  * @summary Read the dataset identification label without company configuration
  */
@@ -129,6 +1026,26 @@ export const getSupplierPayablesResponseInvoicesItemIdMultipleOf = 1;
 
 
 export const GetSupplierPayablesResponse = zod.object({
+  "openingBalances": zod.array(zod.object({
+  "id": zod.string(),
+  "batchId": zod.string(),
+  "batchNo": zod.string(),
+  "branch": zod.string(),
+  "division": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "date": zod.string(),
+  "transactionNo": zod.string(),
+  "reference": zod.string(),
+  "description": zod.string(),
+  "debit": zod.number(),
+  "credit": zod.number(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "netBalance": zod.number(),
+  "ledgerAccountId": zod.string(),
+  "journalId": zod.string()
+})).optional(),
   "invoices": zod.array(zod.object({
   "id": zod.number().multipleOf(getSupplierPayablesResponseInvoicesItemIdMultipleOf),
   "no": zod.string(),
@@ -600,6 +1517,26 @@ export const getSupplierPaymentOptionsResponseOneInvoicesItemIdMultipleOf = 1;
 
 
 export const GetSupplierPaymentOptionsResponse = zod.object({
+  "openingBalances": zod.array(zod.object({
+  "id": zod.string(),
+  "batchId": zod.string(),
+  "batchNo": zod.string(),
+  "branch": zod.string(),
+  "division": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "date": zod.string(),
+  "transactionNo": zod.string(),
+  "reference": zod.string(),
+  "description": zod.string(),
+  "debit": zod.number(),
+  "credit": zod.number(),
+  "settledAmount": zod.number(),
+  "outstandingAmount": zod.number(),
+  "netBalance": zod.number(),
+  "ledgerAccountId": zod.string(),
+  "journalId": zod.string()
+})).optional(),
   "invoices": zod.array(zod.object({
   "id": zod.number().multipleOf(getSupplierPaymentOptionsResponseOneInvoicesItemIdMultipleOf),
   "no": zod.string(),

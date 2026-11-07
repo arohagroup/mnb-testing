@@ -21,6 +21,20 @@ tags:
   - name: finance
     description: Accounting reports and account operations
 paths:
+  /accounts-receivable:
+    $ref: "./opening-balances.yaml#/paths/~1accounts-receivable"
+  /finance/opening-balances:
+    $ref: "./opening-balances.yaml#/paths/~1finance~1opening-balances"
+  /finance/opening-balances/{id}:
+    $ref: "./opening-balances.yaml#/paths/~1finance~1opening-balances~1{id}"
+  /finance/opening-balances/{id}/submit:
+    $ref: "./opening-balances.yaml#/paths/~1finance~1opening-balances~1{id}~1submit"
+  /finance/opening-balances/{id}/decision:
+    $ref: "./opening-balances.yaml#/paths/~1finance~1opening-balances~1{id}~1decision"
+  /finance/opening-balances/{id}/settlements:
+    $ref: "./opening-balances.yaml#/paths/~1finance~1opening-balances~1{id}~1settlements"
+  /finance/opening-balances/settlements/{settlementId}/decision:
+    $ref: "./opening-balances.yaml#/paths/~1finance~1opening-balances~1settlements~1{settlementId}~1decision"
   /config/demo-dataset:
     get:
       operationId: getDemoDatasetStatus

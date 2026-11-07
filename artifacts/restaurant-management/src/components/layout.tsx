@@ -307,6 +307,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Payment Methods", href: "/settings/payments", locked: false },
       { label: "Tax & VAT Settings", href: "/settings/tax", locked: false },
       { label: "Notification Settings", href: "/settings/notifications", locked: false },
+      { label: "Opening Balances", href: "/finance/opening-balances", locked: false, permission: "finance" },
     ],
   },
 ];

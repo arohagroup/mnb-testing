@@ -109,6 +109,7 @@ import JournalRegister from "@/pages/finance/journal-register";
 import RevenueManagement from "@/pages/finance/revenue";
 import BankReconciliation from "@/pages/finance/bank";
 import VatReports from "@/pages/finance/vat";
+import OpeningBalances from "@/pages/settings/opening-balances";
 
 // Reports
 import InventoryLedger from "@/pages/reports/inventory-ledger";
@@ -330,6 +331,7 @@ function AppRoutes() {
         <Route path="/finance/revenue" component={RevenueManagement} />
         <Route path="/finance/bank" component={BankReconciliation} />
         <Route path="/finance/vat" component={VatReports} />
+        <Route path="/finance/opening-balances" component={OpeningBalances} />
 
         {/* Reports */}
         <Route path="/reports/inventory-ledger" component={InventoryLedger} />

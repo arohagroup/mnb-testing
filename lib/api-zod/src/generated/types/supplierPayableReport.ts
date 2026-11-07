@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OpeningSubledgerRow } from './openingSubledgerRow';
 import type { SupplierPayableInvoice } from './supplierPayableInvoice';
 import type { SupplierPayableReportNeedsReviewItem } from './supplierPayableReportNeedsReviewItem';
 import type { SupplierPayableReportPaymentsItem } from './supplierPayableReportPaymentsItem';
@@ -12,6 +13,7 @@ import type { SupplierPayableReportReconciliation } from './supplierPayableRepor
 import type { SupplierPayableReportUnallocatedPaymentsItem } from './supplierPayableReportUnallocatedPaymentsItem';
 
 export interface SupplierPayableReport {
+  openingBalances?: OpeningSubledgerRow[];
   invoices: SupplierPayableInvoice[];
   payments: SupplierPayableReportPaymentsItem[];
   unallocatedPayments: SupplierPayableReportUnallocatedPaymentsItem[];

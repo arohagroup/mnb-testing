@@ -16,3 +16,9 @@ Formatless OpenAPI integer schemas can also generate Zod-4-style `zod.int()` whi
 Use a named component schema for request inputs rather than an inline operation body when the Zod barrel exports both runtime schemas and generated types.
 
 **Why:** Inline bodies can produce the same exported `*Body` identifier in both modules, causing ambiguous wildcard exports. A distinct named input component keeps the runtime body validator separate from the input type.
+
+Calendar-only opening dates use an ISO string pattern plus explicit real-calendar validation, not generated `format: date` coercion.
+
+**Why:** This project's Orval configuration coerces formatted dates into JavaScript Date objects. That loses the original invalid-date input through rollover and changes the value type before calendar-only validation.
+
+**How to apply:** Keep date-only request/response values as strings; reject impossible dates before posting. Do not change the global generator's date handling as a workaround for one module.

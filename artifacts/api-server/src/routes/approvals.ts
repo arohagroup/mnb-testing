@@ -82,6 +82,16 @@ router.get("/approvals", async (req, res) => {
 router.patch("/approvals/:id/status", async (req, res) => {
   try {
     const approval = await q("SELECT * FROM approvals WHERE id=$1", [req.params.id]);
+    if (["opening_balance", "opening_balance_settlement"].includes(approval.rows[0]?.source_type)) {
+      if (!canApproveJournal(req.staff)) { res.status(403).json({ error: "Opening balances require Accounts & Finance approval access" }); return; }
+      const sourceId = approval.rows[0].source_id;
+      const source = approval.rows[0].source_type === "opening_balance"
+        ? await q("SELECT branch FROM opening_balance_batches WHERE id=$1", [sourceId])
+        : await q(`SELECT b.branch FROM opening_balance_settlements s JOIN opening_balance_lines l ON l.id=s.line_id
+          JOIN opening_balance_batches b ON b.id=l.batch_id WHERE s.id=$1`, [sourceId]);
+      if (!source.rows[0]) { res.status(404).json({ error: "Opening-balance source not found" }); return; }
+      assertJournalScope(req.staff, source.rows[0]);
+    }
     if (approval.rows[0]?.source_type === "journal_entry") {
        if (!canApproveJournal(req.staff)) { res.status(403).json({ error: "Journal decisions require Accounts & Finance access" }); return; }
       const journal = await q("SELECT * FROM journal_entries WHERE id=$1", [approval.rows[0].source_id]);
@@ -145,6 +155,9 @@ router.post("/approvals/:id/resubmit", async (req, res) => {
     const { rows } = await q(`SELECT * FROM approvals WHERE id=$1`, [req.params.id]);
     const approval = rows[0];
     if (!approval) { res.status(404).json({ error: "Not found" }); return; }
+    if (["opening_balance", "opening_balance_settlement"].includes(approval.source_type)) {
+      res.status(409).json({ error: "Review and submit opening balances from Settings → Opening Balances." }); return;
+    }
     if (approval.source_type === "journal_entry") { res.status(409).json({ error: "Resubmit journals from Journal Entries after return to Draft" }); return; }
     if (approval.source_type === "petty_cash_voucher") {
       res.status(409).json({ error: "Petty-cash approvals are immutable. Create a corrected voucher instead of resubmitting the same details." });

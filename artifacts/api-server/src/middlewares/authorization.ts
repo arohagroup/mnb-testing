@@ -307,7 +307,10 @@ export const enforceBranchScope: RequestHandler = (req, res, next) => {
   }
 
   const originalJson = res.json.bind(res);
-  res.json = ((body: unknown) => originalJson(filterBranchResponse(body, staff.outlets))) as typeof res.json;
+  // Opening-balance routes scope every batch server-side and deliberately
+  // include shared posting-account options. Do not strip those shared options.
+  res.json = ((body: unknown) => originalJson(req.path.startsWith("/finance/opening-balances")
+    ? body : filterBranchResponse(body, staff.outlets))) as typeof res.json;
   next();
 };
 

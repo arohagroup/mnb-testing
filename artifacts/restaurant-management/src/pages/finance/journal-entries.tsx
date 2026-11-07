@@ -54,8 +54,10 @@ export default function JournalEntries() {
   const [editingEntry, setEditingEntry] = useState<any|null>(null);
 
   // List filters
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const linkedJournalId = new URLSearchParams(window.location.search).get("journal") || "";
+  const [openedLinkedJournal, setOpenedLinkedJournal] = useState("");
+  const [search, setSearch] = useState(linkedJournalId);
+  const [appliedSearch, setAppliedSearch] = useState(linkedJournalId);
   const [page, setPage] = useState(1);
   const [filterStatus, setFilterStatus] = useState<JournalStatus|"">("");
   const [filterType, setFilterType] = useState("");
@@ -125,6 +127,15 @@ export default function JournalEntries() {
 
   const pageData = raw as any;
   const entries: any[] = Array.isArray(pageData?.entries) ? pageData.entries : Array.isArray(raw) ? raw : [];
+  useEffect(() => {
+    if (!linkedJournalId || openedLinkedJournal === linkedJournalId) return;
+    const linked = entries.find(entry => String(entry.id) === linkedJournalId);
+    if (linked) {
+      setSelectedEntry(linked);
+      setView("detail");
+      setOpenedLinkedJournal(linkedJournalId);
+    }
+  }, [entries, linkedJournalId, openedLinkedJournal]);
   const entriesError = entriesQueryError && raw === undefined;
   const accs: any[] = Array.isArray(accounts) ? accounts : [];
   const totalCount = Number(pageData?.totalCount ?? entries.length);

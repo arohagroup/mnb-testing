@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/lib/api";
 
-type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Wastage" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher" | "Employee Change";
+type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Wastage" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher" | "Employee Change" | "Opening Balance" | "Opening Balance Settlement";
 type ApprovalStatus = "Pending" | "Approved" | "Rejected" | "Returned";
 
 interface ApprovalRequest {
@@ -53,9 +53,11 @@ const TYPE_COLORS: Record<ApprovalType, string> = {
   "Journal Entry": "bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400",
   "Petty Cash Voucher": "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400",
   "Employee Change": "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400",
+  "Opening Balance": "bg-lime-100 text-lime-800 border-lime-200 dark:bg-lime-900/30 dark:text-lime-400",
+  "Opening Balance Settlement": "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400",
 };
 
-const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Wastage", "Vendor Creation", "Asset Purchase", "Journal Entry", "Petty Cash Voucher", "Employee Change"];
+const ALL_TYPES: ApprovalType[] = ["Purchase Request", "Purchase Order", "Expense", "Leave Request", "Stock Adjustment", "Wastage", "Vendor Creation", "Asset Purchase", "Journal Entry", "Petty Cash Voucher", "Employee Change", "Opening Balance", "Opening Balance Settlement"];
 
 export default function Approvals() {
   const { toast } = useToast();

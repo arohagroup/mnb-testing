@@ -36,9 +36,9 @@ For petty cash, a new expense voucher must be submitted for approval before Fina
 
 ## Branch accounting policy
 
-Keep separate accounting accounts for each branch. Do not reclassify Head Office accounts as shared merely to unblock another branch's posting. Existing explicitly shared accounts may remain shared.
+Follow the latest [shared chart account policy](branch-scoped-chart-accounts.md): the current shared chart uses one All Branches record per account. Preserve any remaining legacy branch-specific history rather than silently reclassifying it.
 
-**Why:** The user explicitly chose separate branch accounts when resolving cross-branch invoice and petty-cash posting failures.
+**Why:** The user subsequently replaced the chart with shared accounts and explicitly rejected duplicate account records per outlet. This supersedes the earlier separate-account setup without authorizing historical reclassification.
 
 **How to apply:** Configure explicit branch overrides, preserve other branches' mappings and historical journals, and enforce matching-branch or All Branches account eligibility. Missing real petty-cash funding must remain visible rather than being filled with an invented opening balance or transfer.
 

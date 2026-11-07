@@ -31,6 +31,7 @@ function journalWhere(filters: JournalFilters, includeBranchAndDate: boolean) {
     const parameter = bind(`%${search}%`);
     clauses.push(`(
       j.no ILIKE ${parameter}
+      OR j.id::text ILIKE ${parameter}
       OR COALESCE(j.description, '') ILIKE ${parameter}
       OR COALESCE(j.reference_no, '') ILIKE ${parameter}
     )`);

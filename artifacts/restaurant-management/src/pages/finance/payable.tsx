@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { OpeningBalanceSummary } from "@/components/finance/opening-balance-summary";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
@@ -25,14 +26,19 @@ export default function Payable() {
 
   const pos: any[] = (data as any)?.invoices ?? [];
   const payments: any[] = (data as any)?.payments ?? [];
+  const openingRows: any[] = (data as any)?.openingBalances ?? (data as any)?.opening_balances ?? [];
+  const filteredOpenings = openingRows.filter(row => !search || [row.code, row.name, row.transactionNo, row.reference]
+    .some(value => String(value ?? "").toLowerCase().includes(search.toLowerCase())));
 
   const filtered = pos.filter(p => {
     const q = search.toLowerCase();
     return String(p.no||p.id||"").toLowerCase().includes(q) || (p.vendor||"").toLowerCase().includes(q);
   });
 
-  const openPoValue = filtered.reduce((s,p)=>s+Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0),0);
-  const supplierCredit = filtered.reduce((sum, p) => sum + Number(p.supplier_credit ?? p.supplierCredit ?? 0), 0);
+  const openPoValue = filtered.reduce((s,p)=>s+Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0),0)
+    + filteredOpenings.reduce((sum, row) => sum + Math.max(0, Number(row.netBalance)), 0);
+  const supplierCredit = filtered.reduce((sum, p) => sum + Number(p.supplier_credit ?? p.supplierCredit ?? 0), 0)
+    + filteredOpenings.reduce((sum, row) => sum + Math.max(0, -Number(row.netBalance)), 0);
   const totalPaid = payments
     .filter((p) => p.status === "Completed" && p.currency === "BHD")
     .reduce((s,p)=>s+Number(p.amount),0);
@@ -41,7 +47,7 @@ export default function Payable() {
 
   // Open PO age buckets use PO date; they are not payment-due aging.
   const buckets = { current:0, d30_60:0, d61_90:0, over90:0 };
-  for (const p of pos) {
+  for (const p of [...pos, ...openingRows.filter(row => Number(row.netBalance) > 0).map(row => ({ ...row, outstandingAmount: Number(row.netBalance) }))]) {
     const timestamp = new Date(p.date).getTime();
     if (!Number.isFinite(timestamp)) continue;
     const days = Math.floor((Date.now() - timestamp) / 86400000);
@@ -58,7 +64,7 @@ export default function Payable() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Accounts Payable</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            Finalized supplier invoices less invoice-linked completed payments and confirmed credits. Purchase orders and GRNs are not counted as a second debt.
+            Finalized supplier invoices and approved opening balances, less completed payments and credits. Purchase orders and GRNs are not counted as a second debt.
           </p>
         </div>
         <div className="relative w-64">
@@ -69,7 +75,7 @@ export default function Payable() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl border p-5 bg-muted/30">
-          <p className="text-sm text-muted-foreground">Unpaid Supplier Invoices</p>
+          <p className="text-sm text-muted-foreground">Outstanding Payables</p>
           <p className="text-xl font-bold text-primary mt-1">{fmtBHD(openPoValue)}</p>
         </Card>
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20">
@@ -88,7 +94,7 @@ export default function Payable() {
 
       {reconciliation && <Card className="rounded-2xl border p-4 space-y-2 text-sm">
         <h2 className="font-semibold">Ledger Reconciliation — {reconciliation.reconciled ? "Reconciled" : "Review needed"}</h2>
-        <p>Invoice net balance: <strong>{fmtBHD(reconciliation.documentBalance)}</strong> · AP ledger balance: <strong>{reconciliation.ledgerBalance == null ? "Unavailable—check mapping and branch scope" : fmtBHD(reconciliation.ledgerBalance)}</strong> · Difference: <strong>{reconciliation.difference == null ? "—" : fmtBHD(reconciliation.difference)}</strong></p>
+        <p>Invoices + opening net balance: <strong>{fmtBHD(reconciliation.documentBalance)}</strong> · AP ledger balance: <strong>{reconciliation.ledgerBalance == null ? "Unavailable—check mapping and branch scope" : fmtBHD(reconciliation.ledgerBalance)}</strong> · Difference: <strong>{reconciliation.difference == null ? "—" : fmtBHD(reconciliation.difference)}</strong></p>
         {!reconciliation.reconciled && <p className="text-amber-700">Older unallocated payments, missing or reversed postings, manual journals, or opening balances may explain differences. No historical balances have been changed automatically.</p>}
         <p className="text-muted-foreground">Age below is measured from the invoice date, not the payment due date. Stock usage does not reduce supplier debt.</p>
         {(data?.needsReview ?? []).map((r: any) => <p key={r.id} className="text-amber-700">{r.sourceType} {r.sourceId}: {r.reason}</p>)}
@@ -157,6 +163,7 @@ export default function Payable() {
           </div>
         </Card>
       )}
+      {!isLoading && data !== undefined && <OpeningBalanceSummary party="vendor" search={search} lines={(data as any)?.openingBalances ?? (data as any)?.opening_balances} />}
       {isError && data !== undefined && (
         <p role="status" className="text-sm text-amber-700">Could not refresh accounts payable. Showing the last loaded data.</p>
       )}

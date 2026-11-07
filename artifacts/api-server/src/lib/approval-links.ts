@@ -17,7 +17,9 @@ export type ApprovalType =
   | "Journal Entry"
   | "Petty Cash Voucher"
   | "Cashier Adjustment"
-  | "Employee Change";
+  | "Employee Change"
+  | "Opening Balance"
+  | "Opening Balance Settlement";
 
 type Queryable = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -102,7 +104,20 @@ async function setSourceStatus(
     cashier_adjustment: { Approved: "Approved", Rejected: "Rejected", Returned: "Returned", Pending: "Pending Approval" },
   } as const;
 
-  if (sourceType === "stock_adjustment") {
+  if (sourceType === "opening_balance" || sourceType === "opening_balance_settlement") {
+    const table = sourceType === "opening_balance" ? "opening_balance_batches" : "opening_balance_settlements";
+    if (status === "Pending") {
+      await client.query(`UPDATE ${table} SET status='Pending' WHERE id=$1`, [sourceId]);
+      if (sourceType === "opening_balance") {
+        await client.query(`UPDATE opening_balance_batches SET updated_at=NOW(),history=history||$1::jsonb WHERE id=$2`,
+          [JSON.stringify([{ action: "Submitted", by: actor, at: new Date().toISOString() }]), sourceId]);
+      }
+    } else {
+      const { applyOpeningDecision, applyOpeningSettlementDecision } = await import("./opening-balances");
+      const decide = sourceType === "opening_balance" ? applyOpeningDecision : applyOpeningSettlementDecision;
+      await decide(client, sourceId, status, { id: actorId ?? "", name: actor }, comment);
+    }
+  } else if (sourceType === "stock_adjustment") {
     await client.query(`UPDATE stock_adjustments SET status=$1 WHERE id::text=$2`, [sourceStatus.stock_adjustment[status], sourceId]);
   } else if (sourceType === "purchase_request") {
     await client.query(`UPDATE purchase_requests SET status=$1, updated_at=NOW() WHERE id=$2`, [sourceStatus.purchase_request[status], sourceId]);
@@ -467,6 +482,12 @@ export async function decideApproval(
       const error = new Error("Approval request not found") as Error & { statusCode?: number };
       error.statusCode = 404;
       throw error;
+    }
+    if (["opening_balance", "opening_balance_settlement"].includes(approval.source_type) && !actor.canApproveOwnJournal) {
+      throw Object.assign(new Error("Opening-balance decisions require Accounts & Finance approval access."), { statusCode: 403 });
+    }
+    if (["opening_balance", "opening_balance_settlement"].includes(approval.source_type) && approval.submitted_by_id === actor.id) {
+      throw Object.assign(new Error("An independent Finance approver must decide this opening-balance request."), { statusCode: 403 });
     }
     if (approval.source_type === "journal_entry" && !actor.canApproveOwnJournal &&
         approval.submitted_by_id && approval.submitted_by_id === actor.id) {

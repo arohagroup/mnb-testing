@@ -9,6 +9,7 @@
     "seed:demo-sales": "test \"${USE_PRODUCTION_DATABASE:-false}\" = \"false\" || { echo 'Refusing to seed while USE_PRODUCTION_DATABASE=true.' >&2; exit 1; }; pnpm run build && USE_PRODUCTION_DATABASE=false NODE_ENV=development node dist/seed-demo-sales.mjs",
     "test:finance": "node ./tests/run-finance-tests.mjs",
     "test:bank-reconciliation": "node ./tests/run-bank-reconciliation-tests.mjs",
+    "test:opening-balances": "node ./tests/run-opening-balance-tests.mjs",
     "test:pos-payments": "node ./tests/run-pos-payment-tests.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

@@ -1,3 +1,4 @@
+export * from "./opening-balances";
 export * from "./vendors";
 export * from "./customers";
 export * from "./employees";

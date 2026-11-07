@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { supplierPayableReport } from "../lib/supplier-payables";
+import { openingSubledger } from "../lib/opening-balances";
 import { randomUUID } from "node:crypto";
 import { journalError } from "../lib/journal-errors";
 import { pool } from "@workspace/db";
@@ -1022,6 +1023,12 @@ router.post("/journal-entries/:id/reverse", async (req, res) => {
       await client.query("ROLLBACK");
       res.status(409).json({ error: "Only posted journal entries can be reversed" }); return;
     }
+    const openingSource = await client.query(`SELECT 1 FROM opening_balance_lines WHERE journal_id=$1
+      UNION ALL SELECT 1 FROM opening_balance_settlements WHERE journal_id=$1 LIMIT 1`, [original.id]);
+    if (openingSource.rows.length) {
+      await client.query("ROLLBACK");
+      res.status(409).json({ error: "This journal is linked to approved opening balances. A standalone reversal would desynchronize the subledger; request a reviewed opening-balance correction instead." }); return;
+    }
     const marker = `Reversal of journal ${original.id} (${original.no})`;
     const existing = await client.query(
       `SELECT * FROM journal_entries WHERE description LIKE $1 AND status NOT IN ('Rejected','Cancelled') ORDER BY created_at DESC LIMIT 1`,
@@ -1648,7 +1655,7 @@ router.get("/accounts-payable", async (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 // ACCOUNTS RECEIVABLE
 // ══════════════════════════════════════════════════════════════════════════════
-router.get("/accounts-receivable", async (_req, res) => {
+router.get("/accounts-receivable", async (req, res) => {
   try {
     const { rows: legacyAll } = await q(
       `SELECT i.*, c.name as customer_name_full
@@ -1721,6 +1728,8 @@ router.get("/accounts-receivable", async (_req, res) => {
       // These haven't reached the GL yet, so this report and the GL's AR control
       // account can disagree until each row is resolved.
       needs_review: needsReview,
+      opening_balances: await openingSubledger({ query: q }, "customer", branch =>
+        Boolean(req.staff && (req.staff.role === "Super Admin" || req.staff.branch === "All Branches" || req.staff.outlets.includes(branch)))),
     });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });

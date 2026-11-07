@@ -41,6 +41,7 @@ import type {
   FinanceMappingConfiguration,
   GeneralLedgerPage,
   GetAccountClassifications200,
+  GetAccountsReceivable200,
   GetBalanceSheetParams,
   GetExecutiveOverviewParams,
   GetPaymentTotalsParams,
@@ -73,6 +74,11 @@ import type {
   ListJournalRegisterPageParams,
   ListWastageRequests200Item,
   MatchBankReconciliationLineInput,
+  OpeningBalanceBatch,
+  OpeningBalanceDecision,
+  OpeningBalanceInput,
+  OpeningBalanceSettlementInput,
+  OpeningBalanceWorkspace,
   Order,
   OrderInput,
   PaymentMethod,
@@ -129,6 +135,746 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAccountsReceivableUrl = () => {
+
+
+
+
+  return `/api/accounts-receivable`
+}
+
+export const getAccountsReceivable = async ( options?: Parameters<typeof customFetch>[1]): Promise<GetAccountsReceivable200> => {
+
+  return customFetch<GetAccountsReceivable200>(getGetAccountsReceivableUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountsReceivableQueryKey = () => {
+    return [
+    `/api/accounts-receivable`
+    ] as const;
+    }
+
+
+export const getGetAccountsReceivableQueryOptions = <TData = Awaited<ReturnType<typeof getAccountsReceivable>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountsReceivable>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountsReceivableQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountsReceivable>>> = ({ signal }) => getAccountsReceivable({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountsReceivable>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountsReceivableQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountsReceivable>>>
+export type GetAccountsReceivableQueryError = ErrorType<void>
+
+
+export function useGetAccountsReceivable<TData = Awaited<ReturnType<typeof getAccountsReceivable>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountsReceivable>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountsReceivable>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountsReceivable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountsReceivable<TData = Awaited<ReturnType<typeof getAccountsReceivable>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountsReceivable>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountsReceivable>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountsReceivable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountsReceivable<TData = Awaited<ReturnType<typeof getAccountsReceivable>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountsReceivable>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAccountsReceivable<TData = Awaited<ReturnType<typeof getAccountsReceivable>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountsReceivable>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountsReceivableQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOpeningBalanceWorkspaceUrl = () => {
+
+
+
+
+  return `/api/finance/opening-balances`
+}
+
+export const getOpeningBalanceWorkspace = async ( options?: Parameters<typeof customFetch>[1]): Promise<OpeningBalanceWorkspace> => {
+
+  return customFetch<OpeningBalanceWorkspace>(getGetOpeningBalanceWorkspaceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOpeningBalanceWorkspaceQueryKey = () => {
+    return [
+    `/api/finance/opening-balances`
+    ] as const;
+    }
+
+
+export const getGetOpeningBalanceWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOpeningBalanceWorkspaceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>> = ({ signal }) => getOpeningBalanceWorkspace({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOpeningBalanceWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>>
+export type GetOpeningBalanceWorkspaceQueryError = ErrorType<void>
+
+
+export function useGetOpeningBalanceWorkspace<TData = Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOpeningBalanceWorkspace<TData = Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOpeningBalanceWorkspace<TData = Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetOpeningBalanceWorkspace<TData = Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpeningBalanceWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOpeningBalanceWorkspaceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateOpeningBalanceBatchUrl = () => {
+
+
+
+
+  return `/api/finance/opening-balances`
+}
+
+export const createOpeningBalanceBatch = async (openingBalanceInput: OpeningBalanceInput, options?: Parameters<typeof customFetch>[1]): Promise<OpeningBalanceBatch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OpeningBalanceBatch>(getCreateOpeningBalanceBatchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openingBalanceInput)
+  }
+);}
+
+
+
+
+
+export const getCreateOpeningBalanceBatchMutationKey = () => ['createOpeningBalanceBatch'] as const;
+
+export const getCreateOpeningBalanceBatchMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpeningBalanceBatch>>, TError,CreateOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOpeningBalanceBatch>>, TError,CreateOpeningBalanceBatchMutationVariables, TContext> => {
+
+const mutationKey = getCreateOpeningBalanceBatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOpeningBalanceBatch>>, CreateOpeningBalanceBatchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOpeningBalanceBatch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOpeningBalanceBatchMutationResult = NonNullable<Awaited<ReturnType<typeof createOpeningBalanceBatch>>>
+    export type CreateOpeningBalanceBatchMutationBody = BodyType<OpeningBalanceInput>
+    export type CreateOpeningBalanceBatchMutationError = ErrorType<void>
+    export type CreateOpeningBalanceBatchMutationVariables = {data: BodyType<OpeningBalanceInput>}
+
+    export const useCreateOpeningBalanceBatch = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpeningBalanceBatch>>, TError,CreateOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createOpeningBalanceBatch>>,
+        TError,
+        CreateOpeningBalanceBatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateOpeningBalanceBatchMutationOptions(options), queryClient);
+    }
+
+export const getUpdateOpeningBalanceBatchUrl = (id: string,) => {
+
+
+
+
+  return `/api/finance/opening-balances/${id}`
+}
+
+export const updateOpeningBalanceBatch = async (id: string,
+    openingBalanceInput: OpeningBalanceInput, options?: Parameters<typeof customFetch>[1]): Promise<OpeningBalanceBatch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OpeningBalanceBatch>(getUpdateOpeningBalanceBatchUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openingBalanceInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateOpeningBalanceBatchMutationKey = () => ['updateOpeningBalanceBatch'] as const;
+
+export const getUpdateOpeningBalanceBatchMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOpeningBalanceBatch>>, TError,UpdateOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOpeningBalanceBatch>>, TError,UpdateOpeningBalanceBatchMutationVariables, TContext> => {
+
+const mutationKey = getUpdateOpeningBalanceBatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOpeningBalanceBatch>>, UpdateOpeningBalanceBatchMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateOpeningBalanceBatch(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOpeningBalanceBatchMutationResult = NonNullable<Awaited<ReturnType<typeof updateOpeningBalanceBatch>>>
+    export type UpdateOpeningBalanceBatchMutationBody = BodyType<OpeningBalanceInput>
+    export type UpdateOpeningBalanceBatchMutationError = ErrorType<void>
+    export type UpdateOpeningBalanceBatchMutationVariables = {id: string;data: BodyType<OpeningBalanceInput>}
+
+    export const useUpdateOpeningBalanceBatch = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOpeningBalanceBatch>>, TError,UpdateOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateOpeningBalanceBatch>>,
+        TError,
+        UpdateOpeningBalanceBatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateOpeningBalanceBatchMutationOptions(options), queryClient);
+    }
+
+export const getDeleteOpeningBalanceBatchUrl = (id: string,) => {
+
+
+
+
+  return `/api/finance/opening-balances/${id}`
+}
+
+export const deleteOpeningBalanceBatch = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteOpeningBalanceBatchUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteOpeningBalanceBatchMutationKey = () => ['deleteOpeningBalanceBatch'] as const;
+
+export const getDeleteOpeningBalanceBatchMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOpeningBalanceBatch>>, TError,DeleteOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteOpeningBalanceBatch>>, TError,DeleteOpeningBalanceBatchMutationVariables, TContext> => {
+
+const mutationKey = getDeleteOpeningBalanceBatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteOpeningBalanceBatch>>, DeleteOpeningBalanceBatchMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteOpeningBalanceBatch(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteOpeningBalanceBatchMutationResult = NonNullable<Awaited<ReturnType<typeof deleteOpeningBalanceBatch>>>
+
+    export type DeleteOpeningBalanceBatchMutationError = ErrorType<void>
+    export type DeleteOpeningBalanceBatchMutationVariables = {id: string}
+
+    export const useDeleteOpeningBalanceBatch = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOpeningBalanceBatch>>, TError,DeleteOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteOpeningBalanceBatch>>,
+        TError,
+        DeleteOpeningBalanceBatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteOpeningBalanceBatchMutationOptions(options), queryClient);
+    }
+
+export const getSubmitOpeningBalanceBatchUrl = (id: string,) => {
+
+
+
+
+  return `/api/finance/opening-balances/${id}/submit`
+}
+
+export const submitOpeningBalanceBatch = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OpeningBalanceBatch> => {
+
+  return customFetch<OpeningBalanceBatch>(getSubmitOpeningBalanceBatchUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSubmitOpeningBalanceBatchMutationKey = () => ['submitOpeningBalanceBatch'] as const;
+
+export const getSubmitOpeningBalanceBatchMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitOpeningBalanceBatch>>, TError,SubmitOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitOpeningBalanceBatch>>, TError,SubmitOpeningBalanceBatchMutationVariables, TContext> => {
+
+const mutationKey = getSubmitOpeningBalanceBatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitOpeningBalanceBatch>>, SubmitOpeningBalanceBatchMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  submitOpeningBalanceBatch(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitOpeningBalanceBatchMutationResult = NonNullable<Awaited<ReturnType<typeof submitOpeningBalanceBatch>>>
+
+    export type SubmitOpeningBalanceBatchMutationError = ErrorType<void>
+    export type SubmitOpeningBalanceBatchMutationVariables = {id: string}
+
+    export const useSubmitOpeningBalanceBatch = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitOpeningBalanceBatch>>, TError,SubmitOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitOpeningBalanceBatch>>,
+        TError,
+        SubmitOpeningBalanceBatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitOpeningBalanceBatchMutationOptions(options), queryClient);
+    }
+
+export const getDecideOpeningBalanceBatchUrl = (id: string,) => {
+
+
+
+
+  return `/api/finance/opening-balances/${id}/decision`
+}
+
+export const decideOpeningBalanceBatch = async (id: string,
+    openingBalanceDecision: OpeningBalanceDecision, options?: Parameters<typeof customFetch>[1]): Promise<OpeningBalanceBatch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OpeningBalanceBatch>(getDecideOpeningBalanceBatchUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openingBalanceDecision)
+  }
+);}
+
+
+
+
+
+export const getDecideOpeningBalanceBatchMutationKey = () => ['decideOpeningBalanceBatch'] as const;
+
+export const getDecideOpeningBalanceBatchMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOpeningBalanceBatch>>, TError,DecideOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideOpeningBalanceBatch>>, TError,DecideOpeningBalanceBatchMutationVariables, TContext> => {
+
+const mutationKey = getDecideOpeningBalanceBatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideOpeningBalanceBatch>>, DecideOpeningBalanceBatchMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  decideOpeningBalanceBatch(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideOpeningBalanceBatchMutationResult = NonNullable<Awaited<ReturnType<typeof decideOpeningBalanceBatch>>>
+    export type DecideOpeningBalanceBatchMutationBody = BodyType<OpeningBalanceDecision>
+    export type DecideOpeningBalanceBatchMutationError = ErrorType<void>
+    export type DecideOpeningBalanceBatchMutationVariables = {id: string;data: BodyType<OpeningBalanceDecision>}
+
+    export const useDecideOpeningBalanceBatch = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOpeningBalanceBatch>>, TError,DecideOpeningBalanceBatchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideOpeningBalanceBatch>>,
+        TError,
+        DecideOpeningBalanceBatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideOpeningBalanceBatchMutationOptions(options), queryClient);
+    }
+
+export const getCreateOpeningBalanceSettlementUrl = (id: string,) => {
+
+
+
+
+  return `/api/finance/opening-balances/${id}/settlements`
+}
+
+export const createOpeningBalanceSettlement = async (id: string,
+    openingBalanceSettlementInput: OpeningBalanceSettlementInput, options?: Parameters<typeof customFetch>[1]): Promise<OpeningBalanceBatch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OpeningBalanceBatch>(getCreateOpeningBalanceSettlementUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openingBalanceSettlementInput)
+  }
+);}
+
+
+
+
+
+export const getCreateOpeningBalanceSettlementMutationKey = () => ['createOpeningBalanceSettlement'] as const;
+
+export const getCreateOpeningBalanceSettlementMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpeningBalanceSettlement>>, TError,CreateOpeningBalanceSettlementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOpeningBalanceSettlement>>, TError,CreateOpeningBalanceSettlementMutationVariables, TContext> => {
+
+const mutationKey = getCreateOpeningBalanceSettlementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOpeningBalanceSettlement>>, CreateOpeningBalanceSettlementMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createOpeningBalanceSettlement(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOpeningBalanceSettlementMutationResult = NonNullable<Awaited<ReturnType<typeof createOpeningBalanceSettlement>>>
+    export type CreateOpeningBalanceSettlementMutationBody = BodyType<OpeningBalanceSettlementInput>
+    export type CreateOpeningBalanceSettlementMutationError = ErrorType<void>
+    export type CreateOpeningBalanceSettlementMutationVariables = {id: string;data: BodyType<OpeningBalanceSettlementInput>}
+
+    export const useCreateOpeningBalanceSettlement = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpeningBalanceSettlement>>, TError,CreateOpeningBalanceSettlementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createOpeningBalanceSettlement>>,
+        TError,
+        CreateOpeningBalanceSettlementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateOpeningBalanceSettlementMutationOptions(options), queryClient);
+    }
+
+export const getDecideOpeningBalanceSettlementUrl = (settlementId: string,) => {
+
+
+
+
+  return `/api/finance/opening-balances/settlements/${settlementId}/decision`
+}
+
+export const decideOpeningBalanceSettlement = async (settlementId: string,
+    openingBalanceDecision: OpeningBalanceDecision, options?: Parameters<typeof customFetch>[1]): Promise<OpeningBalanceBatch> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OpeningBalanceBatch>(getDecideOpeningBalanceSettlementUrl(settlementId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openingBalanceDecision)
+  }
+);}
+
+
+
+
+
+export const getDecideOpeningBalanceSettlementMutationKey = () => ['decideOpeningBalanceSettlement'] as const;
+
+export const getDecideOpeningBalanceSettlementMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOpeningBalanceSettlement>>, TError,DecideOpeningBalanceSettlementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideOpeningBalanceSettlement>>, TError,DecideOpeningBalanceSettlementMutationVariables, TContext> => {
+
+const mutationKey = getDecideOpeningBalanceSettlementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideOpeningBalanceSettlement>>, DecideOpeningBalanceSettlementMutationVariables> = (props) => {
+          const {settlementId,data} = props ?? {};
+
+          return  decideOpeningBalanceSettlement(settlementId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideOpeningBalanceSettlementMutationResult = NonNullable<Awaited<ReturnType<typeof decideOpeningBalanceSettlement>>>
+    export type DecideOpeningBalanceSettlementMutationBody = BodyType<OpeningBalanceDecision>
+    export type DecideOpeningBalanceSettlementMutationError = ErrorType<void>
+    export type DecideOpeningBalanceSettlementMutationVariables = {settlementId: string;data: BodyType<OpeningBalanceDecision>}
+
+    export const useDecideOpeningBalanceSettlement = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOpeningBalanceSettlement>>, TError,DecideOpeningBalanceSettlementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideOpeningBalanceSettlement>>,
+        TError,
+        DecideOpeningBalanceSettlementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideOpeningBalanceSettlementMutationOptions(options), queryClient);
+    }
 
 export const getGetDemoDatasetStatusUrl = () => {
 

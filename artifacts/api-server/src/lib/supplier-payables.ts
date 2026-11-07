@@ -2,6 +2,7 @@ import { resolveFinanceMappings } from "./finance-account-mappings";
 import { money, normalizedName } from "./purchase-credit-policy";
 import type { FinancePostingClient } from "./finance-posting";
 import { RESTAURANT_OUTLETS } from "./outlets";
+import { openingSubledger } from "./opening-balances";
 
 const linesOf = (j: any): any[] => Array.isArray(j?.lines) ? j.lines : JSON.parse(j?.lines || "[]");
 const fail = (message: string, statusCode = 409): never => { throw Object.assign(new Error(message), { statusCode }); };
@@ -54,6 +55,7 @@ export async function allocateInvoicePayment(client: FinancePostingClient, payme
 }
 
 export async function supplierPayableReport(client: FinancePostingClient, allowed: (branch: string) => boolean, global: boolean) {
+  const openingBalances = await openingSubledger(client, "vendor", branch => global || allowed(branch));
   const invoices = (await client.query("SELECT * FROM purchase_entries WHERE status IN ('Received','Paid') ORDER BY date DESC,id DESC")).rows
     .filter(i => global || (i.branch && allowed(i.branch)));
   const payments = (await client.query("SELECT * FROM vendor_payments ORDER BY date DESC")).rows;
@@ -62,6 +64,7 @@ export async function supplierPayableReport(client: FinancePostingClient, allowe
   const visiblePayments = payments.filter(p => global || ids.has(String(p.purchase_invoice_id)));
   const rows = [];
   const accountIds = new Set<string>();
+  for (const opening of openingBalances) accountIds.add(opening.ledgerAccountId);
   for (const invoice of invoices) {
     const source = await verifiedInvoiceJournal(client, invoice);
     if (source) accountIds.add(source.accountId);
@@ -82,9 +85,27 @@ export async function supplierPayableReport(client: FinancePostingClient, allowe
   }
   const accounts = (await client.query("SELECT * FROM accounts WHERE type='Liabilities'")).rows
     .filter(a => accountIds.has(String(a.id)));
-  const scopeLimited = !global && accounts.some(a => !allowed(a.branch));
-  const ledgerBalance = scopeLimited || !accounts.length ? null : money(accounts.reduce((n, a) => n + Number(a.balance), 0));
-  const netBalance = money(rows.reduce((n, i) => n + i.netBalance, 0));
+  let scopeLimited = false;
+  let ledgerBalance: number | null = accounts.length ? money(accounts.reduce((n, a) => n + Number(a.balance), 0)) : null;
+  if (!global && accounts.length) {
+    const posted = (await client.query("SELECT branch,lines FROM journal_entries WHERE status='Posted'")).rows;
+    let scopedBalance = 0;
+    for (const account of accounts) {
+      let allMovement = 0;
+      let scopedMovement = 0;
+      for (const journal of posted) for (const line of linesOf(journal)) {
+        if (String(line.accountId) !== String(account.id)) continue;
+        const movement = Number(line.credit || 0) - Number(line.debit || 0);
+        allMovement += movement;
+        if (allowed(String(line.branch || journal.branch))) scopedMovement += movement;
+      }
+      const inheritedOpening = money(Number(account.balance) - allMovement);
+      if (account.branch === "All Branches" && Math.abs(inheritedOpening) > 0.0005) scopeLimited = true;
+      scopedBalance += scopedMovement + (allowed(account.branch) ? inheritedOpening : 0);
+    }
+    ledgerBalance = scopeLimited ? null : money(scopedBalance);
+  }
+  const netBalance = money(rows.reduce((n, i) => n + i.netBalance, 0) + openingBalances.reduce((n, i) => n + i.netBalance, 0));
   const unallocatedPayments = visiblePayments.filter(p => p.status === "Completed"
     && (!p.purchase_invoice_id || !ids.has(String(p.purchase_invoice_id))));
   const review = (await client.query(`SELECT f.id,f.source_type,f.source_id,f.reason,j.branch
@@ -95,7 +116,7 @@ export async function supplierPayableReport(client: FinancePostingClient, allowe
       || (f.source_type === "purchase_return" && credits.some(c => String(c.id) === String(f.source_id) && allowed(c.branch)))
       || (f.source_type === "vendor_payment" && visiblePayments.some(p => String(p.id) === String(f.source_id))));
   const difference = ledgerBalance === null ? null : money(ledgerBalance - netBalance);
-  return { invoices: rows, payments: visiblePayments, unallocatedPayments, needsReview: review,
+  return { invoices: rows, payments: visiblePayments, unallocatedPayments, needsReview: review, openingBalances,
     reconciliation: { documentBalance: netBalance, ledgerBalance, difference, scopeLimited,
       reconciled: difference !== null && Math.abs(difference) < 0.0005 && !unallocatedPayments.length
         && !review.length && rows.every(i => i.postingStatus === "Posted") } };

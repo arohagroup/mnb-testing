@@ -688,6 +688,25 @@ describe("finance report interactions", () => {
     });
   });
 
+  it("opens the exact journal linked from an opening-balance row", async () => {
+    window.history.replaceState({}, "", "/finance/journal-entries?journal=opening-linked-id");
+    vi.mocked(api.journalEntries.list).mockResolvedValue([{
+      id: "opening-linked-id", no: "OB-LINK-TEST", date: "2026-11-01", branch: "Main",
+      voucher_type: "JV", status: "Posted", description: "Opening link source", lines: [],
+      approval_history: [], created_by: "Finance Tester",
+    }] as any);
+    try {
+      renderWithQuery(<JournalEntries />);
+      await waitFor(() => {
+        expect(screen.getByText("OB-LINK-TEST")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "New Entry" })).toBeNull();
+      });
+      expect(api.journalEntries.list).toHaveBeenCalledWith(expect.objectContaining({ search: "opening-linked-id" }));
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   it("filters Journal Entries by an inclusive date range and clears the dates", async () => {
     renderWithQuery(<JournalEntries />);
 

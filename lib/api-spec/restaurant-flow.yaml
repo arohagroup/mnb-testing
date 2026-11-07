@@ -337,6 +337,9 @@ components:
       type: object
       required: [invoices, payments, unallocatedPayments, needsReview, reconciliation]
       properties:
+        openingBalances:
+          type: array
+          items: { $ref: "./opening-balances.yaml#/components/schemas/OpeningSubledgerRow" }
         invoices:
           type: array
           items: { $ref: "#/components/schemas/SupplierPayableInvoice" }
