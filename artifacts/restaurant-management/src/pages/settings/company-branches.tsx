@@ -131,7 +131,7 @@ export default function CompanyBranches() {
   };
 
   const handleSaveBranch = async () => {
-    if (!form.code.trim() || !form.name.trim() || !form.manager.trim() || !form.address.trim()) {
+    if (!form.code.trim() || !form.name.trim() || !form.address.trim()) {
       toast({ title: "Validation Error", description: "Please fill in all required fields.", variant: "destructive" });
       return;
     }
@@ -455,11 +455,6 @@ export default function CompanyBranches() {
                   <option value="">Select outlet…</option>
                   {(editBranch && !availableBranchNames.includes(editBranch.name as any) ? [editBranch.name, ...availableBranchNames] : availableBranchNames).map(name => <option key={name}>{name}</option>)}
                 </select>
-              </div>
-
-              <div className="col-span-2 space-y-2">
-                <Label>Branch Manager *</Label>
-                <Input placeholder="Full Name" value={form.manager} onChange={e => setForm(p => ({ ...p, manager: e.target.value }))} className="rounded-xl" />
               </div>
 
               <div className="col-span-2 space-y-2">
