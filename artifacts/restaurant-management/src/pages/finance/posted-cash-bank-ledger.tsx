@@ -44,7 +44,7 @@ export function PostedCashBankLedger() {
       <label className="block text-sm font-medium">Posted payment account
         <select className="block mt-2 w-full rounded-xl border bg-background p-3"
           value={active?.id ?? ""} onChange={event => setSelected(event.target.value)}>
-          {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.code} — {a.name} — {a.branch}</option>)}
+          {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
         </select>
       </label>
       <Card className="p-4">

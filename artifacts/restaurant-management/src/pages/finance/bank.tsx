@@ -644,7 +644,7 @@ export default function BankReconciliation() {
               </select></ModalField>
               <ModalField label="Assets posting account"><select key={bankBranch} className={fieldClass} name="ledgerAccountId" required defaultValue="" disabled={!bankBranch}>
                 <option value="" disabled>Select a posting account</option>
-                {eligiblePostingAccounts.map((item: any) => <option key={item.id} value={item.id}>{item.branch ?? item.branchName ?? item.branch_name} · {item.code} · {item.name}</option>)}
+                {eligiblePostingAccounts.map((item: any) => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}
               </select></ModalField>
               <ModalField label="Currency"><div className={`${fieldClass} flex items-center justify-between bg-[#f1f4ef] font-medium`}><span>BHD · Bahraini dinar</span><LockKeyhole className="h-3.5 w-3.5 text-[#8b948b]" /></div></ModalField>
             </div>

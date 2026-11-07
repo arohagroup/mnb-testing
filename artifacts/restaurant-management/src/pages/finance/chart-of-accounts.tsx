@@ -722,7 +722,6 @@ export default function ChartOfAccounts() {
                           {details.account.type && <span> · {details.account.type}</span>}
                           <span> · {details.account.isGroup ? "Group account" : "Posting account"}</span>
                           {details.account.status && <span> · {details.account.status}</span>}
-                          {details.account.branch && <span> · {details.account.branch}</span>}
                         </div>
                       )}
                       {details.originalAccount && (
@@ -806,7 +805,7 @@ export default function ChartOfAccounts() {
                 <option value="">Select a posting account…</option>
                 {receiptCorrectionAccounts.map(account => (
                   <option key={account.id} value={account.id}>
-                    {account.code} — {account.name} · {account.type} · {account.branch || "Shared"}
+                    {account.code} — {account.name}
                   </option>
                 ))}
               </select>
@@ -983,7 +982,7 @@ export default function ChartOfAccounts() {
               <p className="text-xs text-muted-foreground">Account Level: {levelFor(form.parentId || null)} (from parent)</p>
               <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.parentId} onChange={e=>setForm(f=>({...f,parentId:e.target.value}))}>
                 <option value="">None (top-level)</option>
-                {accounts.filter(a=>a.id!==editAccount?.id && a.is_group_account && a.status==="Active" && a.type===form.type && [form.branch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name} · {a.branch}</option>)}
+                {accounts.filter(a=>a.id!==editAccount?.id && a.is_group_account && a.status==="Active" && a.type===form.type && [form.branch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
               </select>
             </div>
             <div className="space-y-1.5 col-span-2">

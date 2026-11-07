@@ -427,7 +427,7 @@ export default function JournalEntries() {
                       <td className="px-3 py-2 min-w-[200px]">
                         <select className="w-full border rounded-lg px-2 py-1.5 text-xs bg-background" value={l.accountId} onChange={e=>updateLine(l.id,"accountId",e.target.value)}>
                           <option value="">Select account…</option>
-                          {accs.filter(a=>a.status==="Active" && !a.is_group_account && !accs.some(child=>(child.parent_id ?? child.parentId)===a.id) && [formBranch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name} · {a.branch}</option>)}
+                          {accs.filter(a=>a.status==="Active" && !a.is_group_account && !accs.some(child=>(child.parent_id ?? child.parentId)===a.id) && [formBranch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
                         </select>
                       </td>
                       <td className="px-3 py-2 min-w-[160px]">

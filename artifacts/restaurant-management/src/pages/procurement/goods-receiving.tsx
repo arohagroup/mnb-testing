@@ -603,7 +603,7 @@ export default function GoodsReceiving() {
                         <SelectItem value={NO_ACCOUNT_OPTION}>Select receipt account</SelectItem>
                         {viewAccountOptions.map(account => (
                           <SelectItem key={account.id} value={account.id} className="whitespace-normal leading-5">
-                            {account.code} — {account.name} · {account.branch || "Shared"}
+                            {account.code} — {account.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -888,7 +888,7 @@ export default function GoodsReceiving() {
                     ].filter(Boolean);
                     return (
                         <SelectItem key={account.id} value={account.id} className="whitespace-normal leading-5">
-                          {account.code} — {account.name} · {account.branch || "No branch assigned"}{flags.length ? ` (${flags.join(", ")})` : ""}
+                          {account.code} — {account.name}{flags.length ? ` (${flags.join(", ")})` : ""}
                         </SelectItem>
                     );
                   })}

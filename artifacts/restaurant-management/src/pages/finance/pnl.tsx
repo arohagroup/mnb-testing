@@ -233,7 +233,7 @@ export default function PnL() {
               >
                 <option value="">Select an equity account…</option>
                 {equityAccounts.map((account: any) => (
-                  <option key={account.id} value={account.id}>{account.code} — {account.name} ({account.branch})</option>
+                  <option key={account.id} value={account.id}>{account.code} — {account.name}</option>
                 ))}
               </select>
             </label>

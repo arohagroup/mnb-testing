@@ -660,6 +660,34 @@ describe("finance report interactions", () => {
     expect(dialog.textContent).toContain("Sales");
   });
 
+  it("labels journal accounts with only code and name while preserving branch filtering", async () => {
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      { id: "shared-label", code: "10000", name: "Furniture & Fixtures", branch: "All Branches", status: "Active", is_group_account: false },
+      { id: "main-label", code: "12000", name: "Cash", branch: "Main", status: "Active", is_group_account: false },
+      { id: "other-label", code: "13000", name: "Other outlet cash", branch: "Another outlet", status: "Active", is_group_account: false },
+    ] as any);
+    renderWithQuery(<JournalEntries />);
+    fireEvent.click(await screen.findByRole("button", { name: "New Entry" }));
+    const dialog = document.body;
+    const branchSelect = Array.from(dialog.querySelectorAll("select")).find(select =>
+      Array.from(select.options).some(option => option.value === "Main"),
+    );
+    expect(branchSelect).toBeTruthy();
+    fireEvent.change(branchSelect!, { target: { value: "Main" } });
+    await waitFor(() => {
+      const accountSelects = Array.from(dialog.querySelectorAll("select")).filter(select =>
+        Array.from(select.options).some(option => option.value === "shared-label"),
+      );
+      expect(accountSelects.length).toBeGreaterThan(0);
+      for (const select of accountSelects) {
+        const options = Array.from(select.options);
+        expect(options.find(option => option.value === "shared-label")?.textContent).toBe("10000 — Furniture & Fixtures");
+        expect(options.find(option => option.value === "main-label")?.textContent).toBe("12000 — Cash");
+        expect(options.some(option => option.value === "other-label")).toBe(false);
+      }
+    });
+  });
+
   it("filters Journal Entries by an inclusive date range and clears the dates", async () => {
     renderWithQuery(<JournalEntries />);
 

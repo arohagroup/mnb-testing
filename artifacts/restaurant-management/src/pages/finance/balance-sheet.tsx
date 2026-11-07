@@ -97,7 +97,7 @@ export default function BalanceSheet() {
           <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
             <div>
               <p className="font-medium">{r.name}</p>
-              <p className="text-xs text-muted-foreground">{r.code}{(r.parentId ?? r.parent_id) ? " (sub)" : ""} · {r.branch || "All Branches"}</p>
+              <p className="text-xs text-muted-foreground">{r.code}{(r.parentId ?? r.parent_id) ? " (sub)" : ""}</p>
             </div>
             <p className="font-semibold">{fmtBHD(statementBalance(r))}</p>
           </div>

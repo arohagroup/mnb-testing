@@ -34,6 +34,9 @@ it("shows POS posted cash and card balances from the general ledger, not bank st
   expect(screen.getByText("POS-1")).toBeTruthy();
   expect(screen.queryByText("POS card")).toBeNull();
   expect(screen.getAllByRole("option")).toHaveLength(2);
+  expect(screen.getByRole("option", { name: "100 — Cash" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "101 — Card clearing" })).toBeTruthy();
+  expect(screen.getAllByRole("option").every(option => !option.textContent?.includes("Hoora"))).toBe(true);
   await userEvent.selectOptions(screen.getByRole("combobox"), "card");
   expect(screen.getByText("POS card")).toBeTruthy();
   expect(screen.queryByText("POS cash")).toBeNull();
