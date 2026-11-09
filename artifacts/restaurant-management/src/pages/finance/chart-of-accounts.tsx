@@ -100,6 +100,40 @@ const cleanMappingForm = (value: Record<string, any>): Record<string, any> => Ob
   Object.entries(value).filter(([key, item]) => key !== "__loaded" && item !== "" && item !== undefined)
     .map(([key, item]) => [key, item && typeof item === "object" ? cleanMappingForm(item) : item]),
 );
+const NESTED_MAPPING_GROUPS = [
+  "bankAccounts", "paymentMethodAccounts", "expenseCategoryAccounts", "purchaseCategoryAccounts",
+] as const;
+function mappingsForBranch(
+  configuration: Record<string, any>,
+  branch: string,
+  accounts: any[],
+): Record<string, any> {
+  const { branchMappings, ...base } = configuration ?? {};
+  const override = branchMappings?.[branch] ?? {};
+  const resolved = { ...base, ...override };
+  const isBranchCompatible = (accountId: unknown) => {
+    const account = accounts.find(candidate => String(candidate.id) === String(accountId));
+    return Boolean(account && [branch, "All Branches"].includes(account.branch));
+  };
+
+  for (const field of [...Object.keys(MAPPING_TYPES), "vatInputControl"]) {
+    if (Object.hasOwn(override, field)) continue;
+    if (base[field] && !isBranchCompatible(base[field])) delete resolved[field];
+  }
+
+  for (const group of NESTED_MAPPING_GROUPS) {
+    const baseGroup = base[group] ?? {};
+    const overrideGroup = override[group] ?? {};
+    resolved[group] = { ...baseGroup, ...overrideGroup };
+    for (const [key, accountId] of Object.entries(baseGroup)) {
+      if (!Object.hasOwn(overrideGroup, key) && !isBranchCompatible(accountId)) {
+        delete resolved[group][key];
+      }
+    }
+  }
+
+  return resolved;
+}
 const collectMappingReferences = (configuration: Record<string, any>) => {
   const references: Array<{ scope: string; field: string; id: string }> = [];
   const collectSet = (scope: string, mapping: Record<string, any>) => {
@@ -199,7 +233,9 @@ export default function ChartOfAccounts() {
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
   const [mappingBranch, setMappingBranch] = useState("");
   const mappingEditorRef = useRef<HTMLDivElement>(null);
-  const selectedMappings = mappingBranch ? mappingForm.branchMappings?.[mappingBranch] || {} : mappingForm;
+  const selectedMappings = mappingBranch
+    ? mappingsForBranch(mappingForm, mappingBranch, accounts)
+    : mappingForm;
   const updateSelectedMappings = (update: (previous: Record<string, any>) => Record<string, any>) =>
     setMappingForm(previous => mappingBranch
       ? { ...previous, branchMappings: { ...previous.branchMappings, [mappingBranch]: update(previous.branchMappings?.[mappingBranch] || {}) } }

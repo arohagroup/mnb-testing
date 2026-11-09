@@ -170,12 +170,13 @@ describe("Chart of Accounts GRN links", () => {
       { id: "ho-cash", code: "12000", name: "Head Office cash", type: "Assets", status: "Active", branch: "Head Office" },
       { id: "ck-cash", code: "12000-RF", name: "Riffa cash", type: "Assets", status: "Active", branch: "Riffa" },
       { id: "hoora-cash", code: "12000-HOORA", name: "Hoora cash", type: "Assets", status: "Active", branch: "Hoora" },
+      { id: "shared-petty", code: "12020", name: "Shared petty cash", type: "Assets", status: "Active", branch: "All Branches" },
       { id: "riffa-fixed", code: "15000", name: "Fixed Assets", type: "Assets", classification: "Fixed Assets", status: "Active", branch: "Riffa" },
     ] as any);
     vi.mocked(api.accounts.classifications).mockResolvedValue({});
     vi.mocked(api.config.branches).mockResolvedValue(["Riffa", "Hoora"] as any);
     vi.mocked(api.finance.accountMappings).mockResolvedValue({
-      pettyCash: "ho-cash",
+      pettyCash: "shared-petty",
       branchMappings: { Hoora: { pettyCash: "hoora-cash" } },
     });
     vi.mocked(api.finance.updateAccountMappings).mockResolvedValue({});
@@ -188,7 +189,9 @@ describe("Chart of Accounts GRN links", () => {
     renderWithQuery(<ChartOfAccounts />);
     await screen.findByRole("button", { name: "View goods receipt notes for Riffa cash" });
     await user.selectOptions(screen.getByLabelText("Mapping scope"), "Riffa");
-    const petty = screen.getByLabelText("Petty cash", { exact: false });
+    const petty = screen.getByTestId("select-mapping-pettyCash") as HTMLSelectElement;
+    expect(petty.value).toBe("shared-petty");
+    expect(within(petty).getByRole("option", { name: "12020 — Shared petty cash" })).toBeTruthy();
     expect(within(petty).queryByRole("option", { name: "12000 — Head Office cash" })).toBeNull();
     await user.selectOptions(petty, "ck-cash");
     const fixedAssets = screen.getByLabelText(/Fixed assets/);
@@ -198,7 +201,7 @@ describe("Chart of Accounts GRN links", () => {
     expect(screen.getByText("Fuel")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save mappings" }));
     await waitFor(() => expect(vi.mocked(api.finance.updateAccountMappings).mock.calls[0]?.[0]).toEqual({
-      pettyCash: "ho-cash",
+      pettyCash: "shared-petty",
       branchMappings: {
         Hoora: { pettyCash: "hoora-cash" },
         Riffa: { pettyCash: "ck-cash", fixedAssets: "riffa-fixed" },
