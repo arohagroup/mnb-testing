@@ -8,6 +8,117 @@
 import * as zod from 'zod';
 
 
+export const getInventoryCatalogResponseItemsItemOneItemMax = 200;
+
+export const getInventoryCatalogResponseItemsItemOneCategoryMax = 100;
+
+export const getInventoryCatalogResponseItemsItemOneUnitMax = 64;
+
+export const getInventoryCatalogResponseItemsItemTwoStockCountMin = 0;
+export const getInventoryCatalogResponseItemsItemTwoStockCountMultipleOf = 1;
+
+
+
+export const GetInventoryCatalogResponse = zod.object({
+  "items": zod.array(zod.object({
+  "item": zod.string().min(1).max(getInventoryCatalogResponseItemsItemOneItemMax),
+  "category": zod.string().min(1).max(getInventoryCatalogResponseItemsItemOneCategoryMax),
+  "unit": zod.string().min(1).max(getInventoryCatalogResponseItemsItemOneUnitMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "stockCount": zod.number().min(getInventoryCatalogResponseItemsItemTwoStockCountMin).multipleOf(getInventoryCatalogResponseItemsItemTwoStockCountMultipleOf)
+}))),
+  "needsReview": zod.array(zod.object({
+  "id": zod.string(),
+  "item": zod.string(),
+  "category": zod.string(),
+  "unit": zod.string(),
+  "location": zod.string()
+}))
+})
+
+
+export const createInventoryCatalogItemBodyItemMax = 200;
+
+export const createInventoryCatalogItemBodyCategoryMax = 100;
+
+export const createInventoryCatalogItemBodyUnitMax = 64;
+
+
+
+export const CreateInventoryCatalogItemBody = zod.object({
+  "item": zod.string().min(1).max(createInventoryCatalogItemBodyItemMax),
+  "category": zod.string().min(1).max(createInventoryCatalogItemBodyCategoryMax),
+  "unit": zod.string().min(1).max(createInventoryCatalogItemBodyUnitMax)
+})
+
+export const createInventoryCatalogItemResponseOneItemMax = 200;
+
+export const createInventoryCatalogItemResponseOneCategoryMax = 100;
+
+export const createInventoryCatalogItemResponseOneUnitMax = 64;
+
+export const createInventoryCatalogItemResponseTwoStockCountMin = 0;
+export const createInventoryCatalogItemResponseTwoStockCountMultipleOf = 1;
+
+
+
+export const CreateInventoryCatalogItemResponse = zod.object({
+  "item": zod.string().min(1).max(createInventoryCatalogItemResponseOneItemMax),
+  "category": zod.string().min(1).max(createInventoryCatalogItemResponseOneCategoryMax),
+  "unit": zod.string().min(1).max(createInventoryCatalogItemResponseOneUnitMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "stockCount": zod.number().min(createInventoryCatalogItemResponseTwoStockCountMin).multipleOf(createInventoryCatalogItemResponseTwoStockCountMultipleOf)
+}))
+
+
+export const UpdateInventoryCatalogItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const updateInventoryCatalogItemBodyItemMax = 200;
+
+export const updateInventoryCatalogItemBodyCategoryMax = 100;
+
+export const updateInventoryCatalogItemBodyUnitMax = 64;
+
+
+
+export const UpdateInventoryCatalogItemBody = zod.object({
+  "item": zod.string().min(1).max(updateInventoryCatalogItemBodyItemMax),
+  "category": zod.string().min(1).max(updateInventoryCatalogItemBodyCategoryMax),
+  "unit": zod.string().min(1).max(updateInventoryCatalogItemBodyUnitMax)
+})
+
+export const updateInventoryCatalogItemResponseOneItemMax = 200;
+
+export const updateInventoryCatalogItemResponseOneCategoryMax = 100;
+
+export const updateInventoryCatalogItemResponseOneUnitMax = 64;
+
+export const updateInventoryCatalogItemResponseTwoStockCountMin = 0;
+export const updateInventoryCatalogItemResponseTwoStockCountMultipleOf = 1;
+
+
+
+export const UpdateInventoryCatalogItemResponse = zod.object({
+  "item": zod.string().min(1).max(updateInventoryCatalogItemResponseOneItemMax),
+  "category": zod.string().min(1).max(updateInventoryCatalogItemResponseOneCategoryMax),
+  "unit": zod.string().min(1).max(updateInventoryCatalogItemResponseOneUnitMax)
+}).and(zod.object({
+  "id": zod.string(),
+  "stockCount": zod.number().min(updateInventoryCatalogItemResponseTwoStockCountMin).multipleOf(updateInventoryCatalogItemResponseTwoStockCountMultipleOf)
+}))
+
+
+export const DeleteInventoryCatalogItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteInventoryCatalogItemResponse = zod.void()
+
+
 export const GetAccountsReceivableResponse = zod.object({
   "sources": zod.record(zod.string(), zod.unknown()),
   "opening_balances": zod.array(zod.object({
@@ -3106,6 +3217,7 @@ export const createGoodsReceiptBodyVatRateMin = 0;
 export const createGoodsReceiptBodyVatRateMax = 1000;
 
 export const createGoodsReceiptBodyPostImmediatelyDefault = false;
+
 export const createGoodsReceiptBodyLinesItemOrderedQtyMin = 0;
 
 export const createGoodsReceiptBodyLinesItemReceivedQtyMin = 0;
@@ -3129,6 +3241,7 @@ export const CreateGoodsReceiptBody = zod.object({
   "vatRate": zod.number().min(createGoodsReceiptBodyVatRateMin).max(createGoodsReceiptBodyVatRateMax).optional(),
   "postImmediately": zod.boolean().default(createGoodsReceiptBodyPostImmediatelyDefault),
   "lines": zod.array(zod.object({
+  "catalogItemId": zod.string().min(1).optional(),
   "item": zod.string().min(1),
   "orderedQty": zod.number().min(createGoodsReceiptBodyLinesItemOrderedQtyMin),
   "receivedQty": zod.number().min(createGoodsReceiptBodyLinesItemReceivedQtyMin),
@@ -3161,6 +3274,7 @@ export const UpdateGoodsReceiptLinesParams = zod.object({
 })
 
 
+
 export const updateGoodsReceiptLinesBodyLinesItemOrderedQtyMin = 0;
 
 export const updateGoodsReceiptLinesBodyLinesItemReceivedQtyMin = 0;
@@ -3176,6 +3290,7 @@ export const updateGoodsReceiptLinesBodyLinesItemVatRateMax = 1000;
 
 export const UpdateGoodsReceiptLinesBody = zod.object({
   "lines": zod.array(zod.object({
+  "catalogItemId": zod.string().min(1).optional(),
   "item": zod.string().min(1),
   "orderedQty": zod.number().min(updateGoodsReceiptLinesBodyLinesItemOrderedQtyMin),
   "receivedQty": zod.number().min(updateGoodsReceiptLinesBodyLinesItemReceivedQtyMin),

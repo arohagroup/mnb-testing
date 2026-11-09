@@ -281,50 +281,43 @@ const INVENTORY_CATEGORIES = [
   "Spices", "Oils & Sauces", "Beverages", "Bakery", "Packaging",
 ];
 const INVENTORY_UNITS = ["kg", "g", "L", "mL", "pcs", "rolls", "boxes", "cans", "bags"];
-const INVENTORY_LOCATIONS = ["Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"];
 
-export function inventoryImportDefinition(existingItems: any[]): ExcelImportDefinition {
+/** Catalog-only import: item, category, unit. No branch, stock, minimum, or cost. */
+export function inventoryImportDefinition(
+  catalogItems: Array<{ item: string }>,
+  options?: { categories?: readonly string[]; units?: readonly string[] },
+): ExcelImportDefinition {
+  const categories = options?.categories?.length ? options.categories : INVENTORY_CATEGORIES;
+  const units = options?.units?.length ? options.units : INVENTORY_UNITS;
   const columns: ExcelImportColumn[] = [
-    { key: "item", header: "Item", required: true },
-    { key: "category", header: "Category", required: true, hint: `Choose: ${INVENTORY_CATEGORIES.join(", ")}.` },
-    { key: "currentStock", header: "Opening Stock", required: true, hint: "Use 0 here. Record a real opening quantity through an approved Opening Stock adjustment." },
-    { key: "minStock", header: "Minimum Stock", required: true },
-    { key: "unit", header: "Unit", required: true, hint: `Choose: ${INVENTORY_UNITS.join(", ")}.` },
-    { key: "location", header: "Location", required: true, hint: `Choose: ${INVENTORY_LOCATIONS.join(", ")}.` },
-    { key: "unitCost", header: "Unit Cost (BHD)", hint: "Optional; defaults to zero." },
+    { key: "item", header: "Item", required: true, hint: "Shared catalog name used by all outlets." },
+    { key: "category", header: "Category", required: true, hint: `Choose: ${categories.join(", ")}.` },
+    { key: "unit", header: "Unit", required: true, hint: `Choose: ${units.join(", ")}.` },
   ];
   return {
     columns,
-    exampleRows: [{ item: "Sample Olive Oil", category: "Oils & Sauces", currentStock: 0, minStock: 2, unit: "L", location: "Hoora", unitCost: 1.25 }],
+    exampleRows: [{ item: "Sample Olive Oil", category: categories.includes("Oils & Sauces") ? "Oils & Sauces" : categories[0], unit: units.includes("L") ? "L" : units[0] }],
     buildCandidates: rows => {
       const seen = new Set<string>();
       return rowCandidates(rows, row => {
         const values = row.values;
-        const item = excelText(values.item);
-        const category = excelText(values.category);
-        const currentStock = excelNumber(values.currentStock);
-        const minStock = excelNumber(values.minStock);
-        const unit = excelText(values.unit);
-        const location = excelText(values.location);
-        const unitCost = values.unitCost === "" ? 0 : excelNumber(values.unitCost);
+        const item = excelText(values.item).replace(/\s+/g, " ");
+        const enteredCategory = excelText(values.category);
+        const enteredUnit = excelText(values.unit);
+        const category = categories.find(option => normalized(option) === normalized(enteredCategory));
+        const unit = units.find(option => normalized(option) === normalized(enteredUnit));
         const errors: string[] = [];
         if (!item) errors.push("Item name is required.");
-        if (!INVENTORY_CATEGORIES.includes(category)) errors.push(`Category must be one of: ${INVENTORY_CATEGORIES.join(", ")}.`);
-        if (currentStock !== 0) errors.push("Import the item with zero stock. Use an approved Opening Stock adjustment for a starting quantity.");
-        if (minStock === null || minStock < 0 || !Number.isInteger(minStock)) errors.push("Minimum stock must be a whole number of zero or greater.");
-        if (!INVENTORY_UNITS.includes(unit)) errors.push(`Unit must be one of: ${INVENTORY_UNITS.join(", ")}.`);
-        if (!INVENTORY_LOCATIONS.includes(location)) errors.push(`Location must be one of: ${INVENTORY_LOCATIONS.join(", ")}.`);
-        if (unitCost === null || unitCost < 0) errors.push("Unit cost must be a valid number of zero or greater.");
-        const key = `${normalized(item)}|${normalized(location)}`;
-        if (item && location && seen.has(key)) errors.push("This item and location appear more than once in the file.");
-        if (item && location && existingItems.some(existing =>
-          normalized(existing.item) === normalized(item) && normalized(existing.location) === normalized(location),
-        )) errors.push("This item already exists at this location.");
-        if (item && location) seen.add(key);
-        const data = { item, category, currentStock, minStock, unit, location, unitCost };
+        if (!category) errors.push(`Category must be one of: ${categories.join(", ")}.`);
+        if (!unit) errors.push(`Unit must be one of: ${units.join(", ")}.`);
+        const key = normalized(item);
+        if (key && seen.has(key)) errors.push("This item appears more than once in the file.");
+        if (key && catalogItems.some(existing => normalized(existing.item) === key)) errors.push("This item already exists in the shared catalog.");
+        if (key) seen.add(key);
+        const data = { item, category: category ?? enteredCategory, unit: unit ?? enteredUnit };
         return {
-          label: `Row ${row.rowNumber}: ${item || "Unnamed inventory item"}`,
-          preview: { Item: item || "—", Location: location || "—", "Opening Stock": currentStock ?? "—" },
+          label: `Row ${row.rowNumber}: ${item || "Unnamed catalog item"}`,
+          preview: { Item: item || "—", Category: data.category || "—", Unit: data.unit || "—" },
           errors,
           data: errors.length ? undefined : data,
         };

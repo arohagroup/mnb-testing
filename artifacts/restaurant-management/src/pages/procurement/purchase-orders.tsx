@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseOrderImportDefinition } from "@/lib/excel-import-transactions";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
+import { getGetInventoryCatalogQueryKey, useGetInventoryCatalog } from "@workspace/api-client-react";
 
 const STATUS_COLORS: Record<POStatus, string> = {
   Draft:     "bg-slate-100 text-slate-600 border-slate-200",
@@ -27,23 +28,8 @@ const STATUS_COLORS: Record<POStatus, string> = {
   Cancelled: "bg-red-100 text-red-600 border-red-200",
 };
 
-interface InventoryItemOption {
-  item: string;
-  unit: string;
-}
-
-function buildInventoryItemOptions(rows: any[]): InventoryItemOption[] {
-  const options = new Map<string, InventoryItemOption>();
-  for (const row of rows) {
-    const item = String(row.item ?? "").trim();
-    if (!item) continue;
-    const key = item.toLowerCase();
-    const unit = String(row.unit ?? "").trim();
-    const current = options.get(key);
-    if (!current || (!current.unit && unit)) options.set(key, { item, unit });
-  }
-  return [...options.values()].sort((a, b) => a.item.localeCompare(b.item));
-}
+type POLine = { catalogItemId?: string; description: string; qty: number; unit: string; unitPrice: number };
+const emptyPOLine = (): POLine => ({ catalogItemId: undefined, description: "", qty: 1, unit: "kg", unitPrice: 0 });
 
 export default function PurchaseOrders() {
   const { toast } = useToast();
@@ -58,17 +44,19 @@ export default function PurchaseOrders() {
   const branchOptions = [...RESTAURANT_BRANCH_OPTIONS];
   const approvedVendors = vendors.filter(vendor => vendor.status === "Active");
   const {
-    data: inventoryItems = [],
+    data: catalogData,
     isLoading: inventoryItemsLoading,
     isError: inventoryItemsError,
-  } = useQuery<any[]>({
-    queryKey: ["purchase-order-inventory-items"],
-    queryFn: () => api.operations.inventoryAll(),
-    enabled: createOpen,
-    staleTime: 0,
-    refetchOnMount: "always",
+  } = useGetInventoryCatalog({
+    query: {
+      queryKey: getGetInventoryCatalogQueryKey(),
+      enabled: createOpen,
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchInterval: createOpen ? 20000 : false,
+    },
   });
-  const inventoryItemOptions = buildInventoryItemOptions(inventoryItems);
+  const inventoryItemOptions = [...(catalogData?.items ?? [])].sort((a, b) => a.item.localeCompare(b.item));
   const { data: taxSettings, isLoading: taxLoading, isError: taxError } = useQuery({
     queryKey: ["tax-settings"], queryFn: api.settings.tax, enabled: createOpen, staleTime: 60_000,
   });
@@ -82,7 +70,7 @@ export default function PurchaseOrders() {
       queryClient.invalidateQueries();
       toast({ title: "Purchase Order Created", description: `${saved.poNumber} submitted as Draft.` });
       setCreateOpen(false);
-      setForm({ vendorId: "", branch: "", deliveryDate: "", notes: "", vatRate: "", lines: [{ description: "", qty: 1, unit: "kg", unitPrice: 0 }] });
+      setForm({ vendorId: "", branch: "", deliveryDate: "", notes: "", vatRate: "", lines: [emptyPOLine()] });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -98,14 +86,14 @@ export default function PurchaseOrders() {
 
   const [form, setForm] = useState<{
     vendorId: string; branch: string; deliveryDate: string; notes: string; vatRate: string;
-    lines: { description: string; qty: number; unit: string; unitPrice: number }[];
+    lines: POLine[];
   }>({
     vendorId: "",
     branch: "",
     deliveryDate: "",
     notes: "",
     vatRate: "",
-    lines: [{ description: "", qty: 1, unit: "kg", unitPrice: 0 }],
+    lines: [emptyPOLine()],
   });
 
   const filtered = (orders as PurchaseOrder[]).filter(o => {
@@ -120,16 +108,16 @@ export default function PurchaseOrders() {
       lines: p.lines.map((l, idx) => idx === i ? { ...l, [field]: value } : l),
     }));
   };
-  const selectInventoryItem = (i: number, item: string) => {
-    const selected = inventoryItemOptions.find(option => option.item === item);
+  const selectInventoryItem = (i: number, catalogItemId: string) => {
+    const selected = inventoryItemOptions.find(option => option.id === catalogItemId);
     setForm(p => ({
       ...p,
       lines: p.lines.map((line, idx) => idx === i
-        ? { ...line, description: item, ...(selected?.unit ? { unit: selected.unit } : {}) }
+        ? { ...line, catalogItemId: selected?.id, description: selected?.item ?? "", ...(selected?.unit ? { unit: selected.unit } : {}) }
         : line),
     }));
   };
-  const addLine    = () => setForm(p => ({ ...p, lines: [...p.lines, { description: "", qty: 1, unit: "kg", unitPrice: 0 }] }));
+  const addLine    = () => setForm(p => ({ ...p, lines: [...p.lines, emptyPOLine()] }));
   const removeLine = (i: number) => setForm(p => ({ ...p, lines: p.lines.filter((_, idx) => idx !== i) }));
 
   const formTotal = Math.round(form.lines.reduce((s, l) =>
@@ -140,7 +128,7 @@ export default function PurchaseOrders() {
 
   const handleCreate = () => {
     if (inventoryItemsLoading || inventoryItemsError) {
-      toast({ title: "Inventory items unavailable", description: "Load Inventory Management items before creating the order.", variant: "destructive" });
+      toast({ title: "Inventory catalog unavailable", description: "Load the shared inventory catalog before creating the order.", variant: "destructive" });
       return;
     }
     if (taxLoading || taxError || !taxSettings) {
@@ -155,7 +143,7 @@ export default function PurchaseOrders() {
       toast({ title: "Supplier required", description: "Choose an approved, active supplier.", variant: "destructive" });
       return;
     }
-    if (!form.lines.length || form.lines.some(line => !line.description.trim() || !line.unit.trim() ||
+    if (!form.lines.length || form.lines.some(line => !line.catalogItemId || !line.description.trim() || !line.unit.trim() ||
       !Number.isFinite(line.qty) || line.qty <= 0 || !Number.isFinite(line.unitPrice) || line.unitPrice < 0)) {
       toast({ title: "Validation Error", description: "Every order line needs an item, unit, positive quantity, and non-negative price.", variant: "destructive" });
       return;
@@ -169,7 +157,7 @@ export default function PurchaseOrders() {
       status:       "Draft",
       notes:        form.notes,
       vatRate:      selectedVatRate,
-      lines:        form.lines.map(l => ({ item: l.description, qty: l.qty, unit: l.unit, unitPrice: l.unitPrice })),
+      lines:        form.lines.map(l => ({ catalogItemId: l.catalogItemId, item: l.description, qty: l.qty, unit: l.unit, unitPrice: l.unitPrice })),
     });
   };
 
@@ -388,7 +376,7 @@ export default function PurchaseOrders() {
                     <div className="space-y-1">
                       <Label className="text-xs">Item</Label>
                       <select
-                        value={l.description}
+                        value={l.catalogItemId ?? ""}
                         disabled={inventoryItemsLoading || inventoryItemsError || inventoryItemOptions.length === 0}
                         onChange={event => selectInventoryItem(i, event.target.value)}
                         aria-label={`Item ${i + 1}`}
@@ -396,12 +384,12 @@ export default function PurchaseOrders() {
                         className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <option value="">
-                          {inventoryItemsLoading ? "Loading items…" :
-                            inventoryItemsError ? "Items unavailable" :
-                              inventoryItemOptions.length ? "Select inventory item" : "No inventory items"}
+                          {inventoryItemsLoading ? "Loading catalog…" :
+                            inventoryItemsError ? "Catalog unavailable" :
+                              inventoryItemOptions.length ? "Select catalog item" : "No catalog items"}
                         </option>
                         {inventoryItemOptions.map(option => (
-                          <option key={option.item} value={option.item}>{option.item}</option>
+                          <option key={option.id} value={option.id}>{option.item} ({option.unit})</option>
                         ))}
                       </select>
                     </div>
@@ -411,9 +399,9 @@ export default function PurchaseOrders() {
                     <Button variant="ghost" size="icon" onClick={() => removeLine(i)} className="h-9 w-9 text-red-500 rounded-xl">×</Button>
                   </div>
                 ))}
-                {inventoryItemsError && <p role="alert" className="mt-2 text-xs text-destructive">Inventory items could not be loaded. Refresh and try again.</p>}
+                {inventoryItemsError && <p role="alert" className="mt-2 text-xs text-destructive">The shared inventory catalog could not be loaded. Close and reopen to retry.</p>}
                 {!inventoryItemsLoading && !inventoryItemsError && inventoryItemOptions.length === 0 && (
-                  <p className="mt-2 text-xs text-muted-foreground">Add stock items in Inventory Management before creating a purchase order.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Add items to the shared catalog in Inventory Management before creating a purchase order.</p>
                 )}
               </div>
               {form.lines.length > 0 && <div className="space-y-1 text-sm text-right mt-3">

@@ -642,6 +642,8 @@ export interface GoodsReceiptAccountUpdateResult {
 
 export interface GoodsReceiptLineInput {
   /** @minLength 1 */
+  catalogItemId?: string;
+  /** @minLength 1 */
   item: string;
   /** @minimum 0 */
   orderedQty: number;
@@ -922,247 +924,37 @@ export interface MatchBankReconciliationLineInput {
   journalLineIndex: number;
 }
 
-export interface OpeningSubledgerRow {
-  id: string;
-  batchId: string;
-  batchNo: string;
-  branch: string;
-  division: string;
-  code: string;
-  name: string;
-  date: string;
-  transactionNo: string;
-  reference: string;
-  description: string;
-  debit: number;
-  credit: number;
-  settledAmount: number;
-  outstandingAmount: number;
-  netBalance: number;
-  ledgerAccountId: string;
-  journalId: string;
-}
-
-export type OpeningBalanceKind = typeof OpeningBalanceKind[keyof typeof OpeningBalanceKind];
-
-
-export const OpeningBalanceKind = {
-  vendor: 'vendor',
-  customer: 'customer',
-  gl: 'gl',
-} as const;
-
-export interface OpeningBalanceLineInput {
-  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
-  date: string;
-  /**
-     * @minLength 1
-     * @maxLength 100
-     */
-  division: string;
-  /** @minLength 1 */
-  entityId: string;
-  /**
-     * @minLength 1
-     * @maxLength 100
-     */
-  transactionNo: string;
-  /** @maxLength 200 */
-  reference?: string;
-  /** @maxLength 1000 */
-  description?: string;
-  /**
-     * @minimum 0
-     * @maximum 99999999999.999
-     */
-  debit: number;
-  /**
-     * @minimum 0
-     * @maximum 99999999999.999
-     */
-  credit: number;
-}
-
-export interface OpeningBalanceInput {
-  kind: OpeningBalanceKind;
-  /** @minLength 1 */
-  branch: string;
-  /** @nullable */
-  controlAccountId?: string | null;
-  /** @minLength 1 */
-  offsetAccountId: string;
-  /**
-     * @minItems 1
-     * @maxItems 200
-     */
-  lines: OpeningBalanceLineInput[];
-}
-
-export type OpeningBalanceDecisionStatus = typeof OpeningBalanceDecisionStatus[keyof typeof OpeningBalanceDecisionStatus];
-
-
-export const OpeningBalanceDecisionStatus = {
-  Approved: 'Approved',
-  Rejected: 'Rejected',
-  Returned: 'Returned',
-} as const;
-
-export interface OpeningBalanceDecision {
-  status: OpeningBalanceDecisionStatus;
-  /** @maxLength 1000 */
-  comment?: string;
-}
-
-export interface OpeningBalanceSettlementInput {
-  /** @minLength 1 */
-  lineId: string;
-  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
-  date: string;
-  /**
-     * @maximum 99999999999.999
-     * @exclusiveMinimum 0
-     */
-  amount: number;
-  /** @minLength 1 */
-  cashAccountId: string;
+export interface InventoryCatalogInput {
   /**
      * @minLength 1
      * @maxLength 200
      */
-  reference: string;
-}
-
-export type OpeningBalanceLine = OpeningBalanceLineInput & ({
-  id: string;
-  accountCode: string;
-  accountName: string;
-  ledgerAccountId: string;
-  settledAmount: number;
-  outstandingAmount: number;
-  /** @nullable */
-  journalId: string | null;
-});
-
-export type OpeningBalanceSettlementStatus = typeof OpeningBalanceSettlementStatus[keyof typeof OpeningBalanceSettlementStatus];
-
-
-export const OpeningBalanceSettlementStatus = {
-  Pending: 'Pending',
-  Posted: 'Posted',
-  Rejected: 'Rejected',
-  Returned: 'Returned',
-} as const;
-
-export interface OpeningBalanceSettlement {
-  id: string;
-  lineId: string;
-  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
-  date: string;
-  amount: number;
-  cashAccountId: string;
-  reference: string;
-  status: OpeningBalanceSettlementStatus;
-  createdById: string;
-  createdBy: string;
-  /** @nullable */
-  journalId: string | null;
-  comment: string;
-}
-
-export type OpeningBalanceBatchStatus = typeof OpeningBalanceBatchStatus[keyof typeof OpeningBalanceBatchStatus];
-
-
-export const OpeningBalanceBatchStatus = {
-  Draft: 'Draft',
-  Pending: 'Pending',
-  Posted: 'Posted',
-  Rejected: 'Rejected',
-  Returned: 'Returned',
-} as const;
-
-export type OpeningBalanceBatchHistoryItem = {
-  action: string;
-  by: string;
-  at: string;
-  comment?: string;
-};
-
-export type OpeningBalanceBatch = OpeningBalanceInput & {
-  id: string;
-  no: string;
-  status: OpeningBalanceBatchStatus;
-  createdById: string;
-  createdBy: string;
-  comment: string;
-  lines?: OpeningBalanceLine[];
-  settlements: OpeningBalanceSettlement[];
-  history: OpeningBalanceBatchHistoryItem[];
-};
-
-export interface OpeningBalanceOption {
-  id: string;
-  code: string;
-  name: string;
-}
-
-export type OpeningBalanceAccountOption = OpeningBalanceOption & {
-  type: string;
-  branch: string;
-  isControl: boolean;
-};
-
-export interface OpeningBalanceWorkspace {
-  batches: OpeningBalanceBatch[];
-  accounts: OpeningBalanceAccountOption[];
-  vendors: OpeningBalanceOption[];
-  customers: OpeningBalanceOption[];
-  branches: string[];
-  canApprove: boolean;
-  staffId: string;
-}
-
-export type PurchaseOrderInputLinesItem = {
   item: string;
-  /** @exclusiveMinimum 0 */
-  qty: number;
-  unit: string;
-  /** @minimum 0 */
-  unitPrice: number;
-};
-
-export interface PurchaseOrderInput {
-  vendorId?: string;
-  vendorName?: string;
-  branch?: string;
-  date?: string;
-  deliveryDate?: string;
-  notes?: string;
-  status?: string;
   /**
-     * Estimate only. New orders default to configured VAT; updates preserve the saved rate when omitted.
-     * @minimum 0
-     * @maximum 1000
+     * @minLength 1
+     * @maxLength 100
      */
-  vatRate?: number;
-  lines?: PurchaseOrderInputLinesItem[];
+  category: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  unit: string;
 }
 
-export type PurchaseOrderDocumentLinesItem = { [key: string]: unknown };
-
-export interface PurchaseOrderDocument {
+export type InventoryCatalogItem = InventoryCatalogInput & {
   id: string;
-  no: string;
-  /** Goods value before VAT, unchanged for existing finance and supplier calculations. */
-  total: string | number;
-  /** @nullable */
-  vatRate: number | null;
-  /** @nullable */
-  estimatedVat: number | null;
-  /** @nullable */
-  estimatedGrossTotal: number | null;
-  lines: PurchaseOrderDocumentLinesItem[];
-  [key: string]: unknown;
- }
+  /** @minimum 0 */
+  stockCount: number;
+};
+
+export interface LegacyInventoryReview {
+  id: string;
+  item: string;
+  category: string;
+  unit: string;
+  location: string;
+}
 
 export type WastageSubmissionInputBranch = typeof WastageSubmissionInputBranch[keyof typeof WastageSubmissionInputBranch];
 
@@ -1385,6 +1177,27 @@ export type SupplierPayableReportReconciliation = {
   reconciled: boolean;
 };
 
+export interface OpeningSubledgerRow {
+  id: string;
+  batchId: string;
+  batchNo: string;
+  branch: string;
+  division: string;
+  code: string;
+  name: string;
+  date: string;
+  transactionNo: string;
+  reference: string;
+  description: string;
+  debit: number;
+  credit: number;
+  settledAmount: number;
+  outstandingAmount: number;
+  netBalance: number;
+  ledgerAccountId: string;
+  journalId: string;
+}
+
 export interface SupplierPayableReport {
   openingBalances?: OpeningSubledgerRow[];
   invoices: SupplierPayableInvoice[];
@@ -1485,6 +1298,227 @@ export interface SalesRefundReceipt {
   journalId: string;
   status: SalesRefundReceiptStatus;
 }
+
+export type OpeningBalanceKind = typeof OpeningBalanceKind[keyof typeof OpeningBalanceKind];
+
+
+export const OpeningBalanceKind = {
+  vendor: 'vendor',
+  customer: 'customer',
+  gl: 'gl',
+} as const;
+
+export interface OpeningBalanceLineInput {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  division: string;
+  /** @minLength 1 */
+  entityId: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  transactionNo: string;
+  /** @maxLength 200 */
+  reference?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 99999999999.999
+     */
+  debit: number;
+  /**
+     * @minimum 0
+     * @maximum 99999999999.999
+     */
+  credit: number;
+}
+
+export interface OpeningBalanceInput {
+  kind: OpeningBalanceKind;
+  /** @minLength 1 */
+  branch: string;
+  /** @nullable */
+  controlAccountId?: string | null;
+  /** @minLength 1 */
+  offsetAccountId: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  lines: OpeningBalanceLineInput[];
+}
+
+export type OpeningBalanceDecisionStatus = typeof OpeningBalanceDecisionStatus[keyof typeof OpeningBalanceDecisionStatus];
+
+
+export const OpeningBalanceDecisionStatus = {
+  Approved: 'Approved',
+  Rejected: 'Rejected',
+  Returned: 'Returned',
+} as const;
+
+export interface OpeningBalanceDecision {
+  status: OpeningBalanceDecisionStatus;
+  /** @maxLength 1000 */
+  comment?: string;
+}
+
+export interface OpeningBalanceSettlementInput {
+  /** @minLength 1 */
+  lineId: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /**
+     * @maximum 99999999999.999
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  /** @minLength 1 */
+  cashAccountId: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  reference: string;
+}
+
+export type OpeningBalanceLine = OpeningBalanceLineInput & ({
+  id: string;
+  accountCode: string;
+  accountName: string;
+  ledgerAccountId: string;
+  settledAmount: number;
+  outstandingAmount: number;
+  /** @nullable */
+  journalId: string | null;
+});
+
+export type OpeningBalanceSettlementStatus = typeof OpeningBalanceSettlementStatus[keyof typeof OpeningBalanceSettlementStatus];
+
+
+export const OpeningBalanceSettlementStatus = {
+  Pending: 'Pending',
+  Posted: 'Posted',
+  Rejected: 'Rejected',
+  Returned: 'Returned',
+} as const;
+
+export interface OpeningBalanceSettlement {
+  id: string;
+  lineId: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  amount: number;
+  cashAccountId: string;
+  reference: string;
+  status: OpeningBalanceSettlementStatus;
+  createdById: string;
+  createdBy: string;
+  /** @nullable */
+  journalId: string | null;
+  comment: string;
+}
+
+export type OpeningBalanceBatchStatus = typeof OpeningBalanceBatchStatus[keyof typeof OpeningBalanceBatchStatus];
+
+
+export const OpeningBalanceBatchStatus = {
+  Draft: 'Draft',
+  Pending: 'Pending',
+  Posted: 'Posted',
+  Rejected: 'Rejected',
+  Returned: 'Returned',
+} as const;
+
+export type OpeningBalanceBatchHistoryItem = {
+  action: string;
+  by: string;
+  at: string;
+  comment?: string;
+};
+
+export type OpeningBalanceBatch = OpeningBalanceInput & {
+  id: string;
+  no: string;
+  status: OpeningBalanceBatchStatus;
+  createdById: string;
+  createdBy: string;
+  comment: string;
+  lines?: OpeningBalanceLine[];
+  settlements: OpeningBalanceSettlement[];
+  history: OpeningBalanceBatchHistoryItem[];
+};
+
+export interface OpeningBalanceOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export type OpeningBalanceAccountOption = OpeningBalanceOption & {
+  type: string;
+  branch: string;
+  isControl: boolean;
+};
+
+export interface OpeningBalanceWorkspace {
+  batches: OpeningBalanceBatch[];
+  accounts: OpeningBalanceAccountOption[];
+  vendors: OpeningBalanceOption[];
+  customers: OpeningBalanceOption[];
+  branches: string[];
+  canApprove: boolean;
+  staffId: string;
+}
+
+export type PurchaseOrderInputLinesItem = {
+  item: string;
+  /** @exclusiveMinimum 0 */
+  qty: number;
+  unit: string;
+  /** @minimum 0 */
+  unitPrice: number;
+};
+
+export interface PurchaseOrderInput {
+  vendorId?: string;
+  vendorName?: string;
+  branch?: string;
+  date?: string;
+  deliveryDate?: string;
+  notes?: string;
+  status?: string;
+  /**
+     * Estimate only. New orders default to configured VAT; updates preserve the saved rate when omitted.
+     * @minimum 0
+     * @maximum 1000
+     */
+  vatRate?: number;
+  lines?: PurchaseOrderInputLinesItem[];
+}
+
+export type PurchaseOrderDocumentLinesItem = { [key: string]: unknown };
+
+export interface PurchaseOrderDocument {
+  id: string;
+  no: string;
+  /** Goods value before VAT, unchanged for existing finance and supplier calculations. */
+  total: string | number;
+  /** @nullable */
+  vatRate: number | null;
+  /** @nullable */
+  estimatedVat: number | null;
+  /** @nullable */
+  estimatedGrossTotal: number | null;
+  lines: PurchaseOrderDocumentLinesItem[];
+  [key: string]: unknown;
+ }
 
 export interface PurchaseCreditInput {
   /** @minimum 1 */
@@ -1801,6 +1835,11 @@ export type FinanceMappingConfigurationBranchMappings = {[key: string]: FinanceM
 export type FinanceMappingConfiguration = FinanceMappingSet & {
   /** Specific branch names, never All Branches; nested branch overrides are not allowed. */
   branchMappings?: FinanceMappingConfigurationBranchMappings;
+};
+
+export type GetInventoryCatalog200 = {
+  items: InventoryCatalogItem[];
+  needsReview: LegacyInventoryReview[];
 };
 
 export type GetAccountsReceivable200Sources = { [key: string]: unknown };

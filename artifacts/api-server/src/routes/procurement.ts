@@ -14,6 +14,7 @@ import { supplierPayableReport } from "../lib/supplier-payables";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
 import { purchaseOrderNet, purchaseOrderVatSummary, resolvePurchaseOrderVatRate } from "../lib/purchase-order-vat";
 import { orderErrorStatus, validateOrderContext, validateOrderLines, validateOrderTransition } from "../lib/purchase-order-policy";
+import { bindCatalogLines, catalogTransactionClient } from "../lib/inventory-catalog";
 
 const router = Router();
 
@@ -159,6 +160,7 @@ router.post("/purchase-orders", async (req, res) => {
     const total = validateOrderLines(lines);
     const vatRate = await resolvePurchaseOrderVatRate(pool, requestedRate);
     const result = await db.transaction(async tx => {
+    const catalogLines = await bindCatalogLines(catalogTransactionClient(tx), context.branch, lines);
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('purchase_order_number'))`);
     const year = new Date().getFullYear();
     const existing = await tx.select().from(purchaseOrders);
@@ -171,7 +173,8 @@ router.post("/purchase-orders", async (req, res) => {
     }).returning();
     if (lines.length > 0) {
       await tx.insert(purchaseOrderLines).values(
-        lines.map((l: any) => ({
+        catalogLines.map((l: any) => ({
+          catalogId: l.catalogItemId ?? null,
           poId: newId, item: l.item || l.description, qty: String(l.qty),
           unit: l.unit, unitPrice: String(l.unitPrice), total: String(purchaseOrderNet([l])),
         }))
@@ -199,6 +202,10 @@ router.put("/purchase-orders/:id", async (req, res) => {
     const vatFields = requestedRate === undefined ? {} : { vatRate: String(await resolvePurchaseOrderVatRate(pool, requestedRate)) };
     const totalFields = lines === undefined ? {} : { total: String(validateOrderLines(lines)) };
     const result = await db.transaction(async tx => {
+    const reassignedLines = lines === undefined && context.branch !== current.branch
+      ? await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, current.id)) : undefined;
+    const catalogLines = lines === undefined && !reassignedLines ? undefined
+      : await bindCatalogLines(catalogTransactionClient(tx), context.branch, lines ?? reassignedLines);
     const [order] = await tx.update(purchaseOrders)
       .set({ ...body, ...context, status: "Draft", ...vatFields, ...totalFields, updatedAt: new Date() })
       .where(eq(purchaseOrders.id, req.params.id)).returning();
@@ -207,7 +214,8 @@ router.put("/purchase-orders/:id", async (req, res) => {
       await tx.delete(purchaseOrderLines).where(eq(purchaseOrderLines.poId, req.params.id));
       if (lines.length > 0) {
         await tx.insert(purchaseOrderLines).values(
-          lines.map((l: any) => ({
+          catalogLines!.map((l: any) => ({
+            catalogId: l.catalogItemId ?? null,
             poId: req.params.id, item: l.item || l.description, qty: String(l.qty),
             unit: l.unit, unitPrice: String(l.unitPrice), total: String(purchaseOrderNet([l])),
           }))

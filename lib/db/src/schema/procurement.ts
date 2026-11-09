@@ -1,4 +1,5 @@
 import { pgTable, text, numeric, integer, serial, timestamp } from "drizzle-orm/pg-core";
+import { inventoryCatalog } from "./inventory-catalog";
 
 export const purchaseOrders = pgTable("purchase_orders", {
   id: text("id").primaryKey(),
@@ -18,6 +19,7 @@ export const purchaseOrders = pgTable("purchase_orders", {
 
 export const purchaseOrderLines = pgTable("purchase_order_lines", {
   id: serial("id").primaryKey(),
+  catalogId: text("catalog_id").references(() => inventoryCatalog.id, { onDelete: "restrict" }),
   poId: text("po_id").notNull().references(() => purchaseOrders.id, { onDelete: "cascade" }),
   item: text("item").notNull(),
   qty: numeric("qty", { precision: 12, scale: 3 }).notNull(),

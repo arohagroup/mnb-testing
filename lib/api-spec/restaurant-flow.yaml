@@ -1,6 +1,61 @@
 openapi: 3.1.0
 info: { title: Restaurant Flow, version: 1.0.0 }
 paths:
+  /inventory/catalog:
+    get:
+      operationId: getInventoryCatalog
+      tags: [inventory]
+      responses:
+        "200":
+          description: Shared item identities and unresolved legacy stock records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, needsReview]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/InventoryCatalogItem" }
+                  needsReview:
+                    type: array
+                    items: { $ref: "#/components/schemas/LegacyInventoryReview" }
+    post:
+      operationId: createInventoryCatalogItem
+      tags: [inventory]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InventoryCatalogInput" }
+      responses:
+        "201":
+          description: Catalog identity only; no branch stock or finance activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryCatalogItem" }
+  /inventory/catalog/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateInventoryCatalogItem
+      tags: [inventory]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InventoryCatalogInput" }
+      responses:
+        "200":
+          description: Only an unused item may be edited; allocated identities are preserved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryCatalogItem" }
+    delete:
+      operationId: deleteInventoryCatalogItem
+      tags: [inventory]
+      responses:
+        "204": { description: Unused item archived; allocated stock is never deleted }
   /wastage:
     get:
       operationId: listWastageRequests
@@ -218,6 +273,31 @@ paths:
         "409": { description: "Invoice, branch stock, valuation, or accounting setup needs review" }
 components:
   schemas:
+    InventoryCatalogInput:
+      type: object
+      additionalProperties: false
+      required: [item, category, unit]
+      properties:
+        item: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, minLength: 1, maxLength: 100 }
+        unit: { type: string, minLength: 1, maxLength: 64 }
+    InventoryCatalogItem:
+      allOf:
+        - { $ref: "#/components/schemas/InventoryCatalogInput" }
+        - type: object
+          required: [id, stockCount]
+          properties:
+            id: { type: string }
+            stockCount: { type: number, minimum: 0, multipleOf: 1 }
+    LegacyInventoryReview:
+      type: object
+      required: [id, item, category, unit, location]
+      properties:
+        id: { type: string }
+        item: { type: string }
+        category: { type: string }
+        unit: { type: string }
+        location: { type: string }
     WastageSubmissionInput:
       type: object
       required: [branch, inventory_item_id, qty, reason]

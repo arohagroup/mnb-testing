@@ -9,6 +9,7 @@ import { assertProcurementBranch } from "../lib/procurement-access";
 import { isGroup } from "../lib/accounting-rules";
 import vendorInvoiceWorkflowRouter from "./vendor-invoice-workflow";
 import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
+import { bindCatalogLines, validateReceiptOrder } from "../lib/inventory-catalog";
 
 const router = Router();
 
@@ -134,6 +135,7 @@ async function postGoodsReceipt(client: any, row: any, staff: any) {
   if (!row.grni_flow) {
     throw Object.assign(new Error("This legacy receipt cannot be automatically posted into the new accounting flow. Review it separately; no historical postings were changed."), { statusCode: 409 });
   }
+  await validateReceiptOrder(client, row);
   const sourcePayload = receiptAccountingSnapshot(row);
   if (sourcePayload.valuationError) {
     throw Object.assign(new Error(`Cannot post this GRN: ${sourcePayload.valuationError}`), { statusCode: 400 });
@@ -159,6 +161,7 @@ async function postGoodsReceipt(client: any, row: any, staff: any) {
     requireAllLinesPosted: true,
     lines: receiptLines.map((line: any, sourceLineIndex: number) => ({
       itemName: String(line.item ?? ""), quantity: Number(line.receivedQty ?? line.received_qty ?? 0),
+      catalogItemId: line.catalogItemId,
       unit: line.unit, unitCost: Number(line.unitCost ?? line.unit_cost ?? 0),
       sourceLineIndex,
       ...(line.stockUnitConversion ? {
@@ -203,10 +206,12 @@ router.post("/goods-receiving", async (req, res) => {
   const { vendor, branch, poRef, date, remarks, lines, accountId, postImmediately = false } = parsed.data;
   try { assertProcurementBranch(req.staff, branch); }
   catch (e: any) { res.status(e.statusCode).json({ error: e.message }); return; }
-  const client = postImmediately ? await pool.connect() : null;
-  const db = client ?? pool;
+  const client = await pool.connect();
+  const db = client;
   try {
-    if (client) await client.query("BEGIN");
+    await client.query("BEGIN");
+    await validateReceiptOrder(db, { poRef, branch, vendor, lines });
+    const boundLines = await bindCatalogLines(db, branch, lines);
     await validateReceiptAccount(db, accountId, branch);
     const { rows: approvedVendors } = await db.query(
       "SELECT id FROM vendors WHERE name=$1 AND status='Active' LIMIT 1",
@@ -248,24 +253,24 @@ router.post("/goods-receiving", async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true) RETURNING *`,
       [nextNo, date || new Date().toISOString().slice(0, 10), poRef || "", vendor, branch, accountId,
         postImmediately ? "Verified" : "Draft",
-        JSON.stringify(lines.map((line: any) => ({ ...line, vatRate }))), remarks || ""],
+         JSON.stringify(boundLines.map((line: any) => ({ ...line, vatRate }))), remarks || ""],
     );
     const created = rows[0];
     const posting = postImmediately ? await postGoodsReceipt(db, created, req.staff) : undefined;
     const saved = postImmediately
       ? (await db.query("UPDATE goods_receiving SET status=$1 WHERE id=$2 RETURNING *", ["Posted", created.id])).rows[0]
       : created;
-    if (client) await client.query("COMMIT");
+    await client.query("COMMIT");
     res.status(201).json({ ...camelize(saved), ...posting });
   } catch (error: any) {
-    if (client) await client.query("ROLLBACK");
+    await client.query("ROLLBACK");
     const statusCode = error.statusCode ?? 503;
     req.log.error({ err: error }, "Could not create goods receipt");
     res.status(statusCode).json({
       error: error.statusCode ? error.message : "Could not create the goods receipt. Check VAT settings and try again.",
     });
   } finally {
-    client?.release();
+    client.release();
   }
 });
 
@@ -307,9 +312,11 @@ router.patch("/goods-receiving/:id/lines", async (req, res) => {
     }
 
     const nextStatus = row.status === "Verified" ? "Draft" : row.status;
+    await validateReceiptOrder(client, { ...row, lines: parsed.data.lines });
+    const boundLines = await bindCatalogLines(client, row.branch, parsed.data.lines);
     const saved = await client.query(
       "UPDATE goods_receiving SET lines=$1, status=$2 WHERE id=$3 RETURNING *",
-      [JSON.stringify(parsed.data.lines), nextStatus, row.id],
+      [JSON.stringify(boundLines), nextStatus, row.id],
     );
     await client.query("COMMIT");
     res.json(camelize(saved.rows[0]));

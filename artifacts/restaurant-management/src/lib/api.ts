@@ -116,7 +116,18 @@ function mapPO(o: any) {
     items: (o.lines ?? o.items ?? []).map((l: any) => ({
       ...l,
       description: l.item ?? l.description,
+      catalogId: l.catalogId ?? l.catalogItemId ?? null,
     })),
+  };
+}
+function mapPOInput(data: any) {
+  if (!data || !Array.isArray(data.lines)) return data;
+  return {
+    ...data,
+    lines: data.lines.map((line: any) => {
+      const catalogItemId = line.catalogItemId ?? line.catalogId;
+      return catalogItemId ? { ...line, catalogItemId: String(catalogItemId) } : line;
+    }),
   };
 }
 function mapVP(p: any) {
@@ -276,7 +287,7 @@ export const api = {
   purchaseOrders: {
     list:         ()                        => request<any[]>("/purchase-orders").then(r => r.map(mapPO)),
     get:          (id: string)              => request<any>(`/purchase-orders/${id}`).then(mapPO),
-    create:       (data: any)               => request<any>("/purchase-orders", { method: "POST", body: JSON.stringify(data) }).then(mapPO),
+    create:       (data: any)               => request<any>("/purchase-orders", { method: "POST", body: JSON.stringify(mapPOInput(data)) }).then(mapPO),
     update:       (id: string, data: any)   => request<any>(`/purchase-orders/${id}`, { method: "PUT", body: JSON.stringify(data) }).then(mapPO),
     updateStatus: (id: string, status: string) => request<any>(`/purchase-orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }).then(mapPO),
   },

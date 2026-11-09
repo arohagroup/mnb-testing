@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { listInventoryUnits } from "@workspace/api-client-react";
+import { getGetInventoryCatalogQueryKey, listInventoryUnits, useGetInventoryCatalog } from "@workspace/api-client-react";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
 
@@ -26,6 +26,7 @@ const fmtDate = (d: string) => {
 type GRNStatus = "Draft" | "Verified" | "Posted";
 
 interface GRNLine {
+  catalogItemId?: string;
   item: string; orderedQty: number; receivedQty: number; unit: string; unitCost: number; vatRate?: number;
   stockUnitConversion?: { sourceUnit: string; inventoryUnit: string; factor: number; mappingId?: string };
 }
@@ -151,8 +152,24 @@ export default function GoodsReceiving() {
     enabled: createOpen || Boolean(viewGRN && ["Draft", "Verified"].includes(viewGRN.status)),
     staleTime: 0,
   });
+  const {
+    data: catalogData,
+    isLoading: catalogLoading,
+    isError: catalogError,
+  } = useGetInventoryCatalog({
+    query: {
+      queryKey: getGetInventoryCatalogQueryKey(),
+      enabled: createOpen,
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchInterval: createOpen ? 20000 : false,
+    },
+  });
+  const catalogItems = catalogData?.items ?? [];
   const inventoryItemOptions = buildInventoryItemOptions(inventoryItems);
-  const grnItemOptions = buildInventoryItemOptions([...inventoryItems, ...form.lines]);
+  const grnItemOptions = form.poRef
+    ? buildInventoryItemOptions(form.lines)
+    : buildInventoryItemOptions([...catalogItems, ...form.lines.filter(line => line.item && !catalogItems.some(c => c.item.toLowerCase() === line.item.trim().toLowerCase()))]);
   const unitOptions = uniqueOptions([
     ...inventoryUnits,
     ...inventoryItemOptions.map(option => option.unit),
@@ -446,12 +463,18 @@ export default function GoodsReceiving() {
     receiptLinesMutation.mutate({ id: viewGRN.id, lines: editedLines });
   };
   const selectInventoryItem = (lineIndex: number, itemName: string) => {
-    const selected = inventoryItemOptions.find(option => option.item === itemName);
+    if (form.poRef) return;
+    const catalogMatch = catalogItems.find(option => option.item === itemName);
+    const selected = catalogMatch
+      ? { item: catalogMatch.item, unit: catalogMatch.unit }
+      : inventoryItemOptions.find(option => option.item === itemName);
     const branchUnit = inventoryItems.find(row =>
       String(row.item ?? "").trim().toLowerCase() === itemName.trim().toLowerCase() &&
       String(row.location ?? "").trim().toLowerCase() === form.branch.trim().toLowerCase(),
     )?.unit;
     updateLine(lineIndex, {
+      catalogItemId: catalogMatch?.id ?? undefined,
+      stockUnitConversion: undefined,
       item: selected?.item ?? itemName,
       ...(branchUnit || selected?.unit ? { unit: branchUnit || selected?.unit } : {}),
     });
@@ -466,6 +489,12 @@ export default function GoodsReceiving() {
     }
     if (vendorsLoading || vendorsError || !selectedVendorApproved) {
       toast({ title: "Validation Error", description: "Choose an approved, active supplier before creating a GRN.", variant: "destructive" }); return;
+    }
+    if (!(RESTAURANT_BRANCH_OPTIONS as readonly string[]).includes(form.branch)) {
+      toast({ title: "Branch required", description: form.poRef ? "The selected PO has no receiving branch. Assign one on the PO first." : "Choose the outlet receiving this delivery.", variant: "destructive" }); return;
+    }
+    if (!form.poRef && catalogError) {
+      toast({ title: "Catalog unavailable", description: "Load the shared inventory catalog before creating a direct GRN.", variant: "destructive" }); return;
     }
     if (!form.vendor || form.lines.some(l => !l.item)) {
       toast({ title: "Validation Error", description: "Vendor and all line items are required.", variant: "destructive" }); return;
@@ -485,7 +514,7 @@ export default function GoodsReceiving() {
       date: form.date || undefined,
       remarks: form.remarks,
       vatRate: selectedVatRate,
-      lines: form.lines,
+      lines: form.lines.map(({ catalogItemId, ...line }) => (catalogItemId ? { ...line, catalogItemId } : line)),
       postImmediately,
     });
   };
@@ -811,7 +840,9 @@ export default function GoodsReceiving() {
                     const poLines: GRNLine[] = sourceLines.map((line: any) => {
                       const orderedQty = Number(line.qty ?? line.quantity ?? line.orderedQty ?? 0);
                       const unitCost = Number(line.unitPrice ?? line.unitCost ?? 0);
+                      const catalogItemId = line.catalogId ?? line.catalog_id ?? line.catalogItemId;
                       return {
+                        ...(catalogItemId ? { catalogItemId: String(catalogItemId) } : {}),
                         item: String(line.item ?? line.description ?? "").trim(),
                         orderedQty: Number.isFinite(orderedQty) ? orderedQty : 0,
                         receivedQty: 0,
@@ -823,6 +854,8 @@ export default function GoodsReceiving() {
                       ...p,
                       poRef: e.target.value,
                       vendor: String(po?.vendorName ?? po?.vendor ?? ""),
+                      branch: po ? String(po.branch ?? "") : "",
+                      accountId: po ? "" : p.accountId,
                       vatRate: po?.vatRate == null ? "" : String(po.vatRate),
                       lines: poLines.length ? poLines : [emptyLine()],
                     }));
@@ -858,7 +891,7 @@ export default function GoodsReceiving() {
                   id="grn-branch"
                   required
                   value={form.branch}
-                  disabled={branchesLoading || branchesError || branches.length === 0}
+                  disabled={branchesLoading || branchesError || branches.length === 0 || Boolean(form.poRef)}
                    onChange={e => setForm(p => ({ ...p, branch: e.target.value, accountId: "" }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                   <option value="">
@@ -866,6 +899,9 @@ export default function GoodsReceiving() {
                   </option>
                   {grnBranchOptions.map(branch => <option key={branch} value={branch}>{branch}</option>)}
                 </select>
+                <p className="text-xs text-muted-foreground" data-testid="text-grn-branch-hint">
+                  {form.poRef ? (form.branch ? "Branch is locked to the PO's receiving branch." : "This PO has no receiving branch; assign one before receiving.") : "Direct receipts must name the receiving branch. Saving assigns zero-quantity branch stock; only posting changes quantity."}
+                </p>
                 {branchesError && (
                   <p role="alert" className="text-xs text-destructive">Could not load branches. Refresh the page and try again.</p>
                 )}
@@ -940,7 +976,7 @@ export default function GoodsReceiving() {
             <div className="space-y-3 pt-2 border-t border-border/50">
               <div className="flex items-center justify-between">
                 <Label className="text-base font-bold">Line Items</Label>
-                <Button variant="outline" size="sm" onClick={addLine} className="rounded-lg text-xs h-7 gap-1"><Plus className="w-3 h-3" /> Add Line</Button>
+                <Button variant="outline" size="sm" onClick={addLine} disabled={Boolean(form.poRef)} className="rounded-lg text-xs h-7 gap-1"><Plus className="w-3 h-3" /> Add Line</Button>
               </div>
                 {form.poRef && <p className="text-xs text-muted-foreground">Items, ordered quantities, units, and unit costs are copied from the PO. Enter the actual quantity received; it starts at zero to avoid recording unconfirmed stock.</p>}
               <Card className="rounded-xl overflow-hidden border-border/50">
@@ -949,26 +985,26 @@ export default function GoodsReceiving() {
                 </div>
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 border-t border-border/50 items-center">
-                    <Select value={l.item} onValueChange={value => selectInventoryItem(i, value)}>
-                      <SelectTrigger aria-label={`Item ${i + 1}`} className="rounded-lg text-sm h-8">
-                        <SelectValue placeholder={inventoryItemsLoading ? "Loading items…" : "Select item"} />
+                    <Select value={l.item} onValueChange={value => selectInventoryItem(i, value)} disabled={Boolean(form.poRef)}>
+                      <SelectTrigger aria-label={`Item ${i + 1}`} className="rounded-lg text-sm h-8" data-testid={`select-grn-item-${i}`}>
+                        <SelectValue placeholder={catalogLoading ? "Loading catalog…" : catalogError ? "Catalog unavailable" : "Select item"} />
                       </SelectTrigger>
                       <SelectContent>
-                        {inventoryItemsLoading ? (
-                          <SelectItem value="__loading_inventory_items__" disabled>Loading items…</SelectItem>
-                        ) : inventoryItemOptions.length ? (
+                        {(catalogLoading && !form.poRef) ? (
+                          <SelectItem value="__loading_inventory_items__" disabled>Loading catalog…</SelectItem>
+                        ) : grnItemOptions.length ? (
                           grnItemOptions.map(option => (
                             <SelectItem key={option.item} value={option.item}>{option.item}</SelectItem>
                           ))
                         ) : (
-                          <SelectItem value="__no_inventory_items__" disabled>No inventory items found</SelectItem>
+                          <SelectItem value="__no_inventory_items__" disabled>{catalogError ? "Catalog could not be loaded" : "No catalog items found"}</SelectItem>
                         )}
                       </SelectContent>
                     </Select>
                     <Input type="number" min="0" value={l.orderedQty} onChange={e => updateLine(i, { orderedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
                     <Input type="number" min="0" value={l.receivedQty} onChange={e => updateLine(i, { receivedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
-                    <Select value={l.unit} onValueChange={unit => updateLine(i, { unit })}>
-                      <SelectTrigger disabled={inventoryUnitsLoading} className="rounded-lg text-sm h-8">
+                    <Select value={l.unit} onValueChange={unit => updateLine(i, { unit })} disabled={Boolean(form.poRef)}>
+                      <SelectTrigger disabled={inventoryUnitsLoading || Boolean(form.poRef)} className="rounded-lg text-sm h-8">
                         <SelectValue placeholder="Unit" />
                       </SelectTrigger>
                       <SelectContent>
@@ -976,11 +1012,13 @@ export default function GoodsReceiving() {
                       </SelectContent>
                     </Select>
                     <Input type="number" min="0" step="0.001" value={l.unitCost} onChange={e => updateLine(i, { unitCost: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
-                    <Button variant="ghost" size="icon" onClick={() => removeLine(i)} disabled={form.lines.length === 1}
+                    <Button variant="ghost" size="icon" onClick={() => removeLine(i)} disabled={form.lines.length === 1 || Boolean(form.poRef)}
                       className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50 rounded-md text-lg">×</Button>
                   </div>
                 ))}
               </Card>
+              {!form.poRef && catalogError && <p role="alert" className="text-xs text-destructive">The shared inventory catalog could not be loaded. Close and reopen to retry.</p>}
+              {!form.poRef && <p className="text-xs text-muted-foreground">If a package unit has no conversion at this branch, save as Draft first to assign branch stock, set the conversion in Inventory Management, then verify and post.</p>}
               {form.lines.map((line, index) => {
                 const conversion = packageConversionDescription(line, form.branch);
                 if (!conversion || Number(line.receivedQty) <= 0) return null;

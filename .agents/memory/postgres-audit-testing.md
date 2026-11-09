@@ -15,6 +15,12 @@ Never rely on closing a client connection to clean up temporary tables on transa
 
 **How to apply:** Pin all temporary-table tests inside one outer transaction, use ON COMMIT DROP, emulate service transactions with savepoints, and always roll back the outer transaction. Do not run application service COMMIT statements directly on an unpinned temporary-table session.
 
+Replace copied serial defaults when cloning application tables for rollback-only tests.
+
+**Why:** `CREATE TEMP TABLE ... LIKE ... INCLUDING ALL` can retain defaults referencing public sequences. Calling `nextval` advances those real sequences even when the surrounding transaction is rolled back.
+
+**How to apply:** Give every cloned serial column a temporary sequence before exercising inserts. A pinned rollback alone does not make public-sequence access harmless.
+
 Integration audits must exercise the actual saved configuration values, not only hand-written fixture conventions.
 
 **Why:** Refund fixtures using title-case payment types passed while the customer's lowercase Cash/Card configuration was rejected by both the refund selector and API. Correct account mappings alone did not establish payment-method compatibility.

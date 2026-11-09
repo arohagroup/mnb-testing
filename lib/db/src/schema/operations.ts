@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, numeric, integer, timestamp, boolean, unique, check } from "drizzle-orm/pg-core";
+import { pgTable, text, numeric, integer, timestamp, boolean, unique, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { inventoryCatalog } from "./inventory-catalog";
 
 export const orders = pgTable("orders", {
   id: text("id").primaryKey(),
@@ -47,6 +48,7 @@ export const restaurantTables = pgTable("restaurant_tables", {
 
 export const inventoryItems = pgTable("inventory_items", {
   id: text("id").primaryKey(),
+  catalogId: text("catalog_id").references(() => inventoryCatalog.id, { onDelete: "restrict" }),
   item: text("item").notNull(),
   category: text("category").notNull(),
   currentStock: text("current_stock").notNull(),
@@ -55,7 +57,11 @@ export const inventoryItems = pgTable("inventory_items", {
   location: text("location").notNull(),
   status: text("status").notNull(),     // Critical | Low | OK
   unitCost: numeric("unit_cost").default("0"),
-});
+}, table => [
+  uniqueIndex("inventory_catalog_branch_unique")
+    .on(table.catalogId, sql`lower(btrim(${table.location}))`)
+    .where(sql`${table.catalogId} IS NOT NULL`),
+]);
 
 export const inventoryTransactions = pgTable("inventory_transactions", {
   id: text("id").primaryKey(),

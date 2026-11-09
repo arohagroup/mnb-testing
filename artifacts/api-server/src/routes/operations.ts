@@ -11,8 +11,10 @@ import { buildPosOrderLines, createFinancePostingEvent } from "../lib/finance-po
 import { postPosConsumption } from "../lib/pos-consumption";
 import { lockQrCheckout } from "../lib/qr-orders";
 import { calculatePosTax, loadTaxSettings } from "../lib/tax-calculations";
+import inventoryCatalogRouter, { createCatalogItem } from "./inventory-catalog";
 
 const router = Router();
+router.use(inventoryCatalogRouter);
 
 export function parseInventoryNumber(value: unknown, field: string, defaultValue?: number):
   { ok: true; value: number } | { ok: false; error: string } {
@@ -598,33 +600,8 @@ router.get("/inventory-items", async (req, res) => {
 });
 
 // ── POST /api/inventory-items ─────────────────────────────────────────
-router.post("/inventory-items", async (req, res) => {
-  try {
-    const { item, category, currentStock, minStock, unit, location, unitCost } = req.body;
-    const stockInput = parseInventoryNumber(currentStock, "Current stock", 0);
-    const minimumInput = parseInventoryNumber(minStock, "Minimum stock", 0);
-    const costInput = parseInventoryNumber(unitCost, "Unit cost", 0);
-    const invalid = [stockInput, minimumInput, costInput].find(value => !value.ok);
-    if (invalid && !invalid.ok) { res.status(400).json({ error: invalid.error }); return; }
-    if (stockInput.ok && stockInput.value !== 0) {
-      res.status(400).json({ error: "Create the item with zero stock, then record opening stock through an approved Stock Adjustment." });
-      return;
-    }
-    const { rows: cnt } = await pool.query("SELECT COUNT(*) FROM inventory_items");
-    const seq = parseInt(cnt[0].count) + 1;
-    const id = `INV-${String(seq).padStart(4, "0")}`;
-    const stock = stockInput.ok ? stockInput.value : 0;
-    const min   = minimumInput.ok ? minimumInput.value : 0;
-    const cost  = costInput.ok ? costInput.value : 0;
-    const st    = stock <= 0 ? "Critical" : stock <= min ? "Low" : "OK";
-    const { rows } = await pool.query(
-      `INSERT INTO inventory_items(id,item,category,current_stock,min_stock,unit,location,status,unit_cost)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [id, item, category, String(stock), String(min), unit, location, st, cost.toFixed(3)]
-    );
-    res.status(201).json(rows[0]);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
-});
+// Compatibility URL for bulk imports: creates a catalog identity, never branch stock.
+router.post("/inventory-items", createCatalogItem);
 
 const normalizeInventoryKey = (value: unknown) =>
   String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -718,6 +695,13 @@ router.patch("/inventory-items/:id", async (req, res) => {
     );
     if (!currentRows.length) throw inventoryRouteError(404, "Not found");
     const current = currentRows[0];
+    if (current.catalog_id && (
+      (item !== undefined && item !== current.item) ||
+      (category !== undefined && category !== current.category) ||
+      (location !== undefined && location !== current.location)
+    )) {
+      throw inventoryRouteError(409, "Catalog-linked stock keeps its item identity and branch. Edit its stock unit, minimum level or conversion settings without renaming or moving it.");
+    }
     const currentQuantity = Number(current.current_stock);
     const currentMinimum = Number(current.min_stock);
     const currentCost = Number(current.unit_cost ?? 0);

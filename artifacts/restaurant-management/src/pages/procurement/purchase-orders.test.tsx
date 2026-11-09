@@ -5,13 +5,21 @@ import PurchaseOrders from "./purchase-orders";
 import { purchaseOrderImportDefinition } from "@/lib/excel-import-transactions";
 
 const mocks = vi.hoisted(() => ({
-  list: vi.fn(), create: vi.fn(), vendors: vi.fn(), branches: vi.fn(), tax: vi.fn(), inventory: vi.fn(),
+  list: vi.fn(), create: vi.fn(), vendors: vi.fn(), branches: vi.fn(), tax: vi.fn(), inventory: vi.fn(), catalog: vi.fn(), listInventoryUnits: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: {
   purchaseOrders: { list: mocks.list, create: mocks.create, updateStatus: vi.fn() },
   vendors: { list: mocks.vendors }, config: { branches: mocks.branches }, settings: { tax: mocks.tax },
   operations: { inventoryAll: mocks.inventory },
 } }));
+vi.mock("@workspace/api-client-react", async () => {
+  const { useQuery } = await import("@tanstack/react-query");
+  return {
+    listInventoryUnits: mocks.listInventoryUnits,
+    getGetInventoryCatalogQueryKey: () => ["/api/inventory/catalog"],
+    useGetInventoryCatalog: (options?: any) => useQuery({ queryKey: ["/api/inventory/catalog"], queryFn: mocks.catalog, ...(options?.query ?? {}) }),
+  };
+});
 vi.mock("@/components/excel-bulk-import", () => ({ ExcelBulkImport: () => null }));
 
 function renderPage() {
@@ -28,10 +36,10 @@ describe("Purchase order VAT estimates", () => {
     mocks.vendors.mockResolvedValue([{ id: "vendor", name: "ABC Spice Supplier", status: "Active" }]);
     mocks.branches.mockResolvedValue(["Central Kitchen"]);
     mocks.tax.mockResolvedValue({ vat: { vatRegistered: true, vatRate: 10 } });
-    mocks.inventory.mockResolvedValue([
-      { item: "Spices", unit: "g" },
-      { item: "Paprika", unit: "kg" },
-    ]);
+    mocks.catalog.mockResolvedValue({ items: [
+      { id: "cat-spices", item: "Spices", category: "Spices", unit: "g", stockCount: 0 },
+      { id: "cat-paprika", item: "Paprika", category: "Spices", unit: "kg", stockCount: 2 },
+    ], needsReview: [] });
   });
 
   it("shows estimated VAT separately and saves the rate, not gross goods prices", async () => {
@@ -41,9 +49,9 @@ describe("Purchase order VAT estimates", () => {
     await waitFor(() => expect(vat.value).toBe("10"));
     await screen.findByRole("option", { name: "ABC Spice Supplier" });
     fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Central Kitchen" } });
-    await screen.findByRole("option", { name: "Spices" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Hoora" } });
+    await screen.findByRole("option", { name: "Spices (g)" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "cat-spices" } });
     expect(screen.getByDisplayValue("g")).toBeTruthy();
     const [qty, price] = screen.getAllByRole("spinbutton");
     fireEvent.change(qty, { target: { value: "5" } });
@@ -52,8 +60,8 @@ describe("Purchase order VAT estimates", () => {
     expect(screen.getByText(/Estimated total including VAT:/).textContent).toContain("55.000");
     fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
-      branch: "Central Kitchen", vendorName: "ABC Spice Supplier",
-      vatRate: 10, lines: [{ item: "Spices", qty: 5, unit: "g", unitPrice: 10 }],
+      branch: "Hoora", vendorName: "ABC Spice Supplier",
+      vatRate: 10, lines: [{ catalogItemId: "cat-spices", item: "Spices", qty: 5, unit: "g", unitPrice: 10 }],
     })));
   });
 
@@ -61,15 +69,23 @@ describe("Purchase order VAT estimates", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New PO" }));
     await screen.findByRole("combobox", { name: "Item 1" });
-    await screen.findByRole("option", { name: "Spices" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
+    await screen.findByRole("option", { name: "Spices (g)" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "cat-spices" } });
     expect(screen.getByDisplayValue("g")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Central Kitchen" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Hoora" } });
     fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
-      lines: [{ item: "Spices", qty: 1, unit: "g", unitPrice: 0 }],
+      lines: [{ catalogItemId: "cat-spices", item: "Spices", qty: 1, unit: "g", unitPrice: 0 }],
     })));
+  });
+
+  it("offers the shared catalog even when no branch holds stock", async () => {
+    mocks.inventory.mockResolvedValue([]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New PO" }));
+    expect(await screen.findByRole("option", { name: "Spices (g)" })).toBeTruthy();
+    expect(mocks.inventory).not.toHaveBeenCalled();
   });
 
   it("displays the saved estimate when an order is reopened from the list", async () => {
@@ -92,7 +108,7 @@ describe("Purchase order VAT estimates", () => {
     await screen.findByRole("option", { name: "Hoora" });
     const branch = screen.getByRole("combobox", { name: "Branch *" }) as HTMLSelectElement;
     expect(branch.value).toBe("");
-    expect(Array.from(branch.options).map(option => option.value)).toEqual(["", "Head Office", "Hoora"]);
+    expect(Array.from(branch.options).map(option => option.value)).toEqual(["", "Hoora", "Muharraq", "Juffair", "Isa Town", "Zallaq", "Riffa", "Nuwaidrat", "Budaiya"]);
     expect((screen.getByRole("button", { name: "Create PO" }) as HTMLButtonElement).disabled).toBe(true);
     expect(mocks.create).not.toHaveBeenCalled();
   });
@@ -104,11 +120,11 @@ describe("Purchase order VAT estimates", () => {
     ]);
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New PO" }));
-    await screen.findByRole("option", { name: "Spices" });
+    await screen.findByRole("option", { name: "Spices (g)" });
     expect(screen.queryByRole("option", { name: "Unapproved Supplier" })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Vendor *" }), { target: { value: "vendor" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Central Kitchen" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "Spices" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Branch *" }), { target: { value: "Hoora" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Item 1" }), { target: { value: "cat-spices" } });
     fireEvent.click(screen.getByRole("button", { name: "+ Add Line" }));
     fireEvent.click(screen.getByRole("button", { name: "Create PO" }));
     expect(mocks.create).not.toHaveBeenCalled();

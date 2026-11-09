@@ -23,10 +23,14 @@ import { inventoryImportDefinition } from "@/lib/excel-import-master-data";
 import { buildInventoryExportRows } from "@/lib/inventory-export";
 import { api } from "@/lib/api";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
+import { InventoryCatalogPanel } from "@/components/inventory-catalog-panel";
 import { useLocationContext } from "@/context/location-context";
 import { useStaffAuth } from "@/context/auth-context";
 import {
+  createInventoryCatalogItem,
   createInventoryCategory,
+  getGetInventoryCatalogQueryKey,
+  useGetInventoryCatalog,
   createInventoryUnit,
   hideInventoryCategory,
   hideInventoryUnit,
@@ -80,6 +84,7 @@ interface InvItem {
   id: string; item: string; category: string;
   current_stock: string; min_stock: string; unit: string;
   location: string; status: string; unit_cost: string;
+  catalog_id?: string | null; catalogId?: string | null;
 }
 
 interface ItemUnitConversion {
@@ -152,12 +157,10 @@ export default function InventoryManagement() {
     staleTime: 30_000,
   });
   const items = fetchedItems.filter(item => isRestaurantBranch(item.location));
-  const { data: importItems = [], isLoading: importItemsLoading } = useQuery({
-    queryKey: ["inv-items", "import-reference"],
-    queryFn: () => api.operations.inventory("all"),
-    staleTime: 30_000,
+  const { data: catalogReference, isLoading: importItemsLoading } = useGetInventoryCatalog({
+    query: { queryKey: getGetInventoryCatalogQueryKey(), refetchOnMount: "always", staleTime: 0 },
   });
-  const branchImportItems = (importItems as InvItem[]).filter(item => isRestaurantBranch(item.location));
+  const catalogImportItems = catalogReference?.items ?? [];
   const { data: allInventoryExportItems = [], isLoading: exportItemsLoading } = useQuery<InvItem[]>({
     queryKey: ["inv-items", "all-export"],
     queryFn: () => req("/inventory-items?full=1"),
@@ -446,6 +449,7 @@ export default function InventoryManagement() {
       unit: item.unit, location: item.location, unitCost: item.unit_cost ?? "0",
     });
   }
+  const catalogLinked = Boolean(editItem && (editItem.catalog_id ?? editItem.catalogId));
   const lockedStockItem = !!editItem &&
     (!Number.isFinite(Number(editItem.current_stock)) || Number(editItem.current_stock) !== 0);
 
@@ -549,26 +553,33 @@ export default function InventoryManagement() {
             Download Excel
           </Button>
           <ExcelBulkImport
-            {...inventoryImportDefinition(branchImportItems)}
-            title="Import Inventory Items"
-            description="Upload new inventory catalog items with opening stock and reorder levels. The sample workbook is an import template; use Download Excel to export all existing branch inventory."
-            filename="inventory-items-sample"
-            notice="Opening Stock sets the current on-hand quantity immediately and can affect inventory alerts and valuation. It is not a draft balance."
-            confirmationText="I reviewed each opening stock quantity and authorize these inventory records to be created with those quantities."
+            {...inventoryImportDefinition(catalogImportItems, { categories: categoryOptions, units: unitOptions })}
+            title="Import Catalog Items"
+            description="Upload new shared catalog items (name, category, unit). No branch, quantity, cost, or minimum is created; branch stock is assigned later by a PO or direct GRN."
+            filename="inventory-catalog-sample"
+            notice="Imported rows create catalog items only. No stock, valuation, or branch record changes."
             disabled={importItemsLoading}
-            onImport={data => api.operations.createInventoryItem(data)}
+            onImport={data => createInventoryCatalogItem(data)}
             onComplete={async () => {
               await Promise.all([
+                qc.invalidateQueries({ queryKey: getGetInventoryCatalogQueryKey() }),
                 qc.invalidateQueries({ queryKey: ["inv-items"] }),
                 qc.invalidateQueries({ queryKey: ["inventory-units"] }),
               ]);
             }}
           />
-          <Button onClick={() => { setForm(EMPTY_FORM); setEditItem(null); setUnitEditorOpen(false); setNewUnitName(""); setAddOpen(true); }} className="gap-1.5">
+          <Button onClick={() => { setEditItem(null); setAddOpen(true); }} className="gap-1.5" data-testid="button-add-catalog-item">
             <Plus className="h-4 w-4" /> Add Item
           </Button>
         </div>
       </div>
+      <InventoryCatalogPanel
+        categoryOptions={categoryOptions}
+        unitOptions={unitOptions}
+        createOpen={addOpen}
+        onCreateOpenChange={setAddOpen}
+        selectedBranch={effectiveLocationFilter}
+      />
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
@@ -700,16 +711,17 @@ export default function InventoryManagement() {
         </div>
       </Card>
       {/* Add / Edit Dialog */}
-      {(addOpen || !!editItem) && (
+      {!!editItem && (
         <Dialog open onOpenChange={closeItemDialog}>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{editItem ? "Edit Item" : "Add Inventory Item"}</DialogTitle>
+              <DialogTitle>Edit Branch Stock</DialogTitle>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-3 py-2">
               <div className="col-span-2 space-y-1">
                 <Label className="text-xs">Item Name</Label>
-                <Input value={form.item} onChange={e => f("item")(e.target.value)} placeholder="e.g. Chicken Breast" />
+                <Input value={form.item} onChange={e => f("item")(e.target.value)} placeholder="e.g. Chicken Breast" disabled={catalogLinked} />
+                {catalogLinked && <p className="text-[11px] text-muted-foreground">Linked to the shared catalog. Name, category and branch are fixed here; edit unused identities in the catalog.</p>}
               </div>
               <div className="space-y-1">
                 <div className="relative flex h-5 items-center">
@@ -720,6 +732,7 @@ export default function InventoryManagement() {
                     size="icon"
                     className="absolute right-0 top-1/2 h-5 w-5 -translate-y-1/2"
                     aria-label="Add or manage categories"
+                    disabled={catalogLinked}
                     title="Add or manage categories"
                     onClick={() => {
                       setCategoryEditorOpen(open => !open);
@@ -729,13 +742,14 @@ export default function InventoryManagement() {
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
-                <Popover open={categoryDropdownOpen} onOpenChange={setCategoryDropdownOpen}>
+                <Popover open={categoryDropdownOpen && !catalogLinked} onOpenChange={open => setCategoryDropdownOpen(catalogLinked ? false : open)}>
                   <PopoverTrigger asChild>
                     <Button
                       type="button"
                       variant="outline"
                       role="combobox"
                       aria-expanded={categoryDropdownOpen}
+                      disabled={catalogLinked}
                       className="w-full justify-between font-normal"
                     >
                       <span className="truncate">{form.category}</span>
@@ -836,7 +850,7 @@ export default function InventoryManagement() {
                 <div className="flex h-5 items-center">
                   <Label className="text-xs">Location / Branch</Label>
                 </div>
-                <Select value={form.location} onValueChange={f("location")} disabled={lockedStockItem}>
+                <Select value={form.location} onValueChange={f("location")} disabled={lockedStockItem || catalogLinked}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{LOCATIONS.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent>
                 </Select>

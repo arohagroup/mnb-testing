@@ -7,6 +7,7 @@
 - [Restaurant ERP local sign-in](restaurant-erp-local-sign-in.md) — use embedded username/password sign-in with signed local sessions; do not restore the Clerk redirect without approval.
 - [Restaurant ERP outlet migration](restaurant-erp-outlet-migration.md) — preserve legacy Restaurant 1/2/3 staff assignments until an administrator explicitly maps them to named outlets.
 - [Inventory location scoping](inventory-location-scoping.md) — inventory rows follow the global outlet selection; other outlet filters are disabled while a branch is selected.
+- [Branchless inventory policy](branchless-inventory-policy.md) — shared identities have no opening stock; PO/GRN assign outlets without pooling stock or rewriting uncertain legacy matches.
 - [Restaurant ERP PDF branding](restaurant-erp-pdf-branding.md) — staff-access PDFs use the canonical restaurant logo from the project, not the alternate red MNB mark.
 - [Dashboard API cache handling](dashboard-api-cache-handling.md) — dashboard reads bypass browser revalidation so missing query data is never silently displayed as a zero balance.
 - [Cross-tab finance refresh](dashboard-api-cache-handling.md) — source postings must refetch inactive finance caches and notify other signed-in tabs; a single tab's React Query cache is not shared.

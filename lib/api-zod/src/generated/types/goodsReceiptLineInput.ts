@@ -8,6 +8,8 @@
 
 export interface GoodsReceiptLineInput {
   /** @minLength 1 */
+  catalogItemId?: string;
+  /** @minLength 1 */
   item: string;
   /** @minimum 0 */
   orderedQty: number;

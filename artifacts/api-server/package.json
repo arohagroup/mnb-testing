@@ -10,6 +10,7 @@
     "test:finance": "node ./tests/run-finance-tests.mjs",
     "test:bank-reconciliation": "node ./tests/run-bank-reconciliation-tests.mjs",
     "test:opening-balances": "node ./tests/run-opening-balance-tests.mjs",
+    "test:inventory-catalog": "node ./tests/run-inventory-catalog-tests.mjs",
     "test:pos-payments": "node ./tests/run-pos-payment-tests.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

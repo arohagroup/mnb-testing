@@ -44,6 +44,7 @@ import type {
   GetAccountsReceivable200,
   GetBalanceSheetParams,
   GetExecutiveOverviewParams,
+  GetInventoryCatalog200,
   GetPaymentTotalsParams,
   GetProcurementWorkspaceParams,
   GetPublicQrMenuParams,
@@ -56,6 +57,8 @@ import type {
   GoodsReceiptReturn,
   GoodsReceiptReturnInput,
   HealthStatus,
+  InventoryCatalogInput,
+  InventoryCatalogItem,
   InventoryCategoryInput,
   InventoryCategoryName,
   InventoryCategoryVisibility,
@@ -135,6 +138,334 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetInventoryCatalogUrl = () => {
+
+
+
+
+  return `/api/inventory/catalog`
+}
+
+export const getInventoryCatalog = async ( options?: Parameters<typeof customFetch>[1]): Promise<GetInventoryCatalog200> => {
+
+  return customFetch<GetInventoryCatalog200>(getGetInventoryCatalogUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInventoryCatalogQueryKey = () => {
+    return [
+    `/api/inventory/catalog`
+    ] as const;
+    }
+
+
+export const getGetInventoryCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getInventoryCatalog>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInventoryCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInventoryCatalogQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInventoryCatalog>>> = ({ signal }) => getInventoryCatalog({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInventoryCatalog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInventoryCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getInventoryCatalog>>>
+export type GetInventoryCatalogQueryError = ErrorType<unknown>
+
+
+export function useGetInventoryCatalog<TData = Awaited<ReturnType<typeof getInventoryCatalog>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInventoryCatalog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInventoryCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getInventoryCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInventoryCatalog<TData = Awaited<ReturnType<typeof getInventoryCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInventoryCatalog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInventoryCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getInventoryCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInventoryCatalog<TData = Awaited<ReturnType<typeof getInventoryCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInventoryCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetInventoryCatalog<TData = Awaited<ReturnType<typeof getInventoryCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInventoryCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInventoryCatalogQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateInventoryCatalogItemUrl = () => {
+
+
+
+
+  return `/api/inventory/catalog`
+}
+
+export const createInventoryCatalogItem = async (inventoryCatalogInput: InventoryCatalogInput, options?: Parameters<typeof customFetch>[1]): Promise<InventoryCatalogItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<InventoryCatalogItem>(getCreateInventoryCatalogItemUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(inventoryCatalogInput)
+  }
+);}
+
+
+
+
+
+export const getCreateInventoryCatalogItemMutationKey = () => ['createInventoryCatalogItem'] as const;
+
+export const getCreateInventoryCatalogItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInventoryCatalogItem>>, TError,CreateInventoryCatalogItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createInventoryCatalogItem>>, TError,CreateInventoryCatalogItemMutationVariables, TContext> => {
+
+const mutationKey = getCreateInventoryCatalogItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInventoryCatalogItem>>, CreateInventoryCatalogItemMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createInventoryCatalogItem(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInventoryCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof createInventoryCatalogItem>>>
+    export type CreateInventoryCatalogItemMutationBody = BodyType<InventoryCatalogInput>
+    export type CreateInventoryCatalogItemMutationError = ErrorType<unknown>
+    export type CreateInventoryCatalogItemMutationVariables = {data: BodyType<InventoryCatalogInput>}
+
+    export const useCreateInventoryCatalogItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInventoryCatalogItem>>, TError,CreateInventoryCatalogItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createInventoryCatalogItem>>,
+        TError,
+        CreateInventoryCatalogItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateInventoryCatalogItemMutationOptions(options), queryClient);
+    }
+
+export const getUpdateInventoryCatalogItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/inventory/catalog/${id}`
+}
+
+export const updateInventoryCatalogItem = async (id: string,
+    inventoryCatalogInput: InventoryCatalogInput, options?: Parameters<typeof customFetch>[1]): Promise<InventoryCatalogItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<InventoryCatalogItem>(getUpdateInventoryCatalogItemUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(inventoryCatalogInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateInventoryCatalogItemMutationKey = () => ['updateInventoryCatalogItem'] as const;
+
+export const getUpdateInventoryCatalogItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInventoryCatalogItem>>, TError,UpdateInventoryCatalogItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateInventoryCatalogItem>>, TError,UpdateInventoryCatalogItemMutationVariables, TContext> => {
+
+const mutationKey = getUpdateInventoryCatalogItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInventoryCatalogItem>>, UpdateInventoryCatalogItemMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateInventoryCatalogItem(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateInventoryCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateInventoryCatalogItem>>>
+    export type UpdateInventoryCatalogItemMutationBody = BodyType<InventoryCatalogInput>
+    export type UpdateInventoryCatalogItemMutationError = ErrorType<unknown>
+    export type UpdateInventoryCatalogItemMutationVariables = {id: string;data: BodyType<InventoryCatalogInput>}
+
+    export const useUpdateInventoryCatalogItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInventoryCatalogItem>>, TError,UpdateInventoryCatalogItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateInventoryCatalogItem>>,
+        TError,
+        UpdateInventoryCatalogItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateInventoryCatalogItemMutationOptions(options), queryClient);
+    }
+
+export const getDeleteInventoryCatalogItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/inventory/catalog/${id}`
+}
+
+export const deleteInventoryCatalogItem = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteInventoryCatalogItemUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteInventoryCatalogItemMutationKey = () => ['deleteInventoryCatalogItem'] as const;
+
+export const getDeleteInventoryCatalogItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInventoryCatalogItem>>, TError,DeleteInventoryCatalogItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteInventoryCatalogItem>>, TError,DeleteInventoryCatalogItemMutationVariables, TContext> => {
+
+const mutationKey = getDeleteInventoryCatalogItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteInventoryCatalogItem>>, DeleteInventoryCatalogItemMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteInventoryCatalogItem(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteInventoryCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof deleteInventoryCatalogItem>>>
+
+    export type DeleteInventoryCatalogItemMutationError = ErrorType<unknown>
+    export type DeleteInventoryCatalogItemMutationVariables = {id: string}
+
+    export const useDeleteInventoryCatalogItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInventoryCatalogItem>>, TError,DeleteInventoryCatalogItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteInventoryCatalogItem>>,
+        TError,
+        DeleteInventoryCatalogItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteInventoryCatalogItemMutationOptions(options), queryClient);
+    }
 
 export const getGetAccountsReceivableUrl = () => {
 

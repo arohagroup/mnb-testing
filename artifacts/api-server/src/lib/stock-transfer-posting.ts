@@ -1,3 +1,4 @@
+import { ensureCatalogStock } from "./inventory-catalog";
 import { createFinancePostingEvent } from "./finance-posting";
 import { resolveFinanceMappings } from "./finance-account-mappings";
 import { postInventoryMovement, allInventoryLinesPosted } from "./inventory-posting";
@@ -191,6 +192,7 @@ export async function prepareStockTransferDraftLines(
     if (sourceMatches.length !== 1) throw failure(409, "The selected item is no longer available at the sending location.");
     const source = sourceMatches[0];
     await assertUniqueName(client, source.item, fromLocation);
+    if (source.catalog_id) await ensureCatalogStock(client, String(source.catalog_id), toLocation);
     await assertUniqueName(client, source.item, toLocation);
     const destinationRows = await client.query(
       `SELECT * FROM inventory_items WHERE lower(trim(item))=$1 AND lower(trim(location))=$2`,

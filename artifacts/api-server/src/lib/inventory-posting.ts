@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ensureCatalogStock } from "./inventory-catalog";
 
 export type InventoryPostingClient = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -10,6 +11,7 @@ export type InventoryPostingPool = InventoryPostingClient & {
 
 export type InventoryMovementLine = {
   itemName: string;
+  catalogItemId?: string;
   /** Stable item-master ID when the source document already selected an item. */
   inventoryItemId?: string;
   /** Signed delta: positive = stock in, negative = stock out. In `unit`, not the inventory item's unit. */
@@ -110,6 +112,14 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
     .filter(({ lineNo }) => existingByLine.get(lineNo)?.status !== "Posted");
   if (!unresolvedLines.length) {
     return request.lines.map((_, lineNo) => resultByLine.get(lineNo));
+  }
+  // Only explicit shared identities allocate new receipt stock. Negative
+  // movements still require an existing branch stock record.
+  for (const { line } of unresolvedLines) {
+    if (line.catalogItemId && request.branch) {
+      const stock = await ensureCatalogStock(client, line.catalogItemId, request.branch);
+      line.inventoryItemId = String(stock.id);
+    }
   }
 
   const normalizedNames = [...new Set(unresolvedLines.map(({ line }) => normalize(line.itemName)))];
@@ -345,6 +355,22 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
     }
   }
 
+  // A new catalog stock row starts with no cost. Value only new receipts at
+  // this branch's weighted average; never rewrite a posted movement.
+  const receiptCosts = new Map<string, { quantity: number; value: number }>();
+  if (request.sourceType === "goods_receiving") {
+    for (const row of rowsToUpsert) {
+      if (row.status !== "Posted" || !row.inventoryItemId) continue;
+      const item = itemsById.get(String(row.inventoryItemId));
+      if (!item?.catalog_id || Number(row.line.quantity) <= 0 || !Number.isFinite(Number(row.line.unitCost))) continue;
+      const prior = receiptCosts.get(String(item.id)) ?? {
+        quantity: Number(item.current_stock), value: Number(item.current_stock) * Number(item.unit_cost || 0),
+      };
+      prior.quantity += Number(row.transactionQuantity ?? row.line.quantity);
+      prior.value += Number(row.line.quantity) * Number(row.line.unitCost);
+      receiptCosts.set(String(item.id), prior);
+    }
+  }
   if (changedItems.size) {
     const updateValues: any[] = [];
     const updateRows = [...changedItems.entries()];
@@ -360,6 +386,12 @@ export async function postInventoryMovement(client: InventoryPostingClient, requ
        WHERE item.id=data.id`,
       updateValues,
     );
+    for (const [id, value] of receiptCosts) {
+      if (changedItems.has(id) && value.quantity > 0) await client.query(
+        "UPDATE inventory_items SET unit_cost=$1 WHERE id=$2",
+        [(value.value / value.quantity).toFixed(3), id],
+      );
+    }
   }
 
   const insertValues: any[] = [];

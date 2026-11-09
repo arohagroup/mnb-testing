@@ -21,6 +21,10 @@ tags:
   - name: finance
     description: Accounting reports and account operations
 paths:
+  /inventory/catalog:
+    $ref: "./restaurant-flow.yaml#/paths/~1inventory~1catalog"
+  /inventory/catalog/{id}:
+    $ref: "./restaurant-flow.yaml#/paths/~1inventory~1catalog~1{id}"
   /accounts-receivable:
     $ref: "./opening-balances.yaml#/paths/~1accounts-receivable"
   /finance/opening-balances:
@@ -1694,6 +1698,7 @@ components:
       type: object
       required: [item, orderedQty, receivedQty, unit, unitCost]
       properties:
+        catalogItemId: { type: string, minLength: 1 }
         item: { type: string, minLength: 1 }
         orderedQty: { type: number, minimum: 0 }
         receivedQty: { type: number, minimum: 0 }

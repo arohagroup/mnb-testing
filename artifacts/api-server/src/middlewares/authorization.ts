@@ -80,6 +80,7 @@ const permissionRules: Array<[string, PermissionKey | null]> = [
   ["/qr-order-requests", "pos"],
   ["/restaurant-tables", "pos"],
   ["/inventory-items", "inventory"],
+  ["/inventory/catalog", "inventory"],
   ["/menu", "menu"],
   ["/recipes", "menu"],
   ["/customers", "crm"],
@@ -239,6 +240,10 @@ export const requireStaffAuth: RequestHandler = async (req, res, next) => {
 };
 
 export const requireModulePermission: RequestHandler = (req, res, next) => {
+  if (req.method === "GET" && req.path === "/inventory/catalog" &&
+    (hasModulePermission(req.staff, "inventory") || hasModulePermission(req.staff, "procurement"))) {
+    next(); return;
+  }
   // The payment-method catalog is read by Finance readiness and POS refund
   // flows. Keep its writes protected by Settings, but permit these read-only
   // consumers without granting them access to the rest of Settings.
@@ -290,7 +295,9 @@ export const enforceBranchScope: RequestHandler = (req, res, next) => {
     if (staff.outlets.length === 1) req.query.branch = staff.outlets[0];
   }
 
-  if (req.body && typeof req.body === "object") {
+  const catalogWrite = req.path.startsWith("/inventory/catalog") ||
+    (req.path === "/inventory-items" && req.method === "POST");
+  if (req.body && typeof req.body === "object" && !catalogWrite) {
     for (const field of ["branch", "location", "fromLocation", "toLocation", "from_location", "to_location"]) {
       const supplied = req.body[field];
       if (supplied && !staff.outlets.includes(String(supplied))) {

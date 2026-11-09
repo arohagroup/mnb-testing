@@ -10,8 +10,16 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
   let nextId = 1;
 
   setFinanceTestQueryHandler(async (sql, params = []) => {
+    if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql.trim())) return { rows: [] } as any;
+    if (sql.includes("FROM inventory_catalog")) return { rows: [] } as any;
+    if (sql.includes("FROM inventory_items")) return { rows: [{ id: "INV-H", item: "Rice", location: "Hoora", catalog_id: null }] } as any;
+    if (sql.includes("SELECT * FROM purchase_orders")) return { rows: [{
+      id: params[0], no: params[0], branch: "Hoora", vendor_name: "Test Vendor", status: "Approved",
+    }] } as any;
+    if (sql.includes("FROM purchase_order_lines")) return { rows: [{ item: "Rice", qty: 5, unit: "kg" }] } as any;
+    if (sql.includes("SELECT lines FROM goods_receiving")) return { rows: [] } as any;
     if (/SELECT \* FROM accounts/.test(sql)) {
-      return { rows: [{ id: "receipt-account", type: "Assets", status: "Active", branch: "Head Office", is_group_account: false }] } as any;
+      return { rows: [{ id: "receipt-account", type: "Assets", status: "Active", branch: "Hoora", is_group_account: false }] } as any;
     }
     if (/SELECT id FROM vendors WHERE name=\$1 AND status='Active'/.test(sql)) {
       return { rows: [{ id: "vendor-1" }] } as any;
@@ -39,7 +47,7 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
   const app = express();
   app.use(express.json());
   app.use((req: any, _res, next) => {
-    req.staff = { id: "test", name: "VAT test", role: "Super Admin", branch: "Head Office" };
+    req.staff = { id: "test", name: "VAT test", role: "Super Admin", branch: "Hoora" };
     req.log = { error() {} };
     next();
   });
@@ -51,7 +59,7 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        vendor: "Test Vendor", branch: "Head Office",
+        vendor: "Test Vendor", branch: "Hoora",
         accountId: "receipt-account",
         poRef,
         ...(vatRate === undefined ? {} : { vatRate }),

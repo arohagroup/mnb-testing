@@ -1,4 +1,5 @@
 import { purchaseOrders, purchaseOrderLines } from "../../../../lib/db/src/schema/procurement";
+import { PgDialect } from "drizzle-orm/pg-core";
 export { purchaseOrders, purchaseOrderLines, vendorPayments } from "../../../../lib/db/src/schema/procurement";
 
 export const state = {
@@ -22,7 +23,14 @@ export const pool = {
   },
 };
 export const db: any = {
-  async execute() { return { rows: [] }; },
+  async execute(statement: any) {
+    const query = new PgDialect().sqlToQuery(statement);
+    if (query.sql.includes("FROM inventory_catalog")) return { rows: [] };
+    if (query.sql.includes("FROM inventory_items")) return { rows: [
+      { id: "SPICES-ISA", item: "Spices", location: "Isa Town", catalog_id: null },
+    ] };
+    return { rows: [] };
+  },
   select() {
     return { from(table: unknown) {
       return {
