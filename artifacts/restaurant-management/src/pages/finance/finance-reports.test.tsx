@@ -730,6 +730,29 @@ describe("finance report interactions", () => {
     });
   });
 
+  it("shows the API reason when journal entries fail and allows retry", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.journalEntries.list)
+      .mockRejectedValueOnce(new Error("You do not have permission to use this module."))
+      .mockResolvedValueOnce({
+        entries: [],
+        page: 1,
+        pageSize: 50,
+        totalCount: 0,
+        totalPages: 0,
+        statusCounts: {},
+      } as Awaited<ReturnType<typeof api.journalEntries.list>>);
+
+    renderWithQuery(<JournalEntries />);
+
+    expect((await screen.findByTestId("text-journal-entries-error")).textContent)
+      .toBe("You do not have permission to use this module.");
+
+    await user.click(screen.getByTestId("button-retry-journal-entries"));
+
+    expect(await screen.findByText("No journal entries found")).toBeTruthy();
+  });
+
   it("downloads the complete journal history and line details without the current page filters", async () => {
     const user = userEvent.setup();
     xlsxMocks.aoaToSheet.mockClear();

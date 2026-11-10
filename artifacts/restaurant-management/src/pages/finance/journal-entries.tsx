@@ -93,7 +93,14 @@ export default function JournalEntries() {
     dateFrom: filterDateFrom || undefined,
     dateTo: filterDateTo || undefined,
   };
-  const { data: raw, isLoading, isFetching, isError: entriesQueryError } = useQuery({
+  const {
+    data: raw,
+    isLoading,
+    isFetching,
+    isError: entriesQueryError,
+    error: entriesQueryFailure,
+    refetch: refetchEntries,
+  } = useQuery({
     queryKey: ["journal-entries", pageParams],
     queryFn: () => api.journalEntries.list(pageParams),
     refetchInterval: 30000,
@@ -602,8 +609,24 @@ export default function JournalEntries() {
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading journal entries…</div>
       ) : entriesError ? (
-        <Card role="alert" className="rounded-2xl border border-destructive/30 p-6 text-sm text-destructive">
-          Unable to load journal entries. Check your finance access and try again.
+        <Card role="alert" className="rounded-2xl border border-destructive/30 p-6 text-sm text-destructive space-y-3" data-testid="error-journal-entries">
+          <div>
+            <p className="font-semibold">Unable to load journal entries.</p>
+            <p className="mt-1" data-testid="text-journal-entries-error">
+              {entriesQueryFailure instanceof Error
+                ? entriesQueryFailure.message
+                : "The request failed. Check your connection and finance access, then try again."}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void refetchEntries()}
+            disabled={isFetching}
+            data-testid="button-retry-journal-entries"
+          >
+            {isFetching ? "Retrying..." : "Retry"}
+          </Button>
         </Card>
       ) : (
         <Card className="rounded-2xl border overflow-hidden">
