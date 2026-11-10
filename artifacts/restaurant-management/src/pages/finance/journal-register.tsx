@@ -170,7 +170,7 @@ export default function JournalRegister() {
                                 {lines.map((l:any,i:number) => (
                                   <tr key={i}>
                                     <td className="py-1 pr-4" data-testid="journal-register-line-account">{lineAccountLabel(l, e)}</td>
-                                    <td className="py-1 pr-4">{l.description||"—"}</td>
+                                    <td className="py-1 pr-4">{l.description||e.description||"—"}</td>
                                     <td className="py-1 pr-4">{l.branch||e.branch||"—"}</td>
                                     <td className="py-1 pr-4 text-right text-blue-700">{Number(l.debit||0)>0?fmtBHD(Number(l.debit)):"—"}</td>
                                     <td className="py-1 text-right text-emerald-700">{Number(l.credit||0)>0?fmtBHD(Number(l.credit)):"—"}</td>

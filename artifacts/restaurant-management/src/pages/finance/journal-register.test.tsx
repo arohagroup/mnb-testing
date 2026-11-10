@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import JournalRegister from "./journal-register";
@@ -54,6 +54,11 @@ describe("Journal Register account display", () => {
     expect(await screen.findByText("16350 — Staff Flat rent")).toBeTruthy();
     expect(screen.getByText("11000 — Cash on Hand")).toBeTruthy();
     expect(screen.queryByText("52f55e02-0651-45c5-97a5-6d935ca724f9")).toBeNull();
+    const lineRows = within(screen.getAllByRole("table")[1]).getAllByRole("row");
+    expect(lineRows[1].textContent).toContain("Staff flat rent");
+    expect(lineRows[1].textContent).toContain("Head Office");
+    expect(lineRows[2].textContent).toContain("Staff flat rent");
+    expect(lineRows[2].textContent).toContain("Head Office");
   });
 
   it("resolves a repeated legacy account code using the journal branch", async () => {

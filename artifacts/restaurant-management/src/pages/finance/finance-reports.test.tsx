@@ -707,6 +707,45 @@ describe("finance report interactions", () => {
     }
   });
 
+  it("uses journal header description and branch when a line omits them", async () => {
+    window.history.replaceState({}, "", "/finance/journal-entries?journal=expense-journal");
+    vi.mocked(api.journalEntries.list).mockResolvedValue({
+      entries: [{
+        id: "expense-journal",
+        no: "AUTO-EXPENSE-001",
+        date: "2026-10-31",
+        branch: "Hoora",
+        voucher_type: "JV",
+        status: "Posted",
+        description: "Expense EXP-2026-002",
+        lines: [
+          { accountId: "utilities", debit: 100, credit: 0 },
+          { accountId: "payable", debit: 0, credit: 100, description: "Vendor payable", branch: "Riffa" },
+        ],
+        approval_history: [],
+        created_by: "Finance Tester",
+      }],
+      page: 1,
+      pageSize: 50,
+      totalCount: 1,
+      totalPages: 1,
+      statusCounts: { Posted: 1 },
+    } as any);
+
+    try {
+      renderWithQuery(<JournalEntries />);
+      await screen.findByText("AUTO-EXPENSE-001");
+
+      const rows = within(screen.getByRole("table")).getAllByRole("row");
+      expect(rows[1].textContent).toContain("Expense EXP-2026-002");
+      expect(rows[1].textContent).toContain("Hoora");
+      expect(rows[2].textContent).toContain("Vendor payable");
+      expect(rows[2].textContent).toContain("Riffa");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
   it("filters Journal Entries by an inclusive date range and clears the dates", async () => {
     renderWithQuery(<JournalEntries />);
 

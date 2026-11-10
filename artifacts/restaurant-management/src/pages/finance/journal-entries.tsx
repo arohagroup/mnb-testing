@@ -343,8 +343,8 @@ export default function JournalEntries() {
                 const acc = accs.find(a=>a.id===l.accountId);
                 return <tr key={i} className="hover:bg-muted/20">
                   <td className="px-4 py-2.5"><p className="font-medium text-xs">{acc?.name||l.accountId}</p><p className="text-xs text-muted-foreground font-mono">{acc?.code||""}</p></td>
-                  <td className="px-4 py-2.5 text-sm">{l.description||"—"}</td>
-                  <td className="px-4 py-2.5 text-sm text-muted-foreground">{l.branch||"—"}</td>
+                  <td className="px-4 py-2.5 text-sm">{l.description || selectedEntry.description || "—"}</td>
+                  <td className="px-4 py-2.5 text-sm text-muted-foreground">{l.branch || selectedEntry.branch || "—"}</td>
                   <td className="px-4 py-2.5 text-blue-700 font-medium">{Number(l.debit||0)>0?fmtBHD(Number(l.debit)):"—"}</td>
                   <td className="px-4 py-2.5 text-emerald-700 font-medium">{Number(l.credit||0)>0?fmtBHD(Number(l.credit)):"—"}</td>
                 </tr>;
