@@ -132,8 +132,7 @@ describe("Goods Receiving branch selector", () => {
     fireEvent.change(await screen.findByRole("combobox", { name: "Vendor *" }), { target: { value: "Approved Supplier" } });
     await user.click(await screen.findByRole("combobox", { name: "Account *" }));
     await user.click(await screen.findByRole("option", { name: /^12000 — Cash in Hand/ }));
-    await user.click(await screen.findByRole("combobox", { name: "Item 1" }));
-    await user.click(await screen.findByRole("option", { name: "Rice" }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Item 1" }), "Rice");
 
     expect(screen.getByRole("alert").textContent).toMatch(/positive received quantity and unit cost/i);
     const numericInputs = screen.getAllByRole("spinbutton") as HTMLInputElement[];
@@ -149,6 +148,26 @@ describe("Goods Receiving branch selector", () => {
       postImmediately: true,
       lines: [expect.objectContaining({ catalogItemId: "cat-rice", item: "Rice", receivedQty: 2, unitCost: 1.2 })],
     })));
+  });
+
+  it("keeps the full catalog selectable inside the GRN dialog", async () => {
+    const items = Array.from({ length: 72 }, (_, index) => ({
+      id: `cat-${index + 1}`,
+      item: `Catalog item ${index + 1}`,
+      category: "Dry Goods",
+      unit: "kg",
+      stockCount: 0,
+    }));
+    mocks.catalog.mockResolvedValue({ items, needsReview: [] });
+    const user = userEvent.setup();
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
+
+    const itemSelect = await screen.findByRole("combobox", { name: "Item 1" }) as HTMLSelectElement;
+    await waitFor(() => expect(itemSelect.options).toHaveLength(73));
+    await user.selectOptions(itemSelect, "Catalog item 72");
+
+    expect(itemSelect.value).toBe("Catalog item 72");
   });
 
   it("carries PO catalog identity, branch, vendor and units into a locked linked GRN", async () => {

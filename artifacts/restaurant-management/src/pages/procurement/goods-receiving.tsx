@@ -985,22 +985,27 @@ export default function GoodsReceiving() {
                 </div>
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 border-t border-border/50 items-center">
-                    <Select value={l.item} onValueChange={value => selectInventoryItem(i, value)} disabled={Boolean(form.poRef)}>
-                      <SelectTrigger aria-label={`Item ${i + 1}`} className="rounded-lg text-sm h-8" data-testid={`select-grn-item-${i}`}>
-                        <SelectValue placeholder={catalogLoading ? "Loading catalog…" : catalogError ? "Catalog unavailable" : "Select item"} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(catalogLoading && !form.poRef) ? (
-                          <SelectItem value="__loading_inventory_items__" disabled>Loading catalog…</SelectItem>
-                        ) : grnItemOptions.length ? (
-                          grnItemOptions.map(option => (
-                            <SelectItem key={option.item} value={option.item}>{option.item}</SelectItem>
-                          ))
-                        ) : (
-                          <SelectItem value="__no_inventory_items__" disabled>{catalogError ? "Catalog could not be loaded" : "No catalog items found"}</SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
+                    <select
+                      aria-label={`Item ${i + 1}`}
+                      value={l.item}
+                      onChange={event => selectInventoryItem(i, event.target.value)}
+                      disabled={Boolean(form.poRef)}
+                      data-testid={`select-grn-item-${i}`}
+                      className="w-full min-w-0 h-8 rounded-lg border border-input bg-background px-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="" disabled>
+                        {catalogLoading ? "Loading catalog…" : catalogError ? "Catalog unavailable" : "Select item"}
+                      </option>
+                      {grnItemOptions.length ? (
+                        grnItemOptions.map(option => (
+                          <option key={option.item} value={option.item}>{option.item}</option>
+                        ))
+                      ) : (
+                        <option value="__no_inventory_items__" disabled>
+                          {catalogError ? "Catalog could not be loaded" : "No catalog items found"}
+                        </option>
+                      )}
+                    </select>
                     <Input type="number" min="0" value={l.orderedQty} onChange={e => updateLine(i, { orderedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
                     <Input type="number" min="0" value={l.receivedQty} onChange={e => updateLine(i, { receivedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
                     <Select value={l.unit} onValueChange={unit => updateLine(i, { unit })} disabled={Boolean(form.poRef)}>
