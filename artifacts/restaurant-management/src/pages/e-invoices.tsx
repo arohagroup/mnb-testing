@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { useToast } from "@/hooks/use-toast";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
@@ -848,18 +849,29 @@ export default function EInvoices() {
                 <div key={index} className="grid min-w-0 grid-cols-2 gap-3 rounded-xl border p-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(3.5rem,0.6fr)_minmax(4rem,0.7fr)_minmax(5rem,0.85fr)_auto] lg:items-end">
                   <div className="min-w-0 space-y-1">
                     <Label htmlFor={`einvoice-line-stock-${index}`} className="text-xs">Stock item (optional)</Label>
-                    <select id={`einvoice-line-stock-${index}`} value={line.inventoryItemId ?? ""} onChange={event => selectStockItem(index, event.target.value)}
+                    <SearchableSelect
+                      id={`einvoice-line-stock-${index}`}
+                      value={line.inventoryItemId ?? ""}
+                      onValueChange={value => selectStockItem(index, value)}
                       disabled={!form.branch || stockItemsQuery.isLoading}
-                      className="w-full min-w-0 rounded-xl border border-input bg-background px-2 py-2 text-sm">
-                      <option value="">{form.branch ? "Service / non-stock" : "Select branch first"}</option>
-                      {stockItems.map((item: any) => (
-                        <option key={item.id} value={String(item.id)}>
-                          {item.item} · {Number.isFinite(Number(item.currentStock ?? item.current_stock))
+                      options={[
+                        { value: "", label: form.branch ? "Service / non-stock" : "Select branch first" },
+                        ...stockItems.map((item: any) => {
+                          const stockLabel = Number.isFinite(Number(item.currentStock ?? item.current_stock))
                             ? `${Number(item.currentStock ?? item.current_stock)} ${item.unit}`
-                            : `stock needs review · ${item.unit}`}
-                        </option>
-                      ))}
-                    </select>
+                            : `stock needs review · ${item.unit}`;
+                          return {
+                            value: String(item.id),
+                            label: `${item.item} · ${stockLabel}`,
+                            searchText: `${item.item} ${item.unit}`,
+                          };
+                        }),
+                      ]}
+                      placeholder={form.branch ? "Service / non-stock" : "Select branch first"}
+                      searchPlaceholder="Search stock items…"
+                      className="h-10 rounded-xl px-2 text-left"
+                      aria-label={`Stock item for invoice line ${index + 1}`}
+                    />
                     {stockItemsQuery.isError && form.branch && <p className="text-xs text-rose-700">Could not load this branch’s stock items.</p>}
                   </div>
                   <div className="min-w-0 space-y-1"><Label htmlFor={`einvoice-line-description-${index}`} className="text-xs">Description</Label><Input id={`einvoice-line-description-${index}`} value={line.description} readOnly={Boolean(line.inventoryItemId)} onChange={event => updateLine(index, "description", event.target.value)} placeholder="Product or service" /></div>

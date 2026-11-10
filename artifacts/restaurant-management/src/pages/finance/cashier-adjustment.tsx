@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
@@ -359,36 +360,40 @@ export default function CashierAdjustment() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cashier-adjustment-debit-account">Debit Account *</Label>
-              <select
+              <SearchableSelect
                 id="cashier-adjustment-debit-account"
-                className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:cursor-not-allowed disabled:opacity-50"
                 value={form.debitAccountId}
-                onChange={e => setForm(f=>({...f,debitAccountId:e.target.value}))}
                 disabled={!form.branch || accountsLoading || accountsError}
-              >
-                <option value="">{!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…"}</option>
-                {branchAccounts.map(account => (
-                  <option key={account.id} value={account.id}>{account.code} — {account.name}</option>
-                ))}
-              </select>
+                onValueChange={value => setForm(f=>({...f,debitAccountId:value}))}
+                options={[
+                  { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…" },
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${account.code} — ${account.name}`, searchText: `${account.code} ${account.name}` })),
+                ]}
+                placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…"}
+                searchPlaceholder="Search account code or name…"
+                className="h-10 rounded-lg text-left"
+                aria-label="Debit Account"
+              />
               {form.branch && !accountsLoading && !accountsError && branchAccounts.length === 0 &&
                 <p className="text-xs text-muted-foreground">No active posting accounts are available for this branch.</p>}
               {accountsError && <p role="alert" className="text-xs text-destructive">Unable to load Chart of Accounts.</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cashier-adjustment-credit-account">Credit Account *</Label>
-              <select
+              <SearchableSelect
                 id="cashier-adjustment-credit-account"
-                className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:cursor-not-allowed disabled:opacity-50"
                 value={form.creditAccountId}
-                onChange={e => setForm(f=>({...f,creditAccountId:e.target.value}))}
                 disabled={!form.branch || accountsLoading || accountsError}
-              >
-                <option value="">{!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…"}</option>
-                {branchAccounts.map(account => (
-                  <option key={account.id} value={account.id}>{account.code} — {account.name}</option>
-                ))}
-              </select>
+                onValueChange={value => setForm(f=>({...f,creditAccountId:value}))}
+                options={[
+                  { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…" },
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${account.code} — ${account.name}`, searchText: `${account.code} ${account.name}` })),
+                ]}
+                placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…"}
+                searchPlaceholder="Search account code or name…"
+                className="h-10 rounded-lg text-left"
+                aria-label="Credit Account"
+              />
               {form.branch && !accountsLoading && !accountsError && branchAccounts.length === 0 &&
                 <p className="text-xs text-muted-foreground">No active posting accounts are available for this branch.</p>}
               {accountsError && <p role="alert" className="text-xs text-destructive">Unable to load Chart of Accounts.</p>}

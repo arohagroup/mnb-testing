@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -893,16 +894,22 @@ export default function Payroll() {
                   </div>
                   <label className="block space-y-1.5 text-sm font-medium">
                     Bank account
-                    <select
-                      className="w-full rounded-xl border border-input bg-background px-3 py-2.5"
+                    <SearchableSelect
                       value={bankAccountId}
-                      onChange={event => setBankAccountId(event.target.value)}
-                    >
-                      <option value="">Select a mapped bank account</option>
-                      {paymentOptionsQuery.data?.banks.map((bank: any) => (
-                        <option key={bank.id} value={bank.id}>{bank.code} — {bank.name}{bank.bankName ? ` (${bank.bankName})` : ""}</option>
-                      ))}
-                    </select>
+                      onValueChange={setBankAccountId}
+                      options={[
+                        { value: "", label: "Select a mapped bank account" },
+                        ...(paymentOptionsQuery.data?.banks ?? []).map((bank: any) => ({
+                          value: String(bank.id),
+                          label: `${bank.code} — ${bank.name}${bank.bankName ? ` (${bank.bankName})` : ""}`,
+                          searchText: `${bank.code} ${bank.name} ${bank.bankName ?? ""}`,
+                        })),
+                      ]}
+                      placeholder="Select a mapped bank account"
+                      searchPlaceholder="Search bank account code or name…"
+                      className="h-10 rounded-xl text-left"
+                      aria-label="Bank account"
+                    />
                   </label>
                   <label className="block space-y-1.5 text-sm font-medium">
                     Payment date

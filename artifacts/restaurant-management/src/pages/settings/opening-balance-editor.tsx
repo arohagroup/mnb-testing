@@ -4,6 +4,7 @@ import type { OpeningBalanceWorkspace } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   ALL_BRANCHES, MAX_OPENING_LINES, OPENING_KIND_LABELS, accountsForBranch, controlTypeFor, draftTotals,
   emptyLine, fmtBHD, glEntityOptions, validateDraft, type DraftHeader, type DraftLine,
@@ -87,18 +88,36 @@ export function BatchEditor({
         {controlType && (
           <label className="text-xs font-medium text-muted-foreground space-y-1">
             <span>{kind === "vendor" ? "Payables control account (Liabilities)" : "Receivables control account (Assets)"}</span>
-            <select className={selectCls} value={draft.controlAccountId} disabled={!branch} onChange={e => setDraft(d => ({ ...d, controlAccountId: e.target.value }))} data-testid="select-control-account">
-              <option value="">{branch ? "Select control account" : "Select branch first"}</option>
-              {controlAccounts.map(a => <option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}
-            </select>
+            <SearchableSelect
+              value={draft.controlAccountId}
+              disabled={!branch}
+              onValueChange={value => setDraft(d => ({ ...d, controlAccountId: value }))}
+              options={[
+                { value: "", label: branch ? "Select control account" : "Select branch first" },
+                ...controlAccounts.map(a => ({ value: String(a.id), label: `${a.code} - ${a.name}`, searchText: `${a.code} ${a.name}` })),
+              ]}
+              placeholder={branch ? "Select control account" : "Select branch first"}
+              searchPlaceholder="Search account code or name…"
+              className={selectCls}
+              data-testid="select-control-account"
+            />
           </label>
         )}
         <label className="text-xs font-medium text-muted-foreground space-y-1">
           <span>Equity offset account</span>
-          <select className={selectCls} value={draft.offsetAccountId} disabled={!branch} onChange={e => setOffset(e.target.value)} data-testid="select-offset-account">
-            <option value="">{branch ? "Select equity account" : "Select branch first"}</option>
-            {equityAccounts.map(a => <option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}
-          </select>
+          <SearchableSelect
+            value={draft.offsetAccountId}
+            disabled={!branch}
+            onValueChange={setOffset}
+            options={[
+              { value: "", label: branch ? "Select equity account" : "Select branch first" },
+              ...equityAccounts.map(a => ({ value: String(a.id), label: `${a.code} - ${a.name}`, searchText: `${a.code} ${a.name}` })),
+            ]}
+            placeholder={branch ? "Select equity account" : "Select branch first"}
+            searchPlaceholder="Search account code or name…"
+            className={selectCls}
+            data-testid="select-offset-account"
+          />
         </label>
       </div>
       {showErrors && validation.header.length > 0 && (
@@ -126,10 +145,19 @@ export function BatchEditor({
                   <td className="px-1 py-1.5 align-top w-[140px]"><Input type="date" className={cellInput} value={l.date} onChange={e => patchLine(l.key, { date: e.target.value })} data-testid={`input-line-date-${i}`} /></td>
                   <td className="px-1 py-1.5 align-top w-[110px]"><Input className={cellInput} maxLength={100} placeholder="Division" value={l.division} onChange={e => patchLine(l.key, { division: e.target.value })} data-testid={`input-line-division-${i}`} /></td>
                   <td className="px-1 py-1.5 align-top w-[220px]">
-                    <select className={`${selectCls} h-8 text-xs`} value={l.entityId} disabled={kind === "gl" && !branch} onChange={e => patchLine(l.key, { entityId: e.target.value })} data-testid={`select-line-entity-${i}`}>
-                      <option value="">{kind === "gl" && !branch ? "Select branch first" : "Select"}</option>
-                      {entityOptions.map(o => <option key={o.id} value={o.id}>{o.code} - {o.name}</option>)}
-                    </select>
+                    <SearchableSelect
+                      value={l.entityId}
+                      disabled={kind === "gl" && !branch}
+                      onValueChange={value => patchLine(l.key, { entityId: value })}
+                      options={[
+                        { value: "", label: kind === "gl" && !branch ? "Select branch first" : "Select" },
+                        ...entityOptions.map(o => ({ value: String(o.id), label: `${o.code} - ${o.name}`, searchText: `${o.code} ${o.name}` })),
+                      ]}
+                      placeholder={kind === "gl" && !branch ? "Select branch first" : "Select"}
+                      searchPlaceholder={kind === "gl" ? "Search account code or name…" : "Search vendor or customer…"}
+                      className={`${selectCls} h-8 text-xs`}
+                      data-testid={`select-line-entity-${i}`}
+                    />
                   </td>
                   <td className="px-2 py-1.5 align-top pt-3 min-w-[140px] font-medium" data-testid={`text-line-name-${i}`}>{entity?.name ?? <span className="text-muted-foreground">-</span>}</td>
                   <td className="px-1 py-1.5 align-top w-[110px]"><Input className={cellInput} maxLength={100} value={l.transactionNo} onChange={e => patchLine(l.key, { transactionNo: e.target.value })} data-testid={`input-line-trans-${i}`} /></td>

@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, LoaderCircle, RefreshCw, Utensils } from "lucide-react";
 import { useState } from "react";
@@ -225,30 +225,26 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
                               </p>
                               {recipes.length > 0 ? (
                                 <>
-                                  <Select
+                                  <SearchableSelect
                                     value={selectedRecipeId}
                                     onValueChange={value => {
                                       setSelectedRecipeId(value);
                                       setConfirmRecipeMove(false);
                                     }}
-                                  >
-                                    <SelectTrigger
-                                      data-testid={`select-recipe-link-${item.menuItemId}`}
-                                      aria-label={`Recipe to link to ${item.menuItemName}`}
-                                    >
-                                      <SelectValue placeholder="Choose a recipe…" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {recipes.map(recipe => {
-                                        const assignedMenuItem = String(recipe.menuItem ?? recipe.menu_item ?? "").trim();
-                                        return (
-                                          <SelectItem key={recipe.id} value={String(recipe.id)}>
-                                            {recipe.name} {assignedMenuItem ? `· currently linked to ${assignedMenuItem}` : "· unlinked"}
-                                          </SelectItem>
-                                        );
-                                      })}
-                                    </SelectContent>
-                                  </Select>
+                                    options={recipes.map(recipe => {
+                                      const assignedMenuItem = String(recipe.menuItem ?? recipe.menu_item ?? "").trim();
+                                      return {
+                                        value: String(recipe.id),
+                                        label: `${recipe.name} ${assignedMenuItem ? `· currently linked to ${assignedMenuItem}` : "· unlinked"}`,
+                                        searchText: `${recipe.name} ${assignedMenuItem}`,
+                                      };
+                                    })}
+                                    placeholder="Choose a recipe…"
+                                    searchPlaceholder="Search recipes or linked menu items…"
+                                    className="h-10"
+                                    data-testid={`select-recipe-link-${item.menuItemId}`}
+                                    aria-label={`Recipe to link to ${item.menuItemName}`}
+                                  />
                                   {isMovingRecipe && (
                                     <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                                       <p>

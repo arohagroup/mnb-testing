@@ -9,7 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
@@ -353,7 +353,7 @@ export default function PurchaseEntry() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2">
                 <Label htmlFor="invoice-grn">Match Posted GRN (optional)</Label>
-                <Select
+                <SearchableSelect
                   value={form.goodsReceiptId || DIRECT_INVOICE_GRN_VALUE}
                   disabled={grnLoading || grnError}
                   onValueChange={value => {
@@ -376,48 +376,42 @@ export default function PurchaseEntry() {
                       vat: match.vatRate != null ? String(match.vatRate) : "",
                     }));
                   }}
-                >
-                  <SelectTrigger
-                    id="invoice-grn"
-                    aria-label="Match Posted GRN (optional)"
-                    className="h-10 rounded-xl"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent
-                    align="start"
-                    className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]"
-                  >
-                    <SelectItem value={DIRECT_INVOICE_GRN_VALUE}>
-                      Direct invoice — no GRN match
-                    </SelectItem>
-                  {form.goodsReceiptId && !grnOptions.some(g => String(g.id) === form.goodsReceiptId) &&
-                    <SelectItem value={form.goodsReceiptId} className="h-auto min-h-9 whitespace-normal break-words leading-snug">
-                      Current GRN #{form.goodsReceiptId} — recheck matching eligibility
-                    </SelectItem>}
-                  {grnOptions.map(g => (
-                    <SelectItem
-                      key={g.id}
-                      value={String(g.id)}
-                      className="h-auto min-h-9 whitespace-normal break-words leading-snug"
-                    >
-                      {g.no} — {g.vendor} — {g.branch} — BHD {Number(g.remainingValue).toFixed(3)}{g.vatRate != null ? ` · VAT est. ${Number(g.vatRate)}%` : ""}
-                    </SelectItem>
-                  ))}
-                  </SelectContent>
-                </Select>
+                  options={[
+                    { value: DIRECT_INVOICE_GRN_VALUE, label: "Direct invoice — no GRN match" },
+                    ...(form.goodsReceiptId && !grnOptions.some(g => String(g.id) === form.goodsReceiptId)
+                      ? [{ value: form.goodsReceiptId, label: `Current GRN #${form.goodsReceiptId} — recheck matching eligibility` }]
+                      : []),
+                    ...grnOptions.map(g => {
+                      const label = `${g.no} — ${g.vendor} — ${g.branch} — BHD ${Number(g.remainingValue).toFixed(3)}${g.vatRate != null ? ` · VAT est. ${Number(g.vatRate)}%` : ""}`;
+                      return { value: String(g.id), label, searchText: `${g.no} ${g.vendor} ${g.branch}` };
+                    }),
+                  ]}
+                  placeholder="Direct invoice — no GRN match"
+                  searchPlaceholder="Search GRN number, vendor, or branch…"
+                  className="h-10 rounded-xl"
+                  aria-label="Match Posted GRN (optional)"
+                  id="invoice-grn"
+                />
                 <p className="text-xs text-muted-foreground">One full-value invoice per GRN. Only new, unmatched GRNs with posted finance entries appear. Match the goods value before VAT; partial invoices and price differences need separate review.</p>
                 {grnError && <p role="alert" className="text-xs text-destructive">Could not load GRNs. Refresh before choosing a match.</p>}
               </div>
               <div className="space-y-2 col-span-2">
                 <Label>Vendor *</Label>
                 {vendors.length > 0 ? (
-                  <select value={form.vendor} disabled={!!form.goodsReceiptId} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                    <option value="">— Select vendor —</option>
-                    {form.vendor && !vendors.some((v: any) => v.name === form.vendor) && <option value={form.vendor}>{form.vendor}</option>}
-                    {vendors.map((v: any) => <option key={v.id} value={v.name}>{v.name}</option>)}
-                  </select>
+                  <SearchableSelect
+                    value={form.vendor}
+                    disabled={!!form.goodsReceiptId}
+                    onValueChange={value => setForm(p => ({ ...p, vendor: value }))}
+                    options={[
+                      { value: "", label: "— Select vendor —" },
+                      ...(form.vendor && !vendors.some((v: any) => v.name === form.vendor) ? [{ value: form.vendor, label: form.vendor }] : []),
+                      ...vendors.map((v: any) => ({ value: String(v.name), label: String(v.name), searchText: `${v.name} ${v.code ?? ""}` })),
+                    ]}
+                    placeholder="— Select vendor —"
+                    searchPlaceholder="Search vendors…"
+                    className="h-10 rounded-xl text-left"
+                    aria-label="Vendor"
+                  />
                 ) : (
                   <Input placeholder="e.g. Gulf Fresh Produce" value={form.vendor} disabled={!!form.goodsReceiptId} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))} className="rounded-xl" />
                 )}
@@ -462,27 +456,30 @@ export default function PurchaseEntry() {
               </div>
               <div className="space-y-2 col-span-2">
                 <Label htmlFor="vendor-invoice-account">Account</Label>
-                <select
+                 <SearchableSelect
                   id="vendor-invoice-account"
                   value={form.accountId}
                    disabled={!!form.goodsReceiptId || accountOptionsLoading || accountOptionsError || accountOptions.length === 0}
-                  onChange={e => setForm(p => ({ ...p, accountId: e.target.value }))}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option value="">
-                    {accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : accountOptions.length ? "No account selected" : "No accounts found"}
-                  </option>
-                  {accountOptions.map(account => {
+                   onValueChange={value => setForm(p => ({ ...p, accountId: value }))}
+                   options={[
+                     { value: "", label: accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : accountOptions.length ? "No account selected" : "No accounts found" },
+                     ...accountOptions.map(account => {
                     const flags = [
                       account.status === "Inactive" ? "Inactive" : "",
                       account.isGroupAccount ? "Group" : "",
                     ].filter(Boolean);
-                    return (
-                      <option key={account.id} value={account.id}>
-                        {account.code} — {account.name}{flags.length ? ` (${flags.join(", ")})` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
+                     return {
+                       value: String(account.id),
+                       label: `${account.code} — ${account.name}${flags.length ? ` (${flags.join(", ")})` : ""}`,
+                       searchText: `${account.code} ${account.name}`,
+                     };
+                   }),
+                   ]}
+                   placeholder={accountOptionsLoading ? "Loading accounts…" : accountOptionsError ? "Accounts unavailable" : accountOptions.length ? "No account selected" : "No accounts found"}
+                   searchPlaceholder="Search account code or name…"
+                   className="h-10 rounded-xl text-left"
+                   aria-label="Account"
+                 />
                 {accountOptionsError && (
                   <p role="alert" className="text-xs text-destructive">Could not load chart accounts.</p>
                 )}

@@ -4,6 +4,7 @@ import { Loader2, Plus, Clock, CheckCircle, XCircle, CalendarDays, ChevronDown, 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 
 const STATUS_STYLE: Record<string, string> = {
@@ -272,15 +273,22 @@ export default function LeaveManagement() {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Employee</label>
-                <select value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))}
-                  className="mt-1 w-full border border-border rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary">
-                  <option value="">Select an active employee</option>
-                  {employees.filter((employee: any) => employee.status === "Active").map((employee: any) => (
-                    <option key={employee.id} value={employee.empId || employee.id}>
-                      {employee.fullName} · {employee.branch}
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={form.employeeId}
+                  onValueChange={value => setForm(p => ({ ...p, employeeId: value }))}
+                  options={[
+                    { value: "", label: "Select an active employee" },
+                    ...employees.filter((employee: any) => employee.status === "Active").map((employee: any) => ({
+                      value: String(employee.empId || employee.id),
+                      label: `${employee.fullName} · ${employee.branch ?? ""}`,
+                      searchText: `${employee.fullName ?? ""} ${employee.branch ?? ""} ${employee.empId ?? ""}`,
+                    })),
+                  ]}
+                  placeholder="Select an active employee"
+                  searchPlaceholder="Search employee name, ID, or branch…"
+                  className="mt-1 h-10 rounded-lg text-left"
+                  aria-label="Employee"
+                />
               </div>
               {[
                 { label: "Start Date", key: "startDate", type: "date" },

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { Search } from "lucide-react";
@@ -221,21 +222,22 @@ export default function PnL() {
             </label>
             <label className="space-y-1.5 text-sm font-medium">
               <span>Equity account for retained profit/loss</span>
-              <select
+              <SearchableSelect
                 aria-label="Equity account for closing entry"
                 value={retainedEarningsAccountId}
-                onChange={event => {
-                  setRetainedEarningsAccountId(event.target.value);
+                onValueChange={value => {
+                  setRetainedEarningsAccountId(value);
                   setCreatedClose(null);
                   createCloseDraft.reset();
                 }}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal"
-              >
-                <option value="">Select an equity account…</option>
-                {equityAccounts.map((account: any) => (
-                  <option key={account.id} value={account.id}>{account.code} — {account.name}</option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Select an equity account…" },
+                  ...equityAccounts.map((account: any) => ({ value: String(account.id), label: `${account.code} — ${account.name}`, searchText: `${account.code} ${account.name}` })),
+                ]}
+                placeholder="Select an equity account…"
+                searchPlaceholder="Search account code or name…"
+                className="h-10 rounded-lg font-normal"
+              />
             </label>
           </div>
           {!equityAccounts.length && closeBranch && (

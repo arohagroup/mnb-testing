@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 
@@ -671,17 +672,18 @@ export default function PettyCashBulk() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pc-cash-account">Petty Cash Account *</Label>
-                <select
+                <SearchableSelect
                   id="pc-cash-account"
-                  className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                   value={form.pettyCashAccountId}
-                  onChange={(event) => updateHeader("pettyCashAccountId", event.target.value)}
-                >
-                  <option value="">Select petty-cash account...</option>
-                  {pettyCashAccounts.map((account: any) => (
-                    <option key={account.id} value={account.id}>{accountName(account)}</option>
-                  ))}
-                </select>
+                  onValueChange={(value) => updateHeader("pettyCashAccountId", value)}
+                  options={[
+                    { value: "", label: "Select petty-cash account..." },
+                    ...pettyCashAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                  ]}
+                  placeholder="Select petty-cash account..."
+                  searchPlaceholder="Search petty-cash accounts…"
+                  className="h-10 rounded-md text-left"
+                />
                 {pettyCashAccounts.length === 0 && (
                   <p className="text-xs text-amber-700">No active asset account is available for this branch.</p>
                 )}
@@ -762,17 +764,18 @@ export default function PettyCashBulk() {
                               <Input aria-label={`Line ${index + 1} date`} type="date" value={line.date} onChange={(event) => updateLine(line.id, "date", event.target.value)} className="min-w-[140px]" />
                             </td>
                             <td className="px-2 py-2">
-                              <select
+                              <SearchableSelect
                                 aria-label={`Line ${index + 1} expense account`}
-                                className="h-9 min-w-[230px] rounded-md border bg-background px-2"
                                 value={line.expenseAccountId}
-                                onChange={(event) => updateLine(line.id, "expenseAccountId", event.target.value)}
-                              >
-                                <option value="">Choose expense account...</option>
-                                {expenseAccounts.map((account: any) => (
-                                  <option key={account.id} value={account.id}>{accountName(account)}</option>
-                                ))}
-                              </select>
+                                onValueChange={(value) => updateLine(line.id, "expenseAccountId", value)}
+                                options={[
+                                  { value: "", label: "Choose expense account..." },
+                                  ...expenseAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                                ]}
+                                placeholder="Choose expense account..."
+                                searchPlaceholder="Search expense accounts…"
+                                className="h-9 min-w-[230px] rounded-md text-left"
+                              />
                             </td>
                             <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} description`} value={line.description} onChange={(event) => updateLine(line.id, "description", event.target.value)} placeholder="Expense description" className="min-w-[190px]" /></td>
                             <td className="px-2 py-2"><Input aria-label={`Line ${index + 1} reference`} value={line.reference} onChange={(event) => updateLine(line.id, "reference", event.target.value)} placeholder="Reference" className="min-w-[120px]" /></td>
@@ -930,18 +933,34 @@ export default function PettyCashBulk() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pc-refill-target">Petty Cash Account *</Label>
-                <select id="pc-refill-target" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={refillForm.pettyCashAccountId} onChange={(event) => setRefillForm((current) => ({ ...current, pettyCashAccountId: event.target.value }))}>
-                  <option value="">Select petty-cash account...</option>
-                  {refillPettyCashAccounts.map((account: any) => <option key={account.id} value={account.id}>{accountName(account)}</option>)}
-                </select>
+                <SearchableSelect
+                  id="pc-refill-target"
+                  value={refillForm.pettyCashAccountId}
+                  onValueChange={(value) => setRefillForm((current) => ({ ...current, pettyCashAccountId: value }))}
+                  options={[
+                    { value: "", label: "Select petty-cash account..." },
+                    ...refillPettyCashAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                  ]}
+                  placeholder="Select petty-cash account..."
+                  searchPlaceholder="Search petty-cash accounts…"
+                  className="h-10 rounded-md text-left"
+                />
                 {refillPettyCashAccounts.length === 0 && <p className="text-xs text-amber-700">No active petty-cash asset is mapped for this outlet.</p>}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pc-refill-source">From Cash / Bank Account *</Label>
-                <select id="pc-refill-source" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={refillForm.fundingAccountId} onChange={(event) => setRefillForm((current) => ({ ...current, fundingAccountId: event.target.value }))}>
-                  <option value="">Select mapped cash/bank account...</option>
-                  {refillSourceAccounts.map((account: any) => <option key={account.id} value={account.id}>{accountName(account)}</option>)}
-                </select>
+                <SearchableSelect
+                  id="pc-refill-source"
+                  value={refillForm.fundingAccountId}
+                  onValueChange={(value) => setRefillForm((current) => ({ ...current, fundingAccountId: value }))}
+                  options={[
+                    { value: "", label: "Select mapped cash/bank account..." },
+                    ...refillSourceAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                  ]}
+                  placeholder="Select mapped cash/bank account..."
+                  searchPlaceholder="Search cash/bank accounts…"
+                  className="h-10 rounded-md text-left"
+                />
                 {refillSourceAccounts.length === 0 && <p className="text-xs text-amber-700">Map a branch cash-on-hand or bank account in Chart of Accounts before recording a refill.</p>}
               </div>
               <div className="space-y-1.5">

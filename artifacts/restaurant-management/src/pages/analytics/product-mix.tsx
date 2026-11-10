@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { formatBHD } from "@/data/finance-data";
 import {
   MENU_CATEGORIES, SHIFTS, SALES_CHANNELS, DELIVERY_PLATFORMS, PM_BRANCHES,
@@ -673,11 +674,18 @@ export default function ProductMixAnalysis() {
           </div>
           <div className="space-y-1">
             <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Menu Item</label>
-            <select value={fItem} onChange={e => setFItem(e.target.value)}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-              <option value="">All Items</option>
-              {productNames.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
+            <SearchableSelect
+              value={fItem}
+              onValueChange={setFItem}
+              options={[
+                { value: "", label: "All Items" },
+                ...productNames.map(name => ({ value: name, label: name })),
+              ]}
+              placeholder="All Items"
+              searchPlaceholder="Search menu items…"
+              className="h-10 rounded-xl text-left"
+              aria-label="Menu Item"
+            />
           </div>
           <div className="space-y-1">
             <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Shift / Daypart</label>

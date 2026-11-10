@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -373,10 +374,19 @@ function SettlementDialog({ ws, batch, line, saving, onClose, onSubmit }: {
           <div><Label htmlFor="settle-date">Date</Label><Input id="settle-date" type="date" min={line.date} value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} data-testid="input-settle-date" /></div>
           <div><Label htmlFor="settle-amount">Amount (BHD)</Label><Input id="settle-amount" inputMode="decimal" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} data-testid="input-settle-amount" /></div>
           <div><Label htmlFor="settle-cash">Cash / bank posting account</Label>
-            <select id="settle-cash" className="h-10 w-full rounded-lg border border-input bg-background px-2 text-sm" value={form.cashAccountId} onChange={e => setForm(f => ({ ...f, cashAccountId: e.target.value }))} data-testid="select-settle-cash">
-              <option value="">Select account</option>
-              {cashAccounts.map(a => <option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}
-            </select>
+            <SearchableSelect
+              id="settle-cash"
+              value={form.cashAccountId}
+              onValueChange={value => setForm(f => ({ ...f, cashAccountId: value }))}
+              options={[
+                { value: "", label: "Select account" },
+                ...cashAccounts.map(a => ({ value: String(a.id), label: `${a.code} - ${a.name}`, searchText: `${a.code} ${a.name}` })),
+              ]}
+              placeholder="Select account"
+              searchPlaceholder="Search account code or name…"
+              className="h-10 rounded-lg px-2 text-left"
+              data-testid="select-settle-cash"
+            />
           </div>
           <div><Label htmlFor="settle-ref">Reference</Label><Input id="settle-ref" maxLength={200} value={form.reference} onChange={e => setForm(f => ({ ...f, reference: e.target.value }))} data-testid="input-settle-ref" /></div>
           {err.length > 0 && <p role="alert" className="text-xs text-destructive">{err.join(" · ")}</p>}

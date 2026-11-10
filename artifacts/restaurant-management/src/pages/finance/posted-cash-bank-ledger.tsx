@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 const money = (value: unknown) => `BHD ${Number(value ?? 0).toFixed(3)}`;
 
@@ -42,10 +43,19 @@ export function PostedCashBankLedger() {
     </div>
     {!accounts.length ? <Card className="p-6">No payment accounts are configured. Set the branch mappings in Chart of Accounts.</Card> : <>
       <label className="block text-sm font-medium">Posted payment account
-        <select className="block mt-2 w-full rounded-xl border bg-background p-3"
-          value={active?.id ?? ""} onChange={event => setSelected(event.target.value)}>
-          {accounts.map((a: any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-        </select>
+        <SearchableSelect
+          className="mt-2 h-11 rounded-xl px-3"
+          value={active?.id ?? ""}
+          onValueChange={setSelected}
+          options={accounts.map((a: any) => ({
+            value: String(a.id),
+            label: `${a.code} — ${a.name}`,
+            searchText: `${a.code} ${a.name}`,
+          }))}
+          placeholder="Select payment account"
+          searchPlaceholder="Search account code or name…"
+          aria-label="Posted payment account"
+        />
       </label>
       <Card className="p-4">
         <p className="text-sm text-muted-foreground">Book balance — debit positive / credit negative</p>

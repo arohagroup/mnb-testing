@@ -10,6 +10,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { fmtBHD, type BackOfficeInvoice, type InvoiceStatus } from "@/data/shared-data";
@@ -429,35 +430,24 @@ export default function BackOfficeInvoice() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <Label className="text-xs" htmlFor={`boi-item-${i}`}>Catalog Item</Label>
-                        <Select
+                        <SearchableSelect
                           value={l.inventoryItemId || CUSTOM_INVOICE_LINE}
                           onValueChange={value => selectLineItem(i, value)}
                           disabled={!form.branch || stockItemsLoading || stockItemsError}
-                        >
-                          <SelectTrigger
-                            id={`boi-item-${i}`}
-                            aria-label={`Catalog item for line ${i + 1}`}
-                            className="w-full rounded-xl"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent
-                            position="popper"
-                            side="bottom"
-                            align="start"
-                            sideOffset={4}
-                            avoidCollisions={false}
-                            className="max-h-64 w-[var(--radix-select-trigger-width)]"
-                            viewportClassName="!h-auto max-h-60 overflow-y-auto"
-                          >
-                            <SelectItem value={CUSTOM_INVOICE_LINE}>Custom / service line</SelectItem>
-                          {eligibleStockItems.map((item: any) => (
-                            <SelectItem key={item.id} value={String(item.id)}>
-                              {item.item} · {item.unit} · stock {item.currentStock ?? item.current_stock ?? "—"}
-                            </SelectItem>
-                          ))}
-                          </SelectContent>
-                        </Select>
+                          id={`boi-item-${i}`}
+                          aria-label={`Catalog item for line ${i + 1}`}
+                          options={[
+                            { value: CUSTOM_INVOICE_LINE, label: "Custom / service line" },
+                            ...eligibleStockItems.map((item: any) => ({
+                              value: String(item.id),
+                              label: `${item.item} · ${item.unit} · stock ${item.currentStock ?? item.current_stock ?? "—"}`,
+                              searchText: `${item.item} ${item.unit}`,
+                            })),
+                          ]}
+                          placeholder="Custom / service line"
+                          searchPlaceholder="Search catalog items…"
+                          className="h-10 rounded-xl"
+                        />
                         {!form.branch && <p className="text-[11px] text-muted-foreground">Select a branch to load its inventory items.</p>}
                         {stockItemsLoading && <p className="text-[11px] text-muted-foreground">Loading branch items…</p>}
                         {stockItemsError && <p role="alert" className="text-[11px] text-destructive">Branch inventory items could not be loaded.</p>}

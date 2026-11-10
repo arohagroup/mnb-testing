@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { useLocationContext } from "@/context/location-context";
@@ -321,25 +322,28 @@ export default function StockAdjustments() {
                 </div>
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr] gap-2 px-3 py-2 border-t border-border/50 items-center">
-                    <select value={l.itemId} onChange={e => {
-                      const item = branchItems.find((candidate: any) => candidate.id === e.target.value);
+                    <SearchableSelect value={l.itemId} onValueChange={value => {
+                      const item = branchItems.find((candidate: any) => String(candidate.id) === value);
                       updateLine(i, item ? {
                         itemId: String(item.id), item: item.item,
                         systemQty: Number(item.current_stock), actualQty: Number(item.current_stock),
                         unit: item.unit, unitCost: Number(item.unit_cost),
                       } : { itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 });
-                    }} className="w-full min-w-0 rounded-lg border border-input bg-background px-2 text-xs h-8">
-                      <option value="">Select item</option>
-                      {branchItems.map((item: any) => {
+                    }} options={[
+                      { value: "", label: "Select item" },
+                      ...branchItems.map((item: any) => {
                         const valid = Number.isFinite(Number(item.current_stock)) &&
                           Number(item.current_stock) >= 0 &&
                           Number.isFinite(Number(item.unit_cost)) &&
                           Number(item.unit_cost) > 0;
-                        return <option key={item.id} value={item.id} disabled={!valid}>
-                          {item.item}{valid ? "" : " — quantity/cost needs correction"}
-                        </option>;
-                      })}
-                    </select>
+                        return {
+                          value: String(item.id),
+                          label: `${item.item}${valid ? "" : " — quantity/cost needs correction"}`,
+                          searchText: `${item.item} ${item.unit ?? ""}`,
+                          disabled: !valid,
+                        };
+                      }),
+                    ]} placeholder="Select item" searchPlaceholder="Search stock items…" className="h-8 min-w-0 rounded-lg px-2 text-xs" aria-label={`Stock item ${i + 1}`} />
                     <Input type="number" min="0" value={l.systemQty} readOnly className="rounded-lg text-xs h-8" />
                     <Input type="number" min="0" step="0.001" value={l.actualQty} onChange={e => updateLine(i, { actualQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
                     <span className="text-xs text-muted-foreground truncate">{l.unit || "—"}</span>

@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { fmtBHD, type PurchaseOrder, type POStatus } from "@/data/shared-data";
 import { api } from "@/lib/api";
@@ -335,10 +336,19 @@ export default function PurchaseOrders() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2"><Label htmlFor="po-vendor">Vendor *</Label>
-                <select id="po-vendor" value={form.vendorId} onChange={e => setForm(p => ({ ...p, vendorId: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option value="">Select vendor…</option>
-                  {approvedVendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-                </select>
+                <SearchableSelect
+                  id="po-vendor"
+                  value={form.vendorId}
+                  onValueChange={value => setForm(p => ({ ...p, vendorId: value }))}
+                  options={[
+                    { value: "", label: "Select vendor…" },
+                    ...approvedVendors.map(v => ({ value: String(v.id), label: v.name, searchText: `${v.name} ${v.code ?? ""}` })),
+                  ]}
+                  placeholder="Select vendor…"
+                  searchPlaceholder="Search vendors…"
+                  className="h-10 rounded-xl text-left"
+                  aria-label="Vendor"
+                />
               </div>
               <div className="space-y-2 col-span-2"><Label htmlFor="po-branch">Branch *</Label>
                 <select id="po-branch" value={form.branch}
@@ -375,23 +385,20 @@ export default function PurchaseOrders() {
                   <div key={i} className="grid grid-cols-[2.5fr_0.8fr_0.8fr_1fr_0.4fr] gap-2 items-end">
                     <div className="space-y-1">
                       <Label className="text-xs">Item</Label>
-                      <select
+                      <SearchableSelect
                         value={l.catalogItemId ?? ""}
                         disabled={inventoryItemsLoading || inventoryItemsError || inventoryItemOptions.length === 0}
-                        onChange={event => selectInventoryItem(i, event.target.value)}
+                        onValueChange={value => selectInventoryItem(i, value)}
                         aria-label={`Item ${i + 1}`}
                         data-testid={`select-po-item-${i}`}
-                        className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <option value="">
-                          {inventoryItemsLoading ? "Loading catalog…" :
-                            inventoryItemsError ? "Catalog unavailable" :
-                              inventoryItemOptions.length ? "Select catalog item" : "No catalog items"}
-                        </option>
-                        {inventoryItemOptions.map(option => (
-                          <option key={option.id} value={option.id}>{option.item} ({option.unit})</option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: "", label: inventoryItemsLoading ? "Loading catalog…" : inventoryItemsError ? "Catalog unavailable" : inventoryItemOptions.length ? "Select catalog item" : "No catalog items" },
+                          ...inventoryItemOptions.map(option => ({ value: String(option.id), label: `${option.item} (${option.unit})`, searchText: `${option.item} ${option.unit}` })),
+                        ]}
+                        placeholder={inventoryItemsLoading ? "Loading catalog…" : inventoryItemsError ? "Catalog unavailable" : inventoryItemOptions.length ? "Select catalog item" : "No catalog items"}
+                        searchPlaceholder="Search catalog items…"
+                        className="h-10 rounded-xl text-left"
+                      />
                     </div>
                     <div className="space-y-1"><Label className="text-xs">Qty</Label><Input type="number" min="1" value={l.qty} onChange={e => updateLine(i, "qty", Number(e.target.value))} className="rounded-xl text-sm" /></div>
                     <div className="space-y-1"><Label className="text-xs">Unit</Label><Input value={l.unit} onChange={e => updateLine(i, "unit", e.target.value)} placeholder="kg" className="rounded-xl text-sm" /></div>

@@ -12,6 +12,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
@@ -332,15 +333,25 @@ export default function Timesheets() {
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label>Employee</Label>
-              <select value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))}
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                <option value="">Select an active employee</option>
-                {employees.map((employee: any) => (
-                  <option key={employee.id} value={employee.empId || employee.employeeId || employee.id}>
-                    {employee.fullName || employee.name} · {employee.branch}
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={form.employeeId}
+                onValueChange={value => setForm(p => ({ ...p, employeeId: value }))}
+                options={[
+                  { value: "", label: "Select an active employee" },
+                  ...employees.map((employee: any) => {
+                    const name = employee.fullName || employee.name || "Unnamed employee";
+                    return {
+                      value: String(employee.empId || employee.employeeId || employee.id),
+                      label: `${name} · ${employee.branch ?? ""}`,
+                      searchText: `${name} ${employee.branch ?? ""} ${employee.empId ?? employee.employeeId ?? ""}`,
+                    };
+                  }),
+                ]}
+                placeholder="Select an active employee"
+                searchPlaceholder="Search employee name, ID, or branch…"
+                className="h-10 rounded-xl text-left"
+                aria-label="Employee"
+              />
             </div>
             <div className="space-y-2">
               <Label>Date</Label>

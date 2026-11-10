@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { LOCATION_NAMES } from "@/context/location-context";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 const fmt = (value: unknown) => `BHD ${Number(value || 0).toLocaleString("en-BH", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 const today = () => {
@@ -642,10 +643,22 @@ export default function BankReconciliation() {
                 <option value="" disabled>Select a branch</option>
                 {LOCATION_NAMES.map(branch => <option key={branch} value={branch}>{branch}</option>)}
               </select></ModalField>
-              <ModalField label="Assets posting account"><select key={bankBranch} className={fieldClass} name="ledgerAccountId" required defaultValue="" disabled={!bankBranch}>
-                <option value="" disabled>Select a posting account</option>
-                {eligiblePostingAccounts.map((item: any) => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}
-              </select></ModalField>
+              <ModalField label="Assets posting account"><SearchableSelect
+                key={bankBranch}
+                defaultValue=""
+                name="ledgerAccountId"
+                required
+                disabled={!bankBranch}
+                options={eligiblePostingAccounts.map((item: any) => ({
+                  value: String(item.id),
+                  label: `${item.code} — ${item.name}`,
+                  searchText: `${item.code} ${item.name}`,
+                }))}
+                placeholder="Select a posting account"
+                searchPlaceholder="Search account code or name…"
+                className={fieldClass}
+                aria-label="Assets posting account"
+              /></ModalField>
               <ModalField label="Currency"><div className={`${fieldClass} flex items-center justify-between bg-[#f1f4ef] font-medium`}><span>BHD · Bahraini dinar</span><LockKeyhole className="h-3.5 w-3.5 text-[#8b948b]" /></div></ModalField>
             </div>
             {!eligiblePostingAccounts.length && <p className="rounded-lg border border-[#eadbb8] bg-[#fcf7e9] p-3 text-xs leading-5 text-[#816b3f]">{bankBranch ? "No active Assets posting accounts are available for this branch or All Branches. Add or activate one in Chart of Accounts first." : "Select the bank account's branch to see its available posting accounts, including All Branches accounts."}</p>}

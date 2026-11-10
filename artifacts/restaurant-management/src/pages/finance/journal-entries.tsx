@@ -15,6 +15,7 @@ import { journalImportDefinition } from "@/lib/excel-import-transactions";
 import { useStaffAuth } from "@/context/auth-context";
 import { formatFinanceCreator } from "@/lib/finance-display";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import * as XLSX from "xlsx";
 import { buildJournalEntryExportSheets } from "@/lib/journal-entry-export";
 
@@ -443,10 +444,18 @@ export default function JournalEntries() {
                   {formLines.map(l=>(
                     <tr key={l.id}>
                       <td className="px-3 py-2 min-w-[200px]">
-                        <select className="w-full border rounded-lg px-2 py-1.5 text-xs bg-background" value={l.accountId} onChange={e=>updateLine(l.id,"accountId",e.target.value)}>
-                          <option value="">Select account…</option>
-                          {accs.filter(a=>a.status==="Active" && !a.is_group_account && !accs.some(child=>(child.parent_id ?? child.parentId)===a.id) && [formBranch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-                        </select>
+                        <SearchableSelect
+                          value={l.accountId}
+                          onValueChange={value=>updateLine(l.id,"accountId",value)}
+                          options={[
+                            { value: "", label: "Select account…" },
+                            ...accs.filter(a=>a.status==="Active" && !a.is_group_account && !accs.some(child=>(child.parent_id ?? child.parentId)===a.id) && [formBranch,"All Branches"].includes(a.branch)).map(a=>({ value: String(a.id), label: `${a.code} — ${a.name}`, searchText: `${a.code} ${a.name}` })),
+                          ]}
+                          placeholder="Select account…"
+                          searchPlaceholder="Search account code or name…"
+                          className="h-8 rounded-lg px-2 py-1.5 text-xs"
+                          aria-label="Journal line account"
+                        />
                       </td>
                       <td className="px-3 py-2 min-w-[160px]">
                         <Input value={l.description} onChange={e=>updateLine(l.id,"description",e.target.value)} placeholder="Line description" className="rounded-lg h-8 text-xs"/>

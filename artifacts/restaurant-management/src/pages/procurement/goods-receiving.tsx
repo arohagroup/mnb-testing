@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
@@ -621,22 +622,25 @@ export default function GoodsReceiving() {
                 <div className="rounded-xl border border-border/50 bg-muted/20 px-4 py-3 space-y-2">
                   <Label htmlFor="grn-view-account">Receipt account</Label>
                   <div className="flex flex-col gap-2 sm:flex-row">
-                    <Select
+                    <SearchableSelect
                       value={viewAccountId || NO_ACCOUNT_OPTION}
                       onValueChange={value => setViewAccountId(value === NO_ACCOUNT_OPTION ? "" : value)}
-                      disabled={branchAccountOptionsLoading || branchAccountOptionsError || viewAccountOptions.length === 0 || receiptAccountMutation.isPending}>
-                      <SelectTrigger id="grn-view-account" aria-label="Receipt account" data-testid="input-grn-view-account" className="w-full rounded-xl border border-input bg-background">
-                        <SelectValue placeholder={branchAccountOptionsLoading ? "Loading accounts…" : "Select receipt account"} />
-                      </SelectTrigger>
-                      <SelectContent align="start" side="bottom" className="max-h-72 w-[var(--radix-select-trigger-width)]">
-                        <SelectItem value={NO_ACCOUNT_OPTION}>Select receipt account</SelectItem>
-                        {viewAccountOptions.map(account => (
-                          <SelectItem key={account.id} value={account.id} className="whitespace-normal leading-5">
-                            {account.code} — {account.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      disabled={branchAccountOptionsLoading || branchAccountOptionsError || viewAccountOptions.length === 0 || receiptAccountMutation.isPending}
+                      id="grn-view-account"
+                      aria-label="Receipt account"
+                      data-testid="input-grn-view-account"
+                      options={[
+                        { value: NO_ACCOUNT_OPTION, label: "Select receipt account" },
+                        ...viewAccountOptions.map(account => ({
+                          value: String(account.id),
+                          label: `${account.code} — ${account.name}`,
+                          searchText: `${account.code} ${account.name}`,
+                        })),
+                      ]}
+                      placeholder={branchAccountOptionsLoading ? "Loading accounts…" : "Select receipt account"}
+                      searchPlaceholder="Search account code or name…"
+                      className="h-10 rounded-xl text-left"
+                    />
                     <Button
                       size="sm"
                       className="rounded-xl shrink-0"
@@ -834,8 +838,8 @@ export default function GoodsReceiving() {
               <div className="space-y-2">
                 <Label htmlFor="grn-po-reference">PO Reference</Label>
                 {purchaseOrders.length > 0 ? (
-                  <select id="grn-po-reference" value={form.poRef} onChange={e => {
-                    const po = purchaseOrders.find((order: any) => order.poNumber === e.target.value);
+                  <SearchableSelect id="grn-po-reference" value={form.poRef} onValueChange={value => {
+                    const po = purchaseOrders.find((order: any) => order.poNumber === value);
                     const sourceLines = Array.isArray(po?.lines) ? po.lines : Array.isArray(po?.items) ? po.items : [];
                     const poLines: GRNLine[] = sourceLines.map((line: any) => {
                       const orderedQty = Number(line.qty ?? line.quantity ?? line.orderedQty ?? 0);
@@ -852,7 +856,7 @@ export default function GoodsReceiving() {
                     }).filter((line: GRNLine) => line.item);
                     setForm(p => ({
                       ...p,
-                      poRef: e.target.value,
+                      poRef: value,
                       vendor: String(po?.vendorName ?? po?.vendor ?? ""),
                       branch: po ? String(po.branch ?? "") : "",
                       accountId: po ? "" : p.accountId,
@@ -860,23 +864,39 @@ export default function GoodsReceiving() {
                       lines: poLines.length ? poLines : [emptyLine()],
                     }));
                   }}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                    <option value="">— None / Direct —</option>
-                    {purchaseOrders.map((po: any) => <option key={po.id} value={po.poNumber}>{po.poNumber} — {po.vendorName}</option>)}
-                  </select>
+                    options={[
+                      { value: "", label: "— None / Direct —" },
+                      ...purchaseOrders.map((po: any) => ({
+                        value: String(po.poNumber),
+                        label: `${po.poNumber} — ${po.vendorName}`,
+                        searchText: `${po.poNumber} ${po.vendorName}`,
+                      })),
+                    ]}
+                    placeholder="— None / Direct —"
+                    searchPlaceholder="Search PO number or vendor…"
+                    className="h-10 rounded-xl text-left"
+                  />
                 ) : (
                   <Input id="grn-po-reference" value={form.poRef} onChange={e => setForm(p => ({ ...p, poRef: e.target.value }))} placeholder="PO-2026-XXX" className="rounded-xl" />
                 )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="grn-vendor">Vendor *</Label>
-                  <select id="grn-vendor" value={form.vendor} onChange={e => setForm(p => ({ ...p, vendor: e.target.value }))}
+                  <SearchableSelect
+                    id="grn-vendor"
+                    value={form.vendor}
+                    onValueChange={value => setForm(p => ({ ...p, vendor: value }))}
                     disabled={vendorsLoading || vendorsError || approvedVendors.length === 0 || Boolean(form.poRef)}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                    <option value="">{vendorsLoading ? "Loading suppliers…" : vendorsError ? "Unable to load suppliers" : approvedVendors.length === 0 ? "No approved suppliers available" : "— Select vendor —"}</option>
-                    {form.vendor && !selectedVendorApproved && <option value={form.vendor} disabled>{form.vendor} — approval required</option>}
-                    {approvedVendors.map((v: any) => <option key={v.id} value={v.name}>{v.name}</option>)}
-                  </select>
+                    options={[
+                      { value: "", label: vendorsLoading ? "Loading suppliers…" : vendorsError ? "Unable to load suppliers" : approvedVendors.length === 0 ? "No approved suppliers available" : "— Select vendor —" },
+                      ...(form.vendor && !selectedVendorApproved ? [{ value: form.vendor, label: `${form.vendor} — approval required`, disabled: true }] : []),
+                      ...approvedVendors.map((v: any) => ({ value: String(v.name), label: String(v.name), searchText: `${v.name} ${v.code ?? ""}` })),
+                    ]}
+                    placeholder={vendorsLoading ? "Loading suppliers…" : vendorsError ? "Unable to load suppliers" : approvedVendors.length === 0 ? "No approved suppliers available" : "— Select vendor —"}
+                    searchPlaceholder="Search vendors…"
+                    className="h-10 rounded-xl text-left"
+                    aria-label="Vendor"
+                  />
                 <p className="text-xs text-muted-foreground">
                   {form.poRef ? "Supplier is taken from the selected PO." : "Only approved, active suppliers can be used for a new GRN."}
                 </p>
@@ -908,28 +928,30 @@ export default function GoodsReceiving() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="grn-account">Account *</Label>
-                <Select
+                <SearchableSelect
                   value={form.accountId || NO_ACCOUNT_OPTION}
                   onValueChange={value => setForm(p => ({ ...p, accountId: value === NO_ACCOUNT_OPTION ? "" : value }))}
-                   disabled={!form.branch || branchAccountOptionsLoading || branchAccountOptionsError || branchAccountOptions.length === 0}>
-                  <SelectTrigger id="grn-account" className="w-full rounded-xl border border-input bg-background">
-                     <SelectValue placeholder={branchAccountOptionsLoading ? "Loading accounts…" : branchAccountOptionsError ? "Accounts unavailable" : "Select receipt account"} />
-                  </SelectTrigger>
-                  <SelectContent align="start" side="bottom" className="max-h-72 w-[var(--radix-select-trigger-width)]">
-                    <SelectItem value={NO_ACCOUNT_OPTION}>Select receipt account</SelectItem>
-                  {branchAccountOptions.map(account => {
+                  disabled={!form.branch || branchAccountOptionsLoading || branchAccountOptionsError || branchAccountOptions.length === 0}
+                  id="grn-account"
+                  aria-label="Receipt account"
+                  options={[
+                    { value: NO_ACCOUNT_OPTION, label: branchAccountOptionsLoading ? "Loading accounts…" : branchAccountOptionsError ? "Accounts unavailable" : "Select receipt account" },
+                    ...branchAccountOptions.map(account => {
                     const flags = [
                       account.status === "Inactive" ? "Inactive" : "",
                       account.isGroupAccount ? "Group" : "",
                     ].filter(Boolean);
-                    return (
-                        <SelectItem key={account.id} value={account.id} className="whitespace-normal leading-5">
-                          {account.code} — {account.name}{flags.length ? ` (${flags.join(", ")})` : ""}
-                        </SelectItem>
-                    );
-                  })}
-                  </SelectContent>
-                </Select>
+                    return {
+                      value: String(account.id),
+                      label: `${account.code} — ${account.name}${flags.length ? ` (${flags.join(", ")})` : ""}`,
+                      searchText: `${account.code} ${account.name}`,
+                    };
+                  }),
+                  ]}
+                  placeholder={branchAccountOptionsLoading ? "Loading accounts…" : branchAccountOptionsError ? "Accounts unavailable" : "Select receipt account"}
+                  searchPlaceholder="Search account code or name…"
+                  className="h-10 rounded-xl text-left"
+                />
                 {!form.branch && <p className="text-xs text-muted-foreground">Select a branch to load its accounts.</p>}
                 {form.branch && !branchAccountOptionsLoading && !branchAccountOptionsError && branchAccountOptions.length === 0 && (
                   <p className="text-xs text-muted-foreground">No active posting accounts are available to this branch.</p>
@@ -985,27 +1007,20 @@ export default function GoodsReceiving() {
                 </div>
                 {form.lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 border-t border-border/50 items-center">
-                    <select
+                    <SearchableSelect
                       aria-label={`Item ${i + 1}`}
                       value={l.item}
-                      onChange={event => selectInventoryItem(i, event.target.value)}
+                      onValueChange={value => selectInventoryItem(i, value)}
                       disabled={Boolean(form.poRef)}
                       data-testid={`select-grn-item-${i}`}
-                      className="w-full min-w-0 h-8 rounded-lg border border-input bg-background px-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <option value="" disabled>
-                        {catalogLoading ? "Loading catalog…" : catalogError ? "Catalog unavailable" : "Select item"}
-                      </option>
-                      {grnItemOptions.length ? (
-                        grnItemOptions.map(option => (
-                          <option key={option.item} value={option.item}>{option.item}</option>
-                        ))
-                      ) : (
-                        <option value="__no_inventory_items__" disabled>
-                          {catalogError ? "Catalog could not be loaded" : "No catalog items found"}
-                        </option>
-                      )}
-                    </select>
+                      options={[
+                        { value: "", label: catalogLoading ? "Loading catalog…" : catalogError ? "Catalog unavailable" : "Select item", disabled: true },
+                        ...grnItemOptions.map(option => ({ value: option.item, label: option.item, searchText: `${option.item} ${option.unit}` })),
+                      ]}
+                      placeholder={catalogLoading ? "Loading catalog…" : catalogError ? "Catalog unavailable" : grnItemOptions.length ? "Select item" : "No catalog items found"}
+                      searchPlaceholder="Search inventory items…"
+                      className="h-8 min-w-0 rounded-lg px-2 text-sm text-left"
+                    />
                     <Input type="number" min="0" value={l.orderedQty} onChange={e => updateLine(i, { orderedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
                     <Input type="number" min="0" value={l.receivedQty} onChange={e => updateLine(i, { receivedQty: Number(e.target.value) })} className="rounded-lg text-sm h-8" />
                     <Select value={l.unit} onValueChange={unit => updateLine(i, { unit })} disabled={Boolean(form.poRef)}>

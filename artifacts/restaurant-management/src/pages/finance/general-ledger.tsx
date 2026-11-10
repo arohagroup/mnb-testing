@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { api } from "@/lib/api";
 import { formatFinanceCreator } from "@/lib/finance-display";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -137,10 +138,18 @@ export default function GeneralLedger() {
         </label>
         <label className="grid w-[220px] gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Account</span>
-          <select aria-label="Filter by account" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterAccount} onChange={e=>{setPage(1);setFilterAccount(e.target.value);}}>
-            <option value="">All Accounts</option>
-            {accounts.map((a:any) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-          </select>
+          <SearchableSelect
+            aria-label="Filter by account"
+            value={filterAccount}
+            onValueChange={value=>{setPage(1);setFilterAccount(value);}}
+            options={[
+              { value: "", label: "All Accounts" },
+              ...accounts.map((a:any) => ({ value: String(a.id), label: `${a.code} — ${a.name}`, searchText: `${a.code} ${a.name}` })),
+            ]}
+            placeholder="All Accounts"
+            searchPlaceholder="Search account code or name…"
+            className="h-9 rounded-xl font-normal"
+          />
         </label>
         <label className="grid w-[170px] gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Branch</span>

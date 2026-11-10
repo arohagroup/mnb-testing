@@ -10,6 +10,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { LOCATION_NAMES } from "@/context/location-context";
@@ -445,22 +446,37 @@ export default function ChartOfAccounts() {
     ...configuredPurchaseCategories,
     ...Object.keys(selectedMappings.purchaseCategoryAccounts || {}),
   ]));
-  const unavailableOption = (value: string, eligibleAccounts: any[]) => {
-    if (!value || eligibleAccounts.some(account => String(account.id) === value)) return null;
-    const account = accounts.find(candidate => String(candidate.id) === value);
-    const label = account
-      ? `${account.code} — ${account.name} (not eligible for this mapping)`
-      : `Missing account record (${value})`;
-    return <option value={value} key={`unavailable-${value}`}>{label}</option>;
+  const searchableAccountOptions = (value: string, eligibleAccounts: any[], emptyLabel?: string): SearchableSelectOption[] => {
+    const options: SearchableSelectOption[] = [];
+    if (emptyLabel !== undefined) options.push({ value: "", label: emptyLabel });
+    if (value && !eligibleAccounts.some(account => String(account.id) === value)) {
+      const account = accounts.find(candidate => String(candidate.id) === value);
+      options.push({
+        value,
+        label: account
+          ? `${account.code} — ${account.name} (not eligible for this mapping)`
+          : `Missing account record (${value})`,
+      });
+    }
+    options.push(...eligibleAccounts.map(account => ({
+      value: String(account.id),
+      label: `${account.code} — ${account.name}`,
+      searchText: `${account.code} ${account.name}`,
+    })));
+    return options;
   };
   const accountSelect = (field: string, value: string, onChange: (value: string) => void, allowedTypes = mappingTypesFor(field)) => {
     const eligibleAccounts = mappingAccounts.filter(a => allowedTypes.includes(a.type));
     return (
-      <select className="w-full border rounded-lg px-3 py-2 bg-background" value={value || ""} onChange={e => onChange(e.target.value)}>
-        <option value="">Not configured</option>
-        {unavailableOption(value, eligibleAccounts)}
-        {eligibleAccounts.map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-      </select>
+      <SearchableSelect
+        value={value || ""}
+        onValueChange={onChange}
+        options={searchableAccountOptions(value, eligibleAccounts, "Not configured")}
+        placeholder="Not configured"
+        searchPlaceholder="Search account code or name…"
+        className="h-10 rounded-lg text-left"
+        aria-label={MAPPING_LABELS[field] || field}
+      />
     );
   };
   const setNestedMapping = (group: string, key: string, value: string) =>
@@ -580,12 +596,16 @@ export default function ChartOfAccounts() {
               .filter(a => a.type === type && (field !== "fixedAssets" || a.classification === "Fixed Assets"));
             return <label key={field} className="space-y-1.5 text-sm">
               <span className="font-medium">{MAPPING_LABELS[field]} <span className="text-muted-foreground">({type})</span></span>
-              <select data-testid={`select-mapping-${field}`} className="w-full border rounded-lg px-3 py-2 bg-background" value={selectedMappings[field] || ""}
-                onChange={e => updateSelectedMappings(prev => ({ ...prev, [field]: e.target.value || undefined }))}>
-                <option value="">Not configured</option>
-                {unavailableOption(selectedMappings[field], eligibleAccounts)}
-                {eligibleAccounts.map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-              </select>
+              <SearchableSelect
+                data-testid={`select-mapping-${field}`}
+                aria-label={`${MAPPING_LABELS[field]} mapping account`}
+                value={selectedMappings[field] || ""}
+                onValueChange={value => updateSelectedMappings(prev => ({ ...prev, [field]: value || undefined }))}
+                options={searchableAccountOptions(selectedMappings[field] || "", eligibleAccounts, "Not configured")}
+                placeholder="Not configured"
+                searchPlaceholder="Search account code or name…"
+                className="h-10 rounded-lg text-left"
+              />
             </label>;
           })}
         </div>
@@ -596,12 +616,19 @@ export default function ChartOfAccounts() {
               {bankAccounts.map((bank: any) => (
                 <label key={bank.id} className="space-y-1.5 text-sm">
                   <span className="font-medium">{bank.code || bank.id} — {bank.name || "Bank account"}</span>
-                  <select className="w-full border rounded-lg px-3 py-2 bg-background" value={(selectedMappings.bankAccounts || {})[bank.id] || ""}
-                    onChange={e => setNestedMapping("bankAccounts", bank.id, e.target.value)}>
-                    <option value="">Not configured</option>
-                    {unavailableOption((selectedMappings.bankAccounts || {})[bank.id], mappingAccounts.filter(a => a.type === "Assets"))}
-                    {mappingAccounts.filter(a => a.type === "Assets").map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-                  </select>
+                  <SearchableSelect
+                    aria-label={`${bank.code || bank.name} asset account`}
+                    value={(selectedMappings.bankAccounts || {})[bank.id] || ""}
+                    onValueChange={value => setNestedMapping("bankAccounts", bank.id, value)}
+                    options={searchableAccountOptions(
+                      (selectedMappings.bankAccounts || {})[bank.id] || "",
+                      mappingAccounts.filter(a => a.type === "Assets"),
+                      "Not configured",
+                    )}
+                    placeholder="Not configured"
+                    searchPlaceholder="Search account code or name…"
+                    className="h-10 rounded-lg text-left"
+                  />
                 </label>
               ))}
             </div>
@@ -831,20 +858,24 @@ export default function ChartOfAccounts() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="grn-finance-correction-account">Correct finance account</Label>
-              <select
+              <SearchableSelect
                 id="grn-finance-correction-account"
-                className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
                 value={correctionAccountId}
-                onChange={event => setCorrectionAccountId(event.target.value)}
+                onValueChange={setCorrectionAccountId}
                 disabled={correctGrnAccount.isPending}
-              >
-                <option value="">Select a posting account…</option>
-                {receiptCorrectionAccounts.map(account => (
-                  <option key={account.id} value={account.id}>
-                    {account.code} — {account.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Select a posting account…" },
+                  ...receiptCorrectionAccounts.map(account => ({
+                    value: String(account.id),
+                    label: `${account.code} — ${account.name}`,
+                    searchText: `${account.code} ${account.name}`,
+                  })),
+                ]}
+                placeholder="Select a posting account…"
+                searchPlaceholder="Search account code or name…"
+                className="h-10 rounded-lg text-left"
+                aria-label="Correct finance account"
+              />
               {receiptCorrectionAccounts.length === 0 && (
                 <p className="text-xs text-destructive">No eligible active posting account is available for this branch. Ask Finance to configure one first.</p>
               )}
@@ -1016,10 +1047,18 @@ export default function ChartOfAccounts() {
             <div className="space-y-1.5">
               <Label>Parent Account</Label>
               <p className="text-xs text-muted-foreground">Account Level: {levelFor(form.parentId || null)} (from parent)</p>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.parentId} onChange={e=>setForm(f=>({...f,parentId:e.target.value}))}>
-                <option value="">None (top-level)</option>
-                {accounts.filter(a=>a.id!==editAccount?.id && a.is_group_account && a.status==="Active" && a.type===form.type && [form.branch,"All Branches"].includes(a.branch)).map(a=><option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
-              </select>
+              <SearchableSelect
+                value={form.parentId}
+                onValueChange={value=>setForm(f=>({...f,parentId:value}))}
+                options={[
+                  { value: "", label: "None (top-level)" },
+                  ...accounts.filter(a=>a.id!==editAccount?.id && a.is_group_account && a.status==="Active" && a.type===form.type && [form.branch,"All Branches"].includes(a.branch)).map(a=>({ value: String(a.id), label: `${a.code} — ${a.name}`, searchText: `${a.code} ${a.name}` })),
+                ]}
+                placeholder="None (top-level)"
+                searchPlaceholder="Search parent account…"
+                className="h-10 rounded-lg text-left"
+                aria-label="Parent account"
+              />
             </div>
             <div className="space-y-1.5 col-span-2">
               <Label>Branch</Label>

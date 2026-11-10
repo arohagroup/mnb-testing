@@ -9,6 +9,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 
@@ -307,12 +308,19 @@ export default function ProductionEntries() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2">
                 <Label>Finished Product *</Label>
-                <select value={form.finishedProduct} onChange={e => setForm(p => ({ ...p, finishedProduct: e.target.value }))}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option value="">— Select product —</option>
-                  {menuItems.map((m: any) => <option key={m.id} value={m.name}>{m.name}</option>)}
-                  <option value="__custom__">Custom Product…</option>
-                </select>
+                <SearchableSelect
+                  value={form.finishedProduct}
+                  onValueChange={value => setForm(p => ({ ...p, finishedProduct: value }))}
+                  options={[
+                    { value: "", label: "— Select product —" },
+                    ...menuItems.map((m: any) => ({ value: String(m.name), label: String(m.name), searchText: `${m.name} ${m.category ?? ""}` })),
+                    { value: "__custom__", label: "Custom Product…" },
+                  ]}
+                  placeholder="— Select product —"
+                  searchPlaceholder="Search finished products…"
+                  className="h-10 rounded-xl text-left"
+                  aria-label="Finished Product"
+                />
               </div>
               {form.finishedProduct === "__custom__" && (
                 <div className="space-y-2 col-span-2">
@@ -362,12 +370,19 @@ export default function ProductionEntries() {
                   {form.bom.map((l, i) => (
                     <div key={i} className="grid grid-cols-[2.5fr_1fr_1fr_1.5fr_auto] gap-2 px-3 py-2 items-center">
                       {inventoryNames.length > 0 ? (
-                        <select value={l.rawMaterial} onChange={e => updateBOM(i, { rawMaterial: e.target.value })}
-                          className="rounded-lg border border-input bg-background px-2 py-1 text-sm h-8 focus:outline-none focus:ring-2 focus:ring-ring">
-                          <option value="">— Select item —</option>
-                          {inventoryNames.map((n: string) => <option key={n} value={n}>{n}</option>)}
-                          <option value="__other__">Other (type below)</option>
-                        </select>
+                        <SearchableSelect
+                          value={l.rawMaterial}
+                          onValueChange={value => updateBOM(i, { rawMaterial: value })}
+                          options={[
+                            { value: "", label: "— Select item —" },
+                            ...inventoryNames.map((n: string) => ({ value: n, label: n })),
+                            { value: "__other__", label: "Other (type below)" },
+                          ]}
+                          placeholder="— Select item —"
+                          searchPlaceholder="Search inventory items…"
+                          className="h-8 rounded-lg px-2 py-1 text-sm"
+                          aria-label={`Raw material ${i + 1}`}
+                        />
                       ) : (
                         <Input value={l.rawMaterial} onChange={e => updateBOM(i, { rawMaterial: e.target.value })} placeholder="Raw material" className="rounded-lg text-sm h-8" />
                       )}

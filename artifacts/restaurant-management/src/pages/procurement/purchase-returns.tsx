@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Field, selectCls, thCls } from "@/components/procurement/report-shell";
 import { useToast } from "@/hooks/use-toast";
 import { useCreditMutations, useWorkspace } from "@/hooks/use-procurement";
@@ -163,17 +164,38 @@ export default function PurchaseReturns() {
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Vendor invoice (Received or Paid)" id="pc-inv">
-              <select id="pc-inv" className={selectCls} value={v.invoiceId} onChange={e => setV({ invoiceId: e.target.value, orderId: "", grnReturnId: "" })}>
-                <option value="">{invoices.length ? "Select invoice" : "No invoice candidates"}</option>
-                {invoices.map(i => <option key={i.id} value={i.id}>{i.invoiceNo || i.no} / row {i.no} - {i.item} - {i.vendor}</option>)}
-                {inv && !invoices.includes(inv) && <option value={inv.id}>{inv.invoiceNo || inv.no} / row {inv.no} - {inv.item} - {inv.vendor}</option>}
-              </select>
+              <SearchableSelect
+                id="pc-inv"
+                value={v.invoiceId}
+                onValueChange={value => setV({ invoiceId: value, orderId: "", grnReturnId: "" })}
+                options={[
+                  { value: "", label: invoices.length ? "Select invoice" : "No invoice candidates" },
+                  ...(inv && !invoices.includes(inv) ? [{ value: String(inv.id), label: `${inv.invoiceNo || inv.no} / row ${inv.no} - ${inv.item} - ${inv.vendor}` }] : []),
+                  ...invoices.map(i => ({
+                    value: String(i.id),
+                    label: `${i.invoiceNo || i.no} / row ${i.no} - ${i.item} - ${i.vendor}`,
+                    searchText: `${i.invoiceNo ?? ""} ${i.no} ${i.item} ${i.vendor}`,
+                  })),
+                ]}
+                placeholder={invoices.length ? "Select invoice" : "No invoice candidates"}
+                searchPlaceholder="Search invoice, item, or vendor…"
+                className={selectCls}
+              />
             </Field>
             <Field label="Received LPO (same supplier)" id="pc-lpo">
-              <select id="pc-lpo" className={selectCls} value={v.orderId} disabled={!inv} onChange={e => setV({ orderId: e.target.value, grnReturnId: "" })}>
-                <option value="">Select LPO</option>
-                {orders.map(o => <option key={o.id} value={o.id}>{o.no} - {o.branch} - {fmtBHD(o.total)}</option>)}
-              </select>
+              <SearchableSelect
+                id="pc-lpo"
+                value={v.orderId}
+                disabled={!inv}
+                onValueChange={value => setV({ orderId: value, grnReturnId: "" })}
+                options={[
+                  { value: "", label: "Select LPO" },
+                  ...orders.map(o => ({ value: String(o.id), label: `${o.no} - ${o.branch} - ${fmtBHD(o.total)}`, searchText: `${o.no} ${o.branch}` })),
+                ]}
+                placeholder="Select LPO"
+                searchPlaceholder="Search LPO number or branch…"
+                className={selectCls}
+              />
             </Field>
             <Field label="Date" id="pc-date"><Input id="pc-date" type="date" value={v.date} onChange={e => setV({ date: e.target.value })} /></Field>
             <Field label="Quantity" id="pc-qty">
@@ -183,10 +205,19 @@ export default function PurchaseReturns() {
             <div className="sm:col-span-2"><Field label="Reason" id="pc-reason"><Input id="pc-reason" maxLength={200} value={v.reason} onChange={e => setV({ reason: e.target.value })} /></Field></div>
             <div className="sm:col-span-2">
               <Field label="Linked goods receipt return (optional)" id="pc-grn">
-                <select id="pc-grn" className={selectCls} value={v.grnReturnId} disabled={!order} onChange={e => setV({ grnReturnId: e.target.value })}>
-                  <option value="">None</option>
-                  {grnReturns.map(g => <option key={g.id} value={g.id}>{g.no} - {g.sourceGrnNo} - {fmtDate(g.date)}</option>)}
-                </select>
+                <SearchableSelect
+                  id="pc-grn"
+                  value={v.grnReturnId}
+                  disabled={!order}
+                  onValueChange={value => setV({ grnReturnId: value })}
+                  options={[
+                    { value: "", label: "None" },
+                    ...grnReturns.map(g => ({ value: String(g.id), label: `${g.no} - ${g.sourceGrnNo} - ${fmtDate(g.date)}`, searchText: `${g.no} ${g.sourceGrnNo}` })),
+                  ]}
+                  placeholder="None"
+                  searchPlaceholder="Search GRN return…"
+                  className={selectCls}
+                />
               </Field>
             </div>
             <div className="sm:col-span-2"><Field label="Notes (optional)" id="pc-notes"><Textarea id="pc-notes" rows={2} maxLength={2000} value={v.notes} onChange={e => setV({ notes: e.target.value })} /></Field></div>

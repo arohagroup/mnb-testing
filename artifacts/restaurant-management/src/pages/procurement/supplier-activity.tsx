@@ -2,6 +2,7 @@ import { ctx } from "@/lib/procurement-utils";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
@@ -53,9 +54,18 @@ export default function SupplierActivity() {
           <Field label="From" id="sa-from"><Input id="sa-from" type="date" value={f.from} onChange={e => set("from")(e.target.value)} /></Field>
           <Field label="To" id="sa-to"><Input id="sa-to" type="date" value={f.to} onChange={e => set("to")(e.target.value)} /></Field>
           <Field label="Supplier" id="sa-sup">
-            <select id="sa-sup" className={selectCls} value={f.supplier} onChange={e => set("supplier")(e.target.value)}>
-              <option value="">All suppliers</option>{suppliers.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-            </select>
+            <SearchableSelect
+              id="sa-sup"
+              value={f.supplier}
+              onValueChange={set("supplier")}
+              options={[
+                { value: "", label: "All suppliers" },
+                ...suppliers.map(([key, name]) => ({ value: String(key), label: String(name), searchText: `${name} ${key}` })),
+              ]}
+              placeholder="All suppliers"
+              searchPlaceholder="Search suppliers…"
+              className={selectCls}
+            />
           </Field>
           <Field label="Branch" id="sa-br">
             <select id="sa-br" className={selectCls} value={f.branch} onChange={e => set("branch")(e.target.value)}>

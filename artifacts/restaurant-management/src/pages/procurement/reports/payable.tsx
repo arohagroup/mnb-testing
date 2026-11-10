@@ -1,6 +1,7 @@
 import { ctx } from "@/lib/procurement-utils";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
 import { day, downloadCsv, fmtBHD, fmtDate, norm, round3, supplierKey } from "@/lib/procurement-utils";
@@ -74,9 +75,18 @@ export default function PayableReport() {
           <Field label="From" id="pr-from"><Input id="pr-from" type="date" value={f.from} onChange={e => setF({ ...f, from: e.target.value })} /></Field>
         <Field label="To" id="pr-to"><Input id="pr-to" type="date" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} /></Field>
         <Field label="Supplier" id="pr-sup">
-          <select id="pr-sup" className={selectCls} value={f.supplier} onChange={e => setF({ ...f, supplier: e.target.value })}>
-            <option value="">All suppliers</option>{suppliers.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-          </select>
+          <SearchableSelect
+            id="pr-sup"
+            value={f.supplier}
+            onValueChange={value => setF({ ...f, supplier: value })}
+            options={[
+              { value: "", label: "All suppliers" },
+              ...suppliers.map(([key, name]) => ({ value: String(key), label: String(name), searchText: `${name} ${key}` })),
+            ]}
+            placeholder="All suppliers"
+            searchPlaceholder="Search suppliers…"
+            className={selectCls}
+          />
         </Field>
         <Field label="Branch" id="pr-br">
           <select id="pr-br" className={selectCls} value={f.branch} onChange={e => setF({ ...f, branch: e.target.value })}>

@@ -9,6 +9,7 @@ import TrialBalance from "./trial-balance";
 import BalanceSheet from "./balance-sheet";
 import PnL from "./pnl";
 import JournalEntries from "./journal-entries";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 const xlsxMocks = vi.hoisted(() => ({
   aoaToSheet: vi.fn((rows: unknown[][]) => ({ rows })),
@@ -322,6 +323,14 @@ function mockLedger() {
 
 describe("finance report interactions", () => {
   beforeEach(() => {
+    Object.defineProperty(globalThis, "ResizeObserver", {
+      configurable: true,
+      value: class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    });
     Object.defineProperty(HTMLElement.prototype, "hasPointerCapture", { configurable: true, value: () => false });
     Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: () => undefined });
     Object.defineProperty(HTMLElement.prototype, "releasePointerCapture", { configurable: true, value: () => undefined });
@@ -335,6 +344,32 @@ describe("finance report interactions", () => {
       { id: "equity-main", code: "3000", name: "Retained Earnings", type: "Equity", status: "Active", branch: "Main", isGroupAccount: false },
     ]);
     vi.mocked(api.finance.balanceSheet).mockResolvedValue(balanceSheetRows as Awaited<ReturnType<typeof api.finance.balanceSheet>>);
+  });
+
+  it("filters long searchable dropdowns and returns the selected value", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <SearchableSelect
+        value=""
+        onValueChange={onValueChange}
+        aria-label="Account"
+        placeholder="Select account"
+        searchPlaceholder="Search account code or name"
+        options={[
+          { value: "bank", label: "12000 — Bank", searchText: "12000 Bank" },
+          { value: "payable", label: "13040 — Accounts Payable", searchText: "13040 Accounts Payable" },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole("combobox", { name: "Account" }));
+    await user.type(screen.getByPlaceholderText("Search account code or name"), "12000");
+
+    expect(await screen.findByRole("option", { name: "12000 — Bank" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "13040 — Accounts Payable" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "12000 — Bank" }));
+    expect(onValueChange).toHaveBeenCalledWith("bank");
   });
 
   afterEach(() => {
@@ -388,8 +423,8 @@ describe("finance report interactions", () => {
   it("reconciles the selected account summary for date, branch, and voucher filters", async () => {
     const user = userEvent.setup();
     renderWithQuery(<GeneralLedger />);
-    await screen.findByRole("option", { name: "1000 — Cash" });
-    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by account" }), "cash");
+    await user.click(screen.getByRole("combobox", { name: "Filter by account" }));
+    await user.click(await screen.findByRole("option", { name: "1000 — Cash" }));
     await screen.findByRole("option", { name: "Main" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by voucher type" }), "BPV");
@@ -418,8 +453,8 @@ describe("finance report interactions", () => {
     accounts[0].branch = "Head Office";
     try {
       renderWithQuery(<GeneralLedger />);
-      await screen.findByRole("option", { name: "1000 — Cash" });
-      await user.selectOptions(screen.getByRole("combobox", { name: "Filter by account" }), "cash");
+      await user.click(screen.getByRole("combobox", { name: "Filter by account" }));
+      await user.click(await screen.findByRole("option", { name: "1000 — Cash" }));
       await screen.findByRole("option", { name: "Main" });
       await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
       fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-09-02" } });
@@ -622,7 +657,7 @@ describe("finance report interactions", () => {
     expect(screen.getByRole("button", { name: "RV-200" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "JV-101" })).toBeNull();
     expect(screen.getByRole("button", { name: "BPV-300" })).toBeTruthy();
-    expect((screen.getByRole("combobox", { name: "Filter by account" }) as HTMLSelectElement).value).toBe("cash");
+    expect(screen.getByRole("combobox", { name: "Filter by account" }).textContent).toContain("1000 — Cash");
   });
 
   it("clears General Ledger date filters with the other filters", async () => {
@@ -674,18 +709,11 @@ describe("finance report interactions", () => {
     );
     expect(branchSelect).toBeTruthy();
     fireEvent.change(branchSelect!, { target: { value: "Main" } });
-    await waitFor(() => {
-      const accountSelects = Array.from(dialog.querySelectorAll("select")).filter(select =>
-        Array.from(select.options).some(option => option.value === "shared-label"),
-      );
-      expect(accountSelects.length).toBeGreaterThan(0);
-      for (const select of accountSelects) {
-        const options = Array.from(select.options);
-        expect(options.find(option => option.value === "shared-label")?.textContent).toBe("10000 — Furniture & Fixtures");
-        expect(options.find(option => option.value === "main-label")?.textContent).toBe("12000 — Cash");
-        expect(options.some(option => option.value === "other-label")).toBe(false);
-      }
-    });
+    const accountSelect = (await screen.findAllByRole("combobox", { name: "Journal line account" }))[0];
+    await userEvent.setup().click(accountSelect);
+    expect(await screen.findByRole("option", { name: "10000 — Furniture & Fixtures" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "12000 — Cash" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "13000 — Other outlet cash" })).toBeNull();
   });
 
   it("opens the exact journal linked from an opening-balance row", async () => {
