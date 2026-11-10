@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Package, Search, Plus, AlertTriangle, TrendingDown, CheckCircle, Check, ChevronDown, Download,
-  Edit, SlidersHorizontal, X, Trash2,
+  Edit, History, SlidersHorizontal, X, Trash2,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
@@ -87,6 +87,35 @@ interface InvItem {
   catalog_id?: string | null; catalogId?: string | null;
 }
 
+interface InventoryMovementHistory {
+  id: string;
+  source_type: string;
+  source_id: string;
+  event_type: string;
+  line_no: number;
+  branch: string;
+  quantity: string;
+  unit: string | null;
+  unit_cost: string | null;
+  reason: string | null;
+  created_by: string | null;
+  created_at: string;
+  source_reference: string;
+  reference_details: string | null;
+  source_date: string | null;
+}
+
+interface InventoryItemHistory {
+  item: {
+    id: string;
+    name: string;
+    branch: string;
+    unit: string;
+    currentStock: string;
+  };
+  movements: InventoryMovementHistory[];
+}
+
 interface ItemUnitConversion {
   id: string;
   branchName: string;
@@ -108,6 +137,27 @@ function getInventoryValue(item: InvItem): number | null {
   return Number.isFinite(stock) && Number.isFinite(unitCost) ? stock * unitCost : null;
 }
 
+const STOCK_HISTORY_SOURCE_LABELS: Record<string, string> = {
+  goods_receiving: "Goods receipt",
+  goods_receiving_return: "Goods receipt return",
+  purchase_entry: "Supplier invoice receipt",
+  stock_adjustment: "Stock adjustment",
+  wastage: "Wastage",
+  production_entry: "Production",
+  stock_transfer: "Stock transfer",
+  pos_order: "POS order",
+  invoice_dispatch: "Invoice dispatch",
+};
+
+function formatHistoryDate(value: string | null | undefined, includeTime = false) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString(undefined, includeTime
+    ? { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
+    : { year: "numeric", month: "short", day: "numeric" });
+}
+
 export default function InventoryManagement() {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -121,6 +171,7 @@ export default function InventoryManagement() {
   const [search,     setSearch]     = useState("");
   const [addOpen,    setAddOpen]    = useState(false);
   const [editItem,   setEditItem]   = useState<InvItem | null>(null);
+  const [historyItem, setHistoryItem] = useState<InvItem | null>(null);
   const [form,       setForm]       = useState(EMPTY_FORM);
   const [categoryEditorOpen, setCategoryEditorOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -155,6 +206,18 @@ export default function InventoryManagement() {
       return req(`/inventory-items?${p}`);
     },
     staleTime: 30_000,
+  });
+  const {
+    data: itemHistory,
+    isLoading: historyLoading,
+    isError: historyError,
+    error: historyErrorDetail,
+    refetch: refetchHistory,
+  } = useQuery<InventoryItemHistory>({
+    queryKey: ["inventory-item-history", historyItem?.id],
+    queryFn: () => req(`/inventory/items/${encodeURIComponent(historyItem!.id)}/history`),
+    enabled: Boolean(historyItem),
+    staleTime: 0,
   });
   const items = fetchedItems.filter(item => isRestaurantBranch(item.location));
   const { data: catalogReference, isLoading: importItemsLoading } = useGetInventoryCatalog({
@@ -693,6 +756,16 @@ export default function InventoryManagement() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0"
+                          aria-label={`View stock history for ${item.item}`}
+                          title="View stock history"
+                          onClick={() => setHistoryItem(item)}
+                        >
+                          <History className="h-3.5 w-3.5" />
+                        </Button>
                         <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => openEdit(item)}>
                           <Edit className="h-3.5 w-3.5" />
                         </Button>
@@ -1101,6 +1174,125 @@ export default function InventoryManagement() {
           </DialogContent>
         </Dialog>
       )}
+      <Dialog open={Boolean(historyItem)} onOpenChange={open => !open && setHistoryItem(null)}>
+        <DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Stock History{historyItem ? ` — ${historyItem.item}` : ""}</DialogTitle>
+          </DialogHeader>
+          {historyItem && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border bg-muted/20 px-3 py-2 text-sm">
+                <span><span className="text-muted-foreground">Branch:</span> {historyItem.location}</span>
+                <span><span className="text-muted-foreground">Current stock:</span> {historyItem.current_stock} {historyItem.unit}</span>
+                {itemHistory?.item?.id && (
+                  <span className="text-xs text-muted-foreground">Item ID: {itemHistory.item.id}</span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Posted stock changes only. Draft or review records are not included because they have not changed stock.
+              </p>
+              {historyLoading ? (
+                <div className="space-y-2 py-3">
+                  {[...Array(4)].map((_, index) => (
+                    <div key={index} className="h-9 animate-pulse rounded bg-muted" />
+                  ))}
+                </div>
+              ) : historyError ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                  <p role="alert" className="text-sm text-destructive">
+                    {(historyErrorDetail as Error)?.message ?? "Could not load this item's stock history."}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => void refetchHistory()}>
+                    Retry
+                  </Button>
+                </div>
+              ) : itemHistory?.movements.length ? (
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full min-w-[860px] text-sm">
+                    <thead className="bg-muted/40">
+                      <tr className="border-b text-left text-xs text-muted-foreground">
+                        <th className="px-3 py-2.5 font-medium">Posted</th>
+                        <th className="px-3 py-2.5 font-medium">Change</th>
+                        <th className="px-3 py-2.5 font-medium">Quantity</th>
+                        <th className="px-3 py-2.5 font-medium">Source</th>
+                        <th className="px-3 py-2.5 font-medium">Reference details</th>
+                        <th className="px-3 py-2.5 font-medium">Unit cost</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {itemHistory.movements.map(movement => {
+                        const quantity = Number(movement.quantity);
+                        const added = quantity > 0;
+                        return (
+                          <tr key={movement.id} className="align-top">
+                            <td className="whitespace-nowrap px-3 py-3">
+                              <div>{formatHistoryDate(movement.created_at, true)}</div>
+                              {movement.source_date && (
+                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                  Document date: {formatHistoryDate(movement.source_date)}
+                                </div>
+                              )}
+                              {movement.created_by && (
+                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                  By {movement.created_by}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-3 py-3">
+                              <Badge variant="outline" className={added
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : "border-rose-200 bg-rose-50 text-rose-700"}>
+                                {added ? "Added" : "Reduced"}
+                              </Badge>
+                            </td>
+                            <td className={`whitespace-nowrap px-3 py-3 font-semibold ${added ? "text-emerald-700" : "text-rose-700"}`}>
+                              {added ? "+" : "−"}{Math.abs(quantity).toFixed(3)} {movement.unit ?? historyItem.unit}
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="font-medium">
+                                {STOCK_HISTORY_SOURCE_LABELS[movement.source_type] ?? movement.source_type}
+                                {movement.event_type ? ` · ${movement.event_type}` : ""}
+                              </div>
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                Ref: {movement.source_reference || movement.source_id}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                ID: {movement.source_id} · Line {Number(movement.line_no) + 1}
+                              </div>
+                            </td>
+                            <td className="max-w-[320px] px-3 py-3">
+                              <div>{movement.reference_details || movement.reason || "—"}</div>
+                              {movement.reason && movement.reference_details && (
+                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                  Note: {movement.reason}
+                                </div>
+                              )}
+                              <div className="mt-0.5 text-xs text-muted-foreground">{movement.branch}</div>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3">
+                              {movement.unit_cost === null || movement.unit_cost === ""
+                                ? "—"
+                                : `BHD ${Number(movement.unit_cost).toFixed(3)} / ${movement.unit ?? historyItem.unit}`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed px-4 py-10 text-center">
+                  <History className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
+                  <p className="text-sm font-medium">No posted stock changes found</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    New GRNs, adjustments, transfers, production, POS usage, wastage, and dispatches will appear here when posted.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={unitDeleteOpen}
         onOpenChange={open => {

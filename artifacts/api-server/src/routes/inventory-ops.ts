@@ -114,6 +114,140 @@ router.get("/inventory/posting-events", async (req, res) => {
   }
 });
 
+router.get("/inventory/items/:id/history", async (req, res) => {
+  try {
+    const itemResult = await pool.query(
+      `SELECT id,item,location,unit,current_stock
+       FROM inventory_items WHERE id=$1`,
+      [req.params.id],
+    );
+    const item = itemResult.rows[0];
+    if (!item) return res.status(404).json({ error: "Inventory item not found." });
+    try {
+      assertProcurementBranch(req.staff, item.location);
+    } catch (error: any) {
+      return res.status(error.statusCode ?? 404).json({ error: error.message });
+    }
+
+    const { rows } = await pool.query(
+      `SELECT
+         movement.id,
+         movement.source_type,
+         movement.source_id,
+         movement.event_type,
+         movement.line_no,
+         movement.branch,
+         movement.quantity,
+         movement.unit,
+         movement.unit_cost,
+         movement.reason,
+         movement.created_by,
+         movement.created_at,
+         COALESCE(
+           NULLIF(receipt.no, ''),
+           NULLIF(receipt_return.no, ''),
+           NULLIF(purchase.no, ''),
+           NULLIF(adjustment.no, ''),
+           NULLIF(waste.no, ''),
+           NULLIF(production.no, ''),
+           NULLIF(transfer.no, ''),
+           NULLIF(pos.order_no, ''),
+           NULLIF(invoice.no, ''),
+           movement.source_id
+         ) AS source_reference,
+         CASE movement.source_type
+           WHEN 'goods_receiving' THEN CONCAT_WS(' · ',
+             NULLIF(receipt.vendor, ''),
+             CASE WHEN NULLIF(receipt.po_ref, '') IS NOT NULL THEN 'PO ' || receipt.po_ref END,
+             NULLIF(receipt.remarks, '')
+           )
+           WHEN 'goods_receiving_return' THEN CONCAT_WS(' · ',
+             CASE WHEN NULLIF(receipt_return.source_grn_no, '') IS NOT NULL THEN 'Against GRN ' || receipt_return.source_grn_no END,
+             NULLIF(receipt_return.reason, ''),
+             NULLIF(receipt_return.remarks, '')
+           )
+           WHEN 'purchase_entry' THEN CONCAT_WS(' · ',
+             NULLIF(purchase.vendor, ''),
+             CASE WHEN NULLIF(purchase.invoice_no, '') IS NOT NULL THEN 'Invoice ' || purchase.invoice_no END
+           )
+           WHEN 'stock_adjustment' THEN CONCAT_WS(' · ',
+             NULLIF(adjustment.type, ''),
+             NULLIF(adjustment.reason, '')
+           )
+           WHEN 'wastage' THEN NULLIF(waste.reason, '')
+           WHEN 'production_entry' THEN CONCAT_WS(' · ',
+             CASE WHEN NULLIF(production.finished_product, '') IS NOT NULL THEN 'Output ' || production.finished_product END,
+             NULLIF(production.notes, '')
+           )
+           WHEN 'stock_transfer' THEN CONCAT_WS(' · ',
+             CASE
+               WHEN NULLIF(transfer.from_location, '') IS NOT NULL AND NULLIF(transfer.to_location, '') IS NOT NULL
+               THEN transfer.from_location || ' → ' || transfer.to_location
+             END,
+             NULLIF(transfer.notes, '')
+           )
+           WHEN 'pos_order' THEN CONCAT_WS(' · ',
+             CASE WHEN NULLIF(pos.table_no, '') IS NOT NULL THEN 'Table ' || pos.table_no END,
+             NULLIF(pos.status, '')
+           )
+           WHEN 'invoice_dispatch' THEN CONCAT_WS(' · ',
+             CASE WHEN invoice.no IS NOT NULL THEN 'Invoice ' || invoice.no END,
+             NULLIF(invoice.customer_name, '')
+           )
+           ELSE NULL
+         END AS reference_details,
+         COALESCE(
+           receipt.date::text,
+           receipt_return.date::text,
+           purchase.date::text,
+           adjustment.date::text,
+           waste.date::text,
+           production.date::text,
+           transfer.date::text,
+           pos.date::text,
+           dispatch.date::text
+         ) AS source_date
+       FROM inventory_transactions movement
+       LEFT JOIN goods_receiving receipt
+         ON movement.source_type='goods_receiving' AND receipt.id::text=movement.source_id
+       LEFT JOIN goods_receiving_returns receipt_return
+         ON movement.source_type='goods_receiving_return' AND receipt_return.id::text=movement.source_id
+       LEFT JOIN purchase_entries purchase
+         ON movement.source_type='purchase_entry' AND purchase.id::text=movement.source_id
+       LEFT JOIN stock_adjustments adjustment
+         ON movement.source_type='stock_adjustment' AND adjustment.id::text=movement.source_id
+       LEFT JOIN wastage waste
+         ON movement.source_type='wastage' AND waste.id::text=movement.source_id
+       LEFT JOIN production_entries production
+         ON movement.source_type='production_entry' AND production.id::text=movement.source_id
+       LEFT JOIN stock_transfers transfer
+         ON movement.source_type='stock_transfer' AND transfer.id::text=movement.source_id
+       LEFT JOIN orders pos
+         ON movement.source_type='pos_order' AND pos.id=movement.source_id
+       LEFT JOIN invoice_dispatches dispatch
+         ON movement.source_type='invoice_dispatch' AND dispatch.id=movement.source_id
+       LEFT JOIN back_office_invoices invoice
+         ON dispatch.invoice_id=invoice.id
+       WHERE movement.inventory_item_id=$1 AND movement.status='Posted'
+       ORDER BY movement.created_at DESC,movement.line_no ASC`,
+      [String(item.id)],
+    );
+    return res.json({
+      item: {
+        id: String(item.id),
+        name: String(item.item),
+        branch: String(item.location),
+        unit: String(item.unit),
+        currentStock: String(item.current_stock),
+      },
+      movements: rows,
+    });
+  } catch (error: any) {
+    req.log.error({ err: error, itemId: req.params.id }, "Could not load inventory item history");
+    return res.status(500).json({ error: "Could not load stock history for this inventory item." });
+  }
+});
+
 // ─── Stock Adjustments ──────────────────────────────────────────────────────────
 
 router.get("/stock-adjustments", async (_req, res) => {
