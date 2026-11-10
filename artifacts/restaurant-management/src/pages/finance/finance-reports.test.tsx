@@ -707,7 +707,7 @@ describe("finance report interactions", () => {
     }
   });
 
-  it("uses journal header description and branch when a line omits them", async () => {
+  it("uses the linked expense description instead of the generated journal description", async () => {
     window.history.replaceState({}, "", "/finance/journal-entries?journal=expense-journal");
     vi.mocked(api.journalEntries.list).mockResolvedValue({
       entries: [{
@@ -718,6 +718,7 @@ describe("finance report interactions", () => {
         voucher_type: "JV",
         status: "Posted",
         description: "Expense EXP-2026-002",
+        source_description: "October Electricity Retest",
         lines: [
           { accountId: "utilities", debit: 100, credit: 0 },
           { accountId: "payable", debit: 0, credit: 100, description: "Vendor payable", branch: "Riffa" },
@@ -737,7 +738,8 @@ describe("finance report interactions", () => {
       await screen.findByText("AUTO-EXPENSE-001");
 
       const rows = within(screen.getByRole("table")).getAllByRole("row");
-      expect(rows[1].textContent).toContain("Expense EXP-2026-002");
+      expect(rows[1].textContent).toContain("October Electricity Retest");
+      expect(rows[1].textContent).not.toContain("Expense EXP-2026-002");
       expect(rows[1].textContent).toContain("Hoora");
       expect(rows[2].textContent).toContain("Vendor payable");
       expect(rows[2].textContent).toContain("Riffa");

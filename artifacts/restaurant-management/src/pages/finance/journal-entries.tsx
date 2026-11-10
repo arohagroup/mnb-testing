@@ -328,7 +328,7 @@ export default function JournalEntries() {
           <Badge variant="outline" className={`${STATUS_COLORS[selectedEntry.status]||""}`}>{selectedEntry.status}</Badge>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          {[["Date",selectedEntry.date],["Branch",selectedEntry.branch],["Type",selectedEntry.voucher_type],["Reference",selectedEntry.reference_no||"—"],["Created By",formatFinanceCreator(selectedEntry.created_by)],["Description",selectedEntry.description]].map(([k,v])=>(
+          {[["Date",selectedEntry.date],["Branch",selectedEntry.branch],["Type",selectedEntry.voucher_type],["Reference",selectedEntry.reference_no||"—"],["Created By",formatFinanceCreator(selectedEntry.created_by)],["Description",selectedEntry.source_description || selectedEntry.description]].map(([k,v])=>(
             <Card key={k} className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="font-medium mt-0.5">{v}</p></Card>
           ))}
         </div>
@@ -343,7 +343,7 @@ export default function JournalEntries() {
                 const acc = accs.find(a=>a.id===l.accountId);
                 return <tr key={i} className="hover:bg-muted/20">
                   <td className="px-4 py-2.5"><p className="font-medium text-xs">{acc?.name||l.accountId}</p><p className="text-xs text-muted-foreground font-mono">{acc?.code||""}</p></td>
-                  <td className="px-4 py-2.5 text-sm">{l.description || selectedEntry.description || "—"}</td>
+                  <td className="px-4 py-2.5 text-sm">{l.description || selectedEntry.source_description || selectedEntry.description || "—"}</td>
                   <td className="px-4 py-2.5 text-sm text-muted-foreground">{l.branch || selectedEntry.branch || "—"}</td>
                   <td className="px-4 py-2.5 text-blue-700 font-medium">{Number(l.debit||0)>0?fmtBHD(Number(l.debit)):"—"}</td>
                   <td className="px-4 py-2.5 text-emerald-700 font-medium">{Number(l.credit||0)>0?fmtBHD(Number(l.credit)):"—"}</td>
@@ -652,7 +652,7 @@ export default function JournalEntries() {
                       <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{e.no}</td>
                       <td className="px-4 py-3 text-muted-foreground">{e.date}</td>
                       <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{e.voucher_type}</Badge></td>
-                      <td className="px-4 py-3 max-w-[200px] truncate">{e.description}</td>
+                      <td className="px-4 py-3 max-w-[200px] truncate">{e.source_description || e.description}</td>
                       <td className="px-4 py-3 text-xs">{e.branch}</td>
                       <td className="px-4 py-3 font-semibold text-blue-700">{fmtBHD(dr)}</td>
                       <td className="px-4 py-3 font-semibold text-emerald-700">{fmtBHD(cr)}</td>

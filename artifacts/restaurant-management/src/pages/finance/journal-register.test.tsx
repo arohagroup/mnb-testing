@@ -88,4 +88,35 @@ describe("Journal Register account display", () => {
     expect(await screen.findByText("12000 — Petty Cash — Hoora")).toBeTruthy();
     expect(screen.queryByText("12000 — Petty Cash — Budaiya")).toBeNull();
   });
+
+  it("shows the source expense description instead of the generated journal description", async () => {
+    vi.mocked(api.finance.journalRegister).mockResolvedValue([{
+      id: "expense-journal",
+      no: "AUTO-EXPENSE-002",
+      date: "2026-10-31",
+      voucher_type: "JV",
+      description: "Expense EXP-2026-002",
+      source_description: "October Electricity Retest",
+      branch: "Hoora",
+      status: "Posted",
+      lines: [{ accountId: "utilities-account", debit: 100, credit: 0 }],
+    }] as any);
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      { id: "utilities-account", code: "16100", name: "Utilities" },
+    ] as any);
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <JournalRegister />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("October Electricity Retest")).toBeTruthy();
+    expect(screen.queryByText("Expense EXP-2026-002")).toBeNull();
+    fireEvent.click(screen.getByText("AUTO-EXPENSE-002").closest("tr")!);
+    const lineRows = within(screen.getAllByRole("table")[1]).getAllByRole("row");
+    expect(lineRows[1].textContent).toContain("October Electricity Retest");
+    expect(lineRows[1].textContent).toContain("Hoora");
+  });
 });

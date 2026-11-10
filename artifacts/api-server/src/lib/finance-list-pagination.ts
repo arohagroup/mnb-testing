@@ -34,6 +34,15 @@ function journalWhere(filters: JournalFilters, includeBranchAndDate: boolean) {
       OR j.id::text ILIKE ${parameter}
       OR COALESCE(j.description, '') ILIKE ${parameter}
       OR COALESCE(j.reference_no, '') ILIKE ${parameter}
+      OR EXISTS (
+        SELECT 1
+        FROM finance_posting_events f
+        JOIN expenses expense_source ON expense_source.id = f.source_id
+        WHERE f.journal_id = j.id
+          AND f.source_type = 'expense'
+          AND f.event_type = 'approved'
+          AND expense_source.description ILIKE ${parameter}
+      )
     )`);
   }
   if (text(filters.status)) clauses.push(`j.status = ${bind(text(filters.status))}`);
@@ -68,7 +77,18 @@ async function fetchJournalPage(
   const page = Math.min(request.page, Math.max(totalPages, 1));
   const listParams = [...params, FINANCE_PAGE_SIZE, (page - 1) * FINANCE_PAGE_SIZE];
   const rows = await pool.query(
-    `SELECT j.* FROM journal_entries j
+    `SELECT j.*,
+       (
+         SELECT expense_source.description
+         FROM finance_posting_events f
+         JOIN expenses expense_source ON expense_source.id = f.source_id
+         WHERE f.journal_id = j.id
+           AND f.source_type = 'expense'
+           AND f.event_type = 'approved'
+         ORDER BY f.updated_at DESC, f.created_at DESC
+         LIMIT 1
+       ) AS source_description
+     FROM journal_entries j
      WHERE ${sql}
      ORDER BY j.date DESC, j.no DESC
      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
