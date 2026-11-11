@@ -13,7 +13,6 @@ const router = Router();
 const EDITABLE_APPROVAL_STATUSES = new Set(["Pending", "Returned", "Rejected"]);
 const EXPENSE_CATEGORIES = new Set(["Rent", "Utilities", "Maintenance", "Marketing", "Insurance", "Professional Fees", "Miscellaneous"]);
 const EXPENSE_METHODS = new Set(["Bank Transfer", "Cheque", "Cash"]);
-const PAYMENT_STATUSES = new Set(["Paid", "Unpaid"]);
 
 function validDate(value: unknown): value is string {
   const date = String(value ?? "").trim();
@@ -28,14 +27,13 @@ function canAccessBranch(staff: any, branch: string) {
   return staff.branch === branch || expenseBranchesForOutlets(staff.outlets ?? []).includes(branch);
 }
 
-function validateExpenseInput(body: any, defaultPaymentStatus = false) {
+function validateExpenseInput(body: any) {
   const date = String(body?.date ?? "").trim();
   const branch = String(body?.branch ?? "").trim();
   const category = String(body?.category ?? "").trim();
   const description = String(body?.description ?? "").trim();
   const supplier = String(body?.supplier ?? "").trim();
   const method = String(body?.method ?? "").trim();
-  const paymentStatus = String(body?.paymentStatus ?? (defaultPaymentStatus ? "Unpaid" : "")).trim();
   const paymentDate = String(body?.paymentDate ?? "").trim();
   const paymentReference = String(body?.paymentReference ?? "").trim();
   const paymentBankAccountId = String(body?.paymentBankAccountId ?? "").trim();
@@ -50,13 +48,11 @@ function validateExpenseInput(body: any, defaultPaymentStatus = false) {
   if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 1000 - Math.round(amount * 1000)) > 1e-7) {
     return { error: "Enter a positive amount with no more than three decimal places." };
   }
-  if (!EXPENSE_METHODS.has(method)) return { error: "Choose a valid payment method." };
-  if (!PAYMENT_STATUSES.has(paymentStatus)) return { error: "Choose Paid or Unpaid as the payment status." };
-  if (paymentStatus === "Paid" && !validDate(paymentDate || date)) {
-    return { error: "Enter a valid payment date for a paid expense." };
+  if (method || body?.paymentStatus === "Paid" || paymentDate || paymentReference || paymentBankAccountId) {
+    return { error: "Payment details can only be recorded after the expense is approved." };
   }
-  if (paymentStatus === "Paid" && method === "Cheque" && !paymentReference) {
-    return { error: "Enter the cheque number in Payment Reference." };
+  if (body?.paymentStatus && body.paymentStatus !== "Unpaid") {
+    return { error: "New and edited expenses remain Unpaid until payment is recorded after approval." };
   }
 
   return {
@@ -67,12 +63,9 @@ function validateExpenseInput(body: any, defaultPaymentStatus = false) {
       description,
       supplier,
       amount,
-      method,
+      method: "",
       reference: String(body?.reference ?? "").trim() || null,
-      paymentStatus,
-      paymentDate: paymentStatus === "Paid" ? paymentDate || date : null,
-      paymentReference: paymentStatus === "Paid" ? paymentReference || null : null,
-      paymentBankAccountId: paymentStatus === "Paid" && method !== "Cash" ? paymentBankAccountId || null : null,
+      paymentStatus: "Unpaid",
     },
   };
 }
@@ -218,7 +211,7 @@ router.post("/expenses", async (req, res) => {
   try {
     const staff = req.staff;
     if (!staff) { res.status(401).json({ error: "Authenticated staff session required." }); return; }
-    const parsed = validateExpenseInput(req.body, true);
+    const parsed = validateExpenseInput(req.body);
     if (parsed.error || !parsed.value) { res.status(400).json({ error: parsed.error }); return; }
     const value = parsed.value;
     if (!canAccessBranch(staff, value.branch)) {
@@ -232,25 +225,16 @@ router.post("/expenses", async (req, res) => {
     const newNo = String(req.body?.no ?? "") ||
       `EXP-${new Date().getFullYear()}-${String(Number(count.rows[0]?.count ?? 0) + 1).padStart(3, "0")}`;
     const newId = String(req.body?.id ?? newNo);
-    const destination = value.paymentStatus === "Paid"
-      ? await resolvePaymentAccount(client, value.branch, value.method as ExpensePaymentMethod, value.paymentBankAccountId)
-      : {};
-    if (destination.error) throw Object.assign(new Error(destination.error), { statusCode: 400 });
     const inserted = await client.query(
       `INSERT INTO expenses
          (id,no,date,branch,category,description,amount,method,supplier,reference,
           payment_status,payment_account_id,payment_bank_account_id,payment_date,payment_reference,
           paid_at,paid_by_id,paid_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
-          CASE WHEN $11='Paid' THEN NOW() ELSE NULL END,
-          CASE WHEN $11='Paid' THEN $16 ELSE NULL END,
-          CASE WHEN $11='Paid' THEN $17 ELSE NULL END)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Unpaid',NULL,NULL,NULL,NULL,NULL,NULL,NULL)
        RETURNING *`,
       [
         newId, newNo, value.date, value.branch, value.category, value.description, value.amount,
-        value.method, value.supplier, value.reference, value.paymentStatus,
-        destination.accountId ?? null, destination.bankAccountId ?? null,
-        value.paymentDate, value.paymentReference, staff.id, staff.name,
+        value.method, value.supplier, value.reference,
       ],
     );
     const row = inserted.rows[0];
@@ -282,7 +266,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
     const staff = req.staff;
     if (!staff) { res.status(401).json({ error: "Authenticated staff session required." }); return; }
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const parsed = validateExpenseInput(req.body, true);
+    const parsed = validateExpenseInput(req.body);
     if (parsed.error || !parsed.value) { res.status(400).json({ error: parsed.error }); return; }
     if (!canAccessBranch(staff, parsed.value.branch)) {
       res.status(403).json({ error: "You can only update expenses for your assigned branches." });
@@ -316,25 +300,15 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
     }
 
     const value = parsed.value;
-    const destination = value.paymentStatus === "Paid"
-      ? await resolvePaymentAccount(client, value.branch, value.method as ExpensePaymentMethod, value.paymentBankAccountId)
-      : {};
-    if (destination.error) throw Object.assign(new Error(destination.error), { statusCode: 400 });
     const updatedResult = await client.query(
       `UPDATE expenses
-       SET date=$1, branch=$2, category=$3, description=$4, amount=$5, method=$6,
-           supplier=$7, reference=$8, payment_status=$9, payment_account_id=$10,
-           payment_bank_account_id=$11, payment_date=$12, payment_reference=$13,
-           paid_at=CASE WHEN $9='Paid' THEN COALESCE(paid_at,NOW()) ELSE NULL END,
-           paid_by_id=CASE WHEN $9='Paid' THEN $14 ELSE NULL END,
-           paid_by=CASE WHEN $9='Paid' THEN $15 ELSE NULL END,
+       SET date=$1, branch=$2, category=$3, description=$4, amount=$5,
+           supplier=$6, reference=$7,
            updated_at=NOW()
-       WHERE id=$16 RETURNING *`,
+       WHERE id=$8 RETURNING *`,
       [
-        value.date, value.branch, value.category, value.description, value.amount, value.method,
-        value.supplier, value.reference, value.paymentStatus, destination.accountId ?? null,
-        destination.bankAccountId ?? null, value.paymentDate, value.paymentReference,
-        staff.id, staff.name, id,
+        value.date, value.branch, value.category, value.description, value.amount,
+        value.supplier, value.reference, id,
       ],
     );
     await client.query(

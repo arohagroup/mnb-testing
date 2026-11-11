@@ -351,8 +351,8 @@ function rowsFor(sql: string, params: unknown[] = []): unknown[] {
     return [expenseLifecycleFixture.expense];
   }
   if (expenseLifecycleFixture && /UPDATE expenses\s+SET date=\$1, branch=\$2/i.test(sql)) {
-    const [date, branch, category, description, amount, method, supplier, reference] = params as any[];
-    Object.assign(expenseLifecycleFixture.expense, { date, branch, category, description, amount, method, supplier, reference });
+    const [date, branch, category, description, amount, supplier, reference] = params as any[];
+    Object.assign(expenseLifecycleFixture.expense, { date, branch, category, description, amount, supplier, reference });
     return [expenseLifecycleFixture.expense];
   }
   if (expenseLifecycleFixture && /UPDATE approvals\s+SET status='Cancelled'/i.test(sql)) {
@@ -592,11 +592,12 @@ test("pending expense edits update the source and its approval summary together"
   try {
     const { response, body } = await putJson("/expenses/expense-lifecycle-test", {
       date: "2026-10-02", branch: "Hoora", category: "Utilities", description: "Water bill",
-      amount: 30.125, method: "Bank Transfer", supplier: "Water Supplier", reference: "INV-15",
+      amount: 30.125, supplier: "Water Supplier", reference: "INV-15",
     });
     assert.equal(response.status, 200);
     assert.equal(body.description, "Water bill");
     assert.equal(body.amount, 30.125);
+    assert.equal(expenseLifecycleFixture.expense.method, "Cash", "editing expense details must not alter its payment method");
     assert.equal(expenseLifecycleFixture.expense.approval_status, "Pending");
     assert.equal(expenseLifecycleFixture.approval.amount, 30.125);
     assert.equal(expenseLifecycleFixture.approval.description, "Water bill — Water Supplier");
@@ -610,7 +611,7 @@ test("approved or finance-posted expenses cannot be edited or deleted", async ()
   try {
     const payload = {
       date: "2026-10-02", branch: "Hoora", category: "Rent", description: "Changed rent",
-      amount: 30, method: "Cash", supplier: "Test supplier",
+      amount: 30, supplier: "Test supplier",
     };
     const edited = await putJson("/expenses/expense-lifecycle-test", payload);
     const deleted = await deleteJson("/expenses/expense-lifecycle-test");

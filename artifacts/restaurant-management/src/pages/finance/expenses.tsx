@@ -17,7 +17,6 @@ import { getGetBankReconciliationHomeQueryKey } from "@workspace/api-client-reac
 type ExpenseCategory = "Rent"|"Utilities"|"Maintenance"|"Marketing"|"Insurance"|"Professional Fees"|"Miscellaneous";
 const CATEGORIES: ExpenseCategory[] = ["Rent","Utilities","Maintenance","Marketing","Insurance","Professional Fees","Miscellaneous"];
 const METHODS = ["Bank Transfer","Cheque","Cash"] as const;
-const PAYMENT_STATUSES = ["Unpaid", "Paid"] as const;
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
@@ -52,8 +51,8 @@ export default function Expenses() {
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [expenseToDelete, setExpenseToDelete] = useState<any>(null);
   const [expenseToPay, setExpenseToPay] = useState<any>(null);
-  const [paymentForm, setPaymentForm] = useState<any>({ method: "Bank Transfer", paymentDate: today(), paymentReference: "", paymentBankAccountId: "" });
-  const [form, setForm] = useState<any>({ category: "Rent", method: "Bank Transfer", paymentStatus: "Unpaid", branch: "" });
+  const [paymentForm, setPaymentForm] = useState<any>({ method: "", paymentDate: today(), paymentReference: "", paymentBankAccountId: "" });
+  const [form, setForm] = useState<any>({ category: "Rent", branch: "" });
 
   const { data: expenses, isLoading, isError } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses.list });
   const { data: branches = [] } = useBranchQuery({ queryKey: ["branches"], queryFn: api.config.branches });
@@ -69,7 +68,7 @@ export default function Expenses() {
       toast({ title: "Expense Submitted", description: "The expense is awaiting approval." });
       setCreateOpen(false);
       setEditingExpenseId(null);
-      setForm({ category: "Rent", method: "Bank Transfer", branch: "" });
+      setForm({ category: "Rent", branch: "" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -153,19 +152,6 @@ export default function Expenses() {
       toast({ title: "Validation Error", description: "Enter a positive amount with no more than three decimal places.", variant: "destructive" });
       return;
     }
-    if (form.paymentStatus === "Paid" && form.method === "Cheque" && !String(form.paymentReference ?? "").trim()) {
-      toast({ title: "Validation Error", description: "Enter the cheque number in Payment Reference.", variant: "destructive" });
-      return;
-    }
-    if (form.paymentStatus === "Paid" && form.method !== "Cash" &&
-        !bankOptionsFor(form.branch).some((bank: any) => bank.id === form.paymentBankAccountId)) {
-      toast({ title: "Validation Error", description: "Select an active, mapped bank account for this payment.", variant: "destructive" });
-      return;
-    }
-    if (form.paymentStatus === "Paid" && form.method === "Cash" && !cashAccountFor(form.branch)) {
-      toast({ title: "Validation Error", description: "This branch has no active mapped Cash on hand account.", variant: "destructive" });
-      return;
-    }
     const payload = { ...form, amount, date: form.date || new Date().toISOString().slice(0,10) };
     if (editingExpenseId) updateMutation.mutate({ id: editingExpenseId, data: payload });
     else createMutation.mutate(payload);
@@ -173,7 +159,7 @@ export default function Expenses() {
 
   const openNewExpense = () => {
     setEditingExpenseId(null);
-    setForm({ category: "Rent", method: "Bank Transfer", paymentStatus: "Unpaid", branch: "" });
+    setForm({ category: "Rent", branch: "" });
     setCreateOpen(true);
   };
 
@@ -181,11 +167,6 @@ export default function Expenses() {
     setEditingExpenseId(expense.id);
     setForm({
       category: expense.category,
-      method: expense.method,
-      paymentStatus: expense.paymentStatus ?? "Unpaid",
-      paymentDate: expense.paymentDate ?? expense.date,
-      paymentReference: expense.paymentReference ?? "",
-      paymentBankAccountId: expense.paymentBankAccountId ?? "",
       branch: branches.includes(expense.branch) ? expense.branch : "",
       description: expense.description,
       supplier: expense.supplier,
@@ -199,7 +180,7 @@ export default function Expenses() {
   const openRecordPayment = (expense: any) => {
     setExpenseToPay(expense);
     setPaymentForm({
-      method: expense.method ?? "Bank Transfer",
+      method: "",
       paymentDate: today(),
       paymentReference: "",
       paymentBankAccountId: "",
@@ -208,6 +189,10 @@ export default function Expenses() {
 
   const submitPayment = () => {
     if (!expenseToPay) return;
+    if (!METHODS.includes(paymentForm.method)) {
+      toast({ title: "Validation Error", description: "Choose the payment method used.", variant: "destructive" });
+      return;
+    }
     if (paymentForm.method === "Cheque" && !String(paymentForm.paymentReference ?? "").trim()) {
       toast({ title: "Validation Error", description: "Enter the cheque number in Payment Reference.", variant: "destructive" });
       return;
@@ -300,7 +285,7 @@ export default function Expenses() {
                     <td className="px-4 py-3">{e.supplier}</td>
                     <td className="px-4 py-3">{e.branch}</td>
                     <td className="px-4 py-3 text-muted-foreground">{e.date}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{e.method}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{e.paymentStatus === "Paid" ? e.method || "Recorded" : "—"}</td>
                     <td className="px-4 py-3 font-semibold">{fmtBHD(Number(e.amount))}</td>
                     <td className="px-4 py-3">
                       <Badge variant="outline" className={`text-xs ${PAYMENT_COLORS[e.paymentStatus ?? ""] ?? ""}`}>
@@ -366,7 +351,7 @@ export default function Expenses() {
             <DialogDescription>
               {editingExpenseId
                 ? "Update the details while this expense is pending, returned, or rejected."
-                : "Record a new operational expense."}
+              : "Record a new operational expense. Payment details are added after approval."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
@@ -399,56 +384,9 @@ export default function Expenses() {
               <Label>Date</Label>
               <Input type="date" value={form.date||""} onChange={e => setForm((f:any)=>({...f,date:e.target.value}))} className="rounded-xl"/>
             </div>
-            <div className="space-y-1.5">
-              <Label>Payment Method</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.method} onChange={e => setForm((f:any)=>({...f,method:e.target.value,paymentBankAccountId:""}))}>
-                {METHODS.map(m => <option key={m}>{m}</option>)}
-              </select>
+            <div className="col-span-2 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
+              This expense will be submitted as Unpaid. After approval, record the payment method and account to clear Accounts Payable.
             </div>
-            <div className="space-y-1.5">
-              <Label>Payment Status</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.paymentStatus ?? "Unpaid"} onChange={e => setForm((f:any)=>({
-                ...f, paymentStatus:e.target.value,
-                paymentDate: e.target.value === "Paid" ? (f.paymentDate || f.date || today()) : "",
-                paymentBankAccountId: e.target.value === "Paid" ? f.paymentBankAccountId : "",
-                paymentReference: e.target.value === "Paid" ? f.paymentReference : "",
-              }))}>
-                {PAYMENT_STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
-              </select>
-            </div>
-            {form.paymentStatus === "Paid" && (
-              <>
-                <div className="space-y-1.5">
-                  <Label>Payment Date *</Label>
-                  <Input type="date" required value={form.paymentDate || form.date || today()} onChange={e => setForm((f:any)=>({...f,paymentDate:e.target.value}))} className="rounded-xl"/>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>{form.method === "Cheque" ? "Cheque No. / Payment Reference *" : "Payment Reference"}</Label>
-                  <Input value={form.paymentReference||""} onChange={e => setForm((f:any)=>({...f,paymentReference:e.target.value}))} placeholder={form.method === "Cheque" ? "Cheque number" : "Transfer/reference number"} className="rounded-xl"/>
-                </div>
-                {form.method !== "Cash" ? (
-                  <div className="col-span-2 space-y-1.5">
-                    <Label>Paid From Bank Account *</Label>
-                    <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.paymentBankAccountId ?? ""} onChange={e => setForm((f:any)=>({...f,paymentBankAccountId:e.target.value}))}>
-                      <option value="">Select mapped bank account…</option>
-                      {bankOptionsFor(form.branch).map((bank: any) => (
-                        <option key={bank.id} value={bank.id}>
-                          {bank.code} — {bank.name} · {bank.ledgerAccountCode} — {bank.ledgerAccountName}
-                        </option>
-                      ))}
-                    </select>
-                    {form.branch && bankOptionsFor(form.branch).length === 0 && (
-                      <p className="text-xs text-destructive">No active mapped bank account is available for this branch.</p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="col-span-2 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-                    Paid from this branch’s mapped Cash on hand account
-                    {cashAccountFor(form.branch) ? ` (${cashAccountFor(form.branch).code} — ${cashAccountFor(form.branch).name})` : "."}
-                  </div>
-                )}
-              </>
-            )}
             <div className="col-span-2 space-y-1.5">
               <Label>Reference No</Label>
               <Input value={form.reference||""} onChange={e => setForm((f:any)=>({...f,reference:e.target.value}))} placeholder="Invoice/receipt number" className="rounded-xl"/>
@@ -478,7 +416,8 @@ export default function Expenses() {
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">
               <Label>Payment Method *</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={paymentForm.method} onChange={e => setPaymentForm((f:any)=>({...f,method:e.target.value,paymentBankAccountId:""}))}>
+              <select required className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={paymentForm.method} onChange={e => setPaymentForm((f:any)=>({...f,method:e.target.value,paymentBankAccountId:""}))}>
+                <option value="">Select payment method…</option>
                 {METHODS.map(method => <option key={method}>{method}</option>)}
               </select>
             </div>

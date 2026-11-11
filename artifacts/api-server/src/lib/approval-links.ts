@@ -579,10 +579,6 @@ async function createApprovedSourcePosting(
         ? [{ accountId, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
         : undefined,
     }, actor);
-    if (String(row.payment_status ?? "Unpaid") === "Paid") {
-      const { createExpensePaymentPosting } = await import("./expense-payment-posting");
-      await createExpensePaymentPosting(client, row, actor);
-    }
     return expenseEvent;
   }
   const source = await client.query(`SELECT * FROM fixed_assets WHERE id=$1 FOR UPDATE`, [sourceId]);

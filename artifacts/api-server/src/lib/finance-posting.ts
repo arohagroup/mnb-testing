@@ -630,14 +630,6 @@ export async function retryFinancePostingEvent(
       `Retry for ${event.source_type} ${payload.sourceNo ?? event.source_id} was not posted: ${result.reason ?? "The accounting proposal still needs review."}`,
     ), { statusCode: 409 });
   }
-  if (event.source_type === "expense" && event.event_type === "approved") {
-    const expenseResult = await client.query(`SELECT * FROM expenses WHERE id=$1 FOR UPDATE`, [event.source_id]);
-    const expense = expenseResult.rows[0];
-    if (expense?.payment_status === "Paid") {
-      const { createExpensePaymentPosting } = await import("./expense-payment-posting");
-      await createExpensePaymentPosting(client, expense, actor);
-    }
-  }
   return result;
 }
 
