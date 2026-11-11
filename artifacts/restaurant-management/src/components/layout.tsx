@@ -311,6 +311,19 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
+function getOpenSectionsForPath(path: string) {
+  const itemMatchesPath = (item: SubItem): boolean =>
+    path === item.href ||
+    path.startsWith(`${item.href}/`) ||
+    Boolean(item.children?.some(itemMatchesPath));
+
+  return NAV_SECTIONS.reduce<Record<string, boolean>>((sections, section) => {
+    sections[section.id] =
+      Boolean(section.defaultOpen) || section.items.some(itemMatchesPath);
+    return sections;
+  }, {});
+}
+
 export function AppLayout({ children }: LayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -351,12 +364,14 @@ export function AppLayout({ children }: LayoutProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const defaultOpenSections = NAV_SECTIONS.reduce<Record<string, boolean>>((acc, s) => {
-    acc[s.id] = s.defaultOpen ?? false;
-    return acc;
-  }, {});
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(defaultOpenSections);
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(
+    () => getOpenSectionsForPath(location),
+  );
   const [openSubGroups, setOpenSubGroups] = useState<Record<string, boolean>>({ "/invoicing": true });
+
+  useEffect(() => {
+    setOpenSections(getOpenSectionsForPath(location));
+  }, [location]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
