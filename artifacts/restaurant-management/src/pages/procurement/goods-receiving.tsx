@@ -121,7 +121,6 @@ export default function GoodsReceiving() {
   const sourceLinkHandled = useRef(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm());
-  const [postingOnCreate, setPostingOnCreate] = useState(false);
   useEffect(() => {
     setViewAccountId(viewGRN?.accountId ?? "");
   }, [viewGRN?.id, viewGRN?.accountId]);
@@ -333,7 +332,6 @@ export default function GoodsReceiving() {
       qc.invalidateQueries();
       setCreateOpen(false);
       setForm(emptyForm());
-      setPostingOnCreate(false);
       toast({
         title: saved.status === "Posted" ? "GRN created and posted" : "GRN Created",
         description: saved.status === "Posted"
@@ -342,7 +340,6 @@ export default function GoodsReceiving() {
       });
     },
     onError: (error: Error) => {
-      setPostingOnCreate(false);
       toast({ title: "GRN not saved or posted", description: error.message, variant: "destructive" });
     },
   });
@@ -481,7 +478,7 @@ export default function GoodsReceiving() {
     });
   };
 
-  const handleCreate = (postImmediately = false) => {
+  const handleCreate = () => {
     if (!form.accountId) {
       toast({ title: "Receipt account required", description: "Select an active receipt account assigned to this branch before creating the GRN.", variant: "destructive" }); return;
     }
@@ -500,13 +497,6 @@ export default function GoodsReceiving() {
     if (!form.vendor || form.lines.some(l => !l.item)) {
       toast({ title: "Validation Error", description: "Vendor and all line items are required.", variant: "destructive" }); return;
     }
-    if (postImmediately) {
-      if (createPostingIssue) {
-        toast({ title: "Cannot post this GRN", description: createPostingIssue, variant: "destructive" });
-        return;
-      }
-    }
-    setPostingOnCreate(postImmediately);
     createMutation.mutate({
       vendor: form.vendor,
       branch: form.branch,
@@ -516,7 +506,7 @@ export default function GoodsReceiving() {
       remarks: form.remarks,
       vatRate: selectedVatRate,
       lines: form.lines.map(({ catalogItemId, ...line }) => (catalogItemId ? { ...line, catalogItemId } : line)),
-      postImmediately,
+      postImmediately: false,
     });
   };
 
@@ -1069,7 +1059,7 @@ export default function GoodsReceiving() {
               </div>
               {createPostingIssue && (
                 <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  <strong>Create &amp; Post unavailable:</strong> {createPostingIssue} You can still save this GRN as a Draft and edit it before posting.
+                  <strong>Posting requirements:</strong> {createPostingIssue} Save this GRN as a Draft, then correct these details before verifying.
                 </div>
               )}
             </div>
@@ -1078,18 +1068,11 @@ export default function GoodsReceiving() {
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
             <Button
               variant="outline"
-              onClick={() => handleCreate(false)}
+              onClick={handleCreate}
               disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || !form.accountId || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat}
               className="rounded-xl gap-2">
               <Package className="w-4 h-4" />
               {createMutation.isPending ? "Saving…" : "Create GRN"}
-            </Button>
-            <Button
-              onClick={() => handleCreate(true)}
-              disabled={createMutation.isPending || branchesLoading || branchesError || !form.branch || !form.accountId || vendorsLoading || vendorsError || !selectedVendorApproved || taxLoading || taxError || !taxSettings?.vat || Boolean(createPostingIssue)}
-              className="rounded-xl gap-2 bg-emerald-600 hover:bg-emerald-700">
-              <FileCheck className="w-4 h-4" />
-              {createMutation.isPending && postingOnCreate ? "Creating & posting…" : "Create & Post"}
             </Button>
           </div>
         </DialogContent>

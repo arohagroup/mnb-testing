@@ -123,36 +123,15 @@ describe("Goods Receiving branch selector", () => {
     await user.click(screen.getByRole("option", { name: /^12000 — Cash in Hand/ }));
     expect(accountSelect.textContent).toContain("12000 — Cash in Hand");
     expect((createButton as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole("button", { name: "Create & Post" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Create & Post" })).toBeNull();
   });
 
-  it("sends an explicit Create & Post request only for a valued receipt", async () => {
-    mocks.catalog.mockResolvedValue({ items: [{ id: "cat-rice", item: "Rice", category: "Dry Goods", unit: "kg", stockCount: 0 }], needsReview: [] });
-    mocks.goodsReceivingCreate.mockResolvedValue({ no: "GRN-TEST", status: "Posted" });
-    const user = userEvent.setup();
+  it("offers draft creation without an immediate-post action", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
 
-    fireEvent.change(await screen.findByRole("combobox", { name: "Branch *" }), { target: { value: "Hoora" } });
-    fireEvent.change(await screen.findByRole("combobox", { name: "Vendor *" }), { target: { value: "Approved Supplier" } });
-    await user.click(await screen.findByRole("combobox", { name: "Account *" }));
-    await user.click(await screen.findByRole("option", { name: /^12000 — Cash in Hand/ }));
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Item 1" }), "Rice");
-
-    expect(screen.getByRole("alert").textContent).toMatch(/positive received quantity and unit cost/i);
-    const numericInputs = screen.getAllByRole("spinbutton") as HTMLInputElement[];
-    fireEvent.change(numericInputs[1], { target: { value: "2" } });
-    fireEvent.change(numericInputs[2], { target: { value: "1.2" } });
-    const createAndPost = screen.getByRole("button", { name: "Create & Post" });
-    await waitFor(() => expect((createAndPost as HTMLButtonElement).disabled).toBe(false));
-    await user.click(createAndPost);
-
-    await waitFor(() => expect(mocks.goodsReceivingCreate).toHaveBeenCalledWith(expect.objectContaining({
-      branch: "Hoora",
-      accountId: "acct-cash",
-      postImmediately: true,
-      lines: [expect.objectContaining({ catalogItemId: "cat-rice", item: "Rice", receivedQty: 2, unitCost: 1.2 })],
-    })));
+    expect(screen.getByRole("button", { name: "Create GRN" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Create & Post" })).toBeNull();
   });
 
   it("keeps the full catalog selectable inside the GRN dialog", async () => {

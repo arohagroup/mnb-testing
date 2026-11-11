@@ -35,6 +35,12 @@ When a GRN is linked to a Purchase Order, keep the copied item, ordered quantity
 
 **How to apply:** Disable the PO-derived line inputs while a PO reference is selected; do not alter the direct-receipt flow.
 
+The new-GRN dialog should save a Draft and must not offer an immediate “Create & Post” action; posting stays in the later receipt workflow.
+
+**Why:** The user asked to remove the immediate-post button from GRN creation.
+
+**How to apply:** Keep new receipt creation as Draft-only and retain the separate verification/posting controls for saved GRNs.
+
 **Why:** After asking for the standard purchasing flow, the user approved posted-GRN accrual and later invoice matching. They approved new records only, not historical reposting.
 
 **How to apply:** Preserve legacy notes/invoices without backfill. A new GRN may store VAT as an estimate and carry its rate into the matched invoice as an editable suggestion; never include that estimate in goods value/GRNI or Input VAT reports. Match one full-value vendor invoice to one finance-posted new GRN, with matching vendor and goods value before VAT. Partial invoices and price differences need a separate policy, not inferred variance entries. Draft matches may be corrected/released before finalization. On invoice finalization, debit the original GRNI account, debit configured Input VAT when applicable, credit Accounts Payable, and never receive stock a second time. Use the receipt's original posted journal accounts, not mappings that may have since changed.
