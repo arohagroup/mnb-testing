@@ -709,7 +709,7 @@ test("finance journals and ledger expose 50-row pages with pagination metadata",
     if (/SELECT DISTINCT voucher_type FROM journal_entries/i.test(sql)) {
       return result([{ voucher_type: "JV" }]);
     }
-    if (/SELECT j\.\* FROM journal_entries j/i.test(sql)) {
+    if (/SELECT j\.\*[\s\S]+FROM journal_entries j/i.test(sql)) {
       const limit = Number(params.at(-2));
       const offset = Number(params.at(-1));
       return result(sampleJournals.slice(offset, offset + limit));

@@ -55,3 +55,9 @@ Use posted journal revenue for dated revenue totals and trends in Executive Over
 **Why:** The user chose posted revenue in Revenue Analytics to match Executive Overview, while preserving gross POS order metrics as a separate operational measure.
 
 **How to apply:** Reuse the established posted-P&L calculation for dated revenue cards, charts, and restaurant-location totals across reports; keep POS-derived order and average-value metrics explicitly labeled.
+
+For expenses, payment method describes how the payment is made, not whether it has been paid. Keep Paid/Unpaid separate: an approved unpaid expense posts Dr Expense / Cr the configured Accounts Payable control; a paid expense also gets a linked payment journal Dr that same AP account / Cr its selected mapped Cash or Bank account. Preserve payment date, reference, destination, and actor; do not infer or backfill legacy payment status.
+
+**Why:** The user explicitly required unpaid expenses to remain in Accounts Payable and paid expenses to clear AP through a separate, auditable payment entry.
+
+**How to apply:** Validate the payment destination against active branch-compatible asset accounts, keep payment posting idempotent and linked to the expense, and leave historical payment status unverified unless source evidence is provided.
