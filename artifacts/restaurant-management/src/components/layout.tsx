@@ -123,7 +123,6 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Restaurant Operations",
     Icon: UtensilsCrossed,
     permission: "pos",
-    defaultOpen: true,
     items: [
       { label: "POS Terminal", href: "/pos-terminal", locked: false },
       { label: "Menu Management", href: "/pos", locked: false, permission: "menu" },
