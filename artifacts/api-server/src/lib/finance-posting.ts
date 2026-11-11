@@ -154,6 +154,7 @@ async function buildRetryLines(
 ): Promise<{ supported: boolean; lines?: unknown; reason?: string }> {
   const sourceType = String(event.source_type);
   const eventType = String(event.event_type);
+  const amountOf = (...keys: string[]) => Number(readField(payload, ...keys));
   if (sourceType === "goods_receiving" && eventType === "posted" && payload.accountingFlow === GRNI_FLOW) {
     return { supported: true, ...(await buildGrniReceiptLines(client, payload)) };
   }
@@ -166,6 +167,29 @@ async function buildRetryLines(
   if (sourceType === "purchase_return" && eventType === "confirmed") {
     return { supported: true, lines: payload.originalJournalVerified && payload.originalJournalId && Array.isArray(payload.lines) ? payload.lines : undefined };
   }
+  if (sourceType === "expense" && eventType === "payment") {
+    const approvalEvent = await client.query(
+      `SELECT status,source_payload FROM finance_posting_events
+       WHERE source_type='expense' AND source_id=$1 AND event_type='approved'`,
+      [event.source_id],
+    );
+    if (approvalEvent.rows[0]?.status !== "Posted") {
+      return { supported: true, reason: "The expense liability journal must post before its payment can clear Accounts Payable." };
+    }
+    const approvedPayload = typeof approvalEvent.rows[0]?.source_payload === "string"
+      ? JSON.parse(approvalEvent.rows[0].source_payload)
+      : approvalEvent.rows[0]?.source_payload ?? {};
+    const approvedCredit = (Array.isArray(approvedPayload.lines) ? approvedPayload.lines : [])
+      .find((line: any) => Number(line.credit) > 0);
+    const payableAccountId = readField(payload, "payableAccountId", "payable_account_id") ?? approvedCredit?.accountId;
+    const paymentAccountId = readField(payload, "paymentAccountId", "payment_account_id");
+    const amount = amountOf("amount");
+    const lines = Number.isFinite(amount) && amount > 0 && payableAccountId && paymentAccountId
+      ? [{ accountId: payableAccountId, debit: amount, credit: 0 },
+        { accountId: paymentAccountId, debit: 0, credit: amount }]
+      : undefined;
+    return { supported: true, lines, reason: lines ? undefined : "The saved expense payment destination is incomplete." };
+  }
   const mappings = await readMappings(client, payload?.branch);
   if (sourceType === "pos_order_cost" && eventType === "consumed") {
     const amount = Number(payload.totalCost);
@@ -174,8 +198,6 @@ async function buildRetryLines(
       ? [{ accountId: mappings.costOfSales, debit: amount, credit: 0 },
         { accountId: mappings.inventoryAsset, debit: 0, credit: amount }] : undefined };
   }
-  const amountOf = (...keys: string[]) => Number(readField(payload, ...keys));
-
   if (sourceType === "expense" && eventType === "approved") {
     const accountId = mappings.expenseCategoryAccounts?.[readField(payload, "category")];
     const amount = amountOf("amount");
@@ -376,6 +398,7 @@ async function buildRetryLines(
 const RETRYABLE_EVENT_KEYS = new Set([
   "pos_order_cost:consumed",
   "expense:approved",
+  "expense:payment",
   "asset_purchase:approved",
   "cash_closing:variance",
   "cashier_adjustment:recorded",
@@ -606,6 +629,14 @@ export async function retryFinancePostingEvent(
     throw Object.assign(new Error(
       `Retry for ${event.source_type} ${payload.sourceNo ?? event.source_id} was not posted: ${result.reason ?? "The accounting proposal still needs review."}`,
     ), { statusCode: 409 });
+  }
+  if (event.source_type === "expense" && event.event_type === "approved") {
+    const expenseResult = await client.query(`SELECT * FROM expenses WHERE id=$1 FOR UPDATE`, [event.source_id]);
+    const expense = expenseResult.rows[0];
+    if (expense?.payment_status === "Paid") {
+      const { createExpensePaymentPosting } = await import("./expense-payment-posting");
+      await createExpensePaymentPosting(client, expense, actor);
+    }
   }
   return result;
 }

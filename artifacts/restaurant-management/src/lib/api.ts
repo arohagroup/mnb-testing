@@ -281,6 +281,7 @@ export const api = {
     },
     create: (data: any)  => request<any>("/expenses", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: any) => request<any>(`/expenses/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    pay: (id: string, data: any) => request<any>(`/expenses/${id}/payment`, { method: "POST", body: JSON.stringify(data) }),
     delete: (id: string) => request<any>(`/expenses/${id}`, { method: "DELETE" }),
   },
   // Purchase Orders

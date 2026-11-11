@@ -1770,6 +1770,9 @@ test("posting review retries rebuild lines from current mappings and post once",
         };
         return { rows: [state.event] };
       }
+      if (/SELECT \* FROM expenses WHERE id=\$1 FOR UPDATE/i.test(sql)) {
+        return { rows: [{ payment_status: "Unpaid" }] };
+      }
       throw new Error(`Unexpected SQL: ${sql}`);
     },
   };

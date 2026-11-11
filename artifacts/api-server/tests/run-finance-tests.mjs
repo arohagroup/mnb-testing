@@ -112,6 +112,21 @@ try {
     cwd:repoRoot,stdio:"inherit",env:{...process.env,NODE_ENV:"production"},
   });
   if (stockTransferResult.status !== 0) process.exitCode = stockTransferResult.status ?? 1;
+  const expensePaymentTest = path.join(tempDir, "expense-payment-accounting.test.mjs");
+  await build({
+    entryPoints: [path.join(testsDir, "finance/expense-payment-accounting.test.ts")],
+    outfile: expensePaymentTest,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    logLevel: "silent",
+  });
+  const expensePaymentResult = spawnSync(process.execPath, ["--test", expensePaymentTest], {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: { ...process.env, NODE_ENV: "production" },
+  });
+  if (expensePaymentResult.status !== 0) process.exitCode = expensePaymentResult.status ?? 1;
   const inventoryPostingTest = path.join(tempDir, "inventory-posting.test.mjs");
   await build({
     entryPoints: [path.join(testsDir, "finance/inventory-posting.test.ts")],

@@ -565,7 +565,7 @@ async function createApprovedSourcePosting(
     mappings = resolveFinanceMappings(mappings, row.branch);
     const accountId = mappings.expenseCategoryAccounts?.[row.category];
     const amount = Number(row.amount);
-    return createFinancePostingEvent(client, {
+    const expenseEvent = await createFinancePostingEvent(client, {
       sourceType, sourceId, eventType: "approved",
       sourcePayload: { category: row.category, amount: row.amount },
       description: `Expense ${row.no || sourceId}`,
@@ -579,6 +579,11 @@ async function createApprovedSourcePosting(
         ? [{ accountId, debit: amount, credit: 0 }, { accountId: mappings.accountsPayable, debit: 0, credit: amount }]
         : undefined,
     }, actor);
+    if (String(row.payment_status ?? "Unpaid") === "Paid") {
+      const { createExpensePaymentPosting } = await import("./expense-payment-posting");
+      await createExpensePaymentPosting(client, row, actor);
+    }
+    return expenseEvent;
   }
   const source = await client.query(`SELECT * FROM fixed_assets WHERE id=$1 FOR UPDATE`, [sourceId]);
   const row = source.rows[0];
