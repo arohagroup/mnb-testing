@@ -137,6 +137,8 @@ test("real PostgreSQL purchase API with session-local temporary records only", a
       if (req.header("x-test-role") === "limited") req.staff = { ...baseStaff, role: "Buyer", branch: "Hoora", outlets: ["Hoora"] };
       if (req.header("x-test-role") === "supplier-only") req.staff = {
         ...baseStaff, role: "Buyer", moduleAccess: ["/procurement/reports/suppliers"] };
+      if (req.header("x-test-role") === "all-vendors-only") req.staff = {
+        ...baseStaff, role: "Buyer", moduleAccess: ["/procurement/all-vendors"] };
       next();
     });
     app.use(router);
@@ -248,6 +250,8 @@ test("real PostgreSQL purchase API with session-local temporary records only", a
       assert.equal(payable.data.activity.find((a: any) => a.reference === "TEST-PAY").balanceImpact, 0,
         "PO-only payments must remain unallocated rather than guessed against an invoice");
       assert.equal((await request("/procurement/workspace?view=payable", "GET", undefined, "supplier-only")).status, 403);
+      const allVendors = await request("/procurement/workspace?view=supplier-activity", "GET", undefined, "all-vendors-only");
+      assert.equal(allVendors.status, 200, JSON.stringify(allVendors.data));
       const scoped = await request("/procurement/workspace?view=supplier-activity", "GET", undefined, "limited");
       assert.equal(scoped.status, 200);
       assert.ok(scoped.data.orders.every((o: any) => o.branch === "Hoora"));

@@ -176,6 +176,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Payment", href: "/procurement/vendor-payments", locked: false },
       { label: "Purchase Return", href: "/procurement/purchase-returns", locked: false },
       { label: "Supplier Activity", href: "/procurement/supplier-activity", locked: false },
+      { label: "All Vendors", href: "/procurement/all-vendors", locked: false },
       {
         label: "Report", href: "/procurement/reports", locked: false, children: [
           { label: "Payable Activity Report Summary", href: "/procurement/reports/payable", locked: false },

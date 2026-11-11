@@ -1,0 +1,358 @@
+import { useMemo, useState } from "react";
+import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
+import { useWorkspace } from "@/hooks/use-procurement";
+import { buildLedger, ctx, day, downloadCsv, fmtBHD, fmtDate, statusClass, supplierKey, type LedgerRow } from "@/lib/procurement-utils";
+
+const ACTIVITY_KINDS = ["PurchaseOrder", "Receipt", "GoodsReturn", "Invoice", "Payment", "PurchaseReturn"];
+const initialFilters = {
+  from: "",
+  to: "",
+  supplier: "",
+  branch: "",
+  kind: "",
+  reference: "",
+  showBalance: true,
+  outstandingOnly: false,
+  showPayments: true,
+  showUnappliedPayments: true,
+  showPaymentDetails: false,
+};
+
+type VendorLedger = {
+  key: string;
+  vendorName: string;
+  opening: number;
+  closing: number;
+  rows: LedgerRow[];
+};
+
+export default function AllVendors() {
+  const ws = useWorkspace("supplier-activity");
+  const [filters, setFilters] = useState(initialFilters);
+  const [selected, setSelected] = useState<LedgerRow | null>(null);
+  const set = (key: keyof typeof initialFilters) => (value: string | boolean) =>
+    setFilters(current => ({ ...current, [key]: value }));
+  const activity = ws.data?.activity ?? [];
+
+  const vendorOptions = useMemo(() => {
+    const vendors = new Map<string, string>();
+    (ws.data?.suppliers ?? []).forEach(vendor => {
+      vendors.set(supplierKey(vendor.id, vendor.name), vendor.name);
+    });
+    activity.forEach(row => {
+      const key = supplierKey(row.vendorId, row.vendorName);
+      if (!vendors.has(key)) vendors.set(key, row.vendorName);
+    });
+    return [...vendors.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [activity, ws.data?.suppliers]);
+
+  const branches = useMemo(
+    () => [...new Set(activity.map(row => row.branch).filter(Boolean))].sort(),
+    [activity],
+  );
+
+  const vendorLedgers = useMemo<VendorLedger[]>(() => {
+    const vendorKeys = new Set(activity.map(row => supplierKey(row.vendorId, row.vendorName)));
+    const result: VendorLedger[] = [];
+    for (const key of vendorKeys) {
+      if (filters.supplier && key !== filters.supplier) continue;
+      const vendorRows = activity.filter(row => supplierKey(row.vendorId, row.vendorName) === key);
+      const ledger = buildLedger(vendorRows, {
+        from: filters.from,
+        to: filters.to,
+        supplier: key,
+        branch: filters.branch,
+      });
+      if (ledger.rows.length || ledger.opening !== 0 || ledger.closing !== 0) {
+        result.push({
+          key,
+          vendorName: vendorRows[0]?.vendorName ?? "",
+          opening: ledger.opening,
+          closing: ledger.closing,
+          rows: ledger.rows,
+        });
+      }
+    }
+    return result.sort((a, b) => a.vendorName.localeCompare(b.vendorName));
+  }, [activity, filters.branch, filters.from, filters.supplier, filters.to]);
+
+  const displayedLedgers = filters.outstandingOnly
+    ? vendorLedgers.filter(ledger => ledger.closing > 0)
+    : vendorLedgers;
+  const allRows = displayedLedgers.flatMap(ledger => ledger.rows);
+  const paymentByActivityId = useMemo(
+    () => new Map((ws.data?.payments ?? []).map(payment => [`Payment:${payment.id}`, payment])),
+    [ws.data?.payments],
+  );
+  const invoiceByActivityId = useMemo(
+    () => new Map((ws.data?.invoices ?? []).map(invoice => [`Invoice:${invoice.id}`, invoice])),
+    [ws.data?.invoices],
+  );
+  const receiptByActivityId = useMemo(
+    () => new Map((ws.data?.receipts ?? []).map(receipt => [`Receipt:${receipt.id}`, receipt])),
+    [ws.data?.receipts],
+  );
+  const creditByActivityId = useMemo(
+    () => new Map((ws.data?.credits ?? []).map(credit => [`PurchaseReturn:${credit.id}`, credit])),
+    [ws.data?.credits],
+  );
+  const goodsReturnByActivityId = useMemo(
+    () => new Map((ws.data?.goodsReturns ?? []).map(goodsReturn => [`GoodsReturn:${goodsReturn.id}`, goodsReturn])),
+    [ws.data?.goodsReturns],
+  );
+
+  const linkedReferences = (row: LedgerRow) => {
+    const refs: string[] = [];
+    if (row.kind === "PurchaseOrder") refs.push(`PO ${row.reference}`);
+    if (row.kind === "Invoice") {
+      const invoice = invoiceByActivityId.get(row.id);
+      refs.push(`Invoice ${invoice?.invoiceNo || invoice?.no || row.reference}`);
+    }
+    if (row.kind === "Receipt") {
+      const receipt = receiptByActivityId.get(row.id);
+      if (receipt?.poRef) refs.push(`PO ${receipt.poRef}`);
+    }
+    if (row.kind === "Payment") {
+      const payment = paymentByActivityId.get(row.id);
+      if (payment?.poRef) refs.push(`PO ${payment.poRef}`);
+      if (row.description.startsWith("Allocated to invoice ")) {
+        refs.push(`Invoice ${row.description.slice("Allocated to invoice ".length)}`);
+      }
+    }
+    if (row.kind === "PurchaseReturn") {
+      const credit = creditByActivityId.get(row.id);
+      if (credit?.sourceInvoiceNo) refs.push(`Invoice ${credit.sourceInvoiceNo}`);
+      if (credit?.purchaseOrderNo) refs.push(`PO ${credit.purchaseOrderNo}`);
+    }
+    if (row.kind === "GoodsReturn") {
+      const goodsReturn = goodsReturnByActivityId.get(row.id);
+      if (goodsReturn?.sourceGrnNo) refs.push(`GRN ${goodsReturn.sourceGrnNo}`);
+    }
+    return [...new Set(refs)].filter(ref => ref !== row.reference).join(" · ") || "—";
+  };
+
+  const query = filters.reference.trim().toLowerCase();
+  const visibleRows = allRows.filter(row => {
+    const payment = paymentByActivityId.get(row.id);
+    const unappliedPayment = row.kind === "Payment" && row.description.startsWith("Not applied:");
+    return (!filters.kind || row.kind === filters.kind)
+      && (filters.showPayments || row.kind !== "Payment")
+      && (filters.showUnappliedPayments || !unappliedPayment)
+      && (!query || [
+        row.reference,
+        linkedReferences(row),
+        row.description,
+        row.vendorName,
+        payment?.reference,
+        payment?.method,
+      ].join(" ").toLowerCase().includes(query));
+  });
+
+  const totalOpening = displayedLedgers.reduce((sum, ledger) => sum + ledger.opening, 0);
+  const totalClosing = displayedLedgers.reduce((sum, ledger) => sum + ledger.closing, 0);
+  const totalDebit = allRows.reduce((sum, row) => sum + (row.balanceImpact < 0 ? Math.abs(row.balanceImpact) : 0), 0);
+  const totalCredit = allRows.reduce((sum, row) => sum + (row.balanceImpact > 0 ? row.balanceImpact : 0), 0);
+  const months = useMemo(() => {
+    const byMonth = new Map<string, { debit: number; credit: number }>();
+    allRows.forEach(row => {
+      const month = day(row.date).slice(0, 7);
+      if (!month) return;
+      const totals = byMonth.get(month) ?? { debit: 0, credit: 0 };
+      if (row.balanceImpact < 0) totals.debit += Math.abs(row.balanceImpact);
+      if (row.balanceImpact > 0) totals.credit += row.balanceImpact;
+      byMonth.set(month, totals);
+    });
+    return [...byMonth.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([month, totals]) => ({ month, ...totals, net: totals.credit - totals.debit }));
+  }, [allRows]);
+
+  const hasRowFilters = Boolean(filters.kind || query || !filters.showPayments || !filters.showUnappliedPayments);
+  const dataEmpty = visibleRows.length === 0 && displayedLedgers.length === 0;
+
+  return (
+    <>
+      <ReportShell
+        title="All Vendors"
+        description="Review vendor activity by date, branch, and document reference. Branch is the Division shown in the source report; linked PO and invoice references are included when available."
+        range={{ from: filters.from, to: filters.to }}
+        context={ctx([
+          ["Vendor", vendorOptions.find(([key]) => key === filters.supplier)?.[1]],
+          ["Branch / Division", filters.branch],
+          ["Activity type", filters.kind],
+          ["Reference", filters.reference],
+          ["Outstanding only", filters.outstandingOnly ? "Yes" : undefined],
+        ])}
+        loading={ws.isLoading}
+        error={ws.isError}
+        fetching={ws.isFetching}
+        generatedAt={ws.data?.generatedAt}
+        empty={dataEmpty}
+        emptyText="No vendor activity matches the selected filters."
+        onRefresh={() => void ws.refetch()}
+        onReset={() => setFilters(initialFilters)}
+        onExport={() => downloadCsv("all-vendors", [
+          ["Date", "Vendor", "Branch / Division", "Type", "Reference", "Linked PO / Invoice", "Status", "Description", "Amount", "Debit impact", "Credit impact", "Running balance", "Payment method", "Payment reference", "Source path"],
+          ...displayedLedgers.flatMap(ledger => [
+            ["", ledger.vendorName, "", "Opening balance", "", "", "", "", "", "", "", ledger.opening, "", "", ""],
+            ...ledger.rows
+              .filter(row => visibleRows.some(visible => visible.id === row.id))
+              .map(row => {
+                const payment = paymentByActivityId.get(row.id);
+                return [
+                  day(row.date), row.vendorName, row.branch, row.kind, row.reference, linkedReferences(row),
+                  row.status, row.description, row.amount,
+                  row.balanceImpact < 0 ? Math.abs(row.balanceImpact) : 0,
+                  row.balanceImpact > 0 ? row.balanceImpact : 0,
+                  row.running, payment?.method ?? "", payment?.reference ?? "", row.sourcePath,
+                ];
+              }),
+            ["", ledger.vendorName, "", "Closing balance", "", "", "", "", "", "", "", ledger.closing, "", "", ""],
+          ]),
+        ])}
+        filters={<>
+          <DatePresets
+            from={filters.from}
+            to={filters.to}
+            onChange={(from, to) => setFilters(current => ({ ...current, from, to }))}
+          />
+          <Field label="From" id="av-from"><Input id="av-from" type="date" value={filters.from} onChange={event => set("from")(event.target.value)} /></Field>
+          <Field label="To" id="av-to"><Input id="av-to" type="date" value={filters.to} onChange={event => set("to")(event.target.value)} /></Field>
+          <Field label="Vendor" id="av-vendor">
+            <SearchableSelect
+              id="av-vendor"
+              value={filters.supplier}
+              onValueChange={set("supplier")}
+              options={[
+                { value: "", label: "All vendors" },
+                ...vendorOptions.map(([key, name]) => ({ value: key, label: name, searchText: key })),
+              ]}
+              placeholder="All vendors"
+              searchPlaceholder="Search vendors…"
+              className={selectCls}
+            />
+          </Field>
+          <Field label="Branch / Division" id="av-branch">
+            <select id="av-branch" className={selectCls} value={filters.branch} onChange={event => set("branch")(event.target.value)}>
+              <option value="">All branches</option>{branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+            </select>
+          </Field>
+          <Field label="Activity type" id="av-kind">
+            <select id="av-kind" className={selectCls} value={filters.kind} onChange={event => set("kind")(event.target.value)}>
+              <option value="">All activity</option>{ACTIVITY_KINDS.map(kind => <option key={kind} value={kind}>{kind}</option>)}
+            </select>
+          </Field>
+          <Field label="PO / invoice reference" id="av-reference">
+            <Input id="av-reference" value={filters.reference} placeholder="Search PO or invoice ID" onChange={event => set("reference")(event.target.value)} />
+          </Field>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={filters.showBalance} onChange={event => set("showBalance")(event.target.checked)} />Show balance</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={filters.outstandingOnly} onChange={event => set("outstandingOnly")(event.target.checked)} />Show outstanding only</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={filters.showPayments} onChange={event => set("showPayments")(event.target.checked)} />Show payment info</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={filters.showUnappliedPayments} onChange={event => set("showUnappliedPayments")(event.target.checked)} />Show unapplied payments</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={filters.showPaymentDetails} onChange={event => set("showPaymentDetails")(event.target.checked)} />Show payment method / reference</label>
+          </div>
+        </>}
+        notice="Payment and activity filters hide rows only; opening, closing, and running balances still include all recorded payable activity. Unapplied payments are shown separately and do not reduce the payable balance."
+        summary={<div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Stat label="Vendors" value={String(displayedLedgers.length)} note="With activity in scope" />
+            <Stat label="Activity rows" value={String(visibleRows.length)} note={hasRowFilters ? "After display filters" : "All in-range rows"} />
+            {filters.showBalance && <>
+              <Stat label="Opening balance" value={fmtBHD(totalOpening)} note="Before From date" />
+              <Stat label="Debit impact" value={fmtBHD(totalDebit)} note="Reduces payable" />
+              <Stat label="Credit impact" value={fmtBHD(totalCredit)} note="Increases payable" />
+              <Stat label="Closing balance" value={fmtBHD(totalClosing)} note="Positive is payable" />
+            </>}
+          </div>
+          {months.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full min-w-[520px] text-sm">
+                <caption className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Monthly payable movement</caption>
+                <thead className="bg-muted/40 text-left"><tr>
+                  {["Month", "Debit", "Credit", "Net change"].map(label => <th key={label} scope="col" className={thCls}>{label}</th>)}
+                </tr></thead>
+                <tbody>{months.map(month => (
+                  <tr key={month.month} className="border-t">
+                    <td className="px-3 py-2">{month.month}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{fmtBHD(month.debit)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{fmtBHD(month.credit)}</td>
+                    <td className="px-3 py-2 text-right font-medium tabular-nums">{fmtBHD(month.net)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </div>}
+      >
+        <table className="w-full min-w-[1250px] text-sm">
+          <caption className="sr-only">All vendor activity</caption>
+          <thead className="bg-muted/40 text-left"><tr>
+            {["Date", "Vendor", "Branch / Division", "Type", "Reference", "Linked PO / Invoice", "Status"].map(label =>
+              <th key={label} scope="col" className={thCls}>{label}</th>)}
+            {["Amount", "Debit", "Credit"].map(label => <th key={label} scope="col" className={`${thCls} text-right`}>{label}</th>)}
+            {filters.showBalance && <th scope="col" className={`${thCls} text-right`}>Running balance</th>}
+            {filters.showPaymentDetails && <th scope="col" className={thCls}>Payment method / reference</th>}
+          </tr></thead>
+          <tbody>
+            {displayedLedgers.flatMap(ledger => visibleRows
+              .filter(row => supplierKey(row.vendorId, row.vendorName) === ledger.key)
+              .map(row => {
+                const payment = paymentByActivityId.get(row.id);
+                return (
+                  <tr key={row.id} className="border-t align-top">
+                    <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(row.date)}</td>
+                    <td className="px-3 py-2.5 font-medium">{row.vendorName}</td>
+                    <td className="px-3 py-2.5">{row.branch || "—"}</td>
+                    <td className="px-3 py-2.5">{row.kind}</td>
+                    <td className="px-3 py-2.5">
+                      <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setSelected(row)}>{row.reference}</button>
+                    </td>
+                    <td className="px-3 py-2.5">{linkedReferences(row)}</td>
+                    <td className="px-3 py-2.5"><Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge></td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</td>
+                    {filters.showBalance && <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtBHD(row.running)}</td>}
+                    {filters.showPaymentDetails && <td className="px-3 py-2.5">{payment ? [payment.method, payment.reference].filter(Boolean).join(" · ") || "—" : "—"}</td>}
+                  </tr>
+                );
+              }))}
+          </tbody>
+        </table>
+      </ReportShell>
+
+      <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
+        <DialogContent className="rounded-2xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{selected?.reference}</DialogTitle>
+            <DialogDescription>{selected?.kind} - {selected?.vendorName}</DialogDescription>
+          </DialogHeader>
+          {selected && <dl className="grid grid-cols-3 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">Date</dt><dd className="col-span-2">{fmtDate(selected.date)}</dd>
+            <dt className="text-muted-foreground">Branch / Division</dt><dd className="col-span-2">{selected.branch || "—"}</dd>
+            <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{selected.status}</dd>
+            <dt className="text-muted-foreground">Linked PO / Invoice</dt><dd className="col-span-2">{linkedReferences(selected)}</dd>
+            <dt className="text-muted-foreground">Description</dt><dd className="col-span-2">{selected.description || "—"}</dd>
+            <dt className="text-muted-foreground">Amount</dt><dd className="col-span-2">{selected.currency} {selected.amount.toFixed(3)}</dd>
+            <dt className="text-muted-foreground">Balance impact</dt><dd className="col-span-2">{fmtBHD(selected.balanceImpact)}</dd>
+            <dt className="text-muted-foreground">Running balance</dt><dd className="col-span-2">{fmtBHD(selected.running)}</dd>
+            {paymentByActivityId.get(selected.id) && <>
+              <dt className="text-muted-foreground">Payment method / reference</dt>
+              <dd className="col-span-2">{[paymentByActivityId.get(selected.id)?.method, paymentByActivityId.get(selected.id)?.reference].filter(Boolean).join(" · ") || "—"}</dd>
+            </>}
+            <dt className="text-muted-foreground">Source</dt>
+            <dd className="col-span-2">{selected.sourcePath ? <Link href={selected.sourcePath} className="text-primary hover:underline">Open source document</Link> : "—"}</dd>
+          </dl>}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

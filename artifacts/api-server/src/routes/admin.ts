@@ -26,6 +26,7 @@ const ROLE_MODULE_PATHS: Record<string, string[]> = {
     "/procurement/vendors", "/procurement/requests", "/procurement/orders",
     "/procurement/purchase-entry", "/procurement/receiving", "/procurement/receiving-return",
     "/procurement/vendor-payments", "/procurement/purchase-returns", "/procurement/supplier-activity",
+    "/procurement/all-vendors",
     "/procurement/reports/payable", "/procurement/reports/receipts", "/procurement/reports/orders",
     "/procurement/reports/suppliers",
   ],

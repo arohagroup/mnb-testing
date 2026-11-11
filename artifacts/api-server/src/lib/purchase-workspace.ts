@@ -21,7 +21,8 @@ export function purchaseBranchAllowed(staff: StaffPrincipal, branch: string) {
 export function purchasePageAllowed(staff: StaffPrincipal, view: PurchaseView) {
   return staff.role === "Super Admin" || (staff.moduleAccess === null
     ? Boolean(staff.permissions.procurement)
-    : staff.moduleAccess.includes(purchaseViewPaths[view]));
+    : staff.moduleAccess.includes(purchaseViewPaths[view])
+      || (view === "supplier-activity" && staff.moduleAccess.includes("/procurement/all-vendors")));
 }
 export function canConfirmPurchaseCredit(staff: StaffPrincipal) {
   return staff.role === "Super Admin" || (Boolean(staff.permissions.finance) && (staff.moduleAccess === null

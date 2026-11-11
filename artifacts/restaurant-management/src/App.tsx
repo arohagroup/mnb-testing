@@ -75,6 +75,7 @@ import GoodsReceiptNoteReturn from "@/pages/procurement/goods-receipt-note-retur
 import VendorPayments from "@/pages/procurement/vendor-payments";
 import PurchaseReturns from "@/pages/procurement/purchase-returns";
 import SupplierActivity from "@/pages/procurement/supplier-activity";
+import AllVendors from "@/pages/procurement/all-vendors";
 import PayableReport from "@/pages/procurement/reports/payable";
 import ReceiptsReport from "@/pages/procurement/reports/receipts";
 import OrdersPoReport from "@/pages/procurement/reports/orders";
@@ -296,6 +297,7 @@ function AppRoutes() {
         <Route path="/procurement/vendor-payments" component={VendorPayments} />
         <Route path="/procurement/purchase-returns" component={PurchaseReturns} />
         <Route path="/procurement/supplier-activity" component={SupplierActivity} />
+        <Route path="/procurement/all-vendors" component={AllVendors} />
         <Route path="/procurement/reports">{() => <Redirect to="/procurement/reports/payable" />}</Route>
         <Route path="/procurement/reports/payable" component={PayableReport} />
         <Route path="/procurement/reports/receipts" component={ReceiptsReport} />
