@@ -156,7 +156,71 @@ WITH line_rows AS MATERIALIZED (
     j.id AS journal_id,
     j.date,
     j.no,
-    COALESCE(NULLIF(BTRIM(j.voucher_type), ''), '') AS voucher_type,
+    COALESCE(
+      NULLIF(BTRIM(auto_source.source_payload->>'journalVoucherType'), ''),
+      CASE
+        WHEN auto_source.source_type IN ('expense', 'vendor_payment') AND
+             auto_source.event_type IN ('payment', 'completed')
+          THEN CASE WHEN LOWER(COALESCE(auto_source.method_type, '')) = 'cash' THEN 'PV' ELSE 'BPV' END
+        WHEN auto_source.source_type = 'sales_refund' AND auto_source.event_type = 'paid'
+          THEN CASE WHEN LOWER(COALESCE(auto_source.method_type, '')) = 'cash' THEN 'PV' ELSE 'BPV' END
+        WHEN auto_source.source_type = 'payroll' AND auto_source.event_type = 'paid'
+          THEN 'BPV'
+        WHEN auto_source.source_type = 'opening_balance_settlement' AND auto_source.event_type = 'settled'
+          THEN CASE auto_source.source_payload->>'batchKind'
+            WHEN 'vendor' THEN 'PV'
+            WHEN 'customer' THEN 'RV'
+            ELSE NULLIF(BTRIM(j.voucher_type), '')
+          END
+        WHEN auto_source.source_type = 'invoice_receipt' AND auto_source.event_type = 'received'
+          THEN CASE WHEN LOWER(COALESCE(auto_source.method_type, '')) = 'cash'
+                         OR LOWER(COALESCE(auto_source.method_type, '')) LIKE '%cash%'
+                    THEN 'RV' ELSE 'BRV' END
+        WHEN auto_source.source_type = 'petty_cash' AND auto_source.event_type = 'paid'
+          THEN 'PV'
+        WHEN (auto_source.source_type, auto_source.event_type) IN (
+          ('goods_receiving_return', 'recorded'),
+          ('purchase_return', 'confirmed'),
+          ('sales_return', 'approved')
+        ) THEN 'CN'
+        WHEN auto_source.source_type = 'pos_order' AND auto_source.event_type = 'served' AND
+             jsonb_typeof(auto_source.source_payload->'payments') = 'array' AND
+             jsonb_array_length(CASE WHEN jsonb_typeof(auto_source.source_payload->'payments') = 'array'
+               THEN auto_source.source_payload->'payments' ELSE '[]'::jsonb END) > 0 AND
+             NOT EXISTS (
+               SELECT 1
+               FROM jsonb_array_elements(
+                 CASE WHEN jsonb_typeof(auto_source.source_payload->'payments') = 'array'
+                   THEN auto_source.source_payload->'payments' ELSE '[]'::jsonb END
+               ) tender(value)
+               WHERE LOWER(COALESCE(tender.value->>'methodType', '')) NOT IN ('cash', 'card', 'bank')
+             ) AND EXISTS (
+               SELECT 1
+               FROM jsonb_array_elements(
+                 CASE WHEN jsonb_typeof(auto_source.source_payload->'payments') = 'array'
+                   THEN auto_source.source_payload->'payments' ELSE '[]'::jsonb END
+               ) tender(value)
+               WHERE LOWER(COALESCE(tender.value->>'methodType', '')) IN ('card', 'bank')
+             ) THEN 'BRV'
+        WHEN auto_source.source_type = 'pos_order' AND auto_source.event_type = 'served' AND
+             jsonb_typeof(auto_source.source_payload->'payments') = 'array' AND
+             jsonb_array_length(CASE WHEN jsonb_typeof(auto_source.source_payload->'payments') = 'array'
+               THEN auto_source.source_payload->'payments' ELSE '[]'::jsonb END) > 0 AND
+             NOT EXISTS (
+               SELECT 1
+               FROM jsonb_array_elements(
+                 CASE WHEN jsonb_typeof(auto_source.source_payload->'payments') = 'array'
+                   THEN auto_source.source_payload->'payments' ELSE '[]'::jsonb END
+               ) tender(value)
+               WHERE LOWER(COALESCE(tender.value->>'methodType', '')) <> 'cash'
+             ) THEN 'RV'
+        ELSE NULLIF(BTRIM(j.voucher_type), '')
+      END,
+      ''
+    ) AS voucher_type,
+    COALESCE(NULLIF(BTRIM(j.voucher_type), ''), '') AS stored_voucher_type,
+    COALESCE(auto_source.source_type, '') AS finance_source_type,
+    COALESCE(auto_source.event_type, '') AS finance_event_type,
     COALESCE(j.reference_no, '') AS reference_no,
     COALESCE(j.description, '') AS journal_description,
     COALESCE(j.branch, '') AS journal_branch,
@@ -173,6 +237,46 @@ WITH line_rows AS MATERIALIZED (
     COALESCE(NULLIF(line.value->>'debit', '')::numeric, 0)::numeric AS debit,
     COALESCE(NULLIF(line.value->>'credit', '')::numeric, 0)::numeric AS credit
   FROM journal_entries j
+  LEFT JOIN LATERAL (
+    SELECT source_type, event_type, source_payload, method_type
+    FROM (
+      SELECT
+        f.source_type,
+        f.event_type,
+        f.source_payload,
+        COALESCE(
+          NULLIF(f.source_payload->>'methodType', ''),
+          payment_method.type,
+          NULLIF(f.source_payload->>'method', ''),
+          NULLIF(f.source_payload->>'paymentMethodName', ''),
+          ''
+        ) AS method_type,
+        1 AS priority,
+        f.updated_at AS linked_at
+      FROM finance_posting_events f
+      LEFT JOIN payment_methods payment_method
+        ON payment_method.id = COALESCE(f.source_payload->>'paymentMethodId', f.source_payload->>'payment_method_id')
+      WHERE f.journal_id = j.id AND f.status = 'Posted'
+      UNION ALL
+      SELECT 'opening_balance', 'approved', '{}'::jsonb, NULL::text, 2, NULL::timestamptz
+      FROM opening_balance_lines opening_line
+      WHERE opening_line.journal_id = j.id
+      UNION ALL
+      SELECT
+        'opening_balance_settlement',
+        'settled',
+        jsonb_build_object('batchKind', batch.kind),
+        NULL::text,
+        2,
+        settlement.created_at
+      FROM opening_balance_settlements settlement
+      JOIN opening_balance_lines opening_line ON opening_line.id = settlement.line_id
+      JOIN opening_balance_batches batch ON batch.id = opening_line.batch_id
+      WHERE settlement.journal_id = j.id AND settlement.status = 'Posted'
+    ) source_options
+    ORDER BY priority, linked_at DESC NULLS LAST
+    LIMIT 1
+  ) auto_source ON TRUE
   CROSS JOIN LATERAL jsonb_array_elements(
     CASE WHEN jsonb_typeof(j.lines::jsonb) = 'array' THEN j.lines::jsonb ELSE '[]'::jsonb END
   ) WITH ORDINALITY AS line(value, ordinality)
@@ -269,7 +373,8 @@ summary AS (
 ),
 page_rows AS (
   SELECT
-    journal_id, date, no AS voucher, voucher_type, reference_no,
+    journal_id, date, no AS voucher, voucher_type, stored_voucher_type, reference_no,
+    finance_source_type, finance_event_type,
     journal_description, journal_branch AS journal_branch, branch,
     account_id, account_code, account_name, description, cost_center,
     balance_scope,
@@ -330,7 +435,7 @@ FROM summary
 `;
 
 export async function listGeneralLedgerPage(request: LedgerPageRequest) {
-  const [accountResult, voucherTypeResult] = await Promise.all([pool.query(`
+  const [accountResult, voucherTypeResult, unspecifiedTypeResult] = await Promise.all([pool.query(`
     SELECT
       a.*,
       COALESCE(m.debit, 0) AS movement_debit,
@@ -355,6 +460,23 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
     FROM journal_entries
     WHERE status = 'Posted'
     GROUP BY 1
+  `), pool.query(`
+    SELECT COUNT(*)::int AS count
+    FROM journal_entries j
+    WHERE j.status = 'Posted'
+      AND COALESCE(NULLIF(BTRIM(j.voucher_type), ''), '') = ''
+      AND NOT EXISTS (
+        SELECT 1 FROM finance_posting_events f
+        WHERE f.journal_id = j.id AND f.status = 'Posted'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM opening_balance_lines opening_line
+        WHERE opening_line.journal_id = j.id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM opening_balance_settlements settlement
+        WHERE settlement.journal_id = j.id AND settlement.status = 'Posted'
+      )
   `)]);
   const accounts = accountResult.rows.map((account: any) => {
     const movementDebit = numeric(account.movement_debit);
@@ -386,10 +508,7 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
       .filter((voucherType) => !SUPPORTED_VOUCHER_TYPES.includes(voucherType))
       .sort((a, b) => a.localeCompare(b)),
   ];
-  const unspecifiedVoucherTypeCount = voucherTypeResult.rows.reduce(
-    (sum: number, row: any) => String(row.voucher_type ?? "").trim() ? sum : sum + numeric(row.count),
-    0,
-  );
+  const unspecifiedVoucherTypeCount = numeric(unspecifiedTypeResult.rows[0]?.count);
 
   const pageSize = FINANCE_PAGE_SIZE;
   const page = request.page;
@@ -439,6 +558,9 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
     return {
       ...line,
       id: `${line.journal_id}:${line.account_id}:${line.line_number}`,
+      source_type: line.finance_source_type,
+      source_event_type: line.finance_event_type,
+      stored_voucher_type: line.stored_voucher_type,
       account_name: account?.name ?? line.account_name ?? line.account_id,
       debit: numeric(line.debit),
       credit: numeric(line.credit),

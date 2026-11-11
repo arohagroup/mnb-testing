@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatFinanceCreator } from "@/lib/finance-display";
+import { financeSourceLabel, voucherTypeLabel } from "@/lib/finance-voucher-label";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 
@@ -14,21 +15,6 @@ const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const SUPPORTED_VOUCHER_TYPES = ["JV", "PV", "RV", "BPV", "BRV", "CN", "DN"];
 const UNSPECIFIED_VOUCHER_TYPE = "__UNSPECIFIED__";
-const voucherTypeLabels: Record<string, string> = {
-  JV: "Journal Voucher",
-  RV: "Receipt Voucher",
-  PV: "Payment Voucher",
-  BPV: "Bank Payment Voucher",
-  BRV: "Bank Receipt Voucher",
-  CN: "Credit Note",
-  DN: "Debit Note",
-};
-
-function voucherTypeLabel(type: string) {
-  if (!type) return "Unspecified / Legacy";
-  return voucherTypeLabels[type] ? `${type} — ${voucherTypeLabels[type]}` : `${type} — Legacy / custom`;
-}
-
 export default function GeneralLedger() {
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -91,7 +77,9 @@ export default function GeneralLedger() {
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">General Ledger</h1>
-        <p className="text-muted-foreground text-sm mt-0.5">All posted journal entry lines by account</p>
+        <p className="text-muted-foreground text-sm mt-0.5">
+          All posted journal entry lines by account. Auto-posted entries use standard voucher codes; the source column identifies the originating workflow.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -211,14 +199,14 @@ export default function GeneralLedger() {
             <table className="w-full text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                  {["Date","Voucher","Type","Account","Description","Branch","Debit","Credit","Balance"].map(h => (
+                  {["Date","Voucher","Type","Source","Account","Description","Branch","Debit","Credit","Balance"].map(h => (
                     <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No entries match your filters</td></tr>
+                  <tr><td colSpan={10} className="text-center py-8 text-muted-foreground">No entries match your filters</td></tr>
                 ) : filtered.map((l: any) => (
                   <tr key={l.id ?? `${l.voucher}:${l.account_id}:${l.date}`} className="hover:bg-muted/20">
                     <td className="px-4 py-2.5 text-muted-foreground">{l.date}</td>
@@ -228,7 +216,12 @@ export default function GeneralLedger() {
                       </button>
                     </td>
                     <td className="px-4 py-2.5">
-                      <Badge variant="outline" className="text-xs">{voucherTypeLabel(String(l.voucherType ?? l.voucher_type ?? ""))}</Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {voucherTypeLabel(String(l.voucherType ?? l.voucher_type ?? ""))}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                      {financeSourceLabel(String(l.source_type ?? ""), String(l.source_event_type ?? "")) || "—"}
                     </td>
                     <td className="px-4 py-2.5">
                       <p className="font-medium text-xs">{l.accountName ?? l.account_name}</p>
@@ -244,7 +237,7 @@ export default function GeneralLedger() {
               </tbody>
               <tfoot className="bg-muted/20 border-t font-bold">
                 <tr>
-                  <td colSpan={6} className="px-4 py-3 text-right">Totals</td>
+                  <td colSpan={7} className="px-4 py-3 text-right">Totals</td>
                   <td className="px-4 py-3 text-blue-700">{fmtBHD(totalDebit)}</td>
                   <td className="px-4 py-3 text-emerald-700">{fmtBHD(totalCredit)}</td>
                   <td/>
@@ -276,7 +269,13 @@ export default function GeneralLedger() {
             <div className="space-y-5">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                 {[
-                  ["Voucher Type", selectedLine.voucher_type ?? selectedLine.voucherType],
+                  ["Voucher Type", voucherTypeLabel(String(selectedLine.voucher_type ?? selectedLine.voucherType ?? ""))],
+                  ...(selectedLine.stored_voucher_type && selectedLine.stored_voucher_type !== selectedLine.voucher_type
+                    ? [["Originally stored type", voucherTypeLabel(String(selectedLine.stored_voucher_type))]]
+                    : []),
+                  ...(financeSourceLabel(String(selectedLine.source_type ?? ""), String(selectedLine.source_event_type ?? ""))
+                    ? [["Auto-posted from", financeSourceLabel(String(selectedLine.source_type ?? ""), String(selectedLine.source_event_type ?? ""))]]
+                    : []),
                   ["Date", selectedLine.date],
                   ["Reference", selectedLine.reference_no || "—"],
                   ["Status", selectedLine.status || "—"],

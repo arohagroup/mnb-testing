@@ -1989,6 +1989,73 @@ export const ListAccountGoodsReceiptsResponseItem = zod.object({
 export const ListAccountGoodsReceiptsResponse = zod.array(ListAccountGoodsReceiptsResponseItem)
 
 
+/**
+ * @summary List posted balance movements for a chart account and its descendants
+ */
+
+export const listAccountActivityQueryPageMultipleOf = 1;
+
+
+
+export const ListAccountActivityQueryParams = zod.object({
+  "accountId": zod.coerce.string().min(1),
+  "page": zod.coerce.number().min(1).multipleOf(listAccountActivityQueryPageMultipleOf).optional()
+})
+
+export const listAccountActivityResponsePageMultipleOf = 1;
+
+export const listAccountActivityResponsePageSizeMultipleOf = 1;
+
+export const listAccountActivityResponseTotalCountMin = 0;
+export const listAccountActivityResponseTotalCountMultipleOf = 1;
+
+export const listAccountActivityResponseTotalPagesMin = 0;
+export const listAccountActivityResponseTotalPagesMultipleOf = 1;
+
+
+
+export const ListAccountActivityResponse = zod.object({
+  "account": zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "type": zod.string(),
+  "classification": zod.string(),
+  "branch": zod.string(),
+  "isGroupAccount": zod.boolean()
+}),
+  "openingBalance": zod.number(),
+  "totalDebit": zod.number(),
+  "totalCredit": zod.number(),
+  "closingBalance": zod.number(),
+  "page": zod.number().min(1).multipleOf(listAccountActivityResponsePageMultipleOf),
+  "pageSize": zod.number().min(1).multipleOf(listAccountActivityResponsePageSizeMultipleOf),
+  "totalCount": zod.number().min(listAccountActivityResponseTotalCountMin).multipleOf(listAccountActivityResponseTotalCountMultipleOf),
+  "totalPages": zod.number().min(listAccountActivityResponseTotalPagesMin).multipleOf(listAccountActivityResponseTotalPagesMultipleOf),
+  "lines": zod.array(zod.object({
+  "id": zod.string(),
+  "journalId": zod.string(),
+  "date": zod.string(),
+  "voucher": zod.string(),
+  "voucherType": zod.string(),
+  "sourceType": zod.string(),
+  "sourceEventType": zod.string(),
+  "referenceNo": zod.string(),
+  "journalDescription": zod.string(),
+  "description": zod.string(),
+  "branch": zod.string(),
+  "accountId": zod.string(),
+  "accountCode": zod.string(),
+  "accountName": zod.string(),
+  "division": zod.string(),
+  "costCenter": zod.string(),
+  "debit": zod.number(),
+  "credit": zod.number(),
+  "balance": zod.number()
+}))
+})
+
+
 export const GetProcurementWorkspaceQueryParams = zod.object({
   "view": zod.enum(['purchase-returns', 'supplier-activity', 'payable', 'receipts', 'orders', 'suppliers'])
 })

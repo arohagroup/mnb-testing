@@ -124,14 +124,23 @@ export async function loadOpeningBatch(client: OpeningClient, id: string) {
       createdById: s.created_by_id, createdBy: s.created_by, journalId: s.journal_id, comment: s.comment })),
   };
 }
-async function journal(client: OpeningClient, no: string, date: string, branch: string, lines: any[], description: string, actor: { id: string; name: string }) {
+async function journal(
+  client: OpeningClient,
+  no: string,
+  date: string,
+  branch: string,
+  lines: any[],
+  description: string,
+  actor: { id: string; name: string },
+  voucherType = "JV",
+) {
   const accounts = (await client.query("SELECT * FROM accounts FOR UPDATE")).rows;
   const checked = validateJournalLines(lines, accounts);
   if (!checked.ok) return openingError(checked.error);
   const id = randomUUID();
   await client.query(`INSERT INTO journal_entries (id,no,date,branch,voucher_type,reference_no,description,status,created_by,lines,approval_history)
-    VALUES ($1,$2,$3,$4,'JV',$2,$5,'Approved',$6,$7::jsonb,$8::jsonb)`,
-  [id, no, date, branch, description, actor.name, JSON.stringify(lines),
+    VALUES ($1,$2,$3,$4,$5,$2,$6,'Approved',$7,$8::jsonb,$9::jsonb)`,
+  [id, no, date, branch, voucherType, description, actor.name, JSON.stringify(lines),
     JSON.stringify([{ action: "Opening balance approved", by: actor.name, actorId: actor.id, date: new Date().toISOString() }])]);
   await postJournalEntry(client, id, actor);
   return id;
@@ -188,7 +197,8 @@ export async function applyOpeningSettlementDecision(client: OpeningClient, id: 
       { accountId: cash.id, debit: debitOpening ? 0 : amount, credit: debitOpening ? amount : 0, branch: batch.branch, description: settlement.reference, division: line.division },
     ];
     journalId = await journal(client, `OBS-${id}`, String(settlement.date).slice(0, 10), batch.branch, lines,
-      `${batch.kind} opening settlement ${line.transaction_no}`, actor);
+      `${batch.kind} opening settlement ${line.transaction_no}`, actor,
+      batch.kind === "vendor" ? "PV" : batch.kind === "customer" ? "RV" : "JV");
   }
   await client.query("UPDATE opening_balance_settlements SET status=$1,comment=$2,journal_id=$3 WHERE id=$4",
     [status === "Approved" ? "Posted" : status, comment, journalId, id]);

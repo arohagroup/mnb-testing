@@ -21,6 +21,7 @@ export default defineConfig({
       "../api-server/tests/hr-workforce-overview.test.ts",
       "../api-server/tests/hr-employee-validation.test.ts",
       "../api-server/tests/journal-integrity.test.ts",
+      "../api-server/tests/finance-voucher-type.test.ts",
     ],
     setupFiles: ["src/test/setup.ts"],
   },

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -131,16 +131,17 @@ describe("Chart of Accounts GRN links", () => {
 
     renderWithQuery(<ChartOfAccounts />);
 
-    await screen.findByRole("button", { name: "View goods receipt notes for Isa Town Input VAT" });
-    expect(screen.queryByRole("button", { name: "View goods receipt notes for Furniture & Fixture" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "View goods receipt notes for Kitchen inventory" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "View goods receipt notes for Adliya inventory" })).toBeNull();
-    expect(screen.getByRole("button", { name: "View goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
+    await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Isa Town Input VAT" });
+    expect(screen.queryByRole("button", { name: "View account activity and linked goods receipt notes for Furniture & Fixture" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View account activity and linked goods receipt notes for Kitchen inventory" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View account activity and linked goods receipt notes for Adliya inventory" })).toBeNull();
+    expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
     const retainedToggle = screen.getByRole("checkbox", { name: "Show retained linked accounts (4)" });
     await user.click(retainedToggle);
-    expect(screen.getByRole("button", { name: "View goods receipt notes for Kitchen inventory" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "View goods receipt notes for Adliya inventory" })).toBeTruthy();
-    await user.click(await screen.findByRole("button", { name: "View goods receipt notes for Furniture & Fixture" }));
+    expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Kitchen inventory" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Adliya inventory" })).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Furniture & Fixture" }));
+    await user.click(screen.getByTestId("tab-linked-grns"));
     expect(await screen.findByText("GRN-2026-007")).toBeTruthy();
     expect(screen.getByText("North Supplies")).toBeTruthy();
     expect(screen.getByText("Desk")).toBeTruthy();
@@ -148,20 +149,22 @@ describe("Chart of Accounts GRN links", () => {
     expect(screen.queryByText("GRN-2026-008")).toBeNull();
     expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-furniture");
 
-    await user.click(screen.getByRole("button", { name: "Close GRN notes" }));
-    await user.click(screen.getByRole("button", { name: "View goods receipt notes for Cash in Hand" }));
+    await user.click(screen.getByRole("button", { name: "Close details" }));
+    await user.click(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Cash in Hand" }));
+    await user.click(screen.getByTestId("tab-linked-grns"));
     expect(await screen.findByText("No goods receipt notes are linked to or posted against this account yet.")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Close GRN notes" }));
-    await user.click(screen.getByRole("button", { name: "View goods receipt notes for Goods Received Not Invoiced (GRNI)" }));
+    await user.click(screen.getByRole("button", { name: "Close details" }));
+    await user.click(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Goods Received Not Invoiced (GRNI)" }));
+    await user.click(screen.getByTestId("tab-linked-grns"));
     expect(await screen.findByText("GRN-2026-004")).toBeTruthy();
     expect(screen.getByText("ABC Spice Supplier")).toBeTruthy();
     expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-grni");
-    await user.click(screen.getByRole("button", { name: "Close GRN notes" }));
+    await user.click(screen.getByRole("button", { name: "Close details" }));
     await user.click(retainedToggle);
-    expect(screen.queryByRole("button", { name: "View goods receipt notes for Cash in Hand" })).toBeNull();
-    expect(screen.getByRole("button", { name: "View goods receipt notes for Isa Town Input VAT" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "View goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View account activity and linked goods receipt notes for Cash in Hand" })).toBeNull();
+    expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Isa Town Input VAT" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
   });
 
   it("edits a branch's mapping without replacing base or other branch mappings", async () => {
@@ -187,17 +190,19 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.pettyCash.list).mockResolvedValue([{ category: "Fuel" }] as any);
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([]);
     renderWithQuery(<ChartOfAccounts />);
-    await screen.findByRole("button", { name: "View goods receipt notes for Riffa cash" });
+    await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Riffa cash" });
     await user.selectOptions(screen.getByLabelText("Mapping scope"), "Riffa");
-    const petty = screen.getByTestId("select-mapping-pettyCash") as HTMLSelectElement;
-    expect(petty.value).toBe("shared-petty");
-    expect(within(petty).getByRole("option", { name: "12020 — Shared petty cash" })).toBeTruthy();
-    expect(within(petty).queryByRole("option", { name: "12000 — Head Office cash" })).toBeNull();
-    await user.selectOptions(petty, "ck-cash");
+    const petty = screen.getByTestId("select-mapping-pettyCash");
+    expect(petty.textContent).toContain("12020 — Shared petty cash");
+    await user.click(petty);
+    expect(await screen.findByRole("option", { name: "12020 — Shared petty cash" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "12000 — Head Office cash" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "12000-RF — Riffa cash" }));
     const fixedAssets = screen.getByLabelText(/Fixed assets/);
-    expect(within(fixedAssets).queryByRole("option", { name: "12000-RF — Riffa cash" })).toBeNull();
-    expect(within(fixedAssets).getByRole("option", { name: "15000 — Fixed Assets" })).toBeTruthy();
-    await user.selectOptions(fixedAssets, "riffa-fixed");
+    await user.click(fixedAssets);
+    expect(screen.queryByRole("option", { name: "12000-RF — Riffa cash" })).toBeNull();
+    expect(await screen.findByRole("option", { name: "15000 — Fixed Assets" })).toBeTruthy();
+    await user.click(screen.getByRole("option", { name: "15000 — Fixed Assets" }));
     expect(screen.getByText("Fuel")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save mappings" }));
     await waitFor(() => expect(vi.mocked(api.finance.updateAccountMappings).mock.calls[0]?.[0]).toEqual({

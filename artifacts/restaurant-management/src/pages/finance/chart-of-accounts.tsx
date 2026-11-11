@@ -936,7 +936,7 @@ export default function ChartOfAccounts() {
         )}
         <span className="text-sm text-muted-foreground ml-auto">{filtered.length} account{filtered.length!==1?"s":""}</span>
       </div>
-      <p className="text-xs text-muted-foreground -mt-4">Select an account name to see GRNs linked to it or included in its posted journal activity.</p>
+      <p className="text-xs text-muted-foreground -mt-4">Select an account name to see its posted balance history and linked GRNs.</p>
 
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading accounts…</div>
@@ -964,7 +964,8 @@ export default function ChartOfAccounts() {
                     <td className="px-4 py-3 font-medium" style={{paddingLeft:16+12*(levelFor(getParentId(acc))-1)}}>
                       <button
                         type="button"
-                        aria-label={`View goods receipt notes for ${acc.name}`}
+                        aria-label={`View account activity and linked goods receipt notes for ${acc.name}`}
+                        data-testid={`button-account-details-${acc.id}`}
                         onClick={() => setSelectedAccountForNotes(acc)}
                         className="text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
                       >

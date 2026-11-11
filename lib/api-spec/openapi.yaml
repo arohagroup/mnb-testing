@@ -385,6 +385,30 @@ paths:
                   $ref: "#/components/schemas/AccountGoodsReceiptNote"
         "400":
           description: Invalid account identifier
+  /accounts/activity:
+    get:
+      operationId: listAccountActivity
+      summary: List posted balance movements for a chart account and its descendants
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: page
+          in: query
+          required: false
+          schema: { type: number, minimum: 1, multipleOf: 1 }
+      responses:
+        "200":
+          description: Paginated posted activity with an opening-to-current balance reconciliation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountActivityPage"
+        "400":
+          description: Invalid account identifier or page
+        "404":
+          description: Account not found
   /procurement/workspace:
     $ref: "./procurement-workspace.yaml#/paths/~1procurement~1workspace"
   /procurement/purchase-returns:
@@ -1411,6 +1435,56 @@ components:
             type: object
             additionalProperties: true
         remarks: { type: string }
+    AccountActivityAccount:
+      type: object
+      required: [id, code, name, type, classification, branch, isGroupAccount]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        type: { type: string }
+        classification: { type: string }
+        branch: { type: string }
+        isGroupAccount: { type: boolean }
+    AccountActivityLine:
+      type: object
+      required: [id, journalId, date, voucher, voucherType, sourceType, sourceEventType, referenceNo, journalDescription, description, branch, accountId, accountCode, accountName, division, costCenter, debit, credit, balance]
+      properties:
+        id: { type: string }
+        journalId: { type: string }
+        date: { type: string }
+        voucher: { type: string }
+        voucherType: { type: string }
+        sourceType: { type: string }
+        sourceEventType: { type: string }
+        referenceNo: { type: string }
+        journalDescription: { type: string }
+        description: { type: string }
+        branch: { type: string }
+        accountId: { type: string }
+        accountCode: { type: string }
+        accountName: { type: string }
+        division: { type: string }
+        costCenter: { type: string }
+        debit: { type: number }
+        credit: { type: number }
+        balance: { type: number }
+    AccountActivityPage:
+      type: object
+      required: [account, openingBalance, totalDebit, totalCredit, closingBalance, page, pageSize, totalCount, totalPages, lines]
+      properties:
+        account: { $ref: "#/components/schemas/AccountActivityAccount" }
+        openingBalance: { type: number }
+        totalDebit: { type: number }
+        totalCredit: { type: number }
+        closingBalance: { type: number }
+        page: { type: number, minimum: 1, multipleOf: 1 }
+        pageSize: { type: number, minimum: 1, multipleOf: 1 }
+        totalCount: { type: number, minimum: 0, multipleOf: 1 }
+        totalPages: { type: number, minimum: 0, multipleOf: 1 }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/AccountActivityLine" }
     HealthStatus:
       type: object
       properties:

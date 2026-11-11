@@ -175,7 +175,8 @@ export default function AllVendors() {
   const hasRowFilters = Boolean(filters.kind || query || !filters.showPayments || !filters.showUnappliedPayments);
   const dataEmpty = visibleRows.length === 0 && displayedLedgers.length === 0;
   const selectedVendorName = vendorOptions.find(([key]) => key === filters.supplier)?.[1] ?? "All vendors";
-  const printPeriod = `${filters.from ? fmtDate(filters.from) : "Beginning"} to ${filters.to ? fmtDate(filters.to) : "Current"}`;
+  const selectedVendorId = filters.supplier.startsWith("id:") ? filters.supplier.slice(3) : "—";
+  const printPeriod = `${filters.from ? fmtDate(filters.from) : "Beginning"} until ${filters.to ? fmtDate(filters.to) : "Current"}`;
 
   return (
     <>
@@ -188,7 +189,7 @@ export default function AllVendors() {
             padding: 0 !important; color: #111 !important; font: 8pt Arial, sans-serif !important;
           }
           .print-root[data-testid="page-all-vendors"] > header,
-          .print-root[data-testid="page-all-vendors"] .print-context,
+          .print-root[data-testid="page-all-vendors"] > [data-testid="print-context"],
           .print-root[data-testid="page-all-vendors"] .all-vendors-screen-summary { display: none !important; }
           .print-root[data-testid="page-all-vendors"] .all-vendors-print-only { display: block !important; }
           .print-root[data-testid="page-all-vendors"] .print-area {
@@ -369,8 +370,9 @@ export default function AllVendors() {
         <div className="all-vendors-print-only" aria-hidden="true">
           <header className="all-vendors-print-header">
             <h1>MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.</h1>
-            <p><strong>All Vendors Activity</strong> from {printPeriod}</p>
-            <p>Vendor: {selectedVendorName} &nbsp; | &nbsp; Branch / Division: {filters.branch || "All branches"}</p>
+            <p><strong>Account Activity</strong> from {printPeriod}</p>
+            <p>Account ID: {selectedVendorId}</p>
+            <p>Account Name: {selectedVendorName}</p>
           </header>
           <table className="all-vendors-print-table">
             <thead><tr>

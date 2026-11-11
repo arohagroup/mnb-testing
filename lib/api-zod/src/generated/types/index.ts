@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accountActivityAccount';
+export * from './accountActivityLine';
+export * from './accountActivityPage';
 export * from './accountGoodsReceiptNote';
 export * from './accountGoodsReceiptNoteLinesItem';
 export * from './balanceSheetRow';
@@ -109,6 +112,7 @@ export * from './journalEntryListItem';
 export * from './journalRegisterPage';
 export * from './journalRegisterPageStatusCounts';
 export * from './legacyInventoryReview';
+export * from './listAccountActivityParams';
 export * from './listGeneralLedgerPageParams';
 export * from './listInventoryItemUnitConversions200Item';
 export * from './listInventoryItemUnitConversionsParams';

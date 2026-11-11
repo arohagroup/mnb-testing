@@ -1,12 +1,15 @@
 import { Router } from "express";
 import { supplierPayableReport } from "../lib/supplier-payables";
 import { openingSubledger } from "../lib/opening-balances";
+import { listAccountActivity } from "../lib/account-activity";
 import { randomUUID } from "node:crypto";
 import { journalError } from "../lib/journal-errors";
 import { pool } from "@workspace/db";
 import {
   ListAccountGoodsReceiptsParams,
   ListAccountGoodsReceiptsResponse,
+  ListAccountActivityQueryParams,
+  ListAccountActivityResponse,
   ListGeneralLedgerPageQueryParams,
   ListGeneralLedgerPageResponse,
   ListJournalEntriesPageQueryParams,
@@ -807,6 +810,34 @@ router.get("/accounts/:id/goods-receipts", async (req, res): Promise<void> => {
     }))));
   } catch {
     res.status(500).json({ error: "Unable to load the account's goods receipt notes." });
+  }
+});
+
+router.get("/accounts/activity", async (req, res): Promise<void> => {
+  const params = ListAccountActivityQueryParams.safeParse({
+    accountId: req.query.accountId,
+    page: req.query.page,
+  });
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid account identifier or activity page." });
+    return;
+  }
+  try {
+    const result = await listAccountActivity(pool, params.data.accountId, Number(params.data.page ?? 1));
+    if (!result) {
+      res.status(404).json({ error: "Chart account not found." });
+      return;
+    }
+    const validated = ListAccountActivityResponse.safeParse(result);
+    if (!validated.success) {
+      req.log?.error({ error: validated.error }, "Invalid account activity response");
+      res.status(500).json({ error: "Unable to validate the account activity response." });
+      return;
+    }
+    res.json(validated.data);
+  } catch (error: any) {
+    req.log?.error({ error }, "Unable to load posted account activity");
+    res.status(500).json({ error: "Unable to load posted account activity." });
   }
 });
 
@@ -1884,6 +1915,7 @@ router.post("/invoice-receipts", async (req, res) => {
       amount: Math.round(amount * 1000) / 1000,
       paymentMethodId,
       paymentMethodName: paymentMethods.rows[0].name,
+      paymentMethodType: paymentMethods.rows[0].type,
       reference,
     };
     const posting = await buildInvoiceReceiptLines(client, payload);

@@ -74,8 +74,14 @@ describe("All Vendors report", () => {
     const activityTable = screen.getByRole("table", { name: "All vendor activity" });
     expect(within(activityTable).getByText("Invoice INV-A-01")).toBeTruthy();
     expect(within(activityTable).getByText(/PO PO-A-01/)).toBeTruthy();
-    expect(container.querySelector(".all-vendors-print-header")?.textContent).toContain("Activity");
+    const printHeader = container.querySelector(".all-vendors-print-header");
+    expect(printHeader?.querySelector("h1")?.textContent).toBe("MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.");
+    expect(printHeader?.textContent).toContain("Account Activity from Beginning until Current");
+    expect(printHeader?.textContent).toContain("Account ID: —");
+    expect(printHeader?.textContent).toContain("Account Name: All vendors");
     expect(container.querySelectorAll(".all-vendors-print-table thead th")).toHaveLength(10);
+    expect(container.querySelector("[data-testid='page-all-vendors'] > [data-testid='print-context']")).toBeTruthy();
+    expect(container.querySelector("style")?.textContent).toContain("> [data-testid=\"print-context\"]");
   });
 
   it("can show payment method and reference, and filter to outstanding vendors", () => {

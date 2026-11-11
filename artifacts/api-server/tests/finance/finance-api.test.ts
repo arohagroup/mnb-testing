@@ -674,6 +674,117 @@ test("all finance list and report endpoints respond from read-only database quer
   }
 });
 
+test("account activity reconciles all posted movements for leaf and group accounts", async () => {
+  const result = (rows: unknown[]) => ({
+    rows,
+    rowCount: rows.length,
+    command: "SELECT",
+    oid: 0,
+    fields: [],
+  });
+  queryLog.length = 0;
+  setFinanceTestQueryHandler(async (sql, params = []) => {
+    queryLog.push({ sql, params });
+    const accountId = String(params[0] ?? "");
+    const requestedAccountIds = Array.isArray(params[0]) ? params[0].map(String) : [];
+    if (/WITH RECURSIVE account_tree/i.test(sql)) {
+      if (accountId === "activity-group") {
+        return result([
+          { id: "activity-group", code: "10000", name: "Current Assets", type: "Assets", classification: "Current Assets", branch: "All Branches", balance: "0.000", is_group_account: true },
+          { id: "activity-computers", code: "10030", name: "Computers & Accessories", type: "Assets", classification: "Fixed Assets", branch: "All Branches", balance: "150.000", is_group_account: false },
+          { id: "activity-furniture", code: "10040", name: "Furniture", type: "Assets", classification: "Fixed Assets", branch: "All Branches", balance: "90.000", is_group_account: false },
+        ]);
+      }
+      if (accountId === "activity-payables") {
+        return result([
+          { id: "activity-payables", code: "13040", name: "Accounts Payable", type: "Liabilities", classification: "Current Liabilities", branch: "All Branches", balance: "90.000", is_group_account: false },
+        ]);
+      }
+      return result([
+        { id: "activity-computers", code: "10030", name: "Computers & Accessories", type: "Assets", classification: "Fixed Assets", branch: "All Branches", balance: "240.000", is_group_account: false },
+      ]);
+    }
+    if (/WITH posted_lines AS MATERIALIZED/i.test(sql)) {
+      if (requestedAccountIds.includes("activity-payables")) {
+        return result([{
+          total_count: 1,
+          total_debit: "30.000",
+          total_credit: "120.000",
+          lines: [{
+            journal_id: "activity-ap-journal", date: "2026-11-01", voucher: "BPV-001", stored_voucher_type: "BPV",
+            reference_no: "SUP-INV-001", journal_description: "Supplier payment", journal_branch: "Hoora",
+            line_number: 1, account_id: "activity-payables", account_code: "13040", account_name: "Accounts Payable",
+            description: "Payment against invoice", branch: "Hoora", division: "Operations", cost_center: "",
+            debit: "30.000", credit: "120.000", source_type: "", source_event_type: "",
+            source_payload: {}, method_type: "", cumulative_movement: "-90.000",
+          }],
+        }]);
+      }
+      const groupLines = requestedAccountIds.includes("activity-group");
+      return result([{
+        total_count: groupLines ? 2 : 1,
+        total_debit: "240.000",
+        total_credit: "0.000",
+        lines: groupLines
+          ? [
+              {
+                journal_id: "activity-grn-1", date: "2026-10-30", voucher: "JV-GRN-001", stored_voucher_type: "JV",
+                reference_no: "GRN-2026-005", journal_description: "Goods receiving", journal_branch: "Hoora",
+                line_number: 1, account_id: "activity-computers", account_code: "10030", account_name: "Computers & Accessories",
+                description: "Computers received", branch: "Hoora", division: "", cost_center: "",
+                debit: "150.000", credit: "0.000", source_type: "goods_receiving", source_event_type: "posted",
+                source_payload: {}, method_type: "", cumulative_movement: "150.000",
+              },
+              {
+                journal_id: "activity-grn-2", date: "2026-11-01", voucher: "JV-GRN-002", stored_voucher_type: "JV",
+                reference_no: "GRN-2026-006", journal_description: "Goods receiving", journal_branch: "Hoora",
+                line_number: 1, account_id: "activity-furniture", account_code: "10040", account_name: "Furniture",
+                description: "Office furniture received", branch: "Hoora", division: "", cost_center: "",
+                debit: "90.000", credit: "0.000", source_type: "goods_receiving", source_event_type: "posted",
+                source_payload: {}, method_type: "", cumulative_movement: "240.000",
+              },
+            ]
+          : [{
+              journal_id: "activity-grn-1", date: "2026-10-30", voucher: "JV-GRN-001", stored_voucher_type: "JV",
+              reference_no: "GRN-2026-005", journal_description: "Goods receiving", journal_branch: "Hoora",
+              line_number: 1, account_id: "activity-computers", account_code: "10030", account_name: "Computers & Accessories",
+              description: "Computers received", branch: "Hoora", division: "", cost_center: "",
+              debit: "240.000", credit: "0.000", source_type: "goods_receiving", source_event_type: "posted",
+              source_payload: {}, method_type: "", cumulative_movement: "240.000",
+            }],
+      }]);
+    }
+    return result([]);
+  });
+
+  try {
+    const leaf = await getJson("/accounts/activity?accountId=activity-computers");
+    assert.equal(leaf.response.status, 200);
+    assert.equal(leaf.body.openingBalance, 0);
+    assert.equal(leaf.body.totalDebit, 240);
+    assert.equal(leaf.body.closingBalance, 240);
+    assert.equal(leaf.body.lines[0].balance, 240);
+    assert.equal(leaf.body.lines[0].referenceNo, "GRN-2026-005");
+
+    const group = await getJson("/accounts/activity?accountId=activity-group");
+    assert.equal(group.response.status, 200);
+    assert.equal(group.body.account.isGroupAccount, true);
+    assert.equal(group.body.lines.length, 2);
+    assert.deepEqual(group.body.lines.map((line: any) => line.balance), [150, 240]);
+    assert.equal(group.body.closingBalance, 240);
+
+    const creditNormal = await getJson("/accounts/activity?accountId=activity-payables");
+    assert.equal(creditNormal.response.status, 200);
+    assert.equal(creditNormal.body.openingBalance, 0);
+    assert.equal(creditNormal.body.closingBalance, 90);
+    assert.equal(creditNormal.body.lines[0].balance, 90);
+
+    assert.ok(queryLog.every(({ sql }) => /^\s*WITH\b/i.test(sql)), "account activity must use read-only queries");
+  } finally {
+    setFinanceTestQueryHandler(fakeQuery);
+  }
+});
+
 test("finance journals and ledger expose 50-row pages with pagination metadata", async () => {
   const sampleJournals = Array.from({ length: 57 }, (_, index) => ({
     id: `page-je-${index + 1}`,
@@ -709,6 +820,9 @@ test("finance journals and ledger expose 50-row pages with pagination metadata",
     }
     if (/SELECT DISTINCT voucher_type FROM journal_entries/i.test(sql)) {
       return result([{ voucher_type: "JV" }]);
+    }
+    if (/SELECT COUNT\(\*\)::int AS count/i.test(sql)) {
+      return result([{ count: 2 }]);
     }
     if (/SELECT j\.\*[\s\S]+FROM journal_entries j/i.test(sql)) {
       const limit = Number(params.at(-2));
@@ -1426,8 +1540,8 @@ test("fixed asset correction reverses and reposts once without deleting the sour
       if (/INSERT INTO journal_entries/i.test(sql)) {
         const journal = {
           id: params[0], no: params[1], date: params[2], branch: params[3],
-          voucher_type: "JV", reference_no: params[4], description: params[5],
-          status: "Approved", created_by: params[6], lines: JSON.parse(params[7]),
+          voucher_type: params[4], reference_no: params[5], description: params[6],
+          status: "Approved", created_by: params[7], lines: JSON.parse(params[8]),
           approval_history: [],
         };
         state.journals.push(journal);
@@ -1585,12 +1699,12 @@ test("mapped invoice receipt posts one balanced cash-to-receivables journal with
           no: params[1],
           date: params[2],
           branch: params[3],
-          voucher_type: "JV",
-          reference_no: params[4],
-          description: params[5],
+          voucher_type: params[4],
+          reference_no: params[5],
+          description: params[6],
           status: "Approved",
-          created_by: params[6],
-          lines: JSON.parse(String(params[7])),
+          created_by: params[7],
+          lines: JSON.parse(String(params[8])),
           approval_history: [],
         };
         return { rows: [state.journal] };
@@ -1743,8 +1857,8 @@ test("posting review retries rebuild lines from current mappings and post once",
       if (/INSERT INTO journal_entries/i.test(sql)) {
         state.journal = {
           id: params[0], no: params[1], date: params[2], branch: params[3],
-          voucher_type: "JV", reference_no: params[4], description: params[5],
-          status: "Approved", created_by: params[6], lines: JSON.parse(params[7]),
+          voucher_type: params[4], reference_no: params[5], description: params[6],
+          status: "Approved", created_by: params[7], lines: JSON.parse(params[8]),
           approval_history: [],
         };
         return { rows: [] };

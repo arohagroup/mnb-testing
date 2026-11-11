@@ -3,6 +3,7 @@ import { resolveFinanceMappings } from "./finance-account-mappings";
 import { postJournalEntry, validateJournalLines } from "./approval-links";
 import { isFixedAssetPostingAccount, isGroup } from "./accounting-rules";
 import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, buildMatchedInvoiceLines } from "./grni-accounting";
+import { financeVoucherTypeForSource } from "./finance-voucher-type";
 
 export type FinancePostingClient = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -506,6 +507,11 @@ export async function createFinancePostingEvent(
   const lines = request.lines;
   const payload = json({
     ...(request.sourcePayload && typeof request.sourcePayload === "object" ? request.sourcePayload : {}),
+    journalVoucherType: financeVoucherTypeForSource(
+      request.sourceType,
+      request.eventType,
+      request.sourcePayload,
+    ),
     description: request.description,
     date: request.date,
     branch: request.branch,
@@ -544,15 +550,17 @@ export async function createFinancePostingEvent(
 
   const journalId = randomUUID();
   const no = `AUTO-${Date.now()}-${journalId.slice(0, 8)}`;
+  const voucherType = financeVoucherTypeForSource(request.sourceType, request.eventType, request.sourcePayload);
   await client.query(
     `INSERT INTO journal_entries
        (id,no,date,branch,voucher_type,reference_no,description,status,created_by,lines,approval_history)
-     VALUES ($1,$2,$3,$4,'JV',$5,$6,'Approved',$7,$8,'[]'::jsonb)`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'Approved',$8,$9,'[]'::jsonb)`,
     [
       journalId,
       no,
       request.date ?? new Date().toISOString().slice(0, 10),
       postingBranch,
+      voucherType,
       `${request.sourceType}:${request.sourceId}:${request.eventType}`,
       request.description,
       request.createdBy ?? actor.name,

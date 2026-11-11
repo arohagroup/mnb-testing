@@ -44,7 +44,7 @@ router.post("/sales-returns/:id/refund", async (req,res): Promise<void> => {
     if (!paymentAccount) fail("Configure the selected payment method's finance account for this branch");
     const posting = await createFinancePostingEvent(client, {
       sourceType:"sales_refund",sourceId:body.requestId,eventType:"paid",
-      sourcePayload:{ returnId:row.id,amount:body.amount,paymentMethodId:body.paymentMethodId,reference:body.reference },
+       sourcePayload:{ returnId:row.id,amount:body.amount,paymentMethodId:body.paymentMethodId,methodType:method.type,reference:body.reference },
       description:`Customer refund for ${row.no}`,date,branch:row.branch,createdBy:req.staff?.name,
       lines:[{accountId:row.credit_account_id,debit:body.amount,credit:0},{accountId:paymentAccount,debit:0,credit:body.amount}],
     }, { id:req.staff!.id,name:req.staff!.name });

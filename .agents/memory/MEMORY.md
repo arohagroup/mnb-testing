@@ -43,4 +43,4 @@
 - [Bank reconciliation currency](bank-reconciliation-currency.md) — bank accounts and statement reconciliation are BHD-only.
 - [Dummy location labels](dummy-location-labels.md) — the user identified Head Office, Central Kitchen, and Adliya Block 338 as dummy locations to remove.
 - [Receipt voucher scope](receipt-voucher-scope.md) — follow the existing invoice-linked MnB receipt behavior; do not infer Catalyst-only accounting features.
-- [Radix Select UI testing](radix-select-testing.md) — JSDOM needs pointer-capture and scrollIntoView polyfills to exercise Radix Select menus reliably.
+- [Searchable dropdown UI testing](radix-select-testing.md) — JSDOM needs ResizeObserver, scrollIntoView, and pointer-capture polyfills for searchable menu tests.

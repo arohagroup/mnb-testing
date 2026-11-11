@@ -437,6 +437,55 @@ export interface AccountGoodsReceiptNote {
   remarks: string;
 }
 
+export interface AccountActivityAccount {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  classification: string;
+  branch: string;
+  isGroupAccount: boolean;
+}
+
+export interface AccountActivityLine {
+  id: string;
+  journalId: string;
+  date: string;
+  voucher: string;
+  voucherType: string;
+  sourceType: string;
+  sourceEventType: string;
+  referenceNo: string;
+  journalDescription: string;
+  description: string;
+  branch: string;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  division: string;
+  costCenter: string;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface AccountActivityPage {
+  account: AccountActivityAccount;
+  openingBalance: number;
+  totalDebit: number;
+  totalCredit: number;
+  closingBalance: number;
+  /** @minimum 1 */
+  page: number;
+  /** @minimum 1 */
+  pageSize: number;
+  /** @minimum 0 */
+  totalCount: number;
+  /** @minimum 0 */
+  totalPages: number;
+  lines: AccountActivityLine[];
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -1942,6 +1991,17 @@ export type ListInvoiceGrnOptionsParams = {
  * @minimum 1
  */
 invoiceId?: number;
+};
+
+export type ListAccountActivityParams = {
+/**
+ * @minLength 1
+ */
+accountId: string;
+/**
+ * @minimum 1
+ */
+page?: number;
 };
 
 export type GetProcurementWorkspaceParams = {

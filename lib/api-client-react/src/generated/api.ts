@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountActivityPage,
   AccountGoodsReceiptNote,
   BalanceSheetRow,
   BankAccountRegisterItem,
@@ -69,6 +70,7 @@ import type {
   InvoiceReceiptRecord,
   JournalEntriesPage,
   JournalRegisterPage,
+  ListAccountActivityParams,
   ListGeneralLedgerPageParams,
   ListInventoryItemUnitConversions200Item,
   ListInventoryItemUnitConversionsParams,
@@ -3799,6 +3801,114 @@ export function useListAccountGoodsReceipts<TData = Awaited<ReturnType<typeof li
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListAccountGoodsReceiptsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListAccountActivityUrl = (params: ListAccountActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/accounts/activity?${stringifiedParams}` : `/api/accounts/activity`
+}
+
+/**
+ * @summary List posted balance movements for a chart account and its descendants
+ */
+export const listAccountActivity = async (params: ListAccountActivityParams, options?: Parameters<typeof customFetch>[1]): Promise<AccountActivityPage> => {
+
+  return customFetch<AccountActivityPage>(getListAccountActivityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccountActivityQueryKey = (params?: ListAccountActivityParams,) => {
+    return [
+    `/api/accounts/activity`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAccountActivityQueryOptions = <TData = Awaited<ReturnType<typeof listAccountActivity>>, TError = ErrorType<void>>(params: ListAccountActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccountActivityQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccountActivity>>> = ({ signal }) => listAccountActivity(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccountActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAccountActivityQueryResult = NonNullable<Awaited<ReturnType<typeof listAccountActivity>>>
+export type ListAccountActivityQueryError = ErrorType<void>
+
+
+export function useListAccountActivity<TData = Awaited<ReturnType<typeof listAccountActivity>>, TError = ErrorType<void>>(
+ params: ListAccountActivityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountActivity<TData = Awaited<ReturnType<typeof listAccountActivity>>, TError = ErrorType<void>>(
+ params: ListAccountActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAccountActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listAccountActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAccountActivity<TData = Awaited<ReturnType<typeof listAccountActivity>>, TError = ErrorType<void>>(
+ params: ListAccountActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List posted balance movements for a chart account and its descendants
+ */
+
+export function useListAccountActivity<TData = Awaited<ReturnType<typeof listAccountActivity>>, TError = ErrorType<void>>(
+ params: ListAccountActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAccountActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAccountActivityQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

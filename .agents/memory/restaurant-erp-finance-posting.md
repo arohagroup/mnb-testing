@@ -61,3 +61,9 @@ For expenses, payment method describes how payment is made, not whether it has b
 **Why:** The user explicitly required unpaid expenses to remain in Accounts Payable and paid expenses to clear AP through a separate, auditable payment entry.
 
 **How to apply:** Submit new expenses as Unpaid without a payment method; validate payment destination against active branch-compatible asset accounts only when recording payment; keep payment posting idempotent and linked to the expense; leave historical payment status unverified unless source evidence is provided.
+
+For automatic journals, use standard voucher codes based on the accounting event: accruals and adjustments JV, cash payments PV, bank payments BPV, cash receipts RV, bank/card receipts BRV, and returns CN. For legacy auto-posted records, derive the effective voucher type from the linked source for ledger display and filtering; do not rewrite posted history without explicit approval.
+
+**Why:** The user selected standard voucher codes instead of source-specific labels and required the General Ledger type filter to agree with the displayed type.
+
+**How to apply:** Assign the code when creating new auto journals; retain the source category separately. When showing legacy rows, expose the stored type in the detail view if it differs from the effective source-derived type.

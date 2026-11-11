@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { getListAccountActivityQueryKey, useListAccountActivity } from "@workspace/api-client-react";
+import { ArrowDownLeft, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, RotateCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -6,6 +9,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { financeSourceLabel, voucherTypeLabel } from "@/lib/finance-voucher-label";
 
 interface GoodsReceiptLine {
   item?: string;
@@ -33,6 +37,8 @@ interface Props {
   account: { id: string | number; code: string; name: string } | null;
   onClose: () => void;
 }
+
+type DetailsTab = "activity" | "receipts";
 
 function receiptLines(note: GoodsReceiptNote): GoodsReceiptLine[] {
   if (Array.isArray(note.lines)) return note.lines;
@@ -62,8 +68,36 @@ function formatDate(date?: string): string {
   return year && month && day ? `${day}/${month}/${year}` : value;
 }
 
+function formatBhd(value?: number | null): string {
+  const amount = Number(value ?? 0);
+  return `BHD ${(Number.isFinite(amount) ? amount : 0).toLocaleString("en-BH", {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  })}`;
+}
+
+function display(value?: string | null): string {
+  return value?.trim() || "—";
+}
+
 export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
   const accountId = account ? String(account.id) : "";
+  const [page, setPage] = useState(1);
+  const [activeTab, setActiveTab] = useState<DetailsTab>("activity");
+  useEffect(() => {
+    setPage(1);
+    setActiveTab("activity");
+  }, [accountId]);
+
+  const activityParams = { accountId, page };
+  const activityQuery = useListAccountActivity(activityParams, {
+    query: {
+      enabled: !!accountId,
+      queryKey: getListAccountActivityQueryKey(activityParams),
+    },
+  });
+  const activity = activityQuery.data;
+
   const notesQuery = useQuery<GoodsReceiptNote[]>({
     queryKey: ["account-goods-receipts", accountId],
     queryFn: () => api.accounts.goodsReceipts(accountId),
@@ -71,74 +105,298 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
     staleTime: 0,
   });
   const notes = Array.isArray(notesQuery.data) ? notesQuery.data : [];
+  const firstLine = activity && activity.totalCount > 0
+    ? (activity.page - 1) * activity.pageSize + 1
+    : 0;
+  const lastLine = activity ? Math.min(activity.page * activity.pageSize, activity.totalCount) : 0;
+
+  const renderActivityLine = (line: NonNullable<typeof activity>["lines"][number]) => (
+    <article
+      key={line.id}
+      data-testid={`activity-line-${line.id}`}
+      className="rounded-xl border bg-card p-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-sm font-semibold text-primary" data-testid={`activity-voucher-${line.id}`}>
+              {display(line.voucher)}
+            </span>
+            <Badge variant="outline" className="text-[10px] font-medium">{voucherTypeLabel(line.voucherType)}</Badge>
+            <span className="text-xs text-muted-foreground">{formatDate(line.date)}</span>
+          </div>
+          <p className="mt-1.5 font-medium leading-snug">{display(line.description || line.journalDescription)}</p>
+          {line.journalDescription && line.description && line.journalDescription !== line.description && (
+            <p className="mt-1 text-sm text-muted-foreground">Journal: {line.journalDescription}</p>
+          )}
+        </div>
+        <div className="text-left sm:text-right">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Running balance</p>
+          <p className="font-mono text-sm font-semibold tabular-nums" data-testid={`activity-balance-${line.id}`}>
+            {formatBhd(line.balance)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 text-xs sm:grid-cols-4">
+        <div>
+          <p className="text-muted-foreground">Debit</p>
+          <p className="mt-0.5 font-mono font-medium tabular-nums text-foreground" data-testid={`activity-debit-${line.id}`}>
+            {formatBhd(line.debit)}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Credit</p>
+          <p className="mt-0.5 font-mono font-medium tabular-nums text-foreground" data-testid={`activity-credit-${line.id}`}>
+            {formatBhd(line.credit)}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Branch</p>
+          <p className="mt-0.5 font-medium">{display(line.branch)}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Reference</p>
+          <p className="mt-0.5 font-medium">{display(line.referenceNo)}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs text-muted-foreground">
+        <span><span className="font-medium text-foreground">Source:</span> {financeSourceLabel(line.sourceType, line.sourceEventType) || "—"}</span>
+        <span><span className="font-medium text-foreground">Account:</span> {display(line.accountCode)} · {display(line.accountName)}</span>
+        <span><span className="font-medium text-foreground">Division:</span> {display(line.division)}</span>
+        <span><span className="font-medium text-foreground">Cost centre:</span> {display(line.costCenter)}</span>
+      </div>
+    </article>
+  );
 
   return (
     <Dialog open={!!account} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl">
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl rounded-2xl">
         <DialogHeader>
-          <DialogTitle>Goods Receipt Notes — {account?.code} {account?.name}</DialogTitle>
-          <DialogDescription>
-            GRNs appear here when this account was selected on the receipt or affected by its posted journal. This list is for reference and does not post entries.
-          </DialogDescription>
+          <div className="border-b px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
+            <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5 text-primary" />
+              Account record · Read only
+            </div>
+            <DialogTitle className="text-xl sm:text-2xl" data-testid="account-detail-title">
+              {account?.code} <span className="font-normal text-muted-foreground">/</span> {account?.name}
+            </DialogTitle>
+            <DialogDescription className="mt-1.5 max-w-3xl">
+              Trace posted balance movements to their voucher and source document. Activity includes this account and its descendants.
+            </DialogDescription>
+          </div>
         </DialogHeader>
 
-        {notesQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Loading linked goods receipt notes…</p>
-        ) : notesQuery.isError ? (
-          <div className="py-8 text-center space-y-3">
-            <p role="alert" className="text-sm text-destructive">Unable to load goods receipt notes.</p>
-            <Button variant="outline" className="rounded-xl" onClick={() => notesQuery.refetch()}>Try again</Button>
-          </div>
-        ) : notes.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No goods receipt notes are linked to or posted against this account yet.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {notes.map(note => {
-              const lines = receiptLines(note);
-              return (
-                <Card key={note.id} className="rounded-xl p-4 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-semibold text-primary">{note.no || `GRN #${note.id}`}</h3>
-                      <p className="text-xs text-muted-foreground">{formatDate(note.date)}</p>
+        <div className="flex shrink-0 gap-1 border-b px-5 sm:px-7" role="tablist" aria-label="Account details">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "activity"}
+            data-testid="tab-account-activity"
+            onClick={() => setActiveTab("activity")}
+            className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          >
+            <ClipboardList className="h-4 w-4" /> Posted activity
+            {activity && <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{activity.totalCount}</span>}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "receipts"}
+            data-testid="tab-linked-grns"
+            onClick={() => setActiveTab("receipts")}
+            className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${activeTab === "receipts" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          >
+            <BookOpen className="h-4 w-4" /> Linked GRNs
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5">
+          {activeTab === "activity" ? (
+            <div className="space-y-5" role="tabpanel" data-testid="panel-account-activity">
+              {activityQuery.isLoading ? (
+                <div className="space-y-4" aria-label="Loading account activity" data-testid="activity-loading">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[0, 1, 2, 3].map(item => <div key={item} className="h-20 animate-pulse rounded-xl bg-muted/70" />)}
+                  </div>
+                  {[0, 1, 2].map(item => <div key={item} className="h-36 animate-pulse rounded-xl bg-muted/70" />)}
+                </div>
+              ) : activityQuery.isError ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center" data-testid="activity-error">
+                  <p role="alert" className="text-sm font-medium text-destructive">Unable to load posted account activity.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Your account details are unchanged. Try loading the history again.</p>
+                  <Button variant="outline" className="mt-4 rounded-xl gap-2" onClick={() => void activityQuery.refetch()} data-testid="button-retry-activity">
+                    <RotateCw className="h-4 w-4" /> Try again
+                  </Button>
+                </div>
+              ) : activity ? (
+                <>
+                  <section aria-label="Account balance reconciliation" data-testid="account-reconciliation">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm font-semibold">Balance reconciliation</h2>
+                        <p className="text-xs text-muted-foreground">Posted movements · BHD · Normal-side balance</p>
+                      </div>
+                      <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                        {activity.account.isGroupAccount ? "Group account" : "Posting account"}
+                      </span>
                     </div>
-                    {note.status && <Badge variant="outline">{note.status}</Badge>}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
-                    <p><span className="text-muted-foreground">Vendor: </span>{note.vendor || "—"}</p>
-                    <p><span className="text-muted-foreground">Branch: </span>{note.branch || "—"}</p>
-                    <p><span className="text-muted-foreground">PO Ref: </span>{note.poRef || "—"}</p>
-                  </div>
-                  {lines.length > 0 && (
-                    <div className="rounded-lg border divide-y">
-                      {lines.map((line, index) => {
-                        const values = lineValues(line);
-                        return (
-                          <div key={`${note.id}-line-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                            <span className="font-medium">{line.item || "Item"}</span>
-                            <span className="text-muted-foreground">
-                              {values.received} {line.unit || ""} × BHD {values.unitCost.toFixed(3)}
-                            </span>
-                            <span className="font-medium">BHD {values.total.toFixed(3)}</span>
+                    <p className="mb-2 mt-1 text-xs text-muted-foreground">
+                      Opening balance is derived from the current chart balance less all posted movements. Draft and unposted entries are excluded.
+                    </p>
+                    <div className="grid grid-cols-2 overflow-hidden rounded-xl border bg-muted/20 sm:grid-cols-4">
+                      <div className="border-b p-3 sm:border-b-0 sm:border-r sm:p-4">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Opening balance</p>
+                        <p className="mt-1 font-mono text-sm font-semibold tabular-nums" data-testid="value-opening-balance">{formatBhd(activity.openingBalance)}</p>
+                      </div>
+                      <div className="border-b p-3 sm:border-b-0 sm:border-r sm:p-4">
+                        <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><ArrowDownLeft className="h-3 w-3" /> Total debit</p>
+                        <p className="mt-1 font-mono text-sm font-semibold tabular-nums" data-testid="value-total-debit">{formatBhd(activity.totalDebit)}</p>
+                      </div>
+                      <div className="border-r p-3 sm:p-4">
+                        <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><ArrowUpRight className="h-3 w-3" /> Total credit</p>
+                        <p className="mt-1 font-mono text-sm font-semibold tabular-nums" data-testid="value-total-credit">{formatBhd(activity.totalCredit)}</p>
+                      </div>
+                      <div className="bg-primary/[0.06] p-3 sm:p-4">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Closing balance</p>
+                        <p className="mt-1 font-mono text-sm font-bold tabular-nums text-primary" data-testid="value-closing-balance">{formatBhd(activity.closingBalance)}</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section aria-label="Posted movement history">
+                    <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm font-semibold">Posted movement history</h2>
+                        <p className="text-xs text-muted-foreground">Every line is linked to its voucher and source record.</p>
+                      </div>
+                      {activity.totalCount > 0 && (
+                        <p className="text-xs tabular-nums text-muted-foreground" data-testid="activity-result-range">
+                          {firstLine}–{lastLine} of {activity.totalCount}
+                        </p>
+                      )}
+                    </div>
+                    {activity.lines.length === 0 ? (
+                      <div className="rounded-xl border border-dashed bg-muted/20 px-5 py-10 text-center" data-testid="activity-empty">
+                        <ClipboardList className="mx-auto h-7 w-7 text-muted-foreground/60" />
+                        <p className="mt-2 text-sm font-medium">No posted movements yet</p>
+                        <p className="mt-1 text-xs text-muted-foreground">When a journal is posted to this account or a child account, its voucher trail will appear here.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {activity.lines.map(renderActivityLine)}
+                      </div>
+                    )}
+                  </section>
+                </>
+              ) : null}
+            </div>
+          ) : (
+            <section className="space-y-3" role="tabpanel" data-testid="panel-linked-grns">
+              <div className="mb-4">
+                <h2 className="text-sm font-semibold">Linked Goods Receipt Notes</h2>
+                <p className="text-xs text-muted-foreground">GRNs appear when this account was selected on the receipt or affected by its posted journal. This reference list does not post entries.</p>
+              </div>
+              {notesQuery.isLoading ? (
+                <div className="space-y-3" aria-label="Loading linked goods receipt notes" data-testid="grn-loading">
+                  {[0, 1].map(item => <div key={item} className="h-32 animate-pulse rounded-xl bg-muted/70" />)}
+                </div>
+              ) : notesQuery.isError ? (
+                <div className="py-8 text-center space-y-3" data-testid="grn-error">
+                  <p role="alert" className="text-sm text-destructive">Unable to load goods receipt notes.</p>
+                  <Button variant="outline" className="rounded-xl" onClick={() => void notesQuery.refetch()} data-testid="button-retry-grns">Try again</Button>
+                </div>
+              ) : notes.length === 0 ? (
+                <p className="rounded-xl border border-dashed bg-muted/20 px-5 py-10 text-center text-sm text-muted-foreground" data-testid="grn-empty">
+                  No goods receipt notes are linked to or posted against this account yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {notes.map(note => {
+                    const lines = receiptLines(note);
+                    return (
+                      <Card key={note.id} data-testid={`grn-card-${note.id}`} className="rounded-xl p-4 space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <h3 className="font-semibold text-primary">{note.no || `GRN #${note.id}`}</h3>
+                            <p className="text-xs text-muted-foreground">{formatDate(note.date)}</p>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {note.remarks && <p className="text-sm text-muted-foreground">Remarks: {note.remarks}</p>}
-                  <div className="border-t pt-2 flex justify-between text-sm font-semibold">
-                    <span>Total received</span>
-                    <span>BHD {lines.reduce((total, line) => total + lineValues(line).total, 0).toFixed(3)}</span>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-        <DialogFooter>
-          <Button variant="outline" className="rounded-xl" onClick={onClose}>Close GRN notes</Button>
+                          {note.status && <Badge variant="outline">{note.status}</Badge>}
+                        </div>
+                        <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                          <p><span className="text-muted-foreground">Vendor: </span>{note.vendor || "—"}</p>
+                          <p><span className="text-muted-foreground">Branch: </span>{note.branch || "—"}</p>
+                          <p><span className="text-muted-foreground">PO Ref: </span>{note.poRef || "—"}</p>
+                        </div>
+                        {lines.length > 0 && (
+                          <div className="divide-y rounded-lg border">
+                            {lines.map((line, index) => {
+                              const values = lineValues(line);
+                              return (
+                                <div key={`${note.id}-line-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                                  <span className="font-medium">{line.item || "Item"}</span>
+                                  <span className="text-muted-foreground">
+                                    {values.received} {line.unit || ""} × BHD {values.unitCost.toFixed(3)}
+                                  </span>
+                                  <span className="font-medium">BHD {values.total.toFixed(3)}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {note.remarks && <p className="text-sm text-muted-foreground">Remarks: {note.remarks}</p>}
+                        <div className="flex justify-between border-t pt-2 text-sm font-semibold">
+                          <span>Total received</span>
+                          <span>BHD {lines.reduce((total, line) => total + lineValues(line).total, 0).toFixed(3)}</span>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        <DialogFooter className="shrink-0 flex-row items-center justify-between gap-2 border-t px-5 py-3 sm:px-7">
+          {activeTab === "activity" ? (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-lg"
+                disabled={!activity || activity.page <= 1 || activityQuery.isFetching}
+                onClick={() => setPage(current => Math.max(1, current - 1))}
+                data-testid="button-activity-previous"
+                aria-label="Previous activity page"
+              >
+                <ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Previous</span>
+              </Button>
+              <span className="min-w-16 text-center text-xs tabular-nums text-muted-foreground" data-testid="activity-page-indicator">
+                {activityQuery.isLoading
+                  ? "Loading…"
+                  : activity
+                    ? activity.totalPages > 0 ? `Page ${activity.page} of ${activity.totalPages}` : "No pages"
+                    : "—"}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-lg"
+                disabled={!activity || activity.page >= activity.totalPages || activityQuery.isFetching}
+                onClick={() => setPage(current => current + 1)}
+                data-testid="button-activity-next"
+                aria-label="Next activity page"
+              >
+                <span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : <span className="text-xs text-muted-foreground">Linked records · Reference only</span>}
+          <Button variant="outline" className="rounded-xl" onClick={onClose} data-testid="button-close-account-details">
+            Close details
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
