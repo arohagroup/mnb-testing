@@ -38,6 +38,7 @@ import { useLocationContext, LOCATION_NAMES, LOCATION_COLORS } from "@/context/l
 import { useToast } from "@/hooks/use-toast";
 import { type PermissionKey, useStaffAuth } from "@/context/auth-context";
 import { filterNavigationItems } from "@/components/navigation-filter";
+import { SidebarMarqueeLabel } from "@/components/sidebar-marquee-label";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -68,52 +69,6 @@ function BdIcon({ className }: { className?: string }) {
   return (
     <span className={`font-black leading-none select-none flex items-center justify-center ${className}`}
       style={{ fontSize: '10px', fontFamily: 'Inter, system-ui, sans-serif' }}>BD</span>
-  );
-}
-
-function SidebarMarqueeLabel({ label }: { label: string }) {
-  const containerRef = useRef<HTMLSpanElement>(null);
-  const fullLabelRef = useRef<HTMLSpanElement>(null);
-  const [overflowDistance, setOverflowDistance] = useState(0);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const fullLabel = fullLabelRef.current;
-    if (!container || !fullLabel) return;
-
-    const measureOverflow = () => {
-      const nextDistance = Math.max(
-        0,
-        Math.ceil(fullLabel.getBoundingClientRect().width - container.clientWidth),
-      );
-      setOverflowDistance(current => current === nextDistance ? current : nextDistance);
-    };
-
-    measureOverflow();
-    const observer = typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(measureOverflow)
-      : null;
-    observer?.observe(container);
-    observer?.observe(fullLabel);
-    window.addEventListener("resize", measureOverflow);
-
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", measureOverflow);
-    };
-  }, [label]);
-
-  return (
-    <span
-      ref={containerRef}
-      className="sidebar-marquee relative flex-1 min-w-0 overflow-hidden whitespace-nowrap text-xs"
-      data-overflow={overflowDistance > 0 ? "true" : undefined}
-      title={label}
-      style={{ "--sidebar-marquee-distance": `${overflowDistance}px` } as React.CSSProperties}
-    >
-      <span className="sidebar-marquee-static block truncate">{label}</span>
-      <span ref={fullLabelRef} aria-hidden="true" className="sidebar-marquee-content absolute left-0 top-0 w-max whitespace-nowrap">{label}</span>
-    </span>
   );
 }
 

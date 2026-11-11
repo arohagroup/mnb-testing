@@ -3,7 +3,7 @@
 - [Restaurant ERP shared-data architecture](restaurant-erp-shared-data.md) — all pages use shared-data.ts as single source of truth; interface alias pattern used for backward compat.
 - [Executive overview UI continuity](executive-overview-ui-continuity.md) — preserve the established dashboard appearance when adding overview metrics; do not introduce a new visual theme without asking.
 - [Restaurant ERP Backend Integration](restaurant-erp-backend.md) — all 12 DB tables seeded, API routes wired, frontend pages use React Query; key field mappers in api.ts.
-- [Restaurant ERP Replit Setup](restaurant-erp-setup.md) — artifact registration and preview routing quirks; generic JSX needs typed aliases to survive the metadata transform.
+- [Restaurant ERP Replit Setup](restaurant-erp-setup.md) — routing, JSX metadata, and browser-error reporting quirks; an empty runtime stack may hide the actual ErrorEvent message.
 - [Restaurant ERP local sign-in](restaurant-erp-local-sign-in.md) — use embedded username/password sign-in with signed local sessions; do not restore the Clerk redirect without approval.
 - [Restaurant ERP outlet migration](restaurant-erp-outlet-migration.md) — preserve legacy Restaurant 1/2/3 staff assignments until an administrator explicitly maps them to named outlets.
 - [Inventory location scoping](inventory-location-scoping.md) — inventory rows follow the global outlet selection; other outlet filters are disabled while a branch is selected.

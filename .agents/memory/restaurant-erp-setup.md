@@ -56,3 +56,11 @@ Test Radix account selectors as custom comboboxes, not native HTML select elemen
 **Why:** Without those browser APIs, the selector throws during opening and the test misleadingly reports that its options are missing. Native `.options` assertions are also invalid for these controls.
 
 **How to apply:** Match the actual control, provide missing browser APIs in the test setup, open it and select by accessible option roles.
+
+## Browser errors without an Error object
+
+A generic “unknown runtime error” with an empty stack does not identify an application or database failure. Browser-generated ErrorEvents can carry their actual explanation only in `message`, without an `error` object.
+
+**Why:** The preview reporter discarded a ResizeObserver delivery-loop message and marked the artifact failed while the report and its API continued running. Repeated restarts and valid-data checks did not explain it.
+
+**How to apply:** Capture the original ErrorEvent message, source, and location before diagnosing generic preview failures. Do not suppress unknown errors or alter saved data based on the generic overlay alone.
