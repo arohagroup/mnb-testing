@@ -68,21 +68,24 @@ describe("All Vendors report", () => {
   });
 
   it("shows vendor activity with related invoice and PO references", () => {
-    render(<AllVendors />);
+    const { container } = render(<AllVendors />);
 
     expect(screen.getByRole("heading", { name: "All Vendors" })).toBeTruthy();
-    expect(screen.getByText("Invoice INV-A-01")).toBeTruthy();
-    expect(screen.getByText(/PO PO-A-01/)).toBeTruthy();
+    const activityTable = screen.getByRole("table", { name: "All vendor activity" });
+    expect(within(activityTable).getByText("Invoice INV-A-01")).toBeTruthy();
+    expect(within(activityTable).getByText(/PO PO-A-01/)).toBeTruthy();
+    expect(container.querySelector(".all-vendors-print-header")?.textContent).toContain("Activity");
+    expect(container.querySelectorAll(".all-vendors-print-table thead th")).toHaveLength(10);
   });
 
   it("can show payment method and reference, and filter to outstanding vendors", () => {
     render(<AllVendors />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Show payment method / reference" }));
-    expect(screen.getByText("Cheque · CHQ-007")).toBeTruthy();
+    const activityTable = screen.getByRole("table", { name: "All vendor activity" });
+    expect(within(activityTable).getByText("Cheque · CHQ-007")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Show outstanding only" }));
-    const activityTable = screen.getByRole("table", { name: "All vendor activity" });
     expect(within(activityTable).queryByText("Alpha Vendor")).toBeNull();
     expect(within(activityTable).getByText("Beta Vendor")).toBeTruthy();
   });

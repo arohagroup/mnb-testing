@@ -174,9 +174,46 @@ export default function AllVendors() {
 
   const hasRowFilters = Boolean(filters.kind || query || !filters.showPayments || !filters.showUnappliedPayments);
   const dataEmpty = visibleRows.length === 0 && displayedLedgers.length === 0;
+  const selectedVendorName = vendorOptions.find(([key]) => key === filters.supplier)?.[1] ?? "All vendors";
+  const printPeriod = `${filters.from ? fmtDate(filters.from) : "Beginning"} to ${filters.to ? fmtDate(filters.to) : "Current"}`;
 
   return (
     <>
+      <style>{`
+        .all-vendors-print-only { display: none; }
+        @media print {
+          @page { size: landscape; margin: 8mm; }
+          .print-root[data-testid="page-all-vendors"] {
+            width: 100% !important; max-width: none !important; margin: 0 !important;
+            padding: 0 !important; color: #111 !important; font: 8pt Arial, sans-serif !important;
+          }
+          .print-root[data-testid="page-all-vendors"] > header,
+          .print-root[data-testid="page-all-vendors"] .print-context,
+          .print-root[data-testid="page-all-vendors"] .all-vendors-screen-summary { display: none !important; }
+          .print-root[data-testid="page-all-vendors"] .all-vendors-print-only { display: block !important; }
+          .print-root[data-testid="page-all-vendors"] .print-area {
+            overflow: visible !important; border: 0 !important; border-radius: 0 !important;
+            box-shadow: none !important; padding: 0 !important;
+          }
+          .all-vendors-print-header { margin: 0 0 8px; }
+          .all-vendors-print-header h1 { margin: 0 0 3px; font-size: 11pt; font-weight: 700; }
+          .all-vendors-print-header p { margin: 1px 0; font-size: 7.5pt; }
+          .all-vendors-print-table {
+            width: 100% !important; table-layout: fixed; border-collapse: collapse;
+            font-size: 6.5pt; line-height: 1.15;
+          }
+          .all-vendors-print-table thead { display: table-header-group; }
+          .all-vendors-print-table th, .all-vendors-print-table td {
+            border: 0.5pt solid #444; padding: 2pt 3pt; vertical-align: top;
+            overflow-wrap: anywhere; color: #111 !important;
+          }
+          .all-vendors-print-table th { background: #eee !important; text-align: left; font-weight: 700; }
+          .all-vendors-print-table .print-number { text-align: right; white-space: nowrap; }
+          .all-vendors-print-table .print-summary-row { font-weight: 700; background: #f3f3f3 !important; }
+          .all-vendors-print-table tr { break-inside: avoid; page-break-inside: avoid; }
+          .all-vendors-print-table a { color: #111 !important; text-decoration: none !important; }
+        }
+      `}</style>
       <ReportShell
         title="All Vendors"
         description="Review vendor activity by date, branch, and document reference. Branch is the Division shown in the source report; linked PO and invoice references are included when available."
@@ -258,8 +295,8 @@ export default function AllVendors() {
             <label className="flex items-center gap-2"><input type="checkbox" checked={filters.showPaymentDetails} onChange={event => set("showPaymentDetails")(event.target.checked)} />Show payment method / reference</label>
           </div>
         </>}
-        notice="Payment and activity filters hide rows only; opening, closing, and running balances still include all recorded payable activity. Unapplied payments are shown separately and do not reduce the payable balance."
-        summary={<div className="space-y-4">
+        notice={<div className="print-hide">Payment and activity filters hide rows only; opening, closing, and running balances still include all recorded payable activity. Unapplied payments are shown separately and do not reduce the payable balance.</div>}
+        summary={<div className="all-vendors-screen-summary space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             <Stat label="Vendors" value={String(displayedLedgers.length)} note="With activity in scope" />
             <Stat label="Activity rows" value={String(visibleRows.length)} note={hasRowFilters ? "After display filters" : "All in-range rows"} />
@@ -290,6 +327,7 @@ export default function AllVendors() {
           )}
         </div>}
       >
+        <div className="print-hide">
         <table className="w-full min-w-[1250px] text-sm">
           <caption className="sr-only">All vendor activity</caption>
           <thead className="bg-muted/40 text-left"><tr>
@@ -327,6 +365,73 @@ export default function AllVendors() {
               }))}
           </tbody>
         </table>
+        </div>
+        <div className="all-vendors-print-only" aria-hidden="true">
+          <header className="all-vendors-print-header">
+            <h1>MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.</h1>
+            <p><strong>All Vendors Activity</strong> from {printPeriod}</p>
+            <p>Vendor: {selectedVendorName} &nbsp; | &nbsp; Branch / Division: {filters.branch || "All branches"}</p>
+          </header>
+          <table className="all-vendors-print-table">
+            <thead><tr>
+              <th style={{ width: "5%" }}>Div</th>
+              <th style={{ width: "13%" }}>Vendor</th>
+              <th style={{ width: "7%" }}>Type</th>
+              <th style={{ width: "8%" }}>Trans#</th>
+              <th style={{ width: "12%" }}>Ref / Doc</th>
+              <th style={{ width: "7%" }}>Date</th>
+              <th style={{ width: "22%" }}>Description</th>
+              <th className="print-number" style={{ width: "7%" }}>Debit</th>
+              <th className="print-number" style={{ width: "7%" }}>Credit</th>
+              {filters.showBalance && <th className="print-number" style={{ width: "6%" }}>Balance</th>}
+              {filters.showPaymentDetails && <th style={{ width: "8%" }}>Payment / Ref</th>}
+            </tr></thead>
+            <tbody>
+              {displayedLedgers.flatMap(ledger => {
+                const rows = visibleRows.filter(row => supplierKey(row.vendorId, row.vendorName) === ledger.key);
+                return [
+                  <tr key={`${ledger.key}-opening`} className="print-summary-row">
+                    <td>{filters.branch || "—"}</td><td>{ledger.vendorName}</td><td colSpan={5}>Opening balance</td>
+                    <td className="print-number">—</td><td className="print-number">—</td>
+                    {filters.showBalance && <td className="print-number">{ledger.opening.toFixed(3)}</td>}
+                    {filters.showPaymentDetails && <td>—</td>}
+                  </tr>,
+                  ...rows.map(row => {
+                    const payment = paymentByActivityId.get(row.id);
+                    const kindLabel = row.kind === "PurchaseOrder" ? "PO"
+                      : row.kind === "Receipt" ? "GRN"
+                        : row.kind === "GoodsReturn" ? "GRN Return"
+                          : row.kind === "PurchaseReturn" ? "Purchase Return" : row.kind;
+                    const description = row.currency && row.currency !== "BHD"
+                      ? `${row.description} (${row.currency} ${row.amount.toFixed(3)})`
+                      : row.description;
+                    return (
+                      <tr key={row.id}>
+                        <td>{row.branch || "—"}</td>
+                        <td>{row.vendorName}</td>
+                        <td>{kindLabel}</td>
+                        <td>{row.reference || "—"}</td>
+                        <td>{linkedReferences(row)}</td>
+                        <td>{fmtDate(row.date)}</td>
+                        <td>{description || "—"}</td>
+                        <td className="print-number">{row.balanceImpact < 0 ? Math.abs(row.balanceImpact).toFixed(3) : "—"}</td>
+                        <td className="print-number">{row.balanceImpact > 0 ? row.balanceImpact.toFixed(3) : "—"}</td>
+                        {filters.showBalance && <td className="print-number">{row.running.toFixed(3)}</td>}
+                        {filters.showPaymentDetails && <td>{payment ? [payment.method, payment.reference].filter(Boolean).join(" · ") || "—" : "—"}</td>}
+                      </tr>
+                    );
+                  }),
+                  <tr key={`${ledger.key}-closing`} className="print-summary-row">
+                    <td>{filters.branch || "—"}</td><td>{ledger.vendorName}</td><td colSpan={5}>Closing balance</td>
+                    <td className="print-number">—</td><td className="print-number">—</td>
+                    {filters.showBalance && <td className="print-number">{ledger.closing.toFixed(3)}</td>}
+                    {filters.showPaymentDetails && <td>—</td>}
+                  </tr>,
+                ];
+              })}
+            </tbody>
+          </table>
+        </div>
       </ReportShell>
 
       <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
