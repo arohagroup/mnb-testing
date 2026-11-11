@@ -29,6 +29,8 @@ type SearchableSelectProps = {
   required?: boolean
   id?: string
   "aria-label"?: string
+  "aria-invalid"?: boolean | "grammar" | "spelling"
+  "aria-describedby"?: string
   "data-testid"?: string
 }
 
@@ -46,6 +48,8 @@ export function SearchableSelect({
   required = false,
   id,
   "aria-label": ariaLabel,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
   "data-testid": testId,
 }: SearchableSelectProps) {
   const [open, setOpen] = React.useState(false)
@@ -78,6 +82,8 @@ export function SearchableSelect({
             variant="outline"
             role="combobox"
             aria-label={ariaLabel}
+            aria-invalid={ariaInvalid}
+            aria-describedby={ariaDescribedBy}
             aria-required={required || undefined}
             aria-expanded={open}
             data-testid={testId}
