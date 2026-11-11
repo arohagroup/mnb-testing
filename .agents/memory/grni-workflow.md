@@ -29,6 +29,12 @@ When a supplier invoice is matched to a GRN, prefill the invoice date from the r
 
 **How to apply:** Read the posted GRN lines and linked inventory item for prefill; keep invoice date editable and preserve full-value GRNI matching before VAT.
 
+When a GRN is linked to a Purchase Order, keep the copied item, ordered quantity, unit, and unit cost locked; only the actual received quantity is editable. Direct GRNs retain their existing editable line fields.
+
+**Why:** The user explicitly requires PO terms to remain unchanged on receipt and only the physical quantity received to be entered.
+
+**How to apply:** Disable the PO-derived line inputs while a PO reference is selected; do not alter the direct-receipt flow.
+
 **Why:** After asking for the standard purchasing flow, the user approved posted-GRN accrual and later invoice matching. They approved new records only, not historical reposting.
 
 **How to apply:** Preserve legacy notes/invoices without backfill. A new GRN may store VAT as an estimate and carry its rate into the matched invoice as an editable suggestion; never include that estimate in goods value/GRNI or Input VAT reports. Match one full-value vendor invoice to one finance-posted new GRN, with matching vendor and goods value before VAT. Partial invoices and price differences need a separate policy, not inferred variance entries. Draft matches may be corrected/released before finalization. On invoice finalization, debit the original GRNI account, debit configured Input VAT when applicable, credit Accounts Payable, and never receive stock a second time. Use the receipt's original posted journal accounts, not mappings that may have since changed.

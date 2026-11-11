@@ -61,6 +61,11 @@ function renderPage() {
 describe("Goods Receiving branch selector", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as typeof ResizeObserver;
     Element.prototype.scrollIntoView = vi.fn();
     HTMLElement.prototype.hasPointerCapture = () => false;
     HTMLElement.prototype.setPointerCapture = () => {};
@@ -182,21 +187,29 @@ describe("Goods Receiving branch selector", () => {
     const user = userEvent.setup();
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New GRN" }));
-    await screen.findByRole("option", { name: "PO-CAT — Approved Supplier" });
-    fireEvent.change(screen.getByRole("combobox", { name: "PO Reference" }), { target: { value: "PO-CAT" } });
+    await user.click(await screen.findByRole("combobox", { name: "PO Reference" }));
+    await user.click(await screen.findByRole("option", { name: "PO-CAT — Approved Supplier" }));
     const branch = screen.getByRole("combobox", { name: "Branch *" }) as HTMLSelectElement;
     expect(branch.value).toBe("Juffair");
     expect(branch.disabled).toBe(true);
-    expect((screen.getByRole("combobox", { name: "Vendor *" }) as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByRole("combobox", { name: "Vendor" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: /Add Line/ }) as HTMLButtonElement).disabled).toBe(true);
-    await user.click(await screen.findByRole("combobox", { name: "Account *" }));
+    const poLineFields = screen.getAllByRole("spinbutton") as HTMLInputElement[];
+    expect(poLineFields).toHaveLength(6);
+    for (const rowStart of [0, 3]) {
+      expect(poLineFields[rowStart].disabled).toBe(true); // Ordered
+      expect(poLineFields[rowStart + 1].disabled).toBe(false); // Received
+      expect(poLineFields[rowStart + 2].disabled).toBe(true); // Unit cost
+    }
+    fireEvent.change(poLineFields[1], { target: { value: "3" } });
+    await user.click(await screen.findByRole("combobox", { name: "Receipt account" }));
     await user.click(await screen.findByRole("option", { name: /^12000 — Cash in Hand/ }));
     await user.click(screen.getByRole("button", { name: "Create GRN" }));
     await waitFor(() => expect(mocks.goodsReceivingCreate).toHaveBeenCalled());
     const payload = mocks.goodsReceivingCreate.mock.calls[0][0];
     expect(payload.branch).toBe("Juffair");
     expect(payload.lines).toHaveLength(2);
-    expect(payload.lines[0]).toEqual(expect.objectContaining({ catalogItemId: "cat-oil", item: "Olive Oil", unit: "Car", orderedQty: 4 }));
+    expect(payload.lines[0]).toEqual(expect.objectContaining({ catalogItemId: "cat-oil", item: "Olive Oil", unit: "Car", orderedQty: 4, receivedQty: 3, unitCost: 9 }));
     expect(payload.lines[1].catalogItemId).toBeUndefined();
     expect(payload.lines.some((line: any) => line.item === "Rice")).toBe(false);
   });
