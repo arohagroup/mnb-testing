@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type ListDeliveryPlatformPayoutsParams = {
+export type ListDeliveryPartnerSalesParams = {
 /**
  * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
  */

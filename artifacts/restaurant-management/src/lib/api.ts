@@ -6,7 +6,7 @@ import type { FinanceMappingConfiguration, GoodsReceiptReturn, GoodsReceiptRetur
 import type { QrMenu, QrOrderInput, QrOrderRequest, SalesRefundInput, SalesRefundReceipt } from "@workspace/api-client-react";
 import type { SupplierPayableReport } from "@workspace/api-client-react";
 import type { DemoDatasetStatus } from "@workspace/api-client-react";
-import type { DeliveryPlatformPayoutInput, ListDeliveryPlatformPayoutsParams } from "@workspace/api-client-react";
+import type { ListDeliveryPartnerSalesParams } from "@workspace/api-client-react";
 import type {
   ListGeneralLedgerPageParams,
   ListJournalEntriesPageParams,
@@ -509,10 +509,8 @@ export const api = {
     balanceSheet:       (asOf?: string) => request<any[]>(`/balance-sheet${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ""}`),
     accountsPayable:    ()  => request<SupplierPayableReport>("/accounts-payable"),
     accountsReceivable: ()  => request<any>("/accounts-receivable"),
-    deliveryPlatformPayouts: (params?: ListDeliveryPlatformPayoutsParams) =>
-      request<any>(financePagePath("/accounts-receivable/delivery-payouts", params)),
-    recordDeliveryPlatformPayout: (data: DeliveryPlatformPayoutInput) =>
-      request<any>("/accounts-receivable/delivery-payouts", { method: "POST", body: JSON.stringify(data) }),
+    deliveryPartnerSales: (params?: ListDeliveryPartnerSalesParams) =>
+      request<any>(financePagePath("/accounts-receivable/delivery-sales", params)),
     revenueManagement:  ()  => request<any>("/revenue-management"),
     bankReconciliation: ()  => request<any>("/bank-reconciliation"),
     vatReports:         ()  => request<any>("/vat-reports"),

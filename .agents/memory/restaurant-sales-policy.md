@@ -15,11 +15,11 @@ Sales credits and actual refund payouts are separate. A credit reduces the origi
 
 **How to apply:** Retain original source facts, keep credits idempotent, record actual payouts separately, and preserve ambiguous historical returns for accountant review.
 
-Delivery-platform payout records are operational only: show delivered-order totals separately from actual payouts entered from provider statements. Do not net the two or create ledger postings from them.
+Delivery-partner sales should flow from orders received from the partner; do not ask staff to enter partner sales or payouts manually. Show completed order sales separately from settlement confirmation, and do not treat delivered orders as proof of partner payment.
 
-**Why:** The user chose to track actual platform payouts without changing finance balances, and a delivered order does not prove the platform has paid.
+**Why:** The user clarified on 2026-11-12 that partner sales should arrive from partner orders rather than manual payment entry; a delivered order still does not prove the platform has paid.
 
-**How to apply:** Record the platform, branch, payout date, covered sales period, actual amount, fees, adjustments, and references. Keep this separate from customer receivables and the general ledger unless a future accounting flow is explicitly approved.
+**How to apply:** Use authenticated partner order/API/webhook data as the source for sales totals, branch and platform. Keep settlement status distinct from delivered-order sales and do not create ledger postings unless a separate accounting flow is explicitly approved.
 
 Ingredient-cost retries must reuse the valuation captured when stock was consumed, never today's recipe or price.
 

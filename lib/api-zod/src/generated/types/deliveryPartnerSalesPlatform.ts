@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface DeliveryPayoutPlatform {
+export interface DeliveryPartnerSalesPlatform {
   id: string;
   name: string;
 }

@@ -1,0 +1,52 @@
+paths:
+  /accounts-receivable/delivery-sales:
+    get:
+      operationId: listDeliveryPartnerSales
+      tags: [finance]
+      summary: List delivered partner-order sales by date, branch, and platform
+      parameters:
+        - { in: query, name: from, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" } }
+        - { in: query, name: to, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" } }
+        - { in: query, name: branch, schema: { type: string } }
+        - { in: query, name: platform, schema: { type: string } }
+      responses:
+        "200":
+          description: Sales totals from orders already received and marked delivered; does not confirm settlement or post to the ledger
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryPartnerSalesReport" }
+        "400": { description: Invalid date filter }
+        "403": { description: Finance or branch access denied }
+
+components:
+  schemas:
+    DeliveryPartnerSalesPlatform:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    DeliveryPartnerSalesSummary:
+      type: object
+      required: [platform, platformName, branch, orderCount, grossSales]
+      properties:
+        platform: { type: string }
+        platformName: { type: string }
+        branch: { type: string }
+        orderCount: { type: number, multipleOf: 1 }
+        grossSales: { type: number }
+    DeliveryPartnerSalesReport:
+      type: object
+      required: [deliveredSales, deliveredSalesTotal, deliveredOrderCount, platforms, branches]
+      properties:
+        deliveredSales:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryPartnerSalesSummary" }
+        deliveredSalesTotal: { type: number }
+        deliveredOrderCount: { type: number, multipleOf: 1 }
+        platforms:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryPartnerSalesPlatform" }
+        branches:
+          type: array
+          items: { type: string }
