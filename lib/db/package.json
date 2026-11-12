@@ -9,7 +9,8 @@
   },
   "scripts": {
     "push": "drizzle-kit push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
+    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts",
+    "migrate:delivery-payouts": "node ./src/migrate-delivery-payouts.cjs"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",

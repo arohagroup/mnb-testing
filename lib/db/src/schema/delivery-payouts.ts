@@ -1,4 +1,5 @@
-import { date, index, numeric, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { date, check, index, numeric, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const deliveryPlatformPayouts = pgTable("delivery_platform_payouts", {
   id: text("id").primaryKey(),
@@ -17,6 +18,8 @@ export const deliveryPlatformPayouts = pgTable("delivery_platform_payouts", {
   createdByName: text("created_by_name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  check("delivery_platform_payouts_amount_positive", sql`${table.amountReceived} > 0`),
+  check("delivery_platform_payouts_fees_nonnegative", sql`${table.platformFees} >= 0`),
   uniqueIndex("delivery_platform_payouts_reference_uq").on(table.platform, table.branch, table.payoutReference),
   index("delivery_platform_payouts_branch_date_idx").on(table.branch, table.payoutDate),
 ]);
