@@ -1526,6 +1526,86 @@ export interface OpeningBalanceWorkspace {
   staffId: string;
 }
 
+export interface DeliveryPlatformPayoutInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  platform: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  branch: string;
+  payoutDate: string;
+  periodFrom: string;
+  periodTo: string;
+  /**
+     * @maximum 9999999999.999
+     * @exclusiveMinimum 0
+     */
+  amountReceived: number;
+  /**
+     * @minimum 0
+     * @maximum 9999999999.999
+     */
+  platformFees?: number;
+  /**
+     * @minimum -9999999999.999
+     * @maximum 9999999999.999
+     */
+  adjustments?: number;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  payoutReference: string;
+  /** @maxLength 120 */
+  bankReference?: string;
+  /** @maxLength 500 */
+  notes?: string;
+}
+
+export interface DeliveryPlatformPayout {
+  id: string;
+  platform: string;
+  platformName: string;
+  branch: string;
+  payoutDate: string;
+  periodFrom: string;
+  periodTo: string;
+  amountReceived: number;
+  platformFees: number;
+  adjustments: number;
+  payoutReference: string;
+  bankReference: string;
+  notes: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface DeliveryPayoutPlatform {
+  id: string;
+  name: string;
+}
+
+export interface DeliveryPayoutSalesSummary {
+  platform: string;
+  platformName: string;
+  branch: string;
+  orderCount: number;
+  grossSales: number;
+}
+
+export interface DeliveryPayoutRegister {
+  payouts: DeliveryPlatformPayout[];
+  payoutTotal: number;
+  deliveredSales: DeliveryPayoutSalesSummary[];
+  deliveredSalesTotal: number;
+  platforms: DeliveryPayoutPlatform[];
+  branches: string[];
+}
+
 export type PurchaseOrderInputLinesItem = {
   item: string;
   /** @exclusiveMinimum 0 */
@@ -1898,6 +1978,19 @@ export type GetAccountsReceivable200 = {
   opening_balances: OpeningSubledgerRow[];
   [key: string]: unknown;
  };
+
+export type ListDeliveryPlatformPayoutsParams = {
+/**
+ * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+ */
+from?: string;
+/**
+ * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+ */
+to?: string;
+branch?: string;
+platform?: string;
+};
 
 export type GetBalanceSheetParams = {
 /**

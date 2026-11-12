@@ -144,6 +144,116 @@ export const GetAccountsReceivableResponse = zod.object({
 })
 
 
+/**
+ * @summary List recorded delivery-platform payouts and delivered-order totals
+ */
+export const listDeliveryPlatformPayoutsQueryFromRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const listDeliveryPlatformPayoutsQueryToRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ListDeliveryPlatformPayoutsQueryParams = zod.object({
+  "from": zod.coerce.string().regex(listDeliveryPlatformPayoutsQueryFromRegExp).optional(),
+  "to": zod.coerce.string().regex(listDeliveryPlatformPayoutsQueryToRegExp).optional(),
+  "branch": zod.coerce.string().optional(),
+  "platform": zod.coerce.string().optional()
+})
+
+export const listDeliveryPlatformPayoutsResponseDeliveredSalesItemOrderCountMultipleOf = 1;
+
+
+
+export const ListDeliveryPlatformPayoutsResponse = zod.object({
+  "payouts": zod.array(zod.object({
+  "id": zod.string(),
+  "platform": zod.string(),
+  "platformName": zod.string(),
+  "branch": zod.string(),
+  "payoutDate": zod.coerce.date(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "amountReceived": zod.number(),
+  "platformFees": zod.number(),
+  "adjustments": zod.number(),
+  "payoutReference": zod.string(),
+  "bankReference": zod.string(),
+  "notes": zod.string(),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "payoutTotal": zod.number(),
+  "deliveredSales": zod.array(zod.object({
+  "platform": zod.string(),
+  "platformName": zod.string(),
+  "branch": zod.string(),
+  "orderCount": zod.number().multipleOf(listDeliveryPlatformPayoutsResponseDeliveredSalesItemOrderCountMultipleOf),
+  "grossSales": zod.number()
+})),
+  "deliveredSalesTotal": zod.number(),
+  "platforms": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "branches": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Record an actual platform payout from its settlement statement
+ */
+export const recordDeliveryPlatformPayoutBodyPlatformMax = 80;
+
+export const recordDeliveryPlatformPayoutBodyBranchMax = 100;
+
+export const recordDeliveryPlatformPayoutBodyAmountReceivedExclusiveMin = 0;
+export const recordDeliveryPlatformPayoutBodyAmountReceivedMax = 9999999999.999;
+
+export const recordDeliveryPlatformPayoutBodyPlatformFeesMin = 0;
+export const recordDeliveryPlatformPayoutBodyPlatformFeesMax = 9999999999.999;
+
+export const recordDeliveryPlatformPayoutBodyAdjustmentsMin = -9999999999.999;
+export const recordDeliveryPlatformPayoutBodyAdjustmentsMax = 9999999999.999;
+
+export const recordDeliveryPlatformPayoutBodyPayoutReferenceMax = 120;
+
+export const recordDeliveryPlatformPayoutBodyBankReferenceMax = 120;
+
+export const recordDeliveryPlatformPayoutBodyNotesMax = 500;
+
+
+
+export const RecordDeliveryPlatformPayoutBody = zod.object({
+  "platform": zod.string().min(1).max(recordDeliveryPlatformPayoutBodyPlatformMax),
+  "branch": zod.string().min(1).max(recordDeliveryPlatformPayoutBodyBranchMax),
+  "payoutDate": zod.coerce.date(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "amountReceived": zod.number().gt(recordDeliveryPlatformPayoutBodyAmountReceivedExclusiveMin).max(recordDeliveryPlatformPayoutBodyAmountReceivedMax),
+  "platformFees": zod.number().min(recordDeliveryPlatformPayoutBodyPlatformFeesMin).max(recordDeliveryPlatformPayoutBodyPlatformFeesMax).optional(),
+  "adjustments": zod.number().min(recordDeliveryPlatformPayoutBodyAdjustmentsMin).max(recordDeliveryPlatformPayoutBodyAdjustmentsMax).optional(),
+  "payoutReference": zod.string().min(1).max(recordDeliveryPlatformPayoutBodyPayoutReferenceMax),
+  "bankReference": zod.string().max(recordDeliveryPlatformPayoutBodyBankReferenceMax).optional(),
+  "notes": zod.string().max(recordDeliveryPlatformPayoutBodyNotesMax).optional()
+})
+
+export const RecordDeliveryPlatformPayoutResponse = zod.object({
+  "id": zod.string(),
+  "platform": zod.string(),
+  "platformName": zod.string(),
+  "branch": zod.string(),
+  "payoutDate": zod.coerce.date(),
+  "periodFrom": zod.coerce.date(),
+  "periodTo": zod.coerce.date(),
+  "amountReceived": zod.number(),
+  "platformFees": zod.number(),
+  "adjustments": zod.number(),
+  "payoutReference": zod.string(),
+  "bankReference": zod.string(),
+  "notes": zod.string(),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
 
 
 export const getOpeningBalanceWorkspaceResponseBatchesItemOneLinesItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');

@@ -27,6 +27,8 @@ paths:
     $ref: "./restaurant-flow.yaml#/paths/~1inventory~1catalog~1{id}"
   /accounts-receivable:
     $ref: "./opening-balances.yaml#/paths/~1accounts-receivable"
+  /accounts-receivable/delivery-payouts:
+    $ref: "./delivery-payouts.yaml#/paths/~1accounts-receivable~1delivery-payouts"
   /finance/opening-balances:
     $ref: "./opening-balances.yaml#/paths/~1finance~1opening-balances"
   /finance/opening-balances/{id}:

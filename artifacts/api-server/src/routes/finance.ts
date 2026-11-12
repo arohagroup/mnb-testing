@@ -16,6 +16,10 @@ import {
   ListJournalEntriesPageResponse,
   ListJournalRegisterPageQueryParams,
   ListJournalRegisterPageResponse,
+  ListDeliveryPlatformPayoutsQueryParams,
+  ListDeliveryPlatformPayoutsResponse,
+  RecordDeliveryPlatformPayoutBody,
+  RecordDeliveryPlatformPayoutResponse,
 } from "@workspace/api-zod";
 import type { FinanceMappingConfiguration } from "@workspace/api-zod";
 import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, submitForApprovalInTransaction, validateJournalLines } from "../lib/approval-links";
@@ -52,6 +56,7 @@ import {
 
 const router = Router();
 import { reportingStartDate } from "../lib/reporting-start-date";
+import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 const q = (sql: string, params: any[] = []) => pool.query(sql, params);
@@ -1763,6 +1768,237 @@ router.get("/accounts-receivable", async (req, res) => {
         Boolean(req.staff && (req.staff.role === "Super Admin" || req.staff.branch === "All Branches" || req.staff.outlets.includes(branch)))),
     });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+const deliveryPayoutBranchScope = (staff: any) => {
+  if (staff?.role === "Super Admin" || staff?.branch === "All Branches") {
+    return { global: true, branches: [...RESTAURANT_OUTLETS] as string[] };
+  }
+  const assigned = recordBranchesForOutlets(staff?.outlets?.length ? staff.outlets : [staff?.branch ?? ""]);
+  return {
+    global: false,
+    branches: assigned.filter((branch) => (RESTAURANT_OUTLETS as readonly string[]).includes(branch)),
+  };
+};
+
+function mapDeliveryPlatformPayout(row: any, platformName: string) {
+  return {
+    id: String(row.id),
+    platform: String(row.platform),
+    platformName,
+    branch: String(row.branch),
+    payoutDate: validDateFilter(row.payout_date) ?? "",
+    periodFrom: validDateFilter(row.period_from) ?? "",
+    periodTo: validDateFilter(row.period_to) ?? "",
+    amountReceived: num(row.amount_received),
+    platformFees: num(row.platform_fees),
+    adjustments: num(row.adjustments),
+    payoutReference: String(row.payout_reference ?? ""),
+    bankReference: String(row.bank_reference ?? ""),
+    notes: String(row.notes ?? ""),
+    createdByName: String(row.created_by_name ?? ""),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at ?? ""),
+  };
+}
+
+router.get("/accounts-receivable/delivery-payouts", async (req, res) => {
+  try {
+    const rawFrom = typeof req.query.from === "string" ? req.query.from : undefined;
+    const rawTo = typeof req.query.to === "string" ? req.query.to : undefined;
+    if ((rawFrom && !validDateFilter(rawFrom)) || (rawTo && !validDateFilter(rawTo))) {
+      res.status(400).json({ error: "Use valid calendar dates for the date range." });
+      return;
+    }
+    const parsed = ListDeliveryPlatformPayoutsQueryParams.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const from = validDateFilter(parsed.data.from);
+    const to = validDateFilter(parsed.data.to);
+    if (from && to && from > to) {
+      res.status(400).json({ error: "The start date must be on or before the end date." });
+      return;
+    }
+
+    const scope = deliveryPayoutBranchScope(req.staff);
+    const requestedBranch = parsed.data.branch && parsed.data.branch !== "all" ? parsed.data.branch : undefined;
+    if (requestedBranch && (
+      !(RESTAURANT_OUTLETS as readonly string[]).includes(requestedBranch)
+      || (!scope.global && !scope.branches.includes(requestedBranch))
+    )) {
+      res.status(403).json({ error: "You do not have access to this branch." });
+      return;
+    }
+    const platform = parsed.data.platform && parsed.data.platform !== "all" ? parsed.data.platform : undefined;
+
+    const payoutWhere: string[] = [];
+    const payoutParams: any[] = [];
+    let payoutIndex = 1;
+    if (!scope.global) {
+      payoutWhere.push(`branch = ANY($${payoutIndex++}::text[])`);
+      payoutParams.push(scope.branches);
+    }
+    if (requestedBranch) {
+      payoutWhere.push(`branch = $${payoutIndex++}`);
+      payoutParams.push(requestedBranch);
+    }
+    if (from) {
+      payoutWhere.push(`payout_date >= $${payoutIndex++}::date`);
+      payoutParams.push(from);
+    }
+    if (to) {
+      payoutWhere.push(`payout_date <= $${payoutIndex++}::date`);
+      payoutParams.push(to);
+    }
+    if (platform) {
+      payoutWhere.push(`platform = $${payoutIndex++}`);
+      payoutParams.push(platform);
+    }
+    const payoutResult = await q(
+      `SELECT * FROM delivery_platform_payouts ${payoutWhere.length ? `WHERE ${payoutWhere.join(" AND ")}` : ""}
+       ORDER BY payout_date DESC, created_at DESC, id DESC`,
+      payoutParams,
+    );
+
+    const salesWhere = [`status = 'Delivered'`];
+    const salesParams: any[] = [];
+    let salesIndex = 1;
+    if (!scope.global) {
+      salesWhere.push(`branch = ANY($${salesIndex++}::text[])`);
+      salesParams.push(scope.branches);
+    }
+    if (requestedBranch) {
+      salesWhere.push(`branch = $${salesIndex++}`);
+      salesParams.push(requestedBranch);
+    }
+    if (from) {
+      salesWhere.push(`DATE(created_at AT TIME ZONE 'Asia/Bahrain') >= $${salesIndex++}::date`);
+      salesParams.push(from);
+    }
+    if (to) {
+      salesWhere.push(`DATE(created_at AT TIME ZONE 'Asia/Bahrain') <= $${salesIndex++}::date`);
+      salesParams.push(to);
+    }
+    if (platform) {
+      salesWhere.push(`platform = $${salesIndex++}`);
+      salesParams.push(platform);
+    }
+    const salesResult = await q(
+      `SELECT platform, branch, COUNT(*)::int AS order_count, COALESCE(SUM(total), 0) AS gross_sales
+       FROM delivery_orders WHERE ${salesWhere.join(" AND ")}
+       GROUP BY platform, branch ORDER BY platform, branch`,
+      salesParams,
+    );
+    const [platformRows, orderPlatformRows] = await Promise.all([
+      q(`SELECT id, name FROM delivery_platforms ORDER BY name`),
+      q(`SELECT DISTINCT platform FROM delivery_orders WHERE platform <> '' ORDER BY platform`),
+    ]);
+    const platformNames = new Map<string, string>();
+    for (const row of platformRows.rows) platformNames.set(String(row.id), String(row.name));
+    for (const row of orderPlatformRows.rows) {
+      const id = String(row.platform);
+      if (!platformNames.has(id)) platformNames.set(id, id);
+    }
+    const platformOptions = [...platformNames.entries()]
+      .map(([id, name]) => ({ id, name }));
+    const payouts = payoutResult.rows.map((row: any) =>
+      mapDeliveryPlatformPayout(row, platformNames.get(String(row.platform)) ?? String(row.platform)),
+    );
+    const deliveredSales = salesResult.rows.map((row: any) => ({
+      platform: String(row.platform),
+      platformName: platformNames.get(String(row.platform)) ?? String(row.platform),
+      branch: String(row.branch),
+      orderCount: Number(row.order_count),
+      grossSales: num(row.gross_sales),
+    }));
+    const response = {
+      payouts,
+      payoutTotal: payouts.reduce((sum: number, payout: any) => sum + payout.amountReceived, 0),
+      deliveredSales,
+      deliveredSalesTotal: deliveredSales.reduce((sum: number, sale: any) => sum + sale.grossSales, 0),
+      platforms: platformOptions,
+      branches: scope.branches,
+    };
+    res.json(ListDeliveryPlatformPayoutsResponse.parse(response));
+  } catch (e: any) {
+    const missingSchema = e?.code === "42P01";
+    res.status(e?.statusCode ?? (missingSchema ? 503 : 500)).json({
+      error: missingSchema
+        ? "Delivery payout storage has not been installed yet. No payout or ledger data was changed."
+        : e?.message ?? "Unable to load delivery platform payouts.",
+    });
+  }
+});
+
+router.post("/accounts-receivable/delivery-payouts", async (req, res) => {
+  try {
+    for (const key of ["payoutDate", "periodFrom", "periodTo"] as const) {
+      if (typeof req.body?.[key] !== "string" || !validDateFilter(req.body[key])) {
+        res.status(400).json({ error: `Choose a valid ${key === "payoutDate" ? "payout date" : "sales-period date"}.` });
+        return;
+      }
+    }
+    const parsed = RecordDeliveryPlatformPayoutBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const input = parsed.data;
+    const payoutDate = validDateFilter(input.payoutDate);
+    const periodFrom = validDateFilter(input.periodFrom);
+    const periodTo = validDateFilter(input.periodTo);
+    if (!payoutDate || !periodFrom || !periodTo || periodFrom > periodTo) {
+      res.status(400).json({ error: "Enter a valid sales period with the start date on or before the end date." });
+      return;
+    }
+    if (!req.staff) {
+      res.status(401).json({ error: "Authenticated staff session required." });
+      return;
+    }
+    if (!(RESTAURANT_OUTLETS as readonly string[]).includes(input.branch)) {
+      res.status(400).json({ error: "Choose an active restaurant branch." });
+      return;
+    }
+    assertJournalScope(req.staff, { branch: input.branch });
+    const { rows: platformRows } = await q(
+      `SELECT id, name FROM delivery_platforms WHERE id=$1
+       UNION ALL
+       SELECT DISTINCT platform AS id, platform AS name FROM delivery_orders WHERE platform=$1
+       LIMIT 1`,
+      [input.platform],
+    );
+    if (!platformRows[0]) {
+      res.status(400).json({ error: "Choose a delivery platform configured in the delivery module." });
+      return;
+    }
+    const [row] = (await q(
+      `INSERT INTO delivery_platform_payouts
+         (id, platform, branch, payout_date, period_from, period_to, amount_received, platform_fees, adjustments,
+          payout_reference, bank_reference, notes, created_by_id, created_by_name)
+       VALUES ($1,$2,$3,$4::date,$5::date,$6::date,$7,$8,$9,$10,$11,$12,$13,$14)
+       RETURNING *`,
+      [
+        randomUUID(), input.platform, input.branch, payoutDate, periodFrom, periodTo,
+        input.amountReceived, input.platformFees ?? 0, input.adjustments ?? 0, input.payoutReference.trim(),
+        (input.bankReference ?? "").trim(), (input.notes ?? "").trim(), String(req.staff.id),
+        String(req.staff.name ?? req.staff.username),
+      ],
+    )).rows;
+    const response = mapDeliveryPlatformPayout(row, String(platformRows[0].name));
+    res.status(201).json(RecordDeliveryPlatformPayoutResponse.parse(response));
+  } catch (e: any) {
+    if (e?.code === "23505") {
+      res.status(409).json({ error: "That platform payout reference is already recorded for this branch." });
+      return;
+    }
+    const missingSchema = e?.code === "42P01";
+    res.status(e?.statusCode ?? (missingSchema ? 503 : 500)).json({
+      error: missingSchema
+        ? "Delivery payout storage has not been installed yet. No payout or ledger data was changed."
+        : e?.message ?? "Unable to record delivery platform payout.",
+    });
+  }
 });
 
 router.get("/invoice-receipts", async (req, res) => {

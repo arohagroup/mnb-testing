@@ -37,6 +37,9 @@ import type {
   CreateBankReconciliationStatementLinesInput,
   CreateInvoiceReceiptInput,
   CreateWastageRequest201,
+  DeliveryPayoutRegister,
+  DeliveryPlatformPayout,
+  DeliveryPlatformPayoutInput,
   DemoDatasetStatus,
   ExecutiveOverview,
   FinanceMappingConfiguration,
@@ -71,6 +74,7 @@ import type {
   JournalEntriesPage,
   JournalRegisterPage,
   ListAccountActivityParams,
+  ListDeliveryPlatformPayoutsParams,
   ListGeneralLedgerPageParams,
   ListInventoryItemUnitConversions200Item,
   ListInventoryItemUnitConversionsParams,
@@ -563,6 +567,202 @@ export function useGetAccountsReceivable<TData = Awaited<ReturnType<typeof getAc
 
 
 
+
+export const getListDeliveryPlatformPayoutsUrl = (params?: ListDeliveryPlatformPayoutsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/accounts-receivable/delivery-payouts?${stringifiedParams}` : `/api/accounts-receivable/delivery-payouts`
+}
+
+/**
+ * @summary List recorded delivery-platform payouts and delivered-order totals
+ */
+export const listDeliveryPlatformPayouts = async (params?: ListDeliveryPlatformPayoutsParams, options?: Parameters<typeof customFetch>[1]): Promise<DeliveryPayoutRegister> => {
+
+  return customFetch<DeliveryPayoutRegister>(getListDeliveryPlatformPayoutsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDeliveryPlatformPayoutsQueryKey = (params?: ListDeliveryPlatformPayoutsParams,) => {
+    return [
+    `/api/accounts-receivable/delivery-payouts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListDeliveryPlatformPayoutsQueryOptions = <TData = Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError = ErrorType<void>>(params?: ListDeliveryPlatformPayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDeliveryPlatformPayoutsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>> = ({ signal }) => listDeliveryPlatformPayouts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDeliveryPlatformPayoutsQueryResult = NonNullable<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>>
+export type ListDeliveryPlatformPayoutsQueryError = ErrorType<void>
+
+
+export function useListDeliveryPlatformPayouts<TData = Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError = ErrorType<void>>(
+ params: undefined |  ListDeliveryPlatformPayoutsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>,
+          TError,
+          Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDeliveryPlatformPayouts<TData = Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError = ErrorType<void>>(
+ params?: ListDeliveryPlatformPayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>,
+          TError,
+          Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDeliveryPlatformPayouts<TData = Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError = ErrorType<void>>(
+ params?: ListDeliveryPlatformPayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List recorded delivery-platform payouts and delivered-order totals
+ */
+
+export function useListDeliveryPlatformPayouts<TData = Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError = ErrorType<void>>(
+ params?: ListDeliveryPlatformPayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeliveryPlatformPayouts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDeliveryPlatformPayoutsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRecordDeliveryPlatformPayoutUrl = () => {
+
+
+
+
+  return `/api/accounts-receivable/delivery-payouts`
+}
+
+/**
+ * @summary Record an actual platform payout from its settlement statement
+ */
+export const recordDeliveryPlatformPayout = async (deliveryPlatformPayoutInput: DeliveryPlatformPayoutInput, options?: Parameters<typeof customFetch>[1]): Promise<DeliveryPlatformPayout> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DeliveryPlatformPayout>(getRecordDeliveryPlatformPayoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(deliveryPlatformPayoutInput)
+  }
+);}
+
+
+
+
+
+export const getRecordDeliveryPlatformPayoutMutationKey = () => ['recordDeliveryPlatformPayout'] as const;
+
+export const getRecordDeliveryPlatformPayoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDeliveryPlatformPayout>>, TError,RecordDeliveryPlatformPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordDeliveryPlatformPayout>>, TError,RecordDeliveryPlatformPayoutMutationVariables, TContext> => {
+
+const mutationKey = getRecordDeliveryPlatformPayoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordDeliveryPlatformPayout>>, RecordDeliveryPlatformPayoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordDeliveryPlatformPayout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordDeliveryPlatformPayoutMutationResult = NonNullable<Awaited<ReturnType<typeof recordDeliveryPlatformPayout>>>
+    export type RecordDeliveryPlatformPayoutMutationBody = BodyType<DeliveryPlatformPayoutInput>
+    export type RecordDeliveryPlatformPayoutMutationError = ErrorType<void>
+    export type RecordDeliveryPlatformPayoutMutationVariables = {data: BodyType<DeliveryPlatformPayoutInput>}
+
+    /**
+ * @summary Record an actual platform payout from its settlement statement
+ */
+export const useRecordDeliveryPlatformPayout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordDeliveryPlatformPayout>>, TError,RecordDeliveryPlatformPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordDeliveryPlatformPayout>>,
+        TError,
+        RecordDeliveryPlatformPayoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordDeliveryPlatformPayoutMutationOptions(options), queryClient);
+    }
 
 export const getGetOpeningBalanceWorkspaceUrl = () => {
 
