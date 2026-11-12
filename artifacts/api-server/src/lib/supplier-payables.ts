@@ -56,9 +56,21 @@ export async function allocateInvoicePayment(client: FinancePostingClient, payme
 
 export async function supplierPayableReport(client: FinancePostingClient, allowed: (branch: string) => boolean, global: boolean) {
   const openingBalances = await openingSubledger(client, "vendor", branch => global || allowed(branch));
-  const invoices = (await client.query("SELECT * FROM purchase_entries WHERE status IN ('Received','Paid') ORDER BY date DESC,id DESC")).rows
+  const invoices = (await client.query(`SELECT p.*, g.no AS goods_receipt_no,
+      COALESCE(po.no, NULLIF(g.po_ref, '')) AS purchase_order_no
+    FROM purchase_entries p
+    LEFT JOIN goods_receiving g ON g.id=p.goods_receipt_id
+    LEFT JOIN purchase_orders po ON po.no=g.po_ref OR po.id::text=g.po_ref
+    WHERE p.status IN ('Received','Paid')
+    ORDER BY p.date DESC,p.id DESC`)).rows
     .filter(i => global || (i.branch && allowed(i.branch)));
-  const payments = (await client.query("SELECT * FROM vendor_payments ORDER BY date DESC")).rows;
+  const payments = (await client.query(`SELECT p.*, COALESCE(i.branch, po.branch) AS branch,
+      COALESCE(ba.name, ba.bank_name, p.bank) AS bank_name
+    FROM vendor_payments p
+    LEFT JOIN purchase_entries i ON i.id=p.purchase_invoice_id
+    LEFT JOIN purchase_orders po ON po.id::text=p.po_ref OR po.no=p.po_ref
+    LEFT JOIN bank_accounts ba ON ba.id::text=p.bank
+    ORDER BY p.date DESC`)).rows;
   const credits = (await client.query("SELECT * FROM purchase_returns WHERE status='Confirmed' ORDER BY date DESC")).rows;
   const ids = new Set(invoices.map(i => String(i.id)));
   const visiblePayments = payments.filter(p => global || ids.has(String(p.purchase_invoice_id)));

@@ -27,27 +27,69 @@ export default function Payable() {
   const pos: any[] = (data as any)?.invoices ?? [];
   const payments: any[] = (data as any)?.payments ?? [];
   const openingRows: any[] = (data as any)?.openingBalances ?? (data as any)?.opening_balances ?? [];
-  const filteredOpenings = openingRows.filter(row => !search || [row.code, row.name, row.transactionNo, row.reference]
-    .some(value => String(value ?? "").toLowerCase().includes(search.toLowerCase())));
-
-  const filtered = pos.filter(p => {
-    const q = search.toLowerCase();
-    return String(p.no||p.id||"").toLowerCase().includes(q) || (p.vendor||"").toLowerCase().includes(q);
+  const q = search.trim().toLowerCase();
+  const containsSearch = (...values: unknown[]) => !q || values.some(value => String(value ?? "").toLowerCase().includes(q));
+  const filteredOpenings = openingRows.filter(row =>
+    containsSearch(row.code, row.name, row.transactionNo, row.batchNo, row.reference, row.branch));
+  const filtered = pos.filter(p => containsSearch(
+    p.no, p.id, p.invoiceNo, p.invoice_no, p.vendor, p.branch,
+    p.purchaseOrderNo, p.poRef, p.goodsReceiptNo, p.goods_receipt_no,
+  ));
+  const invoiceById = new Map(pos.map(invoice => [String(invoice.id), invoice]));
+  const filteredPayments = payments.filter(payment => {
+    const invoice = invoiceById.get(String(payment.purchaseInvoiceId ?? payment.purchase_invoice_id ?? ""));
+    return containsSearch(
+      payment.no, payment.paymentNo, payment.vendorName, payment.vendor_name, payment.vendor,
+      payment.date, payment.paymentDate, payment.method, payment.bank, payment.reference,
+      payment.bankName, payment.bank_name,
+      payment.status, payment.poRef, payment.po_ref, invoice?.no, invoice?.purchaseOrderNo,
+      invoice?.goodsReceiptNo,
+    );
   });
 
   const openPoValue = filtered.reduce((s,p)=>s+Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0),0)
     + filteredOpenings.reduce((sum, row) => sum + Math.max(0, Number(row.netBalance)), 0);
   const supplierCredit = filtered.reduce((sum, p) => sum + Number(p.supplier_credit ?? p.supplierCredit ?? 0), 0)
     + filteredOpenings.reduce((sum, row) => sum + Math.max(0, -Number(row.netBalance)), 0);
-  const totalPaid = payments
+  const totalPaid = filteredPayments
     .filter((p) => p.status === "Completed" && p.currency === "BHD")
     .reduce((s,p)=>s+Number(p.amount),0);
-  const unallocatedCompleted: any[] = data?.unallocatedPayments ?? [];
+  const unallocatedCompleted: any[] = (data?.unallocatedPayments ?? []).filter((payment: any) =>
+    containsSearch(payment.no, payment.paymentNo, payment.vendorName, payment.vendor_name, payment.poRef, payment.reference));
   const reconciliation = data?.reconciliation;
 
-  // Open PO age buckets use PO date; they are not payment-due aging.
+  const vendorBalances = new Map<string, {
+    vendor: string; branch: string; invoiceCount: number; invoiced: number;
+    paid: number; credits: number; opening: number; invoicePosition: number;
+  }>();
+  const vendorRow = (vendor: unknown, branch: unknown) => {
+    const name = String(vendor ?? "").trim() || "Unassigned vendor";
+    const location = String(branch ?? "").trim() || "Unassigned";
+    const key = `${name.toLowerCase()}|${location.toLowerCase()}`;
+    let row = vendorBalances.get(key);
+    if (!row) {
+      row = { vendor: name, branch: location, invoiceCount: 0, invoiced: 0, paid: 0, credits: 0, opening: 0, invoicePosition: 0 };
+      vendorBalances.set(key, row);
+    }
+    return row;
+  };
+  for (const invoice of filtered) {
+    const row = vendorRow(invoice.vendor, invoice.branch);
+    row.invoiceCount += 1;
+    row.invoiced += Number(invoice.total ?? 0);
+    row.paid += Number(invoice.paid_amount ?? invoice.paidAmount ?? 0);
+    row.credits += Number(invoice.credit_amount ?? invoice.creditAmount ?? 0);
+    row.invoicePosition += Number(invoice.netBalance ?? invoice.net_balance ?? invoice.outstandingAmount ?? invoice.outstanding_amount ?? 0);
+  }
+  for (const opening of filteredOpenings) {
+    vendorRow(opening.name, opening.branch).opening += Number(opening.netBalance ?? 0);
+  }
+  const vendorRows = [...vendorBalances.values()]
+    .sort((a, b) => a.vendor.localeCompare(b.vendor) || a.branch.localeCompare(b.branch));
+
+  // These buckets are measured from invoice date, not payment due date.
   const buckets = { current:0, d30_60:0, d61_90:0, over90:0 };
-  for (const p of [...pos, ...openingRows.filter(row => Number(row.netBalance) > 0).map(row => ({ ...row, outstandingAmount: Number(row.netBalance) }))]) {
+  for (const p of [...filtered, ...filteredOpenings.filter(row => Number(row.netBalance) > 0).map(row => ({ ...row, outstandingAmount: Number(row.netBalance) }))]) {
     const timestamp = new Date(p.date).getTime();
     if (!Number.isFinite(timestamp)) continue;
     const days = Math.floor((Date.now() - timestamp) / 86400000);
@@ -67,9 +109,9 @@ export default function Payable() {
             Finalized supplier invoices and approved opening balances, less completed payments and credits. Purchase orders and GRNs are not counted as a second debt.
           </p>
         </div>
-        <div className="relative w-64">
+        <div className="relative w-full sm:w-[26rem]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-          <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search vendors…" className="pl-9 rounded-xl"/>
+          <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search vendors, invoices, payments, references…" className="pl-9 rounded-xl"/>
         </div>
       </div>
 
@@ -111,35 +153,81 @@ export default function Payable() {
           Unable to load accounts payable. Please try again.
         </Card>
       ) : (
+        <>
         <Card className="rounded-2xl border overflow-hidden">
           <div className="px-6 py-4 border-b bg-muted/20">
-            <h2 className="font-semibold">Finalized Supplier Invoices</h2>
+            <h2 className="font-semibold">Vendor Balances</h2>
+            <p className="text-xs text-muted-foreground mt-1">Invoice and opening-balance position by vendor and branch. Completed payments and confirmed credits reduce the linked invoice balance.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table aria-label="Vendor balances" className="w-full min-w-[960px] text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                   {["Invoice No","Vendor","Date","Branch","Remaining","Paid","Supplier Credits","Accounting","Age"].map(h=>(
+                  {["Vendor","Branch","Invoices","Invoice total","Paid","Credits","Opening balance","Net position"].map(h=>(
+                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {vendorRows.length === 0 ? (
+                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No vendor balances match this search.</td></tr>
+                ) : vendorRows.map(row => {
+                  const position = row.opening + row.invoicePosition;
+                  return (
+                    <tr key={`${row.vendor}|${row.branch}`} className="hover:bg-muted/20">
+                      <td className="px-4 py-3 font-medium">{row.vendor}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{row.branch}</td>
+                      <td className="px-4 py-3">{row.invoiceCount}</td>
+                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.invoiced)}</td>
+                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.paid)}</td>
+                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.credits)}</td>
+                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.opening)}</td>
+                      <td className="px-4 py-3 tabular-nums font-semibold">
+                        {position < 0
+                          ? <span className="text-emerald-700">Supplier credit {fmtBHD(Math.abs(position))}</span>
+                          : fmtBHD(position)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        <Card className="rounded-2xl border overflow-hidden">
+          <div className="px-6 py-4 border-b bg-muted/20">
+            <h2 className="font-semibold">Supplier Invoice Details</h2>
+            <p className="text-xs text-muted-foreground mt-1">Invoice references are linked to their source PO and GRN when recorded.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table aria-label="Supplier invoice details" className="w-full min-w-[1280px] text-sm">
+              <thead className="bg-muted/40 border-b">
+                <tr>
+                   {["Invoice No","Vendor","Date","Branch","PO Ref","GRN Ref","Invoice Total","Paid","Credits","Remaining","Accounting","Age"].map(h=>(
                     <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filtered.length===0 ? (
-                   <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No outstanding payables</td></tr>
+                   <tr><td colSpan={12} className="text-center py-8 text-muted-foreground">No supplier invoices match this search.</td></tr>
                 ) : filtered.map((p:any)=>{
                    const age = ageLabel(p.date ?? p.issueDate);
                    const outstanding = Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0);
                    const paid = Number(p.paid_amount ?? p.paidAmount ?? 0);
                   return (
                     <tr key={p.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{p.no}</td>
+                       <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{p.no || p.invoiceNo || p.invoice_no || "—"}</td>
                       <td className="px-4 py-3 font-medium">{p.vendor||"—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{p.date}</td>
                       <td className="px-4 py-3 text-muted-foreground">{p.branch||"Unassigned"}</td>
-                       <td className="px-4 py-3 font-semibold">{fmtBHD(outstanding)}</td>
+                       <td className="px-4 py-3 font-mono text-xs">{p.purchaseOrderNo || p.poRef || "—"}</td>
+                       <td className="px-4 py-3 font-mono text-xs">{p.goodsReceiptNo || p.goods_receipt_no || "—"}</td>
+                       <td className="px-4 py-3">{fmtBHD(Number(p.total ?? 0))}</td>
                        <td className="px-4 py-3">{fmtBHD(paid)}</td>
                        <td className="px-4 py-3">{fmtBHD(Number(p.credit_amount ?? p.creditAmount ?? 0))}</td>
+                       <td className="px-4 py-3 font-semibold">{fmtBHD(outstanding)}</td>
                       <td className="px-4 py-3">
                         <Badge variant="outline" className="text-xs">{p.postingStatus === "Posted" ? "Posted" : "Needs review"}</Badge>
                       </td>
@@ -153,16 +241,15 @@ export default function Payable() {
               {filtered.length > 0 && (
                 <tfoot className="bg-muted/20 border-t font-bold">
                   <tr>
-                    <td colSpan={4} className="px-4 py-3 text-right">Unpaid Invoice Total</td>
-                    <td className="px-4 py-3">{fmtBHD(openPoValue)}</td>
-                     <td colSpan={4}/>
+                     <td colSpan={9} className="px-4 py-3 text-right">Outstanding invoice total</td>
+                     <td className="px-4 py-3">{fmtBHD(filtered.reduce((sum, invoice) => sum + Number(invoice.outstanding_amount ?? invoice.outstandingAmount ?? invoice.total ?? 0), 0))}</td>
+                      <td colSpan={2}/>
                   </tr>
                 </tfoot>
               )}
             </table>
           </div>
         </Card>
-      )}
       {!isLoading && data !== undefined && <OpeningBalanceSummary party="vendor" search={search} lines={(data as any)?.openingBalances ?? (data as any)?.opening_balances} />}
       {isError && data !== undefined && (
         <p role="status" className="text-sm text-amber-700">Could not refresh accounts payable. Showing the last loaded data.</p>
@@ -174,39 +261,51 @@ export default function Payable() {
         </Card>
       )}
 
-      {/* Recent payments */}
-      {payments.length > 0 && (
+      {/* Payments are shown separately from invoice balances; only Completed linked BHD payments settle AP. */}
+      {filteredPayments.length > 0 && (
         <Card className="rounded-2xl border overflow-hidden">
           <div className="px-6 py-4 border-b bg-emerald-50 dark:bg-emerald-900/20">
             <h2 className="font-semibold text-emerald-700 dark:text-emerald-400">
-              Recent Vendor Payments — Completed BHD Payments: {fmtBHD(totalPaid)}
+              Vendor Payment Details — Completed BHD Payments: {fmtBHD(totalPaid)}
             </h2>
+            <p className="text-xs text-muted-foreground mt-1">Pending or processed payments are visible for tracking but do not reduce the payable until completed and linked to an invoice.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table aria-label="Vendor payment details" className="w-full min-w-[1200px] text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                  {["Payment No","Vendor","Date","Method","Reference","Amount","Status"].map(h=>(
+                  {["Payment No","Vendor","Invoice","PO / GRN Ref","Branch","Date","Method / Bank","Payment Reference","Amount","Status"].map(h=>(
                     <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {payments.slice(0,10).map((p:any)=>(
-                  <tr key={p.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs text-primary">{p.no||p.payment_no}</td>
-                    <td className="px-4 py-3">{p.vendorName||p.vendor||"—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{p.date||p.payment_date}</td>
-                    <td className="px-4 py-3">{p.method}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{p.reference}</td>
-                    <td className="px-4 py-3 font-semibold">{fmtBHD(Number(p.amount))}</td>
-                    <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{p.status}</Badge></td>
-                  </tr>
-                ))}
+                {filteredPayments.map((p:any)=>{
+                  const invoice = invoiceById.get(String(p.purchaseInvoiceId ?? p.purchase_invoice_id ?? ""));
+                  const invoiceNo = invoice?.no || invoice?.invoiceNo || invoice?.invoice_no;
+                  const poRef = p.poRef || p.po_ref || invoice?.purchaseOrderNo || invoice?.poRef;
+                  const grnRef = invoice?.goodsReceiptNo || invoice?.goods_receipt_no;
+                  return (
+                    <tr key={p.id} className="hover:bg-muted/20">
+                      <td className="px-4 py-3 font-mono text-xs text-primary">{p.no||p.paymentNo||p.payment_no||"—"}</td>
+                      <td className="px-4 py-3">{p.vendorName||p.vendor_name||p.vendor||"—"}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{invoiceNo || "Unallocated"}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{[poRef, grnRef].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{invoice?.branch || p.branch || "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{p.date||p.paymentDate||p.payment_date||"—"}</td>
+                      <td className="px-4 py-3">{[p.method, p.bankName || p.bank_name || p.bank].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{p.reference||"—"}</td>
+                      <td className="px-4 py-3 font-semibold">{fmtBHD(Number(p.amount))}</td>
+                      <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{p.status}</Badge></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </Card>
+      )}
+        </>
       )}
     </div>
   );

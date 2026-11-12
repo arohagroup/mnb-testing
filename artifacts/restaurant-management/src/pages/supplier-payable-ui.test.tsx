@@ -34,9 +34,44 @@ describe("Supplier invoice payable flow", () => {
   it("shows invoice-based balances and the actual ledger reconciliation", async () => {
     wrap(<Payable />);
     expect(await screen.findByText("PUR-1")).toBeTruthy();
-    expect(screen.getByText("ABC Spices")).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Vendor balances" })).getByText("ABC Spices")).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Supplier invoice details" })).getByText("ABC Spices")).toBeTruthy();
     expect(screen.getByText("Ledger Reconciliation — Reconciled")).toBeTruthy();
     expect(screen.queryByText("Open Purchase Orders")).toBeNull();
+  });
+
+  it("shows vendor balances and payment rows linked to invoice, PO, and GRN references", async () => {
+    vi.mocked(api.finance.accountsPayable).mockResolvedValue({
+      ...report,
+      invoices: [{
+        ...report.invoices[0], total: 55, netBalance: 35,
+        purchaseOrderNo: "PO-2026-003", goodsReceiptNo: "GRN-2026-004",
+      }],
+      payments: [{
+        id: "payment-1", no: "VP-2026-003", vendorName: "ABC Spices", date: "2026-10-02",
+        method: "Bank Transfer", bankName: "Hoora Bank", reference: "TRF-003",
+        amount: 20, status: "Completed", currency: "BHD", purchaseInvoiceId: 1,
+        poRef: "PO-2026-003",
+      }],
+    } as any);
+    wrap(<Payable />);
+
+    const balances = await screen.findByRole("table", { name: "Vendor balances" });
+    const vendorRow = within(balances).getByText("ABC Spices").closest("tr");
+    expect(vendorRow?.textContent).toContain("BHD 55.000");
+    expect(vendorRow?.textContent).toContain("BHD 20.000");
+    expect(vendorRow?.textContent).toContain("BHD 35.000");
+
+    const invoices = screen.getByRole("table", { name: "Supplier invoice details" });
+    expect(within(invoices).getByText("PO-2026-003")).toBeTruthy();
+    expect(within(invoices).getByText("GRN-2026-004")).toBeTruthy();
+
+    const paymentTable = screen.getByRole("table", { name: "Vendor payment details" });
+    const paymentRow = within(paymentTable).getByText("VP-2026-003").closest("tr");
+    expect(paymentRow?.textContent).toContain("PUR-1");
+    expect(paymentRow?.textContent).toContain("PO-2026-003");
+    expect(paymentRow?.textContent).toContain("GRN-2026-004");
+    expect(paymentRow?.textContent).toContain("Hoora Bank");
   });
 
   it("keeps legacy unallocated payments visible without claiming reconciliation", async () => {
