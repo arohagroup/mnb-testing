@@ -35,6 +35,7 @@ export default function VendorPayments() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<VendorPayment["status"] | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [completion, setCompletion] = useState<{ payment: VendorPayment; invoiceId: string; confirmed: boolean } | null>(null);
 
   const [form, setForm] = useState<Partial<VendorPayment> & { purchaseInvoiceId?: number; bank?: string }>({
     id: crypto.randomUUID(),
@@ -48,6 +49,19 @@ export default function VendorPayments() {
   const { data: vendors = [] } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
   const { data: paymentOptions, isError: optionsError } = useQuery({ queryKey: ["supplier-payment-options"], queryFn: api.vendorPayments.options, refetchInterval: 30_000 });
   const invoices: any[] = paymentOptions?.invoices ?? [];
+  const completionInvoices = completion
+    ? invoices.filter(invoice =>
+        invoice.postingStatus === "Posted"
+        && Number(invoice.outstandingAmount) > 0
+        && String(invoice.vendor ?? "").trim().toLowerCase() === String(completion.payment.vendorName ?? "").trim().toLowerCase())
+    : [];
+  const selectedCompletionInvoice = completionInvoices.find(invoice => String(invoice.id) === completion?.invoiceId);
+  const completionAmount = Number(completion?.payment.amount ?? 0);
+  const completionFitsBalance = Boolean(selectedCompletionInvoice)
+    && completionAmount > 0
+    && completionAmount <= Number(selectedCompletionInvoice?.outstandingAmount ?? 0) + 0.0005;
+  const completionHasPaymentDetails = completion?.payment.method === "Cash"
+    || Boolean(completion?.payment.bank && completion.payment.reference?.trim());
 
   const createMutation = useMutation({
     mutationFn: (data: Partial<VendorPayment>) => api.vendorPayments.create(data),
@@ -73,6 +87,7 @@ export default function VendorPayments() {
       queryClient.invalidateQueries({ queryKey: ["accounts-payable"] });
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/procurement/workspace"] });
+      setCompletion(null);
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -118,13 +133,20 @@ export default function VendorPayments() {
     });
   };
 
-  const markComplete = (id: string) => {
-    const payment = (payments as VendorPayment[]).find(p => p.id === id) as any;
-    if (!payment?.purchaseInvoiceId) {
-      toast({ title: "Invoice allocation needed", description: "This older payment is not linked to an invoice. Review its original documents before completing it.", variant: "destructive" });
-      return;
-    }
-    updateMutation.mutate({ id, data: { status: "Completed" } });
+  const openCompletion = (payment: VendorPayment) => {
+    setCompletion({
+      payment,
+      invoiceId: payment.purchaseInvoiceId == null ? "" : String(payment.purchaseInvoiceId),
+      confirmed: false,
+    });
+  };
+
+  const completePayment = () => {
+    if (!completion || !selectedCompletionInvoice || !completionFitsBalance || !completionHasPaymentDetails) return;
+    updateMutation.mutate({
+      id: completion.payment.id,
+      data: { status: "Completed", purchaseInvoiceId: Number(selectedCompletionInvoice.id) },
+    });
   };
 
   return (
@@ -196,8 +218,8 @@ export default function VendorPayments() {
                 <span className="text-sm font-semibold font-mono text-right">{fmtBHD(p.amount)}</span>
                 <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${STATUS_COLORS[p.status]}`}>{p.status}</Badge>
                 <div className="flex justify-end">
-                  {p.status === "Processed" && (
-                    <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs px-2 text-emerald-600" onClick={() => markComplete(p.id)}>Mark Done</Button>
+                  {["Pending", "Processed"].includes(p.status) && (
+                    <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs px-2 text-emerald-600" onClick={() => openCompletion(p)}>Complete</Button>
                   )}
                 </div>
               </div>
@@ -212,6 +234,9 @@ export default function VendorPayments() {
                   <span>{p.paymentDate} · {p.method}</span>
                   <span className="font-semibold text-foreground">{fmtBHD(p.amount)}</span>
                 </div>
+                {["Pending", "Processed"].includes(p.status) && (
+                  <Button variant="outline" size="sm" className="mt-1 h-8 text-xs text-emerald-700" onClick={() => openCompletion(p)}>Complete payment</Button>
+                )}
               </div>
             ))}
           </div>
@@ -272,6 +297,74 @@ export default function VendorPayments() {
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setCreateOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={handleSave} disabled={createMutation.isPending || optionsError} className="rounded-xl bg-primary hover:bg-primary/90">Record Payment</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={Boolean(completion)} onOpenChange={open => !open && setCompletion(null)}>
+        <DialogContent className="sm:max-w-[540px] rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Complete vendor payment</DialogTitle>
+            <DialogDescription>
+              This will post a payment journal, debit Accounts Payable, credit the selected bank or cash account, and update the invoice balance.
+            </DialogDescription>
+          </DialogHeader>
+          {completion && (
+            <div className="space-y-4 py-2">
+              <div className="rounded-xl border bg-muted/20 p-4 text-sm">
+                <p><span className="text-muted-foreground">Payment:</span> <strong className="font-mono">{completion.payment.paymentNo}</strong></p>
+                <p className="mt-1"><span className="text-muted-foreground">Vendor:</span> {completion.payment.vendorName}</p>
+                <p className="mt-1"><span className="text-muted-foreground">Amount:</span> <strong>{fmtBHD(completionAmount)}</strong></p>
+                <p className="mt-1"><span className="text-muted-foreground">Method:</span> {completion.payment.method} · {completion.payment.bank || "Cash"}</p>
+                <p className="mt-1"><span className="text-muted-foreground">Reference:</span> {completion.payment.reference || "—"}</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="completion-invoice">Finalized supplier invoice *</Label>
+                <select
+                  id="completion-invoice"
+                  value={completion.invoiceId}
+                  onChange={event => setCompletion(current => current ? { ...current, invoiceId: event.target.value, confirmed: false } : current)}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                  disabled={optionsError || updateMutation.isPending}
+                >
+                  <option value="">Select posted invoice</option>
+                  {completionInvoices.map(invoice => (
+                    <option key={invoice.id} value={String(invoice.id)}>
+                      {invoice.no} — {invoice.branch || "Unassigned"} — Remaining {fmtBHD(Number(invoice.outstandingAmount))}
+                    </option>
+                  ))}
+                </select>
+                {optionsError ? (
+                  <p role="alert" className="text-xs text-destructive">Invoice balances could not be loaded. Refresh and try again.</p>
+                ) : completionInvoices.length === 0 ? (
+                  <p className="text-xs text-amber-700">No posted, unpaid invoice for this vendor is available. Finalize the invoice first; do not create a duplicate payment.</p>
+                ) : selectedCompletionInvoice && !completionFitsBalance ? (
+                  <p role="alert" className="text-xs text-destructive">The payment is greater than this invoice’s remaining balance.</p>
+                ) : null}
+                {!completionHasPaymentDetails && (
+                  <p role="alert" className="text-xs text-destructive">A bank account and payment reference are required before this bank payment can be posted.</p>
+                )}
+              </div>
+              <label className="flex items-start gap-2 rounded-lg border p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={completion.confirmed}
+                  onChange={event => setCompletion(current => current ? { ...current, confirmed: event.target.checked } : current)}
+                  disabled={updateMutation.isPending}
+                  className="mt-0.5"
+                />
+                <span>I confirm this payment was actually sent and the details above are correct.</span>
+              </label>
+            </div>
+          )}
+          <DialogFooter className="gap-2 border-t pt-4">
+            <Button variant="outline" onClick={() => setCompletion(null)} disabled={updateMutation.isPending} className="rounded-xl">Cancel</Button>
+            <Button
+              onClick={completePayment}
+              disabled={!completion?.confirmed || !completionFitsBalance || !completionHasPaymentDetails || optionsError || updateMutation.isPending}
+              className="rounded-xl bg-emerald-700 hover:bg-emerald-800"
+            >
+              {updateMutation.isPending ? "Posting…" : "Complete payment and post"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

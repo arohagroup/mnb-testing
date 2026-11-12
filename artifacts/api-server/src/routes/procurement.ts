@@ -37,6 +37,7 @@ function mapVendorPayment(row: any) {
     amount: Number(row.amount),
     paymentNo: row.no ?? row.paymentNo,
     paymentDate: row.date ?? row.paymentDate,
+    purchaseInvoiceId: row.purchase_invoice_id ?? row.purchaseInvoiceId ?? null,
   };
 }
 
@@ -432,7 +433,7 @@ router.put("/vendor-payments/:id", async (req, res) => {
          purchase_invoice_id=$13
        WHERE id=$12 RETURNING *`,
       [
-        date, vendorId, vendorName, order?.id ?? null, amount.toFixed(3),
+        date, vendorId, vendorName, invoice ? (rawPoRef || null) : (order?.id ?? null), amount.toFixed(3),
         body.method ?? current.method, body.bank ?? current.bank,
         body.reference ?? current.reference, status, currency,
         body.notes ?? current.notes, current.id, invoice?.id ?? null,

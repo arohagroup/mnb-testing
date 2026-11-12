@@ -69,4 +69,24 @@ describe("Supplier invoice payable flow", () => {
     });
     expect(vi.mocked(api.vendorPayments.create).mock.calls[0][0].poRef).toBeUndefined();
   });
+
+  it("completes an existing pending payment only after invoice selection and confirmation", async () => {
+    vi.mocked(api.vendorPayments.list).mockResolvedValue([{
+      id: "vp-3", paymentNo: "VP-2026-003", vendorId: "supplier", vendorName: "ABC Spices",
+      poRef: "PO-2026-003", amount: 20, method: "Cash", paymentDate: "2026-10-02",
+      reference: "CASH-003", status: "Pending", currency: "BHD",
+    }] as any);
+    vi.mocked(api.vendorPayments.update).mockResolvedValue({ id: "vp-3", paymentNo: "VP-2026-003", status: "Completed" } as any);
+    const user = userEvent.setup();
+    wrap(<VendorPayments />);
+    await user.click(await screen.findByRole("button", { name: "Complete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Complete vendor payment" });
+    await user.selectOptions(within(dialog).getByLabelText("Finalized supplier invoice *"), "1");
+    expect(within(dialog).getByRole("button", { name: "Complete payment and post" })).toHaveProperty("disabled", true);
+    await user.click(within(dialog).getByRole("checkbox"));
+    await user.click(within(dialog).getByRole("button", { name: "Complete payment and post" }));
+    await waitFor(() => expect(api.vendorPayments.update).toHaveBeenCalledWith("vp-3", {
+      status: "Completed", purchaseInvoiceId: 1,
+    }));
+  });
 });

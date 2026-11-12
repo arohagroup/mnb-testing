@@ -278,6 +278,7 @@ export interface VendorPayment {
   status: VPaymentStatus;
   currency?: string;
   notes?: string;
+  purchaseInvoiceId?: number | null;
 }
 
 // These payments cleared the June AP balance of BHD 8,750.500

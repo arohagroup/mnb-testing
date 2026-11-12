@@ -135,6 +135,7 @@ function mapVP(p: any) {
     ...p,
     paymentNo: p.no ?? p.paymentNo,
     paymentDate: p.date ?? p.paymentDate,
+    purchaseInvoiceId: p.purchase_invoice_id ?? p.purchaseInvoiceId ?? null,
   };
 }
 function mapStockTransfer(t: any) {
