@@ -710,12 +710,15 @@ test("account activity reconciles all posted movements for leaf and group accoun
           total_count: 1,
           total_debit: "30.000",
           total_credit: "120.000",
+          available_branches: ["Hoora"],
+          available_sources: ["expense:payment"],
           lines: [{
             journal_id: "activity-ap-journal", date: "2026-11-01", voucher: "BPV-001", stored_voucher_type: "BPV",
             reference_no: "SUP-INV-001", journal_description: "Supplier payment", journal_branch: "Hoora",
             line_number: 1, account_id: "activity-payables", account_code: "13040", account_name: "Accounts Payable",
             description: "Payment against invoice", branch: "Hoora", division: "Operations", cost_center: "",
             debit: "30.000", credit: "120.000", source_type: "", source_event_type: "",
+            source_id: null, posting_event_id: null,
             source_payload: {}, method_type: "", cumulative_movement: "-90.000",
           }],
         }]);
@@ -725,6 +728,8 @@ test("account activity reconciles all posted movements for leaf and group accoun
         total_count: groupLines ? 2 : 1,
         total_debit: "240.000",
         total_credit: "0.000",
+        available_branches: ["Hoora", "Muharraq"],
+        available_sources: ["goods_receiving:posted"],
         lines: groupLines
           ? [
               {
@@ -733,6 +738,7 @@ test("account activity reconciles all posted movements for leaf and group accoun
                 line_number: 1, account_id: "activity-computers", account_code: "10030", account_name: "Computers & Accessories",
                 description: "Computers received", branch: "Hoora", division: "", cost_center: "",
                 debit: "150.000", credit: "0.000", source_type: "goods_receiving", source_event_type: "posted",
+                source_id: "grn-source-1", posting_event_id: "event-source-1",
                 source_payload: {}, method_type: "", cumulative_movement: "150.000",
               },
               {
@@ -741,6 +747,7 @@ test("account activity reconciles all posted movements for leaf and group accoun
                 line_number: 1, account_id: "activity-furniture", account_code: "10040", account_name: "Furniture",
                 description: "Office furniture received", branch: "Hoora", division: "", cost_center: "",
                 debit: "90.000", credit: "0.000", source_type: "goods_receiving", source_event_type: "posted",
+                source_id: "grn-source-2", posting_event_id: "event-source-2",
                 source_payload: {}, method_type: "", cumulative_movement: "240.000",
               },
             ]
@@ -750,6 +757,7 @@ test("account activity reconciles all posted movements for leaf and group accoun
               line_number: 1, account_id: "activity-computers", account_code: "10030", account_name: "Computers & Accessories",
               description: "Computers received", branch: "Hoora", division: "", cost_center: "",
               debit: "240.000", credit: "0.000", source_type: "goods_receiving", source_event_type: "posted",
+              source_id: "grn-source-1", posting_event_id: "event-source-1",
               source_payload: {}, method_type: "", cumulative_movement: "240.000",
             }],
       }]);
@@ -765,6 +773,19 @@ test("account activity reconciles all posted movements for leaf and group accoun
     assert.equal(leaf.body.closingBalance, 240);
     assert.equal(leaf.body.lines[0].balance, 240);
     assert.equal(leaf.body.lines[0].referenceNo, "GRN-2026-005");
+    assert.equal(leaf.body.lines[0].sourceId, "grn-source-1");
+    assert.equal(leaf.body.lines[0].postingEventId, "event-source-1");
+    assert.deepEqual(leaf.body.availableBranches, ["Hoora", "Muharraq"]);
+    assert.deepEqual(leaf.body.availableSources, ["goods_receiving:posted"]);
+
+    const filtered = await getJson(
+      "/accounts/activity?accountId=activity-computers&page=1&dateFrom=2026-10-01&dateTo=2026-11-30&branch=Hoora&sourceType=goods_receiving%3Aposted&search=computer",
+    );
+    assert.equal(filtered.response.status, 200);
+    const filteredQuery = queryLog.findLast(({ sql }) => /WITH posted_lines AS MATERIALIZED/i.test(sql));
+    assert.deepEqual(filteredQuery?.params.slice(3), [
+      "2026-10-01", "2026-11-30", "Hoora", "goods_receiving:posted", "computer",
+    ]);
 
     const group = await getJson("/accounts/activity?accountId=activity-group");
     assert.equal(group.response.status, 200);
@@ -778,6 +799,7 @@ test("account activity reconciles all posted movements for leaf and group accoun
     assert.equal(creditNormal.body.openingBalance, 0);
     assert.equal(creditNormal.body.closingBalance, 90);
     assert.equal(creditNormal.body.lines[0].balance, 90);
+    assert.deepEqual(creditNormal.body.availableSources, ["expense:payment"]);
 
     assert.ok(queryLog.every(({ sql }) => /^\s*WITH\b/i.test(sql)), "account activity must use read-only queries");
   } finally {

@@ -47,6 +47,8 @@ const ACTIVITY_SQL = `
       COALESCE(NULLIF(line.value->>'credit', '')::numeric, 0)::numeric AS credit,
       COALESCE(auto_source.source_type, '') AS source_type,
       COALESCE(auto_source.event_type, '') AS source_event_type,
+      auto_source.source_id,
+      auto_source.posting_event_id,
       COALESCE(auto_source.source_payload, '{}'::jsonb) AS source_payload,
       COALESCE(auto_source.method_type, '') AS method_type
     FROM journal_entries j
@@ -59,7 +61,7 @@ const ACTIVITY_SQL = `
     JOIN accounts a
       ON a.id::text = COALESCE(line.value->>'accountId', line.value->>'account_id', '')
     LEFT JOIN LATERAL (
-      SELECT source_type, event_type, source_payload, method_type
+      SELECT source_type, event_type, source_payload, method_type, source_id, posting_event_id
       FROM (
         SELECT
           f.source_type,
@@ -72,6 +74,8 @@ const ACTIVITY_SQL = `
             NULLIF(f.source_payload->>'paymentMethodName', ''),
             ''
           ) AS method_type,
+          f.source_id::text AS source_id,
+          f.id::text AS posting_event_id,
           1 AS priority,
           f.updated_at AS linked_at
         FROM finance_posting_events f
@@ -79,7 +83,9 @@ const ACTIVITY_SQL = `
           ON payment_method.id = COALESCE(f.source_payload->>'paymentMethodId', f.source_payload->>'payment_method_id')
         WHERE f.journal_id = j.id AND f.status = 'Posted'
         UNION ALL
-        SELECT 'opening_balance', 'approved', '{}'::jsonb, NULL::text, 2, NULL::timestamptz
+        SELECT
+          'opening_balance', 'approved', '{}'::jsonb, NULL::text,
+          opening_line.id::text, NULL::text, 2, NULL::timestamptz
         FROM opening_balance_lines opening_line
         WHERE opening_line.journal_id = j.id
         UNION ALL
@@ -87,6 +93,8 @@ const ACTIVITY_SQL = `
           'opening_balance_settlement',
           'settled',
           jsonb_build_object('batchKind', batch.kind),
+          NULL::text,
+          settlement.id::text,
           NULL::text,
           2,
           settlement.created_at
@@ -110,6 +118,22 @@ const ACTIVITY_SQL = `
       )::numeric AS cumulative_movement
     FROM posted_lines
   ),
+  filtered_lines AS (
+    SELECT *
+    FROM running_lines
+    WHERE ($4::date IS NULL OR date::date >= $4::date)
+      AND ($5::date IS NULL OR date::date <= $5::date)
+      AND (NULLIF($6::text, '') IS NULL OR branch = $6::text)
+      AND (NULLIF($7::text, '') IS NULL OR source_type || ':' || source_event_type = $7::text)
+      AND (
+        NULLIF($8::text, '') IS NULL
+        OR CONCAT_WS(
+          ' ', voucher, journal_id, line_number::text, reference_no,
+          journal_description, description, branch, account_code, account_name,
+          source_id, posting_event_id, source_type, source_event_type
+        ) ILIKE '%' || $8::text || '%'
+      )
+  ),
   totals AS (
     SELECT
       COUNT(*)::int AS total_count,
@@ -117,16 +141,33 @@ const ACTIVITY_SQL = `
       COALESCE(SUM(credit), 0)::numeric AS total_credit
     FROM posted_lines
   ),
+  filtered_totals AS (
+    SELECT COUNT(*)::int AS total_count FROM filtered_lines
+  ),
+  filter_options AS (
+    SELECT
+      COALESCE(
+        jsonb_agg(DISTINCT branch ORDER BY branch) FILTER (WHERE branch <> ''),
+        '[]'::jsonb
+      ) AS available_branches,
+      COALESCE(
+        jsonb_agg(DISTINCT source_type || ':' || source_event_type ORDER BY source_type || ':' || source_event_type)
+          FILTER (WHERE source_type <> '' AND source_event_type <> ''),
+        '[]'::jsonb
+      ) AS available_sources
+    FROM posted_lines
+  ),
   page_rows AS (
-    SELECT *
-    FROM running_lines
+    SELECT * FROM filtered_lines
     ORDER BY date, voucher, journal_id, line_number
     LIMIT $2 OFFSET $3
   )
   SELECT
-    totals.total_count,
+    filtered_totals.total_count,
     totals.total_debit,
     totals.total_credit,
+    filter_options.available_branches,
+    filter_options.available_sources,
     COALESCE(
       (
         SELECT jsonb_agg(
@@ -138,6 +179,8 @@ const ACTIVITY_SQL = `
       '[]'::jsonb
     ) AS lines
   FROM totals
+  CROSS JOIN filtered_totals
+  CROSS JOIN filter_options
 `;
 
 export const ACCOUNT_ACTIVITY_PAGE_SIZE = 25;
@@ -178,7 +221,20 @@ function pageLines(value: unknown): any[] {
   return [];
 }
 
-export async function listAccountActivity(client: Queryable, accountId: string, requestedPage: number) {
+export interface AccountActivityFilters {
+  dateFrom?: string;
+  dateTo?: string;
+  branch?: string;
+  sourceType?: string;
+  search?: string;
+}
+
+export async function listAccountActivity(
+  client: Queryable,
+  accountId: string,
+  requestedPage: number,
+  filters: AccountActivityFilters = {},
+) {
   const accountResult = await client.query(ACCOUNT_TREE_SQL, [accountId]);
   const accountRows = accountResult.rows;
   const root = accountRows.find((account) => String(account.id) === accountId);
@@ -193,6 +249,11 @@ export async function listAccountActivity(client: Queryable, accountId: string, 
     accountIds,
     ACCOUNT_ACTIVITY_PAGE_SIZE,
     offsetFor(page),
+    filters.dateFrom || null,
+    filters.dateTo || null,
+    filters.branch || null,
+    filters.sourceType || null,
+    filters.search?.trim() || null,
   ]);
   let page = Math.max(1, requestedPage);
   let result = await readPage(page);
@@ -231,6 +292,8 @@ export async function listAccountActivity(client: Queryable, accountId: string, 
       voucherType: voucherType || "JV",
       sourceType,
       sourceEventType,
+      sourceId: line.source_id == null ? null : String(line.source_id),
+      postingEventId: line.posting_event_id == null ? null : String(line.posting_event_id),
       referenceNo: String(line.reference_no ?? ""),
       journalDescription: String(line.journal_description ?? ""),
       description: String(line.description ?? ""),
@@ -264,6 +327,8 @@ export async function listAccountActivity(client: Queryable, accountId: string, 
     pageSize: ACCOUNT_ACTIVITY_PAGE_SIZE,
     totalCount,
     totalPages,
+    availableBranches: pageLines(summary.available_branches).map(String),
+    availableSources: pageLines(summary.available_sources).map(String),
     lines,
   };
 }

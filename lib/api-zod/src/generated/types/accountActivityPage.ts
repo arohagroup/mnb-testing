@@ -22,5 +22,7 @@ export interface AccountActivityPage {
   totalCount: number;
   /** @minimum 0 */
   totalPages: number;
+  availableBranches: string[];
+  availableSources: string[];
   lines: AccountActivityLine[];
 }

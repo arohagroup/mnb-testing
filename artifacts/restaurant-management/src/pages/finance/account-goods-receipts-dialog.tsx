@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getListAccountActivityQueryKey, useListAccountActivity } from "@workspace/api-client-react";
-import { ArrowDownLeft, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, RotateCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, RotateCw, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -84,15 +85,41 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
   const accountId = account ? String(account.id) : "";
   const [page, setPage] = useState(1);
   const [activeTab, setActiveTab] = useState<DetailsTab>("activity");
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [branch, setBranch] = useState("");
+  const [sourceType, setSourceType] = useState("");
   useEffect(() => {
     setPage(1);
     setActiveTab("activity");
+    setSearch("");
+    setAppliedSearch("");
+    setDateFrom("");
+    setDateTo("");
+    setBranch("");
+    setSourceType("");
   }, [accountId]);
 
-  const activityParams = { accountId, page };
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const invalidDateRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
+  const activityParams = {
+    accountId,
+    page,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
+    branch: branch || undefined,
+    sourceType: sourceType || undefined,
+    search: appliedSearch || undefined,
+  };
   const activityQuery = useListAccountActivity(activityParams, {
     query: {
-      enabled: !!accountId,
+      enabled: !!accountId && !invalidDateRange,
       queryKey: getListAccountActivityQueryKey(activityParams),
     },
   });
@@ -109,6 +136,24 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
     ? (activity.page - 1) * activity.pageSize + 1
     : 0;
   const lastLine = activity ? Math.min(activity.page * activity.pageSize, activity.totalCount) : 0;
+  const hasFilters = Boolean(search || dateFrom || dateTo || branch || sourceType);
+
+  const clearFilters = () => {
+    setSearch("");
+    setAppliedSearch("");
+    setDateFrom("");
+    setDateTo("");
+    setBranch("");
+    setSourceType("");
+    setPage(1);
+  };
+
+  const journalHref = (journalId: string) =>
+    `/finance/journal-entries?journal=${encodeURIComponent(journalId)}`;
+  const sourceHref = (line: NonNullable<typeof activity>["lines"][number]) =>
+    line.sourceType === "goods_receiving" && line.sourceId
+      ? `/procurement/receiving?grnId=${encodeURIComponent(line.sourceId)}&grnNo=${encodeURIComponent(line.referenceNo)}`
+      : null;
 
   const renderActivityLine = (line: NonNullable<typeof activity>["lines"][number]) => (
     <article
@@ -119,16 +164,21 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm font-semibold text-primary" data-testid={`activity-voucher-${line.id}`}>
+            <a
+              href={journalHref(line.journalId)}
+              className="font-mono text-sm font-semibold text-primary hover:underline"
+              data-testid={`activity-voucher-${line.id}`}
+              title="Open the posted journal entry"
+            >
               {display(line.voucher)}
-            </span>
+            </a>
             <Badge variant="outline" className="text-[10px] font-medium">{voucherTypeLabel(line.voucherType)}</Badge>
             <span className="text-xs text-muted-foreground">{formatDate(line.date)}</span>
           </div>
-          <p className="mt-1.5 font-medium leading-snug">{display(line.description || line.journalDescription)}</p>
-          {line.journalDescription && line.description && line.journalDescription !== line.description && (
-            <p className="mt-1 text-sm text-muted-foreground">Journal: {line.journalDescription}</p>
-          )}
+          <p className="mt-1.5 text-sm leading-snug">
+            <span className="text-xs font-medium text-muted-foreground">Line description: </span>
+            <span className="font-medium">{display(line.description)}</span>
+          </p>
         </div>
         <div className="text-left sm:text-right">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Running balance</p>
@@ -157,12 +207,26 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
         </div>
         <div>
           <p className="text-muted-foreground">Reference</p>
-          <p className="mt-0.5 font-medium">{display(line.referenceNo)}</p>
+          <p className="mt-0.5 font-medium">
+            {sourceHref(line)
+              ? <a className="text-primary hover:underline" href={sourceHref(line)!}>{display(line.referenceNo)}</a>
+              : display(line.referenceNo)}
+          </p>
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs text-muted-foreground">
         <span><span className="font-medium text-foreground">Source:</span> {financeSourceLabel(line.sourceType, line.sourceEventType) || "—"}</span>
+        <span><span className="font-medium text-foreground">Account ID:</span> <a className="font-mono text-primary hover:underline" href={`/finance/general-ledger?accountId=${encodeURIComponent(line.accountId)}`}>{display(line.accountId)}</a></span>
         <span><span className="font-medium text-foreground">Account:</span> {display(line.accountCode)} · {display(line.accountName)}</span>
+        <span><span className="font-medium text-foreground">Transaction ID:</span> <a className="font-mono text-primary hover:underline" href={journalHref(line.journalId)}>{display(line.journalId)}</a></span>
+        <span><span className="font-medium text-foreground">Journal line ID:</span> <span className="font-mono">{display(line.id)}</span></span>
+        <span><span className="font-medium text-foreground">Source record ID:</span> {sourceHref(line)
+          ? <a className="font-mono text-primary hover:underline" href={sourceHref(line)!}>{display(line.sourceId)}</a>
+          : <span className="font-mono">{display(line.sourceId)}</span>}</span>
+        <span><span className="font-medium text-foreground">Posting event ID:</span> <span className="font-mono">{display(line.postingEventId)}</span></span>
+        {line.journalDescription !== line.description && (
+          <span><span className="font-medium text-foreground">Journal description:</span> {display(line.journalDescription)}</span>
+        )}
         <span><span className="font-medium text-foreground">Division:</span> {display(line.division)}</span>
         <span><span className="font-medium text-foreground">Cost centre:</span> {display(line.costCenter)}</span>
       </div>
@@ -235,14 +299,14 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h2 className="text-sm font-semibold">Balance reconciliation</h2>
-                        <p className="text-xs text-muted-foreground">Posted movements · BHD · Normal-side balance</p>
+                         <p className="text-xs text-muted-foreground">All posted movements · BHD · Normal-side balance</p>
                       </div>
                       <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                         {activity.account.isGroupAccount ? "Group account" : "Posting account"}
                       </span>
                     </div>
                     <p className="mb-2 mt-1 text-xs text-muted-foreground">
-                      Opening balance is derived from the current chart balance less all posted movements. Draft and unposted entries are excluded.
+                      Opening balance is derived from the current chart balance less all posted movements. Draft and unposted entries are excluded. Filters below narrow the history list; these reconciliation totals remain account-wide.
                     </p>
                     <div className="grid grid-cols-2 overflow-hidden rounded-xl border bg-muted/20 sm:grid-cols-4">
                       <div className="border-b p-3 sm:border-b-0 sm:border-r sm:p-4">
@@ -268,7 +332,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                       <div>
                         <h2 className="text-sm font-semibold">Posted movement history</h2>
-                        <p className="text-xs text-muted-foreground">Every line is linked to its voucher and source record.</p>
+                        <p className="text-xs text-muted-foreground">Click a voucher or journal ID to open its posted journal. GRN references open the linked receipt.</p>
                       </div>
                       {activity.totalCount > 0 && (
                         <p className="text-xs tabular-nums text-muted-foreground" data-testid="activity-result-range">
@@ -276,11 +340,70 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                         </p>
                       )}
                     </div>
+                    <div className="mb-4 rounded-xl border bg-muted/10 p-3">
+                      <p className="mb-2 text-xs text-muted-foreground">
+                        Source: posted journal lines, linked to finance posting events or approved opening-balance records.
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                        <label className="relative sm:col-span-2 lg:col-span-1">
+                          <span className="sr-only">Search account activity</span>
+                          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            value={search}
+                            onChange={event => { setSearch(event.target.value); setPage(1); }}
+                            placeholder="Search IDs, ref, description…"
+                            className="pl-9"
+                            data-testid="activity-filter-search"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">From</span>
+                          <Input type="date" value={dateFrom} onChange={event => { setDateFrom(event.target.value); setPage(1); }} data-testid="activity-filter-date-from" />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">To</span>
+                          <Input type="date" value={dateTo} onChange={event => { setDateTo(event.target.value); setPage(1); }} data-testid="activity-filter-date-to" />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">Branch</span>
+                          <select
+                            value={branch}
+                            onChange={event => { setBranch(event.target.value); setPage(1); }}
+                            className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                            data-testid="activity-filter-branch"
+                          >
+                            <option value="">All branches</option>
+                            {(activity.availableBranches ?? []).map(value => <option key={value} value={value}>{value}</option>)}
+                          </select>
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">Source</span>
+                          <select
+                            value={sourceType}
+                            onChange={event => { setSourceType(event.target.value); setPage(1); }}
+                            className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                            data-testid="activity-filter-source"
+                          >
+                            <option value="">All sources</option>
+                            {(activity.availableSources ?? []).map(value => {
+                              const [type, event] = value.split(":");
+                              return <option key={value} value={value}>{financeSourceLabel(type, event) || value}</option>;
+                            })}
+                          </select>
+                        </label>
+                      </div>
+                      {invalidDateRange && <p role="alert" className="mt-2 text-xs text-destructive">The “From” date must be on or before the “To” date.</p>}
+                      {hasFilters && (
+                        <Button type="button" variant="ghost" size="sm" className="mt-2 h-8 gap-1.5 px-2 text-xs" onClick={clearFilters} data-testid="button-clear-activity-filters">
+                          <X className="h-3.5 w-3.5" /> Clear filters
+                        </Button>
+                      )}
+                    </div>
                     {activity.lines.length === 0 ? (
                       <div className="rounded-xl border border-dashed bg-muted/20 px-5 py-10 text-center" data-testid="activity-empty">
                         <ClipboardList className="mx-auto h-7 w-7 text-muted-foreground/60" />
-                        <p className="mt-2 text-sm font-medium">No posted movements yet</p>
-                        <p className="mt-1 text-xs text-muted-foreground">When a journal is posted to this account or a child account, its voucher trail will appear here.</p>
+                        <p className="mt-2 text-sm font-medium">{hasFilters ? "No matching posted movements" : "No posted movements yet"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{hasFilters ? "Adjust or clear the filters to see more account activity." : "When a journal is posted to this account or a child account, its voucher trail will appear here."}</p>
                       </div>
                     ) : (
                       <div className="space-y-3">

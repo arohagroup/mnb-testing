@@ -450,6 +450,10 @@ export interface AccountActivityAccount {
 export interface AccountActivityLine {
   id: string;
   journalId: string;
+  /** @nullable */
+  sourceId: string | null;
+  /** @nullable */
+  postingEventId: string | null;
   date: string;
   voucher: string;
   voucherType: string;
@@ -483,6 +487,8 @@ export interface AccountActivityPage {
   totalCount: number;
   /** @minimum 0 */
   totalPages: number;
+  availableBranches: string[];
+  availableSources: string[];
   lines: AccountActivityLine[];
 }
 
@@ -2036,6 +2042,17 @@ accountId: string;
  * @minimum 1
  */
 page?: number;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+dateFrom?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+dateTo?: string;
+branch?: string;
+sourceType?: string;
+search?: string;
 };
 
 export type GetProcurementWorkspaceParams = {

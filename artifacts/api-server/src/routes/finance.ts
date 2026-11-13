@@ -820,13 +820,38 @@ router.get("/accounts/activity", async (req, res): Promise<void> => {
   const params = ListAccountActivityQueryParams.safeParse({
     accountId: req.query.accountId,
     page: req.query.page,
+    dateFrom: req.query.dateFrom,
+    dateTo: req.query.dateTo,
+    branch: req.query.branch,
+    sourceType: req.query.sourceType,
+    search: req.query.search,
   });
   if (!params.success) {
     res.status(400).json({ error: "Invalid account identifier or activity page." });
     return;
   }
   try {
-    const result = await listAccountActivity(pool, params.data.accountId, Number(params.data.page ?? 1));
+    const isValidDate = (value?: string) => {
+      if (!value) return true;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (!isValidDate(params.data.dateFrom) || !isValidDate(params.data.dateTo)) {
+      res.status(400).json({ error: "Activity dates must be valid calendar dates." });
+      return;
+    }
+    if (params.data.dateFrom && params.data.dateTo && params.data.dateFrom > params.data.dateTo) {
+      res.status(400).json({ error: "The activity start date must be on or before its end date." });
+      return;
+    }
+    const result = await listAccountActivity(pool, params.data.accountId, Number(params.data.page ?? 1), {
+      dateFrom: params.data.dateFrom,
+      dateTo: params.data.dateTo,
+      branch: params.data.branch,
+      sourceType: params.data.sourceType,
+      search: params.data.search,
+    });
     if (!result) {
       res.status(404).json({ error: "Chart account not found." });
       return;

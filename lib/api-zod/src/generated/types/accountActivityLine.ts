@@ -9,6 +9,10 @@
 export interface AccountActivityLine {
   id: string;
   journalId: string;
+  /** @nullable */
+  sourceId: string | null;
+  /** @nullable */
+  postingEventId: string | null;
   date: string;
   voucher: string;
   voucherType: string;

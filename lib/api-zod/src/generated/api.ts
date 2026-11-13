@@ -2033,11 +2033,18 @@ export const ListAccountGoodsReceiptsResponse = zod.array(ListAccountGoodsReceip
 
 export const listAccountActivityQueryPageMultipleOf = 1;
 
+export const listAccountActivityQueryDateFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listAccountActivityQueryDateToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
 
 export const ListAccountActivityQueryParams = zod.object({
   "accountId": zod.coerce.string().min(1),
-  "page": zod.coerce.number().min(1).multipleOf(listAccountActivityQueryPageMultipleOf).optional()
+  "page": zod.coerce.number().min(1).multipleOf(listAccountActivityQueryPageMultipleOf).optional(),
+  "dateFrom": zod.coerce.string().regex(listAccountActivityQueryDateFromRegExp).optional(),
+  "dateTo": zod.coerce.string().regex(listAccountActivityQueryDateToRegExp).optional(),
+  "branch": zod.coerce.string().optional(),
+  "sourceType": zod.coerce.string().optional(),
+  "search": zod.coerce.string().optional()
 })
 
 export const listAccountActivityResponsePageMultipleOf = 1;
@@ -2070,9 +2077,13 @@ export const ListAccountActivityResponse = zod.object({
   "pageSize": zod.number().min(1).multipleOf(listAccountActivityResponsePageSizeMultipleOf),
   "totalCount": zod.number().min(listAccountActivityResponseTotalCountMin).multipleOf(listAccountActivityResponseTotalCountMultipleOf),
   "totalPages": zod.number().min(listAccountActivityResponseTotalPagesMin).multipleOf(listAccountActivityResponseTotalPagesMultipleOf),
+  "availableBranches": zod.array(zod.string()),
+  "availableSources": zod.array(zod.string()),
   "lines": zod.array(zod.object({
   "id": zod.string(),
   "journalId": zod.string(),
+  "sourceId": zod.string().nullable(),
+  "postingEventId": zod.string().nullable(),
   "date": zod.string(),
   "voucher": zod.string(),
   "voucherType": zod.string(),

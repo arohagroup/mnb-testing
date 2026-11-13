@@ -15,4 +15,15 @@ accountId: string;
  * @minimum 1
  */
 page?: number;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+dateFrom?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+dateTo?: string;
+branch?: string;
+sourceType?: string;
+search?: string;
 };
