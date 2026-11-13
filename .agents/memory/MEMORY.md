@@ -44,3 +44,4 @@
 - [Dummy location labels](dummy-location-labels.md) — the user identified Head Office, Central Kitchen, and Adliya Block 338 as dummy locations to remove.
 - [Receipt voucher scope](receipt-voucher-scope.md) — follow the existing invoice-linked MnB receipt behavior; do not infer Catalyst-only accounting features.
 - [Searchable dropdown UI testing](radix-select-testing.md) — JSDOM needs ResizeObserver, scrollIntoView, and pointer-capture polyfills for searchable menu tests.
+- [Business document number policy](document-number-policy.md) — use short module/year sequences for new visible document references; preserve internal UUID links and posted historical numbers.

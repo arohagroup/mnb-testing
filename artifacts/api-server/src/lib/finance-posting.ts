@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolveFinanceMappings } from "./finance-account-mappings";
 import { postJournalEntry, validateJournalLines } from "./approval-links";
-import { isFixedAssetPostingAccount, isGroup } from "./accounting-rules";
+import { isFixedAssetPostingAccount, isGroup, nextVoucherNumber } from "./accounting-rules";
 import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, buildMatchedInvoiceLines } from "./grni-accounting";
 import { financeVoucherTypeForSource } from "./finance-voucher-type";
 
@@ -548,9 +548,10 @@ export async function createFinancePostingEvent(
       `Cannot post for ${postingBranch}: ${blocked}. Configure matching ${postingBranch} accounts or explicitly shared accounts in finance mappings. No journal was posted.`);
   }
 
-  const journalId = randomUUID();
-  const no = `AUTO-${Date.now()}-${journalId.slice(0, 8)}`;
   const voucherType = financeVoucherTypeForSource(request.sourceType, request.eventType, request.sourcePayload);
+  const postingDate = request.date ?? new Date().toISOString().slice(0, 10);
+  const journalId = randomUUID();
+  const no = await nextVoucherNumber(client, voucherType, postingDate);
   await client.query(
     `INSERT INTO journal_entries
        (id,no,date,branch,voucher_type,reference_no,description,status,created_by,lines,approval_history)
@@ -558,7 +559,7 @@ export async function createFinancePostingEvent(
     [
       journalId,
       no,
-      request.date ?? new Date().toISOString().slice(0, 10),
+      postingDate,
       postingBranch,
       voucherType,
       `${request.sourceType}:${request.sourceId}:${request.eventType}`,

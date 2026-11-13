@@ -93,11 +93,34 @@ export async function validateJournalHeader(client: any, input: any, accounts: a
   }
 }
 
-export async function nextVoucherNumber(client: any, type: string, date: string) {
-  const prefix = `${type}-${date.slice(0,4)}-`;
-  await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`voucher_number:${prefix}`]);
+export async function nextDocumentNumber(
+  client: any,
+  table: "journal_entries" | "back_office_invoices",
+  prefix: string,
+  year: string,
+  width = 3,
+) {
+  if (!["journal_entries", "back_office_invoices"].includes(table)) {
+    throw new Error("Unsupported document-number table");
+  }
+  if (!/^[A-Z0-9]+$/.test(prefix) || !/^\d{4}$/.test(year) ||
+      !Number.isInteger(width) || width < 1 || width > 8) {
+    throw new Error("Invalid document-number format");
+  }
+  const seriesPrefix = `${prefix}-${year}-`;
+  await client.query(
+    "SELECT pg_advisory_xact_lock(hashtext($1))",
+    [`document_number:${table}:${seriesPrefix}`],
+  );
   const result = await client.query(
     `SELECT COALESCE(MAX(substring(no from length($1)+1)::bigint),0)+1 AS next
-     FROM journal_entries WHERE starts_with(no,$1) AND substring(no from length($1)+1) ~ '^[0-9]+$'`, [prefix]);
-  return `${prefix}${String(result.rows[0].next).padStart(3,"0")}`;
+     FROM ${table}
+     WHERE starts_with(no,$1) AND substring(no from length($1)+1) ~ '^[0-9]+$'`,
+    [seriesPrefix],
+  );
+  return `${seriesPrefix}${String(result.rows[0].next).padStart(width, "0")}`;
+}
+
+export async function nextVoucherNumber(client: any, type: string, date: string) {
+  return nextDocumentNumber(client, "journal_entries", type, date.slice(0, 4), 3);
 }

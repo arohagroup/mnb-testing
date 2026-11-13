@@ -1534,6 +1534,7 @@ test("fixed asset correction reverses and reposts once without deleting the sour
   const client = {
     async query(sql: string, params: any[] = []) {
       if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [] };
+      if (/SELECT COALESCE\(MAX\(substring\(no/i.test(sql)) return { rows: [{ next: "1" }] };
       if (/FROM fixed_assets WHERE id=\$1 FOR UPDATE/i.test(sql)) return { rows: [state.asset] };
       if (/FROM finance_posting_events\s+WHERE source_type='asset_purchase_correction'/i.test(sql)) {
         return { rows: state.events.filter((event: any) =>
@@ -1714,6 +1715,7 @@ test("mapped invoice receipt posts one balanced cash-to-receivables journal with
         return { rows: state.event ? [state.event] : [] };
       }
       if (/SELECT \* FROM accounts FOR UPDATE/i.test(sql)) return { rows: state.accounts };
+      if (/SELECT COALESCE\(MAX\(substring\(no/i.test(sql)) return { rows: [{ next: "1" }] };
       if (/INSERT INTO journal_entries/i.test(sql)) {
         state.journalInserts++;
         state.journal = {
@@ -1788,6 +1790,7 @@ test("mapped invoice receipt posts one balanced cash-to-receivables journal with
   assert.equal(saved.status, "Posted");
   assert.equal(saved.journal_id, state.journal.id);
   assert.equal(state.journal.status, "Posted");
+  assert.match(state.journal.no, /^BRV-2026-\d{3}$/);
   assert.deepEqual(state.journal.lines.map((line: any) => line.accountId), ["receipt-cash", "receipt-ar"]);
   assert.equal(state.journal.lines.reduce((sum: number, line: any) => sum + line.debit, 0), 35);
   assert.equal(state.journal.lines.reduce((sum: number, line: any) => sum + line.credit, 0), 35);
@@ -1876,6 +1879,7 @@ test("posting review retries rebuild lines from current mappings and post once",
         }) }] };
       }
       if (/SELECT \* FROM accounts FOR UPDATE/i.test(sql)) return { rows: state.accounts };
+      if (/SELECT COALESCE\(MAX\(substring\(no/i.test(sql)) return { rows: [{ next: "1" }] };
       if (/INSERT INTO journal_entries/i.test(sql)) {
         state.journal = {
           id: params[0], no: params[1], date: params[2], branch: params[3],
@@ -1937,6 +1941,7 @@ test("posting review retries rebuild lines from current mappings and post once",
   }), true, "A captured, verified ingredient cost may be retried");
   const result = await retryFinancePostingEvent(client, event.id);
   assert.equal(result.status, "Posted");
+  assert.match(state.journal.no, /^JV-2026-\d{3}$/);
   assert.equal(state.accounts[0].balance, 25.5);
   assert.equal(state.accounts[1].balance, 25.5);
   await assert.rejects(() => retryFinancePostingEvent(client, event.id), /Only NeedsReview/);
@@ -1955,6 +1960,7 @@ test("branch mismatch names every blocked account and never creates a journal", 
       if (/FROM branches\b/.test(sql)) return { rows: [{ name: String(params[0] ?? "Isa Town") }] };
       if (/SELECT \* FROM finance_posting_events/.test(sql)) return { rows: [] };
       if (/SELECT \* FROM accounts/.test(sql)) return { rows: accounts };
+      if (/SELECT COALESCE\(MAX\(substring\(no/i.test(sql)) return { rows: [{ next: "1" }] };
       if (/INSERT INTO finance_posting_events/.test(sql)) {
         return { rows: [{ status: "NeedsReview", reason: params[4] }] };
       }

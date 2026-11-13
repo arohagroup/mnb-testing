@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validateAccount, canApproveJournal, canDecideJournal, assertJournalScope } from "../../src/lib/accounting-rules";
+import {
+  validateAccount, canApproveJournal, canDecideJournal, assertJournalScope,
+  nextDocumentNumber, nextVoucherNumber,
+} from "../../src/lib/accounting-rules";
 import { accountBranchOptions, BRANCH_LOCATION_NAMES_SQL } from "../../src/lib/branch-options";
 import { validateJournalLines, postJournalEntry, submitForApproval, decideApproval } from "../../src/lib/approval-links";
 import { setFinanceTestQueryHandler } from "./finance-test-db";
@@ -70,6 +73,40 @@ test("posting and approval permission policy and branch scope", () => {
   assert.equal(canApproveJournal({role:"Accountant"}),false);
   assert.throws(()=>assertJournalScope({role:"Accountant",outlets:["Other"]},{branch:"Head Office"}));
 });
+
+test("new document numbers use readable module, year, and short sequence", async () => {
+  const queries: Array<{ sql: string; params: any[] }> = [];
+  const client = {
+    async query(sql: string, params: any[] = []) {
+      queries.push({ sql, params });
+      if (/SELECT COALESCE\(MAX\(substring\(no/i.test(sql)) return { rows: [{ next: "12" }] };
+      return { rows: [] };
+    },
+  };
+
+  assert.equal(
+    await nextDocumentNumber(client, "back_office_invoices", "EINV", "2026"),
+    "EINV-2026-012",
+  );
+  assert.equal(queries[0].params[0], "document_number:back_office_invoices:EINV-2026-");
+  assert.match(queries[1].sql, /FROM back_office_invoices/);
+  assert.deepEqual(queries[1].params, ["EINV-2026-"]);
+});
+
+test("automatic journals use the existing voucher number format", async () => {
+  const client = {
+    async query(sql: string, params: any[] = []) {
+      if (/SELECT COALESCE\(MAX\(substring\(no/i.test(sql)) return { rows: [{ next: "7" }] };
+      if (/pg_advisory_xact_lock/i.test(sql)) {
+        assert.deepEqual(params, ["document_number:journal_entries:PV-2026-"]);
+      }
+      return { rows: [] };
+    },
+  };
+
+  assert.equal(await nextVoucherNumber(client, "PV", "2026-11-13"), "PV-2026-007");
+});
+
 test("Draft -> Pending -> Approved -> Posted keeps approval separate and posting idempotent", async () => {
   const chart = structuredClone(accounts);
   const journal:any = {id:"j",no:"JV-2026-001",branch:"Head Office",status:"Draft",lines,approval_history:[{actorId:"maker"}],description:"test"};

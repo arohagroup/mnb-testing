@@ -9,6 +9,7 @@ import { getConfiguredInvoiceVatRate, loadTaxSettings } from "../lib/tax-calcula
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
 import { mapPosOrderToEInvoice } from "../lib/pos-einvoice";
 import { postInventoryMovement } from "../lib/inventory-posting";
+import { nextDocumentNumber } from "../lib/accounting-rules";
 
 const router = Router();
 const isFinalInvoiceStatus = (status: unknown) => ["Unpaid", "Issued", "Paid", "Credited"].includes(String(status));
@@ -349,9 +350,7 @@ router.post("/invoices", async (req, res) => {
 
     const prefix = input.documentType === "EInvoice" ? "EINV" : "BOI";
     const no = String(input.no ?? "").trim() ||
-      (prefix === "EINV"
-        ? `EINV-${date.slice(0, 4)}-${randomUUID().slice(0, 8).toUpperCase()}`
-        : `BOI-${date.slice(0, 4)}-${String((await client.query("SELECT COUNT(*)::int AS count FROM back_office_invoices")).rows[0].count + 1).padStart(3, "0")}`);
+      await nextDocumentNumber(client, "back_office_invoices", prefix, date.slice(0, 4), 3);
     const newId = String(input.id ?? no);
     const amountDue = ["Issued", "Unpaid"].includes(status) ? totals.total : 0;
     const { rows: invoiceRows } = await client.query(
