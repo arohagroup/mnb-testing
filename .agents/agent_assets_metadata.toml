@@ -275,3 +275,17 @@ mtime_ms = 1793772352208
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/a0ac2493-c776-4bf0-af4b-1bc726025a55/b9138443-2ded-4f83-ab89-4e034905cad2"
 storage_version_token = "1793772391859188"
 content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "RGlvuEyZa3NOVTqhWwV1s"
+uri = "file://generated-artifacts/journal-number-mapping.csv"
+type = "table"
+title = "Proposed journal number mapping"
+description = "Read-only proposal for 20 long journal references; two already-short journal numbers remain unchanged."
+logical_id = "726dd125-eced-4a7a-a0c6-c335c61cbb8c"
+content_hash = "sha256:da9343aa41ab0e17b3791a2b3b6b6fc5c37ccc3bec4c1d62a9924972f11f404a"
+size = 2750
+mtime_ms = 1794559309039
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/726dd125-eced-4a7a-a0c6-c335c61cbb8c/69ff7455-9216-450e-94f7-fc2aa8195208"
+storage_version_token = "1794559334477322"
+content_type = "text/csv"
