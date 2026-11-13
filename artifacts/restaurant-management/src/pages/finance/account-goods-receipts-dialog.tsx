@@ -81,6 +81,11 @@ function display(value?: string | null): string {
   return value?.trim() || "—";
 }
 
+function hasDisplayValue(value?: string | null): value is string {
+  const normalized = value?.trim();
+  return Boolean(normalized && normalized !== "—" && normalized !== "-");
+}
+
 export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
   const accountId = account ? String(account.id) : "";
   const [page, setPage] = useState(1);
@@ -155,12 +160,47 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
       ? `/procurement/receiving?grnId=${encodeURIComponent(line.sourceId)}&grnNo=${encodeURIComponent(line.referenceNo)}`
       : null;
 
-  const renderActivityLine = (line: NonNullable<typeof activity>["lines"][number]) => (
-    <article
-      key={line.id}
-      data-testid={`activity-line-${line.id}`}
-      className="rounded-xl border bg-card p-4"
-    >
+  const renderActivityLine = (line: NonNullable<typeof activity>["lines"][number]) => {
+    const sourceLabel = financeSourceLabel(line.sourceType, line.sourceEventType);
+    const accountLabel = [line.accountCode, line.accountName].filter(hasDisplayValue).join(" · ");
+    const metadata = [
+      hasDisplayValue(sourceLabel) && <span key="source"><span className="font-medium text-foreground">Source:</span> {sourceLabel}</span>,
+      hasDisplayValue(line.accountId) && (
+        <span key="account-id">
+          <span className="font-medium text-foreground">Account ID:</span>{" "}
+          <a className="font-mono text-primary hover:underline" href={`/finance/general-ledger?accountId=${encodeURIComponent(line.accountId)}`}>{line.accountId}</a>
+        </span>
+      ),
+      hasDisplayValue(accountLabel) && <span key="account"><span className="font-medium text-foreground">Account:</span> {accountLabel}</span>,
+      hasDisplayValue(line.journalId) && (
+        <span key="transaction">
+          <span className="font-medium text-foreground">Transaction ID:</span>{" "}
+          <a className="font-mono text-primary hover:underline" href={journalHref(line.journalId)}>{line.journalId}</a>
+        </span>
+      ),
+      hasDisplayValue(line.id) && <span key="line-id"><span className="font-medium text-foreground">Journal line ID:</span> <span className="font-mono">{line.id}</span></span>,
+      hasDisplayValue(line.sourceId) && (
+        <span key="source-id">
+          <span className="font-medium text-foreground">Source record ID:</span>{" "}
+          {sourceHref(line)
+            ? <a className="font-mono text-primary hover:underline" href={sourceHref(line)!}>{line.sourceId}</a>
+            : <span className="font-mono">{line.sourceId}</span>}
+        </span>
+      ),
+      hasDisplayValue(line.postingEventId) && <span key="event-id"><span className="font-medium text-foreground">Posting event ID:</span> <span className="font-mono">{line.postingEventId}</span></span>,
+      hasDisplayValue(line.journalDescription) && line.journalDescription !== line.description && (
+        <span key="journal-description"><span className="font-medium text-foreground">Journal description:</span> {line.journalDescription}</span>
+      ),
+      hasDisplayValue(line.division) && <span key="division"><span className="font-medium text-foreground">Division:</span> {line.division}</span>,
+      hasDisplayValue(line.costCenter) && <span key="cost-center"><span className="font-medium text-foreground">Cost centre:</span> {line.costCenter}</span>,
+    ].filter(Boolean);
+
+    return (
+      <article
+        key={line.id}
+        data-testid={`activity-line-${line.id}`}
+        className="rounded-xl border bg-card p-4"
+      >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -175,10 +215,12 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
             <Badge variant="outline" className="text-[10px] font-medium">{voucherTypeLabel(line.voucherType)}</Badge>
             <span className="text-xs text-muted-foreground">{formatDate(line.date)}</span>
           </div>
-          <p className="mt-1.5 text-sm leading-snug">
-            <span className="text-xs font-medium text-muted-foreground">Line description: </span>
-            <span className="font-medium">{display(line.description)}</span>
-          </p>
+          {hasDisplayValue(line.description) && (
+            <p className="mt-1.5 text-sm leading-snug">
+              <span className="text-xs font-medium text-muted-foreground">Line description: </span>
+              <span className="font-medium">{line.description}</span>
+            </p>
+          )}
         </div>
         <div className="text-left sm:text-right">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Running balance</p>
@@ -201,37 +243,23 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
             {formatBhd(line.credit)}
           </p>
         </div>
-        <div>
+        {hasDisplayValue(line.branch) && <div>
           <p className="text-muted-foreground">Branch</p>
-          <p className="mt-0.5 font-medium">{display(line.branch)}</p>
-        </div>
-        <div>
+          <p className="mt-0.5 font-medium">{line.branch}</p>
+        </div>}
+        {hasDisplayValue(line.referenceNo) && <div>
           <p className="text-muted-foreground">Reference</p>
           <p className="mt-0.5 font-medium">
             {sourceHref(line)
-              ? <a className="text-primary hover:underline" href={sourceHref(line)!}>{display(line.referenceNo)}</a>
-              : display(line.referenceNo)}
+              ? <a className="text-primary hover:underline" href={sourceHref(line)!}>{line.referenceNo}</a>
+              : line.referenceNo}
           </p>
-        </div>
+        </div>}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs text-muted-foreground">
-        <span><span className="font-medium text-foreground">Source:</span> {financeSourceLabel(line.sourceType, line.sourceEventType) || "—"}</span>
-        <span><span className="font-medium text-foreground">Account ID:</span> <a className="font-mono text-primary hover:underline" href={`/finance/general-ledger?accountId=${encodeURIComponent(line.accountId)}`}>{display(line.accountId)}</a></span>
-        <span><span className="font-medium text-foreground">Account:</span> {display(line.accountCode)} · {display(line.accountName)}</span>
-        <span><span className="font-medium text-foreground">Transaction ID:</span> <a className="font-mono text-primary hover:underline" href={journalHref(line.journalId)}>{display(line.journalId)}</a></span>
-        <span><span className="font-medium text-foreground">Journal line ID:</span> <span className="font-mono">{display(line.id)}</span></span>
-        <span><span className="font-medium text-foreground">Source record ID:</span> {sourceHref(line)
-          ? <a className="font-mono text-primary hover:underline" href={sourceHref(line)!}>{display(line.sourceId)}</a>
-          : <span className="font-mono">{display(line.sourceId)}</span>}</span>
-        <span><span className="font-medium text-foreground">Posting event ID:</span> <span className="font-mono">{display(line.postingEventId)}</span></span>
-        {line.journalDescription !== line.description && (
-          <span><span className="font-medium text-foreground">Journal description:</span> {display(line.journalDescription)}</span>
-        )}
-        <span><span className="font-medium text-foreground">Division:</span> {display(line.division)}</span>
-        <span><span className="font-medium text-foreground">Cost centre:</span> {display(line.costCenter)}</span>
-      </div>
-    </article>
-  );
+      {metadata.length > 0 && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs text-muted-foreground">{metadata}</div>}
+      </article>
+    );
+  };
 
   return (
     <Dialog open={!!account} onOpenChange={open => !open && onClose()}>
@@ -345,16 +373,18 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                         Source: posted journal lines, linked to finance posting events or approved opening-balance records.
                       </p>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-                        <label className="relative sm:col-span-2 lg:col-span-1">
-                          <span className="sr-only">Search account activity</span>
-                          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                          <Input
-                            value={search}
-                            onChange={event => { setSearch(event.target.value); setPage(1); }}
-                            placeholder="Search IDs, ref, description…"
-                            className="pl-9"
-                            data-testid="activity-filter-search"
-                          />
+                        <label className="relative space-y-1 sm:col-span-2 lg:col-span-1">
+                          <span className="block text-[11px] font-medium text-muted-foreground">Search</span>
+                          <span className="relative block">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                              value={search}
+                              onChange={event => { setSearch(event.target.value); setPage(1); }}
+                              placeholder="IDs, ref, description…"
+                              className="pl-9"
+                              data-testid="activity-filter-search"
+                            />
+                          </span>
                         </label>
                         <label className="space-y-1">
                           <span className="text-[11px] font-medium text-muted-foreground">From</span>

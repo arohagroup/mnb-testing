@@ -122,6 +122,9 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.getByText("Journal line ID:").parentElement?.textContent).toContain("journal-1:1");
     expect(screen.getByRole("link", { name: "account-computers" }).getAttribute("href")).toBe("/finance/general-ledger?accountId=account-computers");
     expect(screen.getByText("Posting event ID:").parentElement?.textContent).toContain("event-id-1");
+    expect(screen.getByLabelText("Search")).toBeTruthy();
+    expect(screen.queryByText("Division:")).toBeNull();
+    expect(screen.queryByText("Cost centre:")).toBeNull();
     expect(screen.getByRole("link", { name: "JV-GRN-005" }).getAttribute("href")).toBe("/finance/journal-entries?journal=journal-1");
     expect(screen.getByRole("link", { name: "GRN-2026-005" }).getAttribute("href")).toContain("grnId=grn-id-1");
     expect(activityQueryKeyMock).toHaveBeenCalledWith({
