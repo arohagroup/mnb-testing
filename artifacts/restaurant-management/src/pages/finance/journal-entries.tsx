@@ -184,6 +184,10 @@ export default function JournalEntries() {
   };
 
   const filtered = entries;
+  const openEntryDetail = (entry: any) => {
+    setSelectedEntry(entry);
+    setView("detail");
+  };
 
   useEffect(() => {
     if (totalPages > 0 && page > totalPages) setPage(totalPages);
@@ -657,7 +661,21 @@ export default function JournalEntries() {
                   const cr = lines.reduce((s:number,l:any)=>s+Number(l.credit||0),0);
                   const next = e.status==="Approved" && !canDecide ? undefined : STATUS_NEXT[e.status as JournalStatus];
                   return (
-                    <tr key={e.id} className="hover:bg-muted/20">
+                    <tr
+                      key={e.id}
+                      tabIndex={0}
+                      aria-label={`Open journal entry ${e.no}`}
+                      data-testid={`row-journal-entry-${e.id}`}
+                      onClick={() => openEntryDetail(e)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          openEntryDetail(e);
+                        }
+                      }}
+                      className="cursor-pointer hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                    >
                       <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{e.no}</td>
                       <td className="px-4 py-3 text-muted-foreground">{e.date}</td>
                       <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{e.voucher_type}</Badge></td>
@@ -668,8 +686,8 @@ export default function JournalEntries() {
                       <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${STATUS_COLORS[e.status]||""}`}>{e.status}</Badge></td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{formatFinanceCreator(e.created_by)}</td>
                       <td className="px-4 py-3">
-                        <div className="flex gap-1">
-                          <Button size="icon" variant="ghost" onClick={()=>{setSelectedEntry(e);setView("detail");}} className="h-7 w-7"><Eye className="w-3.5 h-3.5"/></Button>
+                        <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
+                          <Button size="icon" variant="ghost" onClick={()=>openEntryDetail(e)} className="h-7 w-7"><Eye className="w-3.5 h-3.5"/></Button>
                           {["Draft","Returned"].includes(e.status) && (
                             <Button size="icon" variant="ghost" onClick={()=>openEdit(e)} className="h-7 w-7"><Edit2 className="w-3.5 h-3.5"/></Button>
                           )}
