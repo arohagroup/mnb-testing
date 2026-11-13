@@ -289,3 +289,17 @@ mtime_ms = 1794559309039
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/726dd125-eced-4a7a-a0c6-c335c61cbb8c/69ff7455-9216-450e-94f7-fc2aa8195208"
 storage_version_token = "1794559334477322"
 content_type = "text/csv"
+
+[[outputs]]
+id = "AWDsXjCLUpU2Elzw_1zYt"
+uri = "file://generated-artifacts/applied-journal-number-mapping.csv"
+type = "table"
+title = "Applied journal number mapping"
+description = "Final record of 20 updated journal numbers and two unchanged short references."
+logical_id = "64e4e284-cc00-42a7-a70f-de0b51ad9a15"
+content_hash = "sha256:4beac3e8748686649cd8b6e29deb9368a62c78f6991f0ed20787b14850e63ecf"
+size = 2560
+mtime_ms = 1794565492175
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/64e4e284-cc00-42a7-a70f-de0b51ad9a15/0384cf9e-a014-4960-b3e7-00edbd8e4e2f"
+storage_version_token = "1794565493798073"
+content_type = "text/csv"
