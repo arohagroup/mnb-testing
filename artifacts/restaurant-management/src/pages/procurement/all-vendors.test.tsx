@@ -67,14 +67,23 @@ describe("All Vendors report", () => {
     });
   });
 
-  it("shows only vendor names and opens a printable filtered activity popup", () => {
+  it("shows vendor debit, credit, and balance totals and opens a printable activity popup", () => {
     const { container } = render(<AllVendors />);
 
     expect(screen.getByRole("heading", { name: "All Vendors" })).toBeTruthy();
-    const vendorTable = screen.getByRole("table", { name: "Vendor list" });
+    const vendorTable = screen.getByRole("table", { name: "Vendor overview" });
     expect(within(vendorTable).getAllByText("Alpha Vendor")).toHaveLength(1);
     expect(within(vendorTable).getAllByText("Beta Vendor")).toHaveLength(1);
-    expect(within(vendorTable).getAllByRole("columnheader")).toHaveLength(1);
+    expect(within(vendorTable).getAllByRole("columnheader")).toHaveLength(4);
+    const alphaRow = screen.getByRole("button", { name: "View activity for Alpha Vendor" }).closest("tr");
+    expect(alphaRow).toBeTruthy();
+    expect(within(alphaRow as HTMLElement).getAllByRole("cell").map(cell => cell.textContent)).toEqual([
+      "Alpha Vendor", "BHD 100.000", "BHD 100.000", "BHD 0.000",
+    ]);
+    const overallTotal = within(vendorTable).getByTestId("row-vendor-overall-total");
+    expect(within(overallTotal).getAllByRole("cell").map(cell => cell.textContent)).toEqual([
+      "Overall total", "BHD 100.000", "BHD 150.000", "BHD 50.000",
+    ]);
     expect(screen.queryByLabelText("Activity type")).toBeNull();
     expect(screen.queryByLabelText("From date")).toBeNull();
     expect(container.querySelectorAll(".all-vendors-print-table thead th")).toHaveLength(0);

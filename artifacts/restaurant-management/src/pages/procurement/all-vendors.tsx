@@ -35,6 +35,8 @@ type VendorLedger = {
   key: string;
   vendorName: string;
   opening: number;
+  debitTotal: number;
+  creditTotal: number;
   closing: number;
   rows: LedgerRow[];
 };
@@ -86,6 +88,8 @@ export default function AllVendors() {
           key,
           vendorName,
           opening: ledger.opening,
+          debitTotal: ledger.rows.reduce((sum, row) => sum + (row.balanceImpact < 0 ? Math.abs(row.balanceImpact) : 0), 0),
+          creditTotal: ledger.rows.reduce((sum, row) => sum + (row.balanceImpact > 0 ? row.balanceImpact : 0), 0),
           closing: ledger.closing,
           rows: ledger.rows,
         });
@@ -93,6 +97,14 @@ export default function AllVendors() {
     }
     return result.sort((a, b) => a.vendorName.localeCompare(b.vendorName));
   }, [activity, filters.branch, filters.supplier, vendorOptions]);
+  const vendorTotals = useMemo(() => vendorLedgers.reduce(
+    (totals, vendor) => ({
+      debit: totals.debit + vendor.debitTotal,
+      credit: totals.credit + vendor.creditTotal,
+      balance: totals.balance + vendor.closing,
+    }),
+    { debit: 0, credit: 0, balance: 0 },
+  ), [vendorLedgers]);
 
   const paymentByActivityId = useMemo(
     () => new Map((ws.data?.payments ?? []).map(payment => [`Payment:${payment.id}`, payment])),
@@ -271,10 +283,15 @@ export default function AllVendors() {
         </>}
       >
         <div className="print-hide overflow-x-auto">
-          <table className="w-full text-sm" aria-label="Vendor list">
-            <caption className="sr-only">Vendor names. Select a vendor to open its activity.</caption>
+          <table className="w-full text-sm" aria-label="Vendor overview">
+            <caption className="sr-only">Vendor balances and total debit and credit activity. Select a vendor to open its activity.</caption>
             <thead className="bg-muted/40 text-left">
-              <tr><th scope="col" className={thCls}>Vendor</th></tr>
+              <tr>
+                <th scope="col" className={thCls}>Vendor</th>
+                <th scope="col" className={`${thCls} text-right`}>Total debit</th>
+                <th scope="col" className={`${thCls} text-right`}>Total credit</th>
+                <th scope="col" className={`${thCls} text-right`}>Outstanding balance</th>
+              </tr>
             </thead>
             <tbody>
               {vendorLedgers.map(ledger => (
@@ -289,10 +306,24 @@ export default function AllVendors() {
                       {ledger.vendorName}
                     </button>
                   </td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(ledger.debitTotal)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(ledger.creditTotal)}</td>
+                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{fmtBHD(ledger.closing)}</td>
                 </tr>
               ))}
+              {!dataEmpty && (
+                <tr className="border-t bg-muted/20 font-semibold" data-testid="row-vendor-overall-total">
+                  <td className="px-3 py-3">Overall total</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.debit)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.credit)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.balance)}</td>
+                </tr>
+              )}
             </tbody>
           </table>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Totals include all available dates and follow the selected branch. Debit reduces the payable; credit increases it.
+          </p>
         </div>
         {selectedVendor && <div className="all-vendors-print-only" aria-hidden="true">
           <header className="all-vendors-print-header">
