@@ -221,6 +221,20 @@ WITH line_rows AS MATERIALIZED (
     COALESCE(NULLIF(BTRIM(j.voucher_type), ''), '') AS stored_voucher_type,
     COALESCE(auto_source.source_type, '') AS finance_source_type,
     COALESCE(auto_source.event_type, '') AS finance_event_type,
+    COALESCE(auto_source.source_id, '') AS source_id,
+    COALESCE(
+      NULLIF(source_expense.no, ''),
+      NULLIF(auto_source.source_payload->>'sourceNo', ''),
+      NULLIF(auto_source.source_payload->>'invoiceNo', ''),
+      ''
+    ) AS source_reference,
+    COALESCE(
+      NULLIF(source_expense.reference, ''),
+      NULLIF(auto_source.source_payload->>'paymentReference', ''),
+      NULLIF(auto_source.source_payload->>'reference', ''),
+      ''
+    ) AS source_related_reference,
+    COALESCE(source_expense.description, '') AS source_description,
     COALESCE(j.reference_no, '') AS reference_no,
     COALESCE(j.description, '') AS journal_description,
     COALESCE(j.branch, '') AS journal_branch,
@@ -231,19 +245,20 @@ WITH line_rows AS MATERIALIZED (
     j.status,
     line.ordinality::int AS line_number,
     COALESCE(line.value->>'accountId', line.value->>'account_id', '') AS account_id,
-    COALESCE(j.branch, '') AS branch,
-    COALESCE(NULLIF(line.value->>'description', ''), j.description, '') AS description,
+    COALESCE(NULLIF(line.value->>'branch', ''), NULLIF(j.branch, ''), source_expense.branch, '') AS branch,
+    COALESCE(NULLIF(line.value->>'description', ''), NULLIF(source_expense.description, ''), j.description, '') AS description,
     COALESCE(line.value->>'costCenter', line.value->>'cost_center', '') AS cost_center,
     COALESCE(NULLIF(line.value->>'debit', '')::numeric, 0)::numeric AS debit,
     COALESCE(NULLIF(line.value->>'credit', '')::numeric, 0)::numeric AS credit
   FROM journal_entries j
   LEFT JOIN LATERAL (
-    SELECT source_type, event_type, source_payload, method_type
+    SELECT source_type, event_type, source_payload, source_id, method_type
     FROM (
       SELECT
         f.source_type,
         f.event_type,
         f.source_payload,
+        f.source_id,
         COALESCE(
           NULLIF(f.source_payload->>'methodType', ''),
           payment_method.type,
@@ -258,7 +273,7 @@ WITH line_rows AS MATERIALIZED (
         ON payment_method.id = COALESCE(f.source_payload->>'paymentMethodId', f.source_payload->>'payment_method_id')
       WHERE f.journal_id = j.id AND f.status = 'Posted'
       UNION ALL
-      SELECT 'opening_balance', 'approved', '{}'::jsonb, NULL::text, 2, NULL::timestamptz
+      SELECT 'opening_balance', 'approved', '{}'::jsonb, NULL::text, NULL::text, 2, NULL::timestamptz
       FROM opening_balance_lines opening_line
       WHERE opening_line.journal_id = j.id
       UNION ALL
@@ -266,6 +281,7 @@ WITH line_rows AS MATERIALIZED (
         'opening_balance_settlement',
         'settled',
         jsonb_build_object('batchKind', batch.kind),
+         NULL::text,
         NULL::text,
         2,
         settlement.created_at
@@ -277,6 +293,9 @@ WITH line_rows AS MATERIALIZED (
     ORDER BY priority, linked_at DESC NULLS LAST
     LIMIT 1
   ) auto_source ON TRUE
+  LEFT JOIN expenses source_expense
+    ON auto_source.source_type = 'expense'
+   AND source_expense.id = auto_source.source_id
   CROSS JOIN LATERAL jsonb_array_elements(
     CASE WHEN jsonb_typeof(j.lines::jsonb) = 'array' THEN j.lines::jsonb ELSE '[]'::jsonb END
   ) WITH ORDINALITY AS line(value, ordinality)
@@ -375,6 +394,7 @@ page_rows AS (
   SELECT
     journal_id, date, no AS voucher, voucher_type, stored_voucher_type, reference_no,
     finance_source_type, finance_event_type,
+    source_id, source_reference, source_related_reference, source_description,
     journal_description, journal_branch AS journal_branch, branch,
     account_id, account_code, account_name, description, cost_center,
     balance_scope,
@@ -560,6 +580,10 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
       id: `${line.journal_id}:${line.account_id}:${line.line_number}`,
       source_type: line.finance_source_type,
       source_event_type: line.finance_event_type,
+      source_id: line.source_id,
+      source_reference: line.source_reference,
+      source_related_reference: line.source_related_reference,
+      source_description: line.source_description,
       stored_voucher_type: line.stored_voucher_type,
       account_name: account?.name ?? line.account_name ?? line.account_id,
       debit: numeric(line.debit),

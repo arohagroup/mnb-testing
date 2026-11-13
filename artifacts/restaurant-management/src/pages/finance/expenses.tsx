@@ -45,7 +45,9 @@ const EDITABLE_STATUSES = new Set(["Pending", "Returned", "Rejected"]);
 export default function Expenses() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [search, setSearch]         = useState("");
+  const [search, setSearch]         = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("search") ?? "",
+  );
   const [catFilter, setCatFilter]   = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
@@ -122,7 +124,9 @@ export default function Expenses() {
   const activeItems = items.filter(e => e.approvalStatus !== "Cancelled");
   const filtered = items.filter(e => {
     const q = search.toLowerCase();
-    const matchQ = (e.description||"").toLowerCase().includes(q) || (e.supplier||"").toLowerCase().includes(q) || (e.no||"").toLowerCase().includes(q);
+    const matchQ = (e.description||"").toLowerCase().includes(q) || (e.supplier||"").toLowerCase().includes(q) ||
+      (e.no||"").toLowerCase().includes(q) || (e.id||"").toLowerCase().includes(q) ||
+      (e.reference||"").toLowerCase().includes(q) || (e.paymentReference||"").toLowerCase().includes(q);
     return matchQ && (!catFilter || e.category === catFilter);
   });
   const activeFiltered = filtered.filter(e => e.approvalStatus !== "Cancelled");

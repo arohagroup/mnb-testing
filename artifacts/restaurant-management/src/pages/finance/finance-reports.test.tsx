@@ -695,6 +695,62 @@ describe("finance report interactions", () => {
     expect(dialog.textContent).toContain("Sales");
   });
 
+  it("links expense source IDs and shows description, branch, and cost center in the ledger", async () => {
+    const expenseLine = {
+      ...ledgerLines[0],
+      id: "expense-line-004",
+      voucher: "JV-EXP-004",
+      source_type: "expense",
+      source_event_type: "approved",
+      source_id: "expense-id-004",
+      source_reference: "EXP-2026-004",
+      source_related_reference: "UTIL-INV-004",
+      source_description: "October Electricity Retest",
+      description: "October Electricity Retest",
+      branch: "Hoora",
+      cost_center: "Head Office",
+      journal_lines: [{
+        accountId: "cash",
+        accountName: "Utilities",
+        accountCode: "6100",
+        description: "",
+        branch: "",
+        costCenter: "",
+        debit: 100,
+        credit: 0,
+      }],
+    };
+    vi.mocked(api.finance.generalLedger).mockResolvedValue({
+      accounts,
+      lines: [expenseLine],
+      page: 1,
+      pageSize: 50,
+      totalCount: 1,
+      totalPages: 1,
+      totalDebit: 100,
+      totalCredit: 0,
+      voucherTypes: ["JV"],
+      unspecifiedVoucherTypeCount: 0,
+      selectedAccountSummary: null,
+    } as any);
+
+    renderWithQuery(<GeneralLedger />);
+    const expenseLink = await screen.findByRole("link", { name: "EXP-2026-004" });
+    expect(expenseLink.getAttribute("href")).toContain("/finance/expenses?search=EXP-2026-004");
+    expect(screen.getByRole("link", { name: "UTIL-INV-004" }).getAttribute("href")).toContain("/finance/expenses?search=UTIL-INV-004");
+    const ledgerRow = expenseLink.closest("tr");
+    expect(ledgerRow?.textContent).toContain("October Electricity Retest");
+    expect(ledgerRow?.textContent).toContain("Hoora");
+    expect(ledgerRow?.textContent).toContain("Head Office");
+
+    fireEvent.click(screen.getByRole("button", { name: "JV-EXP-004" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("expense-id-004");
+    expect(dialog.textContent).toContain("October Electricity Retest");
+    expect(dialog.textContent).toContain("Hoora");
+    expect(dialog.textContent).toContain("Not specified");
+  });
+
   it("labels journal accounts with only code and name while preserving branch filtering", async () => {
     vi.mocked(api.accounts.list).mockResolvedValue([
       { id: "shared-label", code: "10000", name: "Furniture & Fixtures", branch: "All Branches", status: "Active", is_group_account: false },

@@ -199,14 +199,14 @@ export default function GeneralLedger() {
             <table className="w-full text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                  {["Date","Voucher","Type","Source","Account","Description","Branch","Debit","Credit","Balance"].map(h => (
+                  {["Date","Voucher","Type","Source","Related record","Reference","Account","Description","Branch","Cost center","Debit","Credit","Balance"].map(h => (
                     <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={10} className="text-center py-8 text-muted-foreground">No entries match your filters</td></tr>
+                  <tr><td colSpan={13} className="text-center py-8 text-muted-foreground">No entries match your filters</td></tr>
                 ) : filtered.map((l: any) => (
                   <tr key={l.id ?? `${l.voucher}:${l.account_id}:${l.date}`} className="hover:bg-muted/20">
                     <td className="px-4 py-2.5 text-muted-foreground">{l.date}</td>
@@ -223,12 +223,38 @@ export default function GeneralLedger() {
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">
                       {financeSourceLabel(String(l.source_type ?? ""), String(l.source_event_type ?? "")) || "—"}
                     </td>
+                    <td className="px-4 py-2.5 text-xs">
+                      {l.source_type === "expense" && (l.source_reference || l.source_id) ? (
+                        <a
+                          className="font-mono text-primary hover:underline"
+                          href={`${basePath}/finance/expenses?search=${encodeURIComponent(String(l.source_reference || l.source_id))}`}
+                          title={l.source_id ? `Expense record ID: ${l.source_id}` : undefined}
+                        >
+                          {l.source_reference || l.source_id}
+                        </a>
+                      ) : l.source_reference || l.source_id ? (
+                        <span className="font-mono" title={l.source_id ? `Source record ID: ${l.source_id}` : undefined}>
+                          {l.source_reference || l.source_id}
+                        </span>
+                      ) : "—"}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs">
+                      {l.source_type === "expense" && l.source_related_reference ? (
+                        <a
+                          className="font-mono text-primary hover:underline"
+                          href={`${basePath}/finance/expenses?search=${encodeURIComponent(String(l.source_related_reference))}`}
+                        >
+                          {l.source_related_reference}
+                        </a>
+                      ) : l.source_related_reference || l.reference_no || "—"}
+                    </td>
                     <td className="px-4 py-2.5">
                       <p className="font-medium text-xs">{l.accountName ?? l.account_name}</p>
                       <p className="text-xs text-muted-foreground font-mono">{l.accountCode ?? l.account_code}</p>
                     </td>
                     <td className="px-4 py-2.5 max-w-xs truncate text-xs">{l.description}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{l.branch}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{l.cost_center || l.costCenter || "Not specified"}</td>
                     <td className="px-4 py-2.5 text-blue-700 font-medium">{Number(l.debit) > 0 ? fmtBHD(Number(l.debit)) : "—"}</td>
                     <td className="px-4 py-2.5 text-emerald-700 font-medium">{Number(l.credit) > 0 ? fmtBHD(Number(l.credit)) : "—"}</td>
                     <td className="px-4 py-2.5 font-semibold">{fmtBHD(Number(l.balance))}</td>
@@ -237,7 +263,7 @@ export default function GeneralLedger() {
               </tbody>
               <tfoot className="bg-muted/20 border-t font-bold">
                 <tr>
-                  <td colSpan={7} className="px-4 py-3 text-right">Totals</td>
+                  <td colSpan={10} className="px-4 py-3 text-right">Totals</td>
                   <td className="px-4 py-3 text-blue-700">{fmtBHD(totalDebit)}</td>
                   <td className="px-4 py-3 text-emerald-700">{fmtBHD(totalCredit)}</td>
                   <td/>
@@ -291,6 +317,38 @@ export default function GeneralLedger() {
                   </div>
                 ))}
               </div>
+              {selectedLine.source_id && (
+                <div className="rounded-lg border p-3 text-sm">
+                  <h3 className="font-semibold">Related source record</h3>
+                  <p className="mt-1 text-muted-foreground">
+                    {selectedLine.source_type === "expense" ? "Expense" : selectedLine.source_type || "Source"}{" "}
+                    {selectedLine.source_type === "expense" && (selectedLine.source_reference || selectedLine.source_id) ? (
+                      <a
+                        className="font-medium text-primary hover:underline"
+                        href={`${basePath}/finance/expenses?search=${encodeURIComponent(String(selectedLine.source_reference || selectedLine.source_id))}`}
+                      >
+                        {selectedLine.source_reference || selectedLine.source_id}
+                      </a>
+                    ) : (
+                      <span className="font-mono">{selectedLine.source_reference || selectedLine.source_id}</span>
+                    )}
+                    <span className="ml-2 text-xs">Record ID: {selectedLine.source_id}</span>
+                  </p>
+                  {(selectedLine.source_related_reference || selectedLine.reference_no) && (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Related reference:{" "}
+                      {selectedLine.source_type === "expense" && selectedLine.source_related_reference ? (
+                        <a
+                          className="font-medium text-primary hover:underline"
+                          href={`${basePath}/finance/expenses?search=${encodeURIComponent(String(selectedLine.source_related_reference))}`}
+                        >
+                          {selectedLine.source_related_reference}
+                        </a>
+                      ) : selectedLine.source_related_reference || selectedLine.reference_no}
+                    </p>
+                  )}
+                </div>
+              )}
               <div>
                 <h3 className="text-sm font-semibold mb-1">Journal description</h3>
                 <p className="text-sm text-muted-foreground">{selectedLine.journal_description || selectedLine.description || "—"}</p>
@@ -318,9 +376,9 @@ export default function GeneralLedger() {
                             <div className="font-medium">{line.accountName}</div>
                             <div className="font-mono text-xs text-muted-foreground">{line.accountCode}</div>
                           </td>
-                          <td className="px-3 py-2 text-muted-foreground">{line.description || "—"}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{line.branch || "—"}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{line.costCenter || "—"}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{line.description || selectedLine.source_description || "Not specified"}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{line.branch || selectedLine.branch || "Not specified"}</td>
+                          <td className="px-3 py-2 text-muted-foreground">{line.costCenter || line.cost_center || "Not specified"}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{Number(line.debit) > 0 ? fmtBHD(Number(line.debit)) : "—"}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{Number(line.credit) > 0 ? fmtBHD(Number(line.credit)) : "—"}</td>
                         </tr>
