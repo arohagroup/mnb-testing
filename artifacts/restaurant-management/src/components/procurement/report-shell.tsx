@@ -41,6 +41,8 @@ interface Props {
   range?: { from: string; to: string };
   context?: string[];
   summary?: ReactNode;
+  showPrint?: boolean;
+  showExport?: boolean;
   onRefresh: () => void;
   onReset: () => void;
   onExport: () => void;
@@ -70,12 +72,16 @@ export function ReportShell(p: Props) {
           <Button variant="outline" size="sm" className="gap-2" onClick={p.onReset} data-testid="button-reset">
             <RotateCcw className="h-4 w-4" />Reset filters
           </Button>
-          <Button variant="outline" size="sm" className="gap-2" onClick={p.onExport} disabled={p.loading || p.error || p.empty || blocked} data-testid="button-export-csv">
-            <Download className="h-4 w-4" />Export CSV
-          </Button>
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => window.print()} disabled={p.loading || p.error || blocked} data-testid="button-print">
-            <Printer className="h-4 w-4" />Print
-          </Button>
+          {p.showExport !== false && (
+            <Button variant="outline" size="sm" className="gap-2" onClick={p.onExport} disabled={p.loading || p.error || p.empty || blocked} data-testid="button-export-csv">
+              <Download className="h-4 w-4" />Export CSV
+            </Button>
+          )}
+          {p.showPrint !== false && (
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => window.print()} disabled={p.loading || p.error || blocked} data-testid="button-print">
+              <Printer className="h-4 w-4" />Print
+            </Button>
+          )}
         </div>
       </header>
 
