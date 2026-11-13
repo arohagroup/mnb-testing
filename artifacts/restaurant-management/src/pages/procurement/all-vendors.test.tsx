@@ -67,19 +67,33 @@ describe("All Vendors report", () => {
     });
   });
 
-  it("shows vendor activity with related invoice and PO references", () => {
+  it("shows one row per vendor and opens its detailed activity", () => {
     const { container } = render(<AllVendors />);
 
     expect(screen.getByRole("heading", { name: "All Vendors" })).toBeTruthy();
-    const activityTable = screen.getByRole("table", { name: "All vendor activity" });
+    const vendorTable = screen.getByRole("table", { name: "Vendor list" });
+    expect(within(vendorTable).getAllByText("Alpha Vendor")).toHaveLength(1);
+    expect(within(vendorTable).getAllByText("Beta Vendor")).toHaveLength(1);
+    expect(screen.queryByRole("table", { name: "Alpha Vendor transactions" })).toBeNull();
+    expect(container.querySelectorAll(".all-vendors-print-table thead th")).toHaveLength(10);
+
+    fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
+    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
     expect(within(activityTable).getByText("Invoice INV-A-01")).toBeTruthy();
     expect(within(activityTable).getByText(/PO PO-A-01/)).toBeTruthy();
+    expect(within(activityTable).queryAllByText("Alpha Vendor")).toHaveLength(0);
+    const invoiceRow = within(activityTable).getByTestId("row-vendor-transaction-Invoice:inv-a");
+    expect(within(invoiceRow).getByRole("link", { name: /Source/ })).toBeTruthy();
+    fireEvent.click(within(activityTable).getByRole("button", { name: "INV-A-01" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Supplier invoice INV-A-01");
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Open source document" })).toBeTruthy();
+
     const printHeader = container.querySelector(".all-vendors-print-header");
     expect(printHeader?.querySelector("h1")?.textContent).toBe("MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.");
     expect(printHeader?.textContent).toContain("Account Activity from Beginning until Current");
-    expect(printHeader?.textContent).toContain("Account ID: —");
-    expect(printHeader?.textContent).toContain("Account Name: All vendors");
-    expect(container.querySelectorAll(".all-vendors-print-table thead th")).toHaveLength(10);
+    expect(printHeader?.textContent).toContain("Account ID: vendor-a");
+    expect(printHeader?.textContent).toContain("Account Name: Alpha Vendor");
+    expect(container.querySelectorAll(".all-vendors-print-table thead th")).toHaveLength(9);
     expect(container.querySelector("[data-testid='page-all-vendors'] > [data-testid='print-context']")).toBeTruthy();
     expect(container.querySelector("style")?.textContent).toContain("> [data-testid=\"print-context\"]");
   });
@@ -88,11 +102,13 @@ describe("All Vendors report", () => {
     render(<AllVendors />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Show payment method / reference" }));
-    const activityTable = screen.getByRole("table", { name: "All vendor activity" });
+    fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
+    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
     expect(within(activityTable).getByText("Cheque · CHQ-007")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Show outstanding only" }));
-    expect(within(activityTable).queryByText("Alpha Vendor")).toBeNull();
-    expect(within(activityTable).getByText("Beta Vendor")).toBeTruthy();
+    const vendorTable = screen.getByRole("table", { name: "Vendor list" });
+    expect(within(vendorTable).queryByText("Alpha Vendor")).toBeNull();
+    expect(within(vendorTable).getByText("Beta Vendor")).toBeTruthy();
   });
 });
