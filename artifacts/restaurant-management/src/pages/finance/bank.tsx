@@ -495,7 +495,7 @@ export default function BankReconciliation() {
                       ["Statement variance", fmt(summary?.statementClosingDifference)],
                       ["Outstanding book net", fmt(summary?.outstandingBookNet)],
                       ["Adjusted bank", fmt(summary?.adjustedBankBalance)],
-                      ["Difference", fmt(summary?.difference)],
+                      ["Difference", summary?.bookBalanceAvailable === false ? "Unavailable" : fmt(summary?.difference)],
                     ].map(([title, value]) => (
                       <div key={title} className="min-w-0 bg-[#fbfcf9] px-3 py-2.5">
                         <p className="truncate text-[9px] font-bold uppercase tracking-[.09em] text-[#879188]">{title}</p>
@@ -507,6 +507,7 @@ export default function BankReconciliation() {
                     <span>{number(summary?.matchedStatementLineCount)} of {number(summary?.statementLineCount)} statement lines matched <span className="px-1 text-[#bbc2bb]">·</span> {number(summary?.outstandingBookLineCount)} outstanding book lines</span>
                     <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-[#67836b]" /> Matching only — no journal posting</span>
                   </div>
+                  {summary?.bookBalanceIssue && <p role="alert" className="mt-2 rounded-lg border border-[#eadbb8] bg-[#fcf7e9] px-3 py-2 text-[11px] leading-5 text-[#816b3f]">{summary.bookBalanceIssue}</p>}
                   {!summary?.canComplete && !isClosed && <p className="mt-2 text-[11px] text-[#917642]">Completion is available only when the server confirms this reconciliation is balanced and ready.</p>}
                 </section>
 

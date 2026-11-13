@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildBankReconciliationSummary,
+  branchScopedBankBookClosing,
   isBankPostingAccount,
   isOppositeBankBookMatch,
   normalizeStatementLine,
@@ -19,6 +20,34 @@ test("shared bank ledger accounts are available across branches without acceptin
   assert.equal(isBankPostingAccount({ ...shared, is_group_account: true }, [], "Hoora"), false);
   assert.equal(isBankPostingAccount(shared, [shared, { id: "child", parent_id: shared.id }], "Hoora"), false);
   assert.equal(isBankPostingAccount(shared, [shared], "All Branches"), false);
+});
+
+test("shared bank account reconciliation uses only the selected branch movement", () => {
+  assert.equal(branchScopedBankBookClosing({
+    accountBalance: 300,
+    accountBranch: "All Branches",
+    branch: "Hoora",
+    accountType: "Assets",
+    movements: [
+      { branch: "Hoora", movement: 100 },
+      { branch: "Muharraq", movement: 200 },
+    ],
+    laterBranchMovement: 30,
+  }), 70);
+});
+
+test("shared bank account with an unallocated opening balance is not treated as zero", () => {
+  assert.equal(branchScopedBankBookClosing({
+    accountBalance: 350,
+    accountBranch: "All Branches",
+    branch: "Hoora",
+    accountType: "Assets",
+    movements: [
+      { branch: "Hoora", movement: 100 },
+      { branch: "Muharraq", movement: 200 },
+    ],
+    laterBranchMovement: 30,
+  }), null);
 });
 
 test("normalizes a BHD statement withdrawal and rejects ambiguous amounts", () => {
@@ -102,4 +131,23 @@ test("allows an inactive period with no transactions when balances agree", () =>
     bookClosing: 1000,
     outstandingBookLines: [],
   }).canComplete, true);
+});
+
+test("does not allow completion when the branch-specific book balance is unavailable", () => {
+  const summary = buildBankReconciliationSummary({
+    statementOpening: 1000,
+    statementClosing: 1000,
+    statementLines: [],
+    bookOpening: 0,
+    bookDebit: 0,
+    bookCredit: 0,
+    bookClosing: 0,
+    bookBalanceAvailable: false,
+    bookBalanceIssue: "Opening balance is not allocated.",
+    outstandingBookLines: [],
+  });
+  assert.equal(summary.bookClosing, null);
+  assert.equal(summary.difference, null);
+  assert.equal(summary.bookBalanceIssue, "Opening balance is not allocated.");
+  assert.equal(summary.canComplete, false);
 });

@@ -1,4 +1,5 @@
 import { isGroup } from "./accounting-rules";
+import { branchScopedAccountBalance } from "./branch-position-balance";
 
 export function isBankPostingAccount(account: any, accounts: any[], branch: string) {
   return Boolean(
@@ -25,13 +26,15 @@ export type BankReconciliationSummary = {
   statementCredit: number;
   calculatedStatementClosing: number;
   statementClosingDifference: number;
-  bookOpening: number;
+  bookOpening: number | null;
   bookDebit: number;
   bookCredit: number;
-  bookClosing: number;
+  bookClosing: number | null;
   outstandingBookNet: number;
   adjustedBankBalance: number;
-  difference: number;
+  difference: number | null;
+  bookBalanceAvailable: boolean;
+  bookBalanceIssue: string | null;
   statementLineCount: number;
   matchedStatementLineCount: number;
   unmatchedStatementLineCount: number;
@@ -58,6 +61,25 @@ export function toMilliBhd(value: unknown, label: string): number {
 
 export function fromMilliBhd(value: number): number {
   return value / 1000;
+}
+
+export function branchScopedBankBookClosing(input: {
+  accountBalance: number | null;
+  accountBranch: string | null | undefined;
+  branch: string;
+  accountType: string;
+  movements: Array<{ branch: string; movement: number }>;
+  laterBranchMovement: number;
+}): number | null {
+  const currentBranchBalance = branchScopedAccountBalance({
+    accountBalance: input.accountBalance,
+    accountBranch: input.accountBranch,
+    branch: input.branch,
+    accountType: input.accountType,
+    movements: input.movements,
+  });
+  if (currentBranchBalance === null || !Number.isFinite(input.laterBranchMovement)) return null;
+  return Math.round((currentBranchBalance - input.laterBranchMovement) * 1000) / 1000;
 }
 
 function optionalText(value: unknown, label: string, maxLength: number): string {
@@ -117,16 +139,19 @@ export function buildBankReconciliationSummary(input: {
   bookDebit: unknown;
   bookCredit: unknown;
   bookClosing: unknown;
+  bookBalanceAvailable?: boolean;
+  bookBalanceIssue?: string | null;
   outstandingBookLines: Array<{ debit: unknown; credit: unknown }>;
 }): BankReconciliationSummary {
   const openingMilli = toMilliBhd(input.statementOpening, "Statement opening balance");
   const closingMilli = toMilliBhd(input.statementClosing, "Statement closing balance");
   const statementDebitMilli = input.statementLines.reduce((sum, line) => sum + toMilliBhd(line.debit, "Statement debit"), 0);
   const statementCreditMilli = input.statementLines.reduce((sum, line) => sum + toMilliBhd(line.credit, "Statement credit"), 0);
-  const bookOpeningMilli = toMilliBhd(input.bookOpening, "Book opening balance");
+  const bookBalanceAvailable = input.bookBalanceAvailable !== false;
+  const bookOpeningMilli = bookBalanceAvailable ? toMilliBhd(input.bookOpening, "Book opening balance") : null;
   const bookDebitMilli = toMilliBhd(input.bookDebit, "Book debit");
   const bookCreditMilli = toMilliBhd(input.bookCredit, "Book credit");
-  const bookClosingMilli = toMilliBhd(input.bookClosing, "Book closing balance");
+  const bookClosingMilli = bookBalanceAvailable ? toMilliBhd(input.bookClosing, "Book closing balance") : null;
   const outstandingBookNetMilli = input.outstandingBookLines.reduce(
     (sum, line) => sum + toMilliBhd(line.debit, "Outstanding book debit") - toMilliBhd(line.credit, "Outstanding book credit"),
     0,
@@ -134,25 +159,29 @@ export function buildBankReconciliationSummary(input: {
   const calculatedStatementClosingMilli = openingMilli + statementCreditMilli - statementDebitMilli;
   const statementClosingDifferenceMilli = calculatedStatementClosingMilli - closingMilli;
   const adjustedBankBalanceMilli = closingMilli + outstandingBookNetMilli;
-  const differenceMilli = bookClosingMilli - adjustedBankBalanceMilli;
+  const differenceMilli = bookClosingMilli === null ? null : bookClosingMilli - adjustedBankBalanceMilli;
   const matchedStatementLineCount = input.statementLines.filter(line => line.matched).length;
   const unmatchedStatementLineCount = input.statementLines.length - matchedStatementLineCount;
   const toleranceMilli = 1;
-  const canComplete = unmatchedStatementLineCount === 0 &&
+  const canComplete = bookBalanceAvailable &&
+    unmatchedStatementLineCount === 0 &&
     Math.abs(statementClosingDifferenceMilli) <= toleranceMilli &&
+    differenceMilli !== null &&
     Math.abs(differenceMilli) <= toleranceMilli;
   return {
     statementDebit: fromMilliBhd(statementDebitMilli),
     statementCredit: fromMilliBhd(statementCreditMilli),
     calculatedStatementClosing: fromMilliBhd(calculatedStatementClosingMilli),
     statementClosingDifference: fromMilliBhd(statementClosingDifferenceMilli),
-    bookOpening: fromMilliBhd(bookOpeningMilli),
+    bookOpening: bookOpeningMilli === null ? null : fromMilliBhd(bookOpeningMilli),
     bookDebit: fromMilliBhd(bookDebitMilli),
     bookCredit: fromMilliBhd(bookCreditMilli),
-    bookClosing: fromMilliBhd(bookClosingMilli),
+    bookClosing: bookClosingMilli === null ? null : fromMilliBhd(bookClosingMilli),
     outstandingBookNet: fromMilliBhd(outstandingBookNetMilli),
     adjustedBankBalance: fromMilliBhd(adjustedBankBalanceMilli),
-    difference: fromMilliBhd(differenceMilli),
+    difference: differenceMilli === null ? null : fromMilliBhd(differenceMilli),
+    bookBalanceAvailable,
+    bookBalanceIssue: bookBalanceAvailable ? null : input.bookBalanceIssue ?? "The branch-specific book balance is unavailable.",
     statementLineCount: input.statementLines.length,
     matchedStatementLineCount,
     unmatchedStatementLineCount,

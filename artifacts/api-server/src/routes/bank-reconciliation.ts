@@ -6,6 +6,7 @@ import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 import {
   buildBankReconciliationSummary,
+  branchScopedBankBookClosing,
   isBankPostingAccount,
   isOppositeBankBookMatch,
   normalizeStatementLine,
@@ -254,8 +255,22 @@ async function loadSessionDetail(db: any, req: any, sessionRow: any) {
     matchedStatementLineId: row.matched_statement_line_id ?? null,
   }));
 
-  const accountResult = await q(db, `SELECT balance FROM accounts WHERE id=$1`, [session.ledgerAccountId]);
+  const accountResult = await q(db, `SELECT balance,branch,type FROM accounts WHERE id=$1`, [session.ledgerAccountId]);
   if (!accountResult.rows[0]) fail("The mapped Chart of Accounts entry no longer exists.", 409);
+  const ledgerAccount = accountResult.rows[0];
+  const { rows: movementRows } = await q(db,
+    `SELECT j.branch,
+            COALESCE(SUM(
+              COALESCE(NULLIF(entry.line->>'debit','')::numeric,0) -
+              COALESCE(NULLIF(entry.line->>'credit','')::numeric,0)
+            ),0) AS movement
+       FROM journal_entries j
+       CROSS JOIN LATERAL jsonb_array_elements(COALESCE(j.lines,'[]'::jsonb)) AS entry(line)
+      WHERE j.status='Posted'
+        AND COALESCE(NULLIF(entry.line->>'accountId',''),entry.line->>'account_id')=$1
+      GROUP BY j.branch`,
+    [session.ledgerAccountId],
+  );
   const { rows: laterRows } = await q(db,
     `SELECT COALESCE(SUM(
        COALESCE(NULLIF(entry.line->>'debit','')::numeric,0) -
@@ -268,18 +283,34 @@ async function loadSessionDetail(db: any, req: any, sessionRow: any) {
     [session.branch, session.periodTo, session.ledgerAccountId],
   );
   const periodBookLines = bookLines.filter((line: any) => line.date >= session.periodFrom && line.date <= session.periodTo);
-  const bookClosing = Number(accountResult.rows[0].balance ?? 0) - Number(laterRows[0]?.net ?? 0);
+  const bookClosing = branchScopedBankBookClosing({
+    accountBalance: ledgerAccount.balance == null ? null : Number(ledgerAccount.balance),
+    accountBranch: ledgerAccount.branch,
+    branch: session.branch,
+    accountType: String(ledgerAccount.type ?? ""),
+    movements: movementRows.map((row: any) => ({
+      branch: String(row.branch ?? ""),
+      movement: Number(row.movement ?? 0),
+    })),
+    laterBranchMovement: Number(laterRows[0]?.net ?? 0),
+  });
   const bookNet = periodBookLines.reduce((sum: number, line: any) => sum + line.debit - line.credit, 0);
-  const bookOpening = bookClosing - bookNet;
+  const bookOpening = bookClosing === null ? null : bookClosing - bookNet;
   const outstandingBookLines = bookLines.filter((line: any) => !line.matched);
   const summary = buildBankReconciliationSummary({
     statementOpening: session.statementOpeningBalance,
     statementClosing: session.statementClosingBalance,
     statementLines: statementLines.map((line: any) => ({ ...line, matched: Boolean(line.match) })),
-    bookOpening,
+    bookOpening: bookOpening ?? 0,
     bookDebit: periodBookLines.reduce((sum: number, line: any) => sum + line.debit, 0),
     bookCredit: periodBookLines.reduce((sum: number, line: any) => sum + line.credit, 0),
-    bookClosing,
+    bookClosing: bookClosing ?? 0,
+    bookBalanceAvailable: bookClosing !== null,
+    bookBalanceIssue: bookClosing !== null ? null
+      : ledgerAccount.balance == null ? "The mapped Chart of Accounts entry has no usable current balance."
+      : String(ledgerAccount.branch ?? "") === "All Branches"
+        ? "This shared account has an opening balance that is not allocated to this branch. The branch-only book balance cannot be verified; use a branch-specific account or resolve the opening balance through an approved finance entry."
+        : "The mapped Chart of Accounts balance could not be reconciled to posted activity for this branch.",
     outstandingBookLines,
   });
   return { session, statementLines, bookLines, summary };
@@ -662,10 +693,14 @@ router.post("/bank-reconciliations/:id/complete", async (req, res) => {
     if (session.status !== "In Progress") fail("This reconciliation is already completed.", 409);
     const detail = await loadSessionDetail(client, req, session);
     if (!detail.summary.canComplete) {
+      const bookDifference = detail.summary.difference === null
+        ? "unavailable"
+        : `BHD ${detail.summary.difference.toFixed(3)}`;
+      const balanceIssue = detail.summary.bookBalanceIssue ? ` ${detail.summary.bookBalanceIssue}` : "";
       fail(
         `Cannot complete yet. Unmatched statement lines: ${detail.summary.unmatchedStatementLineCount}; ` +
         `statement balance difference: BHD ${detail.summary.statementClosingDifference.toFixed(3)}; ` +
-        `adjusted book difference: BHD ${detail.summary.difference.toFixed(3)}.`,
+        `adjusted book difference: ${bookDifference}.${balanceIssue}`,
         409,
       );
     }
