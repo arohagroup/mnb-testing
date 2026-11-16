@@ -78,7 +78,7 @@ describe("All Vendors report", () => {
     const alphaRow = screen.getByRole("button", { name: "View activity for Alpha Vendor" }).closest("tr");
     expect(alphaRow).toBeTruthy();
     expect(within(alphaRow as HTMLElement).getAllByRole("cell").map(cell => cell.textContent)).toEqual([
-      "Alpha Vendor", "vendor-a", "BHD 100.000", "BHD 100.000", "BHD 0.000",
+      "vendor-a", "Alpha Vendor", "BHD 100.000", "BHD 100.000", "BHD 0.000",
     ]);
     const overallTotal = within(vendorTable).getByTestId("row-vendor-overall-total");
     expect(within(overallTotal).getAllByRole("cell").map(cell => cell.textContent)).toEqual([
