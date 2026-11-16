@@ -476,9 +476,9 @@ export default function AllVendors() {
                               <Button size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label={`Details for ${row.reference}`} title="Details" onClick={() => setSelected(row)}>
                                 <Eye className="h-3 w-3" />
                               </Button>
-                              {row.sourcePath && <Link href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex items-center gap-0.5 text-[9px] text-primary hover:underline">
+                              {row.sourcePath && <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex items-center gap-0.5 text-[9px] text-primary hover:underline">
                                 Source<ExternalLink className="h-3 w-3 shrink-0" />
-                              </Link>}
+                              </a>}
                             </div>
                           </td>
                         </tr>
@@ -519,7 +519,7 @@ export default function AllVendors() {
               <dd className="col-span-2">{[paymentByActivityId.get(selected.id)?.method, paymentByActivityId.get(selected.id)?.reference].filter(Boolean).join(" · ") || "—"}</dd>
             </>}
             <dt className="text-muted-foreground">Source</dt>
-            <dd className="col-span-2">{selected.sourcePath ? <Link href={sourceHref(selected)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Open source document</Link> : "—"}</dd>
+            <dd className="col-span-2">{selected.sourcePath ? <a href={sourceHref(selected)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Open source document</a> : "—"}</dd>
           </dl>}
         </DialogContent>
       </Dialog>
