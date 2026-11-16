@@ -459,7 +459,7 @@ export default function AllVendors() {
                           <td className="px-1.5 py-2">
                             <div className="flex flex-wrap items-center gap-1">
                               <Button size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label={`Details for ${row.reference}`} title="Details" onClick={() => setSelected(row)}>
-                                <Eye className="h-3.5 w-3.5" />
+                                <Eye className="h-3 w-3" />
                               </Button>
                               {row.sourcePath && <Link href={row.sourcePath} aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex items-center gap-0.5 text-[9px] text-primary hover:underline">
                                 Source<ExternalLink className="h-3 w-3 shrink-0" />
