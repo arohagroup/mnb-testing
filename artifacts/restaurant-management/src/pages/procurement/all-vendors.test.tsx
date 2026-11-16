@@ -107,10 +107,13 @@ describe("All Vendors report", () => {
     const invoiceRow = within(activityTable).getByTestId("row-vendor-transaction-Invoice:inv-a");
     const invoiceSourceLink = within(invoiceRow).getByRole("link", { name: /Source/ });
     expect(invoiceSourceLink.getAttribute("href")).toContain("/procurement/purchase-entry?purchaseId=inv-a");
+    expect(invoiceSourceLink.getAttribute("target")).toBe("_blank");
+    expect(invoiceSourceLink.getAttribute("rel")).toContain("noopener");
     fireEvent.click(within(activityTable).getByRole("button", { name: "INV-A-01" }));
     const transactionDialog = screen.getByRole("dialog", { name: "INV-A-01" });
     expect(transactionDialog.textContent).toContain("Supplier invoice INV-A-01");
-    expect(within(transactionDialog).getByRole("link", { name: "Open source document" })).toBeTruthy();
+    const detailSourceLink = within(transactionDialog).getByRole("link", { name: "Open source document" });
+    expect(detailSourceLink.getAttribute("target")).toBe("_blank");
 
     const printHeader = container.querySelector(".all-vendors-print-header");
     expect(printHeader?.querySelector("h1")?.textContent).toBe("MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.");
@@ -182,6 +185,7 @@ describe("All Vendors report", () => {
     sources.forEach(([kind, id, reference, path, idKey, numberKey]) => {
       const row = within(activityTable).getByTestId(`row-vendor-transaction-${kind}:${id}`);
       const sourceLink = within(row).getByRole("link", { name: `Source for ${reference}` });
+      expect(sourceLink.getAttribute("target")).toBe("_blank");
       expect(sourceLink.getAttribute("href")).toBe(
         `${path}?${idKey}=${id}&${numberKey}=${encodeURIComponent(reference)}`,
       );
