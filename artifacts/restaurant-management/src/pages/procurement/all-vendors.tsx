@@ -244,7 +244,7 @@ export default function AllVendors() {
         showPrint={false}
         showExport={false}
         onExport={() => downloadCsv("all-vendors", [
-          ["Date", "Vendor", "Branch / Division", "Type", "Reference", "Linked PO / Invoice", "Status", "Description", "Amount", "Debit impact", "Credit impact", "Running balance", "Payment method", "Payment reference", "Source path"],
+          ["Date", "Vendor", "Branch / Division", "Type", "Reference", "Linked PO / Invoice", "Status", "Description", "Amount", "Debit", "Credit", "Running balance", "Payment method", "Payment reference", "Source path"],
           ...vendorLedgers.flatMap(ledger => [
             ["", ledger.vendorName, "", "Opening balance", "", "", "", "", "", "", "", ledger.opening, "", "", ""],
             ...ledger.rows.map(row => {
@@ -339,7 +339,7 @@ export default function AllVendors() {
           </header>
           <table className="all-vendors-print-table">
             <thead><tr>
-              {["Branch", "Activity", "Transaction", "Reference", "Related documents", "Date", "Description", "Status", "Amount", "Debit impact", "Credit impact", "Balance", "Payment method / reference"].map((label, i) =>
+              {["Branch", "Activity", "Transaction", "Reference", "Related Documents / Invoice Number", "Date", "Description", "Status", "Amount", "Debit", "Credit", "Balance", "Payment method / reference"].map((label, i) =>
                 <th key={label} className={i >= 8 && i <= 11 ? "print-number" : ""}>{label}</th>)}
             </tr></thead>
             <tbody>
@@ -411,8 +411,8 @@ export default function AllVendors() {
               <>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                   <Stat label="Opening balance" value={fmtBHD(detailLedger.opening)} note="Before the selected start date" />
-                  <Stat label="Debit impact" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact < 0 ? Math.abs(row.balanceImpact) : 0), 0))} note="Reduces amount payable" />
-                  <Stat label="Credit impact" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact > 0 ? row.balanceImpact : 0), 0))} note="Increases amount payable" />
+                  <Stat label="Debit" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact < 0 ? Math.abs(row.balanceImpact) : 0), 0))} note="Reduces amount payable" />
+                  <Stat label="Credit" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact > 0 ? row.balanceImpact : 0), 0))} note="Increases amount payable" />
                   <Stat label="Closing balance" value={fmtBHD(detailLedger.closing)} note="Positive means payable to vendor" />
                 </div>
                 <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
@@ -421,9 +421,9 @@ export default function AllVendors() {
                 <div className="overflow-x-auto rounded-xl border">
                   <table className="w-full min-w-[1250px] text-sm" aria-label={`${selectedVendor.vendorName} transactions`}>
                     <thead className="bg-muted/40 text-left"><tr>
-                      {["Date", "Branch / Division", "Activity", "Reference", "Related documents", "Status", "Description"].map(label =>
+                      {["Date", "Branch / Division", "Activity", "Reference", "Related Documents / Invoice Number", "Status", "Description"].map(label =>
                         <th key={label} scope="col" className={thCls}>{label}</th>)}
-                      {["Amount", "Debit impact", "Credit impact", "Running balance"].map(label =>
+                      {["Amount", "Debit", "Credit", "Running balance"].map(label =>
                         <th key={label} scope="col" className={`${thCls} text-right`}>{label}</th>)}
                       <th scope="col" className={thCls}>Open</th>
                     </tr></thead>
