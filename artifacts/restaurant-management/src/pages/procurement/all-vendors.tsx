@@ -339,7 +339,7 @@ export default function AllVendors() {
           </header>
           <table className="all-vendors-print-table">
             <thead><tr>
-              {["Branch", "Activity", "Transaction", "Reference", "Related Documents / Invoice Number", "Date", "Description", "Status", "Amount", "Debit", "Credit", "Balance", "Payment method / reference"].map((label, i) =>
+              {["Branch", "Activity", "Transaction", "Reference", "Invoice Number", "Date", "Description", "Status", "Amount", "Debit", "Credit", "Balance", "Payment method / reference"].map((label, i) =>
                 <th key={label} className={i >= 8 && i <= 11 ? "print-number" : ""}>{label}</th>)}
             </tr></thead>
             <tbody>
@@ -361,7 +361,6 @@ export default function AllVendors() {
           </table>
         </div>}
       </ReportShell>
-
       <Dialog open={!!selectedVendor} onOpenChange={open => { if (!open) setSelectedVendorKey(""); }}>
         <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-7xl">
           <DialogHeader className="shrink-0 border-b px-5 py-4 pr-14 sm:px-7">
@@ -418,60 +417,64 @@ export default function AllVendors() {
                 <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                   Amount is the document value. Debit impact reduces the payable; credit impact increases it. Running balance shows the payable after each activity.
                 </div>
-                <div className="overflow-x-auto rounded-xl border">
-                  <table className="w-full min-w-[1250px] text-sm" aria-label={`${selectedVendor.vendorName} transactions`}>
+                <div className="overflow-hidden rounded-xl border">
+                  <table className="w-full table-fixed text-[10px] leading-tight" aria-label={`${selectedVendor.vendorName} transactions`}>
+                    <colgroup>
+                      {["7%", "7%", "8%", "8%", "10%", "7%", "13%", "7%", "7%", "7%", "9%", "10%"].map((width, index) =>
+                        <col key={index} style={{ width }} />)}
+                    </colgroup>
                     <thead className="bg-muted/40 text-left"><tr>
-                      {["Date", "Branch / Division", "Activity", "Reference", "Related Documents / Invoice Number", "Status", "Description"].map(label =>
-                        <th key={label} scope="col" className={thCls}>{label}</th>)}
+                      {["Date", "Branch / Division", "Activity", "Reference", "Invoice Number", "Status", "Description"].map(label =>
+                        <th key={label} scope="col" className={`${thCls} px-1.5 py-2 text-[9px] leading-tight break-words`}>{label}</th>)}
                       {["Amount", "Debit", "Credit", "Running balance"].map(label =>
-                        <th key={label} scope="col" className={`${thCls} text-right`}>{label}</th>)}
-                      <th scope="col" className={thCls}>Open</th>
+                        <th key={label} scope="col" className={`${thCls} px-1.5 py-2 text-right text-[9px] leading-tight break-words`}>{label}</th>)}
+                      <th scope="col" className={`${thCls} px-1.5 py-2 text-[9px] leading-tight`}>Action</th>
                     </tr></thead>
                     <tbody>
                       <tr className="border-t bg-muted/20 font-medium">
-                        <td className="px-3 py-2" colSpan={7}>Opening balance</td>
-                        <td className="px-3 py-2 text-right tabular-nums">—</td>
-                        <td className="px-3 py-2 text-right tabular-nums">—</td>
-                        <td className="px-3 py-2 text-right tabular-nums">—</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{fmtBHD(detailLedger.opening)}</td>
-                        <td className="px-3 py-2">—</td>
+                        <td className="px-1.5 py-2" colSpan={7}>Opening balance</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums break-words">{fmtBHD(detailLedger.opening)}</td>
+                        <td className="px-1.5 py-2">—</td>
                       </tr>
                       {selectedVendorRows.length === 0 ? (
                         <tr><td colSpan={12} className="px-3 py-8 text-center text-muted-foreground">No transactions match these filters.</td></tr>
                       ) : selectedVendorRows.map(row => (
                         <tr key={row.id} className="border-t align-top" data-testid={`row-vendor-transaction-${row.id}`}>
-                          <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(row.date)}</td>
-                          <td className="px-3 py-2.5">{row.branch || "—"}</td>
-                      <td className="px-3 py-2.5">{ACTIVITY_LABELS[row.kind] ?? row.kind}</td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-1.5 py-2">{fmtDate(row.date)}</td>
+                          <td className="px-1.5 py-2 break-words">{row.branch || "—"}</td>
+                          <td className="px-1.5 py-2 break-words">{ACTIVITY_LABELS[row.kind] ?? row.kind}</td>
+                          <td className="px-1.5 py-2 break-all">
                             <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setSelected(row)} data-testid={`button-transaction-details-${row.id}`}>{row.reference}</button>
                           </td>
-                          <td className="px-3 py-2.5">{linkedReferences(row)}</td>
-                          <td className="px-3 py-2.5"><Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge></td>
-                          <td className="px-3 py-2.5 max-w-[280px]">{row.description || "—"}</td>
-                          <td className="px-3 py-2.5 text-right tabular-nums">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</td>
-                          <td className="px-3 py-2.5 text-right tabular-nums">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</td>
-                          <td className="px-3 py-2.5 text-right tabular-nums">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</td>
-                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtBHD(row.running)}</td>
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center gap-2">
-                              <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setSelected(row)}>
-                                <Eye className="h-3.5 w-3.5" />Details
+                          <td className="px-1.5 py-2 break-words">{linkedReferences(row)}</td>
+                          <td className="px-1.5 py-2 break-words"><Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge></td>
+                          <td className="px-1.5 py-2 break-words">{row.description || "—"}</td>
+                          <td className="px-1.5 py-2 text-right tabular-nums break-words">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</td>
+                          <td className="px-1.5 py-2 text-right tabular-nums break-words">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</td>
+                          <td className="px-1.5 py-2 text-right tabular-nums break-words">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</td>
+                          <td className="px-1.5 py-2 text-right font-semibold tabular-nums break-words">{fmtBHD(row.running)}</td>
+                          <td className="px-1.5 py-2">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <Button size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label={`Details for ${row.reference}`} title="Details" onClick={() => setSelected(row)}>
+                                <Eye className="h-3.5 w-3.5" />
                               </Button>
-                              {row.sourcePath && <Link href={row.sourcePath} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline">
-                                Source<ExternalLink className="h-3 w-3" />
+                              {row.sourcePath && <Link href={row.sourcePath} aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex items-center gap-0.5 text-[9px] text-primary hover:underline">
+                                Source<ExternalLink className="h-3 w-3 shrink-0" />
                               </Link>}
                             </div>
                           </td>
                         </tr>
                       ))}
                       <tr className="border-t bg-muted/20 font-semibold">
-                        <td className="px-3 py-2" colSpan={7}>Closing balance</td>
-                        <td className="px-3 py-2 text-right tabular-nums">—</td>
-                        <td className="px-3 py-2 text-right tabular-nums">—</td>
-                        <td className="px-3 py-2 text-right tabular-nums">—</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{fmtBHD(detailLedger.closing)}</td>
-                        <td className="px-3 py-2">—</td>
+                        <td className="px-1.5 py-2" colSpan={7}>Closing balance</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
+                        <td className="px-1.5 py-2 text-right tabular-nums break-words">{fmtBHD(detailLedger.closing)}</td>
+                        <td className="px-1.5 py-2">—</td>
                       </tr>
                     </tbody>
                   </table>
@@ -481,7 +484,6 @@ export default function AllVendors() {
           </div>
         </DialogContent>
       </Dialog>
-
       <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
         <DialogContent className="rounded-2xl sm:max-w-lg">
           <DialogHeader>

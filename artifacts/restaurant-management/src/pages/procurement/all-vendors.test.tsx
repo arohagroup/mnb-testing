@@ -98,7 +98,7 @@ describe("All Vendors report", () => {
     const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
     expect(within(activityTable).getByRole("columnheader", { name: "Debit" })).toBeTruthy();
     expect(within(activityTable).getByRole("columnheader", { name: "Credit" })).toBeTruthy();
-    expect(within(activityTable).getByRole("columnheader", { name: "Related Documents / Invoice Number" })).toBeTruthy();
+    expect(within(activityTable).getByRole("columnheader", { name: "Invoice Number" })).toBeTruthy();
     expect(within(activityTable).queryByRole("columnheader", { name: "Debit impact" })).toBeNull();
     expect(within(activityTable).queryByRole("columnheader", { name: "Credit impact" })).toBeNull();
     expect(within(activityTable).getByText("Invoice INV-A-01")).toBeTruthy();
