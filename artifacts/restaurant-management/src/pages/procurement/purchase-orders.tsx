@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, Plus, Eye, ShoppingCart } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,26 @@ export default function PurchaseOrders() {
   const [createOpen, setCreateOpen] = useState(false);
   const [viewPO, setViewPO]         = useState<PurchaseOrder | null>(null);
 
-  const { data: orders = [] } = useQuery({ queryKey: ["purchase-orders"], queryFn: api.purchaseOrders.list });
+  const { data: orders = [], isLoading: ordersLoading } = useQuery({ queryKey: ["purchase-orders"], queryFn: api.purchaseOrders.list });
+  const sourceLinkHandled = useRef(false);
+  useEffect(() => {
+    if (sourceLinkHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedId = params.get("poId");
+    const requestedNo = params.get("poNo");
+    if (!requestedId && !requestedNo) {
+      sourceLinkHandled.current = true;
+      return;
+    }
+    if (ordersLoading) return;
+    sourceLinkHandled.current = true;
+    const requested = (orders as PurchaseOrder[]).find(order =>
+      (requestedId && String(order.id) === requestedId)
+      || (requestedNo && (order.poNumber === requestedNo || order.no === requestedNo)),
+    );
+    if (requested) setViewPO(requested);
+    else setSearch(requestedNo || requestedId || "");
+  }, [orders, ordersLoading]);
   const { data: vendors = [], isLoading: vendorsLoading, isError: vendorsError } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
   const branchOptions = [...RESTAURANT_BRANCH_OPTIONS];
   const approvedVendors = vendors.filter(vendor => vendor.status === "Active");

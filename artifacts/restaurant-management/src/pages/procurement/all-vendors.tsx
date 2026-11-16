@@ -188,6 +188,21 @@ export default function AllVendors() {
     setDetailFilters({ ...initialDetailFilters, branch: filters.branch });
     setSelectedVendorKey(key);
   };
+  const sourceHref = (row: LedgerRow) => {
+    const sourceId = row.id.startsWith(`${row.kind}:`) ? row.id.slice(row.kind.length + 1) : row.id;
+    const source = {
+      PurchaseOrder: ["/procurement/orders", "poId", "poNo"],
+      Invoice: ["/procurement/purchase-entry", "purchaseId", "purchaseNo"],
+      Receipt: ["/procurement/receiving", "grnId", "grnNo"],
+      GoodsReturn: ["/procurement/receiving-return", "returnId", "returnNo"],
+      Payment: ["/procurement/vendor-payments", "paymentId", "paymentNo"],
+      PurchaseReturn: ["/procurement/purchase-returns", "creditId", "creditNo"],
+    }[row.kind];
+    if (!source) return row.sourcePath;
+    const [path, idKey, numberKey] = source;
+    const params = new URLSearchParams({ [idKey]: sourceId, [numberKey]: row.reference });
+    return `${path}?${params.toString()}`;
+  };
 
   return (
     <>
@@ -461,7 +476,7 @@ export default function AllVendors() {
                               <Button size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label={`Details for ${row.reference}`} title="Details" onClick={() => setSelected(row)}>
                                 <Eye className="h-3 w-3" />
                               </Button>
-                              {row.sourcePath && <Link href={row.sourcePath} aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex items-center gap-0.5 text-[9px] text-primary hover:underline">
+                              {row.sourcePath && <Link href={sourceHref(row)} aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex items-center gap-0.5 text-[9px] text-primary hover:underline">
                                 Source<ExternalLink className="h-3 w-3 shrink-0" />
                               </Link>}
                             </div>
@@ -504,7 +519,7 @@ export default function AllVendors() {
               <dd className="col-span-2">{[paymentByActivityId.get(selected.id)?.method, paymentByActivityId.get(selected.id)?.reference].filter(Boolean).join(" · ") || "—"}</dd>
             </>}
             <dt className="text-muted-foreground">Source</dt>
-            <dd className="col-span-2">{selected.sourcePath ? <Link href={selected.sourcePath} className="text-primary hover:underline">Open source document</Link> : "—"}</dd>
+            <dd className="col-span-2">{selected.sourcePath ? <Link href={sourceHref(selected)} className="text-primary hover:underline">Open source document</Link> : "—"}</dd>
           </dl>}
         </DialogContent>
       </Dialog>

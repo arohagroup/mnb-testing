@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileCheck, Package, Plus, RotateCcw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +70,7 @@ export default function GoodsReceiptNoteReturn() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedGrn, setSelectedGrn] = useState<GRN | null>(null);
+  const [selectedReturn, setSelectedReturn] = useState<GoodsReceiptReturn | null>(null);
   const [returnDate, setReturnDate] = useState(todayDate());
   const [reason, setReason] = useState("");
   const [remarks, setRemarks] = useState("");
@@ -89,6 +90,25 @@ export default function GoodsReceiptNoteReturn() {
   });
   const grns = grnQuery.data ?? [];
   const returns = returnQuery.data ?? [];
+  const sourceLinkHandled = useRef(false);
+  useEffect(() => {
+    if (sourceLinkHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedId = params.get("returnId");
+    const requestedNo = params.get("returnNo");
+    if (!requestedId && !requestedNo) {
+      sourceLinkHandled.current = true;
+      return;
+    }
+    if (returnQuery.isLoading) return;
+    sourceLinkHandled.current = true;
+    const requested = returns.find(note =>
+      (requestedId && String(note.id) === requestedId)
+      || (requestedNo && note.no === requestedNo),
+    );
+    if (requested) setSelectedReturn(requested);
+    else setSearch(requestedNo || requestedId || "");
+  }, [returnQuery.isLoading, returns]);
 
   const returnedByLine = useMemo(() => {
     const totals = new Map<string, number>();
@@ -474,6 +494,50 @@ export default function GoodsReceiptNoteReturn() {
               {createMutation.isPending ? "Saving…" : "Record Return"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!selectedReturn} onOpenChange={open => { if (!open) setSelectedReturn(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{selectedReturn?.no}</DialogTitle>
+            <DialogDescription>Supplier return note · {selectedReturn?.vendor}</DialogDescription>
+          </DialogHeader>
+          {selectedReturn && (
+            <div className="space-y-4 py-2">
+              <dl className="grid grid-cols-3 gap-y-2 text-sm">
+                <dt className="text-muted-foreground">Source GRN</dt><dd className="col-span-2">{selectedReturn.sourceGrnNo}</dd>
+                <dt className="text-muted-foreground">Branch</dt><dd className="col-span-2">{selectedReturn.branch}</dd>
+                <dt className="text-muted-foreground">Date</dt><dd className="col-span-2">{fmtDate(selectedReturn.date)}</dd>
+                <dt className="text-muted-foreground">Reason</dt><dd className="col-span-2">{selectedReturn.reason || "—"}</dd>
+                <dt className="text-muted-foreground">Notes</dt><dd className="col-span-2">{selectedReturn.remarks || "—"}</dd>
+                <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{selectedReturn.status}</dd>
+              </dl>
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40 text-left"><tr>
+                    <th className="px-3 py-2">Item</th>
+                    <th className="px-3 py-2 text-right">Returned</th>
+                    <th className="px-3 py-2 text-right">Unit cost</th>
+                    <th className="px-3 py-2 text-right">Value</th>
+                  </tr></thead>
+                  <tbody>{selectedReturn.lines.map((line, index) => (
+                    <tr key={`${line.sourceLineIndex}-${index}`} className="border-t">
+                      <td className="px-3 py-2">{line.item}</td>
+                      <td className="px-3 py-2 text-right">{fmtQty(numeric(line.returnedQty))} {line.unit}</td>
+                      <td className="px-3 py-2 text-right">{fmtBHD(numeric(line.unitCost))}</td>
+                      <td className="px-3 py-2 text-right">{fmtBHD(numeric(line.returnValue))}</td>
+                    </tr>
+                  ))}</tbody>
+                  <tfoot><tr className="border-t font-semibold">
+                    <td className="px-3 py-2" colSpan={3}>Total return value</td>
+                    <td className="px-3 py-2 text-right">{fmtBHD(numeric(selectedReturn.totalValue))}</td>
+                  </tr></tfoot>
+                </table>
+              </div>
+              <p className="text-xs text-muted-foreground">This physical goods return is separate from any supplier invoice credit or cash refund.</p>
+            </div>
+          )}
+          <DialogFooter><Button variant="outline" onClick={() => setSelectedReturn(null)}>Close</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

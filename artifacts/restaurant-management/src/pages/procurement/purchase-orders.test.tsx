@@ -65,6 +65,20 @@ describe("Purchase order VAT estimates", () => {
     })));
   });
 
+  it("opens the purchase order detail view from a source link", async () => {
+    mocks.list.mockResolvedValue([{
+      id: "po-42", no: "PO-2026-042", poNumber: "PO-2026-042", vendorName: "ABC Spice Supplier",
+      vendor: "ABC Spice Supplier", vendorId: "vendor", branch: "Hoora", issueDate: "2026-11-04",
+      deliveryDate: "2026-11-08", status: "Sent", total: 50, items: [], notes: "",
+    }]);
+    window.history.replaceState({}, "", "/procurement/orders?poId=po-42&poNo=PO-2026-042");
+
+    renderPage();
+
+    expect(await screen.findByRole("dialog", { name: /PO-2026-042/ })).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("ABC Spice Supplier");
+  });
+
   it("uses the selected inventory item and its unit in the PO line", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New PO" }));

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import type { PurchaseCredit, PurchaseCreditInput } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,25 @@ export default function PurchaseReturns() {
   const credits = d?.credits ?? [];
   const invoices = (d?.invoices ?? []).filter(i => ["Received", "Paid"].includes(i.status));
   const allOrders = d?.orders ?? [];
+  const sourceLinkHandled = useRef(false);
+  useEffect(() => {
+    if (sourceLinkHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedId = params.get("creditId");
+    const requestedNo = params.get("creditNo");
+    if (!requestedId && !requestedNo) {
+      sourceLinkHandled.current = true;
+      return;
+    }
+    if (ws.isLoading) return;
+    sourceLinkHandled.current = true;
+    const requested = credits.find(credit =>
+      (requestedId && String(credit.id) === requestedId)
+      || (requestedNo && credit.no === requestedNo),
+    );
+    if (requested) setDetail(requested);
+    else setQ(requestedNo || requestedId || "");
+  }, [credits, ws.isLoading]);
 
   const remainingFor = (invoiceId: number) => {
     const inv = (d?.invoices ?? []).find(i => i.id === invoiceId);

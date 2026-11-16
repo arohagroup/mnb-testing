@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, Plus, Download, CreditCard } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ export default function VendorPayments() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<VendorPayment["status"] | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [viewPayment, setViewPayment] = useState<VendorPayment | null>(null);
   const [completion, setCompletion] = useState<{ payment: VendorPayment; invoiceId: string; confirmed: boolean } | null>(null);
 
   const [form, setForm] = useState<Partial<VendorPayment> & { purchaseInvoiceId?: number; bank?: string }>({
@@ -45,7 +46,26 @@ export default function VendorPayments() {
     currency: "BHD",
   });
 
-  const { data: payments = [] } = useQuery({ queryKey: ["vendor-payments"], queryFn: api.vendorPayments.list, refetchInterval: 30_000 });
+  const { data: payments = [], isLoading: paymentsLoading } = useQuery({ queryKey: ["vendor-payments"], queryFn: api.vendorPayments.list, refetchInterval: 30_000 });
+  const sourceLinkHandled = useRef(false);
+  useEffect(() => {
+    if (sourceLinkHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedId = params.get("paymentId");
+    const requestedNo = params.get("paymentNo");
+    if (!requestedId && !requestedNo) {
+      sourceLinkHandled.current = true;
+      return;
+    }
+    if (paymentsLoading) return;
+    sourceLinkHandled.current = true;
+    const requested = (payments as VendorPayment[]).find(payment =>
+      (requestedId && String(payment.id) === requestedId)
+      || (requestedNo && (payment.paymentNo === requestedNo || payment.no === requestedNo)),
+    );
+    if (requested) setViewPayment(requested);
+    else setSearch(requestedNo || requestedId || "");
+  }, [payments, paymentsLoading]);
   const { data: vendors = [] } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
   const { data: paymentOptions, isError: optionsError } = useQuery({ queryKey: ["supplier-payment-options"], queryFn: api.vendorPayments.options, refetchInterval: 30_000 });
   const invoices: any[] = paymentOptions?.invoices ?? [];
@@ -365,6 +385,30 @@ export default function VendorPayments() {
             >
               {updateMutation.isPending ? "Posting…" : "Complete payment and post"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!viewPayment} onOpenChange={open => !open && setViewPayment(null)}>
+        <DialogContent className="rounded-2xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{viewPayment?.paymentNo}</DialogTitle>
+            <DialogDescription>Vendor payment · {viewPayment?.vendorName}</DialogDescription>
+          </DialogHeader>
+          {viewPayment && (
+            <dl className="grid grid-cols-3 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Date</dt><dd className="col-span-2">{viewPayment.paymentDate}</dd>
+              <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{viewPayment.status}</dd>
+              <dt className="text-muted-foreground">Amount</dt><dd className="col-span-2">{viewPayment.currency || "BHD"} {Number(viewPayment.amount).toFixed(3)}</dd>
+              <dt className="text-muted-foreground">Method</dt><dd className="col-span-2">{viewPayment.method}</dd>
+              <dt className="text-muted-foreground">Bank / Cash</dt><dd className="col-span-2">{viewPayment.bank || (viewPayment.method === "Cash" ? "Cash" : "—")}</dd>
+              <dt className="text-muted-foreground">Payment reference</dt><dd className="col-span-2">{viewPayment.reference || "—"}</dd>
+              <dt className="text-muted-foreground">Purchase order</dt><dd className="col-span-2">{viewPayment.poRef || viewPayment.poNumber || "—"}</dd>
+              <dt className="text-muted-foreground">Supplier invoice ID</dt><dd className="col-span-2">{viewPayment.purchaseInvoiceId ?? "—"}</dd>
+              <dt className="text-muted-foreground">Notes</dt><dd className="col-span-2">{viewPayment.notes || "—"}</dd>
+            </dl>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setViewPayment(null)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

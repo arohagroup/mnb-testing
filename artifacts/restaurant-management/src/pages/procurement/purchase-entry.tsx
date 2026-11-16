@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -76,6 +76,25 @@ export default function PurchaseEntry() {
     queryKey: ["purchaseEntries"],
     queryFn: () => api.purchaseEntries.list(),
   });
+  const sourceLinkHandled = useRef(false);
+  useEffect(() => {
+    if (sourceLinkHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedId = params.get("purchaseId");
+    const requestedNo = params.get("purchaseNo");
+    if (!requestedId && !requestedNo) {
+      sourceLinkHandled.current = true;
+      return;
+    }
+    if (isLoading) return;
+    sourceLinkHandled.current = true;
+    const requested = purchases.find(purchase =>
+      (requestedId && String(purchase.id) === requestedId)
+      || (requestedNo && (purchase.no === requestedNo || purchase.invoiceNo === requestedNo)),
+    );
+    if (requested) setSelected(requested);
+    else setSearch(requestedNo || requestedId || "");
+  }, [isLoading, purchases]);
 
   const { data: vendors = [], isLoading: vendorsLoading } = useQuery<any[]>({
     queryKey: ["vendors"],

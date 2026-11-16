@@ -49,6 +49,7 @@ function renderPage() {
 
 describe("Vendor Invoice account selector", () => {
   beforeEach(() => {
+    window.history.replaceState({}, "", "/");
     HTMLElement.prototype.hasPointerCapture ??= () => false;
     HTMLElement.prototype.setPointerCapture ??= () => {};
     HTMLElement.prototype.releasePointerCapture ??= () => {};
@@ -121,5 +122,20 @@ describe("Vendor Invoice account selector", () => {
         item: "Spices", category: "Food Ingredients", quantity: 5, unitPrice: 11, accountId: "acct-cash" }),
     ));
     expect(mocks.purchaseEntriesCreate).toHaveBeenCalledWith(expect.objectContaining({ vat: 10 }));
+  });
+
+  it("opens the invoice detail view from a source link", async () => {
+    mocks.purchaseEntriesList.mockResolvedValue([{
+      id: "invoice-42", no: "PUR-2026-042", vendor: "Test Vendor", date: "2026-11-04",
+      invoiceNo: "SUP-INV-42", item: "Rice", category: "Dry Goods", quantity: 2,
+      unitPrice: 25, vat: 10, total: 55, status: "Received",
+    }]);
+    window.history.replaceState({}, "", "/procurement/purchase-entry?purchaseId=invoice-42&purchaseNo=PUR-2026-042");
+
+    renderPage();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("PUR-2026-042");
+    expect(dialog.textContent).toContain("SUP-INV-42");
   });
 });

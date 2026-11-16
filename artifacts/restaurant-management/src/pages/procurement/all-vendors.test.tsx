@@ -105,7 +105,8 @@ describe("All Vendors report", () => {
     expect(within(activityTable).getByText(/PO PO-A-01/)).toBeTruthy();
     expect(within(activityTable).queryAllByText("Alpha Vendor")).toHaveLength(0);
     const invoiceRow = within(activityTable).getByTestId("row-vendor-transaction-Invoice:inv-a");
-    expect(within(invoiceRow).getByRole("link", { name: /Source/ })).toBeTruthy();
+    const invoiceSourceLink = within(invoiceRow).getByRole("link", { name: /Source/ });
+    expect(invoiceSourceLink.getAttribute("href")).toContain("/procurement/purchase-entry?purchaseId=inv-a");
     fireEvent.click(within(activityTable).getByRole("button", { name: "INV-A-01" }));
     const transactionDialog = screen.getByRole("dialog", { name: "INV-A-01" });
     expect(transactionDialog.textContent).toContain("Supplier invoice INV-A-01");
@@ -134,5 +135,56 @@ describe("All Vendors report", () => {
     expect(within(activityTable).getByText("PAY-A-01")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-03-01" } });
     expect(within(activityTable).getByText("No transactions match these filters.")).toBeTruthy();
+  });
+
+  it("links every activity type to its specific source record", () => {
+    const sources = [
+      ["PurchaseOrder", "po-1", "PO-2026-001", "/procurement/orders", "poId", "poNo"],
+      ["Invoice", "invoice-1", "PUR-0001", "/procurement/purchase-entry", "purchaseId", "purchaseNo"],
+      ["Receipt", "grn-1", "GRN-2026-001", "/procurement/receiving", "grnId", "grnNo"],
+      ["GoodsReturn", "return-1", "GR-2026-001", "/procurement/receiving-return", "returnId", "returnNo"],
+      ["Payment", "payment-1", "VP-2026-001", "/procurement/vendor-payments", "paymentId", "paymentNo"],
+      ["PurchaseReturn", "credit-1", "PR-2026-001", "/procurement/purchase-returns", "creditId", "creditNo"],
+    ] as const;
+    workspace.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      data: {
+        suppliers: [{ id: "vendor-a", name: "Alpha Vendor" }],
+        activity: sources.map(([kind, id, reference, sourcePath]) => ({
+          id: `${kind}:${id}`,
+          kind,
+          date: "2026-03-01",
+          vendorId: "vendor-a",
+          vendorName: "Alpha Vendor",
+          branch: "Hoora",
+          reference,
+          status: "Recorded",
+          amount: 25,
+          balanceImpact: 25,
+          sourcePath,
+          description: `${kind} source`,
+          currency: "BHD",
+        })),
+        payments: [],
+        invoices: [],
+        receipts: [],
+        credits: [],
+        goodsReturns: [],
+      },
+    });
+
+    render(<AllVendors />);
+    fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
+    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
+    sources.forEach(([kind, id, reference, path, idKey, numberKey]) => {
+      const row = within(activityTable).getByTestId(`row-vendor-transaction-${kind}:${id}`);
+      const sourceLink = within(row).getByRole("link", { name: `Source for ${reference}` });
+      expect(sourceLink.getAttribute("href")).toBe(
+        `${path}?${idKey}=${id}&${numberKey}=${encodeURIComponent(reference)}`,
+      );
+    });
   });
 });
