@@ -74,11 +74,11 @@ describe("All Vendors report", () => {
     const vendorTable = screen.getByRole("table", { name: "Vendor overview" });
     expect(within(vendorTable).getAllByText("Alpha Vendor")).toHaveLength(1);
     expect(within(vendorTable).getAllByText("Beta Vendor")).toHaveLength(1);
-    expect(within(vendorTable).getAllByRole("columnheader")).toHaveLength(4);
+    expect(within(vendorTable).getAllByRole("columnheader")).toHaveLength(5);
     const alphaRow = screen.getByRole("button", { name: "View activity for Alpha Vendor" }).closest("tr");
     expect(alphaRow).toBeTruthy();
     expect(within(alphaRow as HTMLElement).getAllByRole("cell").map(cell => cell.textContent)).toEqual([
-      "Alpha Vendor", "BHD 100.000", "BHD 100.000", "BHD 0.000",
+      "Alpha Vendor", "vendor-a", "BHD 100.000", "BHD 100.000", "BHD 0.000",
     ]);
     const overallTotal = within(vendorTable).getByTestId("row-vendor-overall-total");
     expect(within(overallTotal).getAllByRole("cell").map(cell => cell.textContent)).toEqual([

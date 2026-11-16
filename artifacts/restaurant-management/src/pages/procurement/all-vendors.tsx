@@ -288,6 +288,7 @@ export default function AllVendors() {
             <thead className="bg-muted/40 text-left">
               <tr>
                 <th scope="col" className={thCls}>Vendor</th>
+                <th scope="col" className={thCls}>Vendor ID</th>
                 <th scope="col" className={`${thCls} text-right`}>Total debit</th>
                 <th scope="col" className={`${thCls} text-right`}>Total credit</th>
                 <th scope="col" className={`${thCls} text-right`}>Outstanding balance</th>
@@ -306,6 +307,9 @@ export default function AllVendors() {
                       {ledger.vendorName}
                     </button>
                   </td>
+                  <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
+                    {ledger.key.startsWith("id:") ? ledger.key.slice(3) : "—"}
+                  </td>
                   <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(ledger.debitTotal)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(ledger.creditTotal)}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{fmtBHD(ledger.closing)}</td>
@@ -313,7 +317,7 @@ export default function AllVendors() {
               ))}
               {!dataEmpty && (
                 <tr className="border-t bg-muted/20 font-semibold" data-testid="row-vendor-overall-total">
-                  <td className="px-3 py-3">Overall total</td>
+                  <td className="px-3 py-3" colSpan={2}>Overall total</td>
                   <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.debit)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.credit)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.balance)}</td>
