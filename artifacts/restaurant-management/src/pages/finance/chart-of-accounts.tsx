@@ -549,7 +549,7 @@ export default function ChartOfAccounts() {
         }}
       />}
 
-      <Card id="finance-account-mappings" ref={mappingEditorRef} className="rounded-2xl border p-5 pb-3 scroll-mt-6">
+      <Card id="finance-account-mappings" ref={mappingEditorRef} className="rounded-2xl border p-5 pb-0 scroll-mt-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div>
             <h2 className="font-semibold">Finance account mappings</h2>
@@ -701,7 +701,7 @@ export default function ChartOfAccounts() {
         </div>}
       </Card>
 
-      <Card className="rounded-2xl border p-5 pb-3">
+      <Card className="rounded-2xl border p-5 pb-0">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold">Posting review</h2>
