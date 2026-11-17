@@ -116,7 +116,7 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
   const readyCount = readinessItems.filter(item => item.status === "ready").length;
   const needsAttentionCount = readinessItems.length - readyCount;
 
-  return <Card className="space-y-4 p-5">
+  return <Card className="space-y-4 p-5 pb-3">
     <div className="flex items-start justify-between gap-4">
       <div>
         <h2 className="font-semibold">POS accounting readiness</h2>
