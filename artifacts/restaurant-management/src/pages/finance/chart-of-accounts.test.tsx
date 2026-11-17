@@ -45,7 +45,10 @@ function renderWithQuery(ui: ReactElement) {
 }
 
 describe("Chart of Accounts GRN links", () => {
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.clearAllMocks();
+    window.sessionStorage.clear();
+  });
 
   it("opens the GRNs assigned to the selected account and shows an empty state for another account", async () => {
     const user = userEvent.setup();
@@ -167,7 +170,7 @@ describe("Chart of Accounts GRN links", () => {
     expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
   });
 
-  it("can hide and show finance mapping fields without changing their values", async () => {
+  it("starts sections minimized and keeps manually expanded sections open on refresh", async () => {
     const user = userEvent.setup();
     vi.mocked(api.accounts.list).mockResolvedValue([{
       id: "cash-account",
@@ -188,8 +191,10 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.pettyCash.list).mockResolvedValue([] as any);
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
 
-    renderWithQuery(<ChartOfAccounts />);
+    const page = renderWithQuery(<ChartOfAccounts />);
     await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Cash in Hand" });
+    expect(screen.queryByText("Mapping scope")).toBeNull();
+    await user.click(screen.getByTestId("button-toggle-finance-account-mappings"));
     expect(screen.getByText("Mapping scope")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save mappings" })).toBeTruthy();
 
@@ -201,11 +206,25 @@ describe("Chart of Accounts GRN links", () => {
     expect(screen.getByText("Mapping scope")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save mappings" })).toBeTruthy();
 
+    expect(screen.queryByText("No posting review events.")).toBeNull();
+    await user.click(screen.getByTestId("button-toggle-posting-review"));
     expect(screen.getByText("No posting review events.")).toBeTruthy();
     await user.click(screen.getByTestId("button-toggle-posting-review"));
     expect(screen.queryByText("No posting review events.")).toBeNull();
     await user.click(screen.getByTestId("button-toggle-posting-review"));
     expect(screen.getByText("No posting review events.")).toBeTruthy();
+
+    await screen.findByTestId("button-toggle-pos-accounting-readiness");
+    expect(screen.queryByTestId("pos-accounting-readiness-details")).toBeNull();
+    await user.click(screen.getByTestId("button-toggle-pos-accounting-readiness"));
+    expect(screen.getByTestId("pos-accounting-readiness-details")).toBeTruthy();
+
+    page.unmount();
+    renderWithQuery(<ChartOfAccounts />);
+    await screen.findByTestId("button-toggle-pos-accounting-readiness");
+    expect(screen.getByText("Mapping scope")).toBeTruthy();
+    expect(screen.getByText("No posting review events.")).toBeTruthy();
+    expect(screen.getByTestId("pos-accounting-readiness-details")).toBeTruthy();
   });
 
   it("edits a branch's mapping without replacing base or other branch mappings", async () => {
@@ -232,6 +251,7 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([]);
     renderWithQuery(<ChartOfAccounts />);
     await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Riffa cash" });
+    await user.click(screen.getByTestId("button-toggle-finance-account-mappings"));
     await user.selectOptions(screen.getByLabelText("Mapping scope"), "Riffa");
     const petty = screen.getByTestId("select-mapping-pettyCash");
     expect(petty.textContent).toContain("12020 — Shared petty cash");

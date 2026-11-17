@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { LOCATION_NAMES } from "@/context/location-context";
 import { AccountGoodsReceiptsDialog } from "./account-goods-receipts-dialog";
 import { PosAccountingReadiness } from "./pos-accounting-readiness";
+import { CHART_OF_ACCOUNTS_SECTION_KEYS, isSectionExpanded, setSectionExpanded } from "@/lib/chart-of-accounts-section-state";
 
 const ACCOUNT_TYPES = ["Assets","Liabilities","Equity","Revenue","Cost of Goods Sold","Expenses","Other Income","Other Expenses"];
 
@@ -227,14 +228,14 @@ export default function ChartOfAccounts() {
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
   const postingEventsQuery = useQuery({ queryKey: ["finance-posting-events"], queryFn: api.finance.postingEvents });
   const [expandedPostingEvents, setExpandedPostingEvents] = useState<Record<string, boolean>>({});
-  const [postingReviewCollapsed, setPostingReviewCollapsed] = useState(false);
+  const [postingReviewCollapsed, setPostingReviewCollapsed] = useState(() => !isSectionExpanded(CHART_OF_ACCOUNTS_SECTION_KEYS.postingReview));
   const [accountCorrectionEvent, setAccountCorrectionEvent] = useState<any | null>(null);
   const [correctionAccountId, setCorrectionAccountId] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
   const accounts: any[] = Array.isArray(raw) ? raw : [];
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
   const [mappingBranch, setMappingBranch] = useState("");
-  const [mappingCollapsed, setMappingCollapsed] = useState(false);
+  const [mappingCollapsed, setMappingCollapsed] = useState(() => !isSectionExpanded(CHART_OF_ACCOUNTS_SECTION_KEYS.mappings));
   const mappingEditorRef = useRef<HTMLDivElement>(null);
   const selectedMappings = mappingBranch
     ? mappingsForBranch(mappingForm, mappingBranch, accounts)
@@ -542,6 +543,7 @@ export default function ChartOfAccounts() {
         branches={mappingBranches} mappings={mappingData ?? {}} accounts={accounts} methods={paymentMethods}
         onConfigure={branch => {
           setMappingCollapsed(false);
+          setSectionExpanded(CHART_OF_ACCOUNTS_SECTION_KEYS.mappings, true);
           setMappingBranch(branch);
           mappingEditorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
         }}
@@ -568,7 +570,11 @@ export default function ChartOfAccounts() {
               aria-label={`${mappingCollapsed ? "Expand" : "Minimize"} finance account mappings`}
               title={`${mappingCollapsed ? "Expand" : "Minimize"} finance account mappings`}
               data-testid="button-toggle-finance-account-mappings"
-              onClick={() => setMappingCollapsed(value => !value)}
+              onClick={() => {
+                const nextCollapsed = !mappingCollapsed;
+                setMappingCollapsed(nextCollapsed);
+                setSectionExpanded(CHART_OF_ACCOUNTS_SECTION_KEYS.mappings, !nextCollapsed);
+              }}
               className="h-9 w-9"
             >
               {mappingCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
@@ -710,7 +716,11 @@ export default function ChartOfAccounts() {
             aria-label={`${postingReviewCollapsed ? "Expand" : "Minimize"} posting review`}
             title={`${postingReviewCollapsed ? "Expand" : "Minimize"} posting review`}
             data-testid="button-toggle-posting-review"
-            onClick={() => setPostingReviewCollapsed(value => !value)}
+            onClick={() => {
+              const nextCollapsed = !postingReviewCollapsed;
+              setPostingReviewCollapsed(nextCollapsed);
+              setSectionExpanded(CHART_OF_ACCOUNTS_SECTION_KEYS.postingReview, !nextCollapsed);
+            }}
             className="h-8 w-8 shrink-0"
           >
             {postingReviewCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}

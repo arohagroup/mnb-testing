@@ -10,6 +10,7 @@ import { useLocation } from "wouter";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { analyzePosRecipeStock } from "./pos-recipe-stock-readiness";
+import { CHART_OF_ACCOUNTS_SECTION_KEYS, isSectionExpanded, setSectionExpanded } from "@/lib/chart-of-accounts-section-state";
 
 export function posAccountingGaps(branch: string, mappings: any, accounts: any[], methods: any[]) {
   const override = mappings?.branchMappings?.[branch] ?? {};
@@ -47,7 +48,7 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
   const [linkingMenuItem, setLinkingMenuItem] = useState<{ id: string; name: string } | null>(null);
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
   const [confirmRecipeMove, setConfirmRecipeMove] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => !isSectionExpanded(CHART_OF_ACCOUNTS_SECTION_KEYS.posReadiness));
   const readinessQuery = useQuery({
     queryKey: ["pos-recipe-stock-readiness", selectedBranch],
     queryFn: async () => {
@@ -134,7 +135,9 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
         data-testid="button-toggle-pos-accounting-readiness"
         onClick={() => {
           if (!isCollapsed) setSelectedBranch(null);
-          setIsCollapsed(value => !value);
+          const nextCollapsed = !isCollapsed;
+          setIsCollapsed(nextCollapsed);
+          setSectionExpanded(CHART_OF_ACCOUNTS_SECTION_KEYS.posReadiness, !nextCollapsed);
         }}
         className="h-8 w-8 shrink-0"
       >

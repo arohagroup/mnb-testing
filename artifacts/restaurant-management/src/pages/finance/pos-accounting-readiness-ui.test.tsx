@@ -30,7 +30,10 @@ function renderWithQuery(ui: ReactElement) {
 }
 
 describe("POS recipe and stock readiness dialog", () => {
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.clearAllMocks();
+    window.sessionStorage.clear();
+  });
 
   it("allows the readiness card to be hidden and shown again", () => {
     renderWithQuery(
@@ -43,6 +46,8 @@ describe("POS recipe and stock readiness dialog", () => {
       />,
     );
 
+    expect(screen.queryByRole("button", { name: "Check recipes & stock" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Expand POS accounting readiness" }));
     expect(screen.getByRole("button", { name: "Check recipes & stock" })).toBeTruthy();
     fireEvent.click(screen.getByTestId("button-toggle-pos-accounting-readiness"));
     expect(screen.queryByRole("button", { name: "Check recipes & stock" })).toBeNull();
@@ -83,6 +88,7 @@ describe("POS recipe and stock readiness dialog", () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Expand POS accounting readiness" }));
     fireEvent.click(screen.getByRole("button", { name: "Check recipes & stock" }));
     expect(await screen.findByRole("heading", { name: "Hoora recipe & stock check" })).toBeTruthy();
     expect(api.menu.items).toHaveBeenCalledOnce();
@@ -123,6 +129,7 @@ describe("POS recipe and stock readiness dialog", () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Expand POS accounting readiness" }));
     fireEvent.click(screen.getByRole("button", { name: "Check recipes & stock" }));
     const missingRecipeMessage = await screen.findByText("No recipe is linked to this menu item.");
     const result = missingRecipeMessage.closest("article");
@@ -170,6 +177,7 @@ describe("POS recipe and stock readiness dialog", () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Expand POS accounting readiness" }));
     fireEvent.click(screen.getByRole("button", { name: "Check recipes & stock" }));
     const missingRecipeMessage = await screen.findByText("No recipe is linked to this menu item.");
     const result = missingRecipeMessage.closest("article");
