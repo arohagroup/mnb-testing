@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { Search, Plus, Edit2, Trash2, Power, Eye, Download, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { Search, Plus, Edit2, Trash2, Power, Eye, EyeOff, Download, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -233,6 +233,7 @@ export default function ChartOfAccounts() {
   const accounts: any[] = Array.isArray(raw) ? raw : [];
   const [mappingForm, setMappingForm] = useState<Record<string, any>>({});
   const [mappingBranch, setMappingBranch] = useState("");
+  const [mappingCollapsed, setMappingCollapsed] = useState(false);
   const mappingEditorRef = useRef<HTMLDivElement>(null);
   const selectedMappings = mappingBranch
     ? mappingsForBranch(mappingForm, mappingBranch, accounts)
@@ -539,23 +540,40 @@ export default function ChartOfAccounts() {
         !mappingsError && !accountsError && !paymentMethodsError && !branchesError && <PosAccountingReadiness
         branches={mappingBranches} mappings={mappingData ?? {}} accounts={accounts} methods={paymentMethods}
         onConfigure={branch => {
+          setMappingCollapsed(false);
           setMappingBranch(branch);
           mappingEditorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
         }}
       />}
 
       <Card id="finance-account-mappings" ref={mappingEditorRef} className="rounded-2xl border p-5 scroll-mt-6">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div>
             <h2 className="font-semibold">Finance account mappings</h2>
-            <p className="text-sm text-muted-foreground">Choose active leaf accounts for automated finance postings. No defaults are assumed.</p>
+            {!mappingCollapsed && <p className="text-sm text-muted-foreground">Choose active leaf accounts for automated finance postings. No defaults are assumed.</p>}
           </div>
-          <Button onClick={() => {
-            mappingMutation.mutate(cleanMappingForm(mappingForm));
-          }} disabled={mappingMutation.isPending || mappingsLoading || mappingsError} className="rounded-xl" data-testid="button-save-finance-mappings">
-            {mappingMutation.isPending ? "Saving…" : "Save mappings"}
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {!mappingCollapsed && <Button onClick={() => {
+              mappingMutation.mutate(cleanMappingForm(mappingForm));
+            }} disabled={mappingMutation.isPending || mappingsLoading || mappingsError} className="rounded-xl" data-testid="button-save-finance-mappings">
+              {mappingMutation.isPending ? "Saving…" : "Save mappings"}
+            </Button>}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-expanded={!mappingCollapsed}
+              aria-controls="finance-account-mapping-fields"
+              data-testid="button-toggle-finance-account-mappings"
+              onClick={() => setMappingCollapsed(value => !value)}
+              className="h-9 gap-1.5 text-xs"
+            >
+              {mappingCollapsed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {mappingCollapsed ? "Show" : "Hide"}
+            </Button>
+          </div>
         </div>
+        {!mappingCollapsed && <div id="finance-account-mapping-fields" className="mt-4">
         {unavailableMappingReferences.length > 0 && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-4">
           <p className="font-medium">
             Saved mappings loaded. {unavailableMappingReferences.length} account reference{unavailableMappingReferences.length === 1 ? "" : "s"} need review.
@@ -672,6 +690,7 @@ export default function ChartOfAccounts() {
             {accountSelect("vatInputControl", selectedMappings.vatInputControl, value => updateSelectedMappings(prev => ({ ...prev, vatInputControl: value || undefined })))}
           </label>
         </div>
+        </div>}
       </Card>
 
       <Card className="rounded-2xl border p-5">

@@ -167,6 +167,41 @@ describe("Chart of Accounts GRN links", () => {
     expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
   });
 
+  it("can hide and show finance mapping fields without changing their values", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.accounts.list).mockResolvedValue([{
+      id: "cash-account",
+      code: "12000",
+      name: "Cash in Hand",
+      type: "Assets",
+      status: "Active",
+      branch: "All Branches",
+      is_group_account: false,
+    }] as any);
+    vi.mocked(api.accounts.classifications).mockResolvedValue({} as any);
+    vi.mocked(api.config.branches).mockResolvedValue([] as any);
+    vi.mocked(api.finance.accountMappings).mockResolvedValue({ cashOnHand: "cash-account" } as any);
+    vi.mocked(api.finance.bankAccounts).mockResolvedValue([] as any);
+    vi.mocked(api.finance.postingEvents).mockResolvedValue({ events: [] } as any);
+    vi.mocked(api.paymentMethods.list).mockResolvedValue([] as any);
+    vi.mocked(api.expenses.list).mockResolvedValue([] as any);
+    vi.mocked(api.pettyCash.list).mockResolvedValue([] as any);
+    vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
+
+    renderWithQuery(<ChartOfAccounts />);
+    await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Cash in Hand" });
+    expect(screen.getByText("Mapping scope")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save mappings" })).toBeTruthy();
+
+    await user.click(screen.getByTestId("button-toggle-finance-account-mappings"));
+    expect(screen.queryByText("Mapping scope")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save mappings" })).toBeNull();
+
+    await user.click(screen.getByTestId("button-toggle-finance-account-mappings"));
+    expect(screen.getByText("Mapping scope")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save mappings" })).toBeTruthy();
+  });
+
   it("edits a branch's mapping without replacing base or other branch mappings", async () => {
     const user = userEvent.setup();
     vi.mocked(api.accounts.list).mockResolvedValue([
