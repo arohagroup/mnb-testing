@@ -177,83 +177,100 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
       <article
         key={line.id}
         data-testid={`activity-line-${line.id}`}
-        className="rounded-xl border bg-card p-4"
+        className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm transition-shadow hover:shadow-md"
       >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={journalHref(line.journalId)}
-              className="font-mono text-sm font-semibold text-primary hover:underline"
-              data-testid={`activity-voucher-${line.id}`}
-              title="Open the posted journal entry"
-            >
-              {display(line.voucher)}
-            </a>
-            <Badge variant="outline" className="text-[10px] font-medium">{voucherTypeLabel(line.voucherType)}</Badge>
-            <span className="text-xs text-muted-foreground">{formatDate(line.date)}</span>
+        <div className="flex flex-col gap-3 border-b bg-muted/20 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:px-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={journalHref(line.journalId)}
+                className="font-mono text-sm font-bold tracking-tight text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                data-testid={`activity-voucher-${line.id}`}
+                title="Open the posted journal entry"
+              >
+                {display(line.voucher)}
+              </a>
+              <Badge variant="outline" className="border-primary/20 bg-primary/[0.05] text-[10px] font-semibold">{voucherTypeLabel(line.voucherType)}</Badge>
+              <span className="text-xs tabular-nums text-muted-foreground">{formatDate(line.date)}</span>
+            </div>
+            {hasDisplayValue(line.description) && (
+              <p className="mt-1.5 text-sm leading-snug text-foreground">
+                <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Line</span>
+                <span className="font-medium">{line.description}</span>
+              </p>
+            )}
           </div>
-          {hasDisplayValue(line.description) && (
-            <p className="mt-1.5 text-sm leading-snug">
-              <span className="text-xs font-medium text-muted-foreground">Line description: </span>
-              <span className="font-medium">{line.description}</span>
+          <div className="flex items-baseline justify-between gap-3 sm:block sm:text-right">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Running balance</p>
+            <p className="font-mono text-base font-bold tabular-nums tracking-tight text-foreground" data-testid={`activity-balance-${line.id}`}>
+              {formatBhd(line.balance)}
             </p>
-          )}
+          </div>
         </div>
-        <div className="text-left sm:text-right">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Running balance</p>
-          <p className="font-mono text-sm font-semibold tabular-nums" data-testid={`activity-balance-${line.id}`}>
-            {formatBhd(line.balance)}
-          </p>
-        </div>
-      </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 text-xs sm:grid-cols-4">
-        <div>
-          <p className="text-muted-foreground">Debit</p>
-          <p className="mt-0.5 font-mono font-medium tabular-nums text-foreground" data-testid={`activity-debit-${line.id}`}>
-            {formatBhd(line.debit)}
-          </p>
+        <div className="grid grid-cols-2 divide-x border-b sm:grid-cols-4">
+          <div className="px-4 py-3 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Debit</p>
+            <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground" data-testid={`activity-debit-${line.id}`}>
+              {formatBhd(line.debit)}
+            </p>
+          </div>
+          <div className="px-4 py-3 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Credit</p>
+            <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground" data-testid={`activity-credit-${line.id}`}>
+              {formatBhd(line.credit)}
+            </p>
+          </div>
+          {hasDisplayValue(line.branch) && <div className="border-t px-4 py-3 sm:border-t-0 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Branch</p>
+            <p className="mt-1 text-sm font-medium">{line.branch}</p>
+          </div>}
+          {hasDisplayValue(line.referenceNo) && <div className="border-t px-4 py-3 sm:border-t-0 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Linked document</p>
+            <p className="mt-1 text-sm font-semibold">
+              {sourceHref(line)
+                ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={sourceHref(line)!}>{line.referenceNo}</a>
+                : line.referenceNo}
+            </p>
+          </div>}
         </div>
-        <div>
-          <p className="text-muted-foreground">Credit</p>
-          <p className="mt-0.5 font-mono font-medium tabular-nums text-foreground" data-testid={`activity-credit-${line.id}`}>
-            {formatBhd(line.credit)}
-          </p>
-        </div>
-        {hasDisplayValue(line.branch) && <div>
-          <p className="text-muted-foreground">Branch</p>
-          <p className="mt-0.5 font-medium">{line.branch}</p>
-        </div>}
-        {hasDisplayValue(line.referenceNo) && <div>
-          <p className="text-muted-foreground">Reference</p>
-          <p className="mt-0.5 font-medium">
-            {sourceHref(line)
-              ? <a className="text-primary hover:underline" href={sourceHref(line)!}>{line.referenceNo}</a>
-              : line.referenceNo}
-          </p>
-        </div>}
-      </div>
-      {metadata.length > 0 && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs text-muted-foreground">{metadata}</div>}
+        {metadata.length > 0 && (
+          <div className="flex flex-wrap gap-x-5 gap-y-2 px-4 py-3 text-xs text-muted-foreground sm:px-5">
+            {metadata.map((item, index) => <span key={index} className="[&>span:first-child]:mr-1">{item}</span>)}
+          </div>
+        )}
       </article>
     );
   };
 
   return (
     <Dialog open={!!account} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl rounded-2xl">
+      <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden rounded-2xl border-border/80 bg-background p-0 shadow-xl sm:max-w-5xl">
         <DialogHeader>
-          <div className="border-b px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
-            <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              <BookOpen className="h-3.5 w-3.5 text-primary" />
-              Account record · Read only
+          <div className="border-b bg-muted/20 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  <BookOpen className="h-3.5 w-3.5 text-primary" />
+                  Finance audit trail <span aria-hidden="true" className="text-border">/</span> Read only
+                </div>
+                <DialogTitle className="text-xl tracking-tight sm:text-2xl" data-testid="account-detail-title">
+                  <span className="font-mono text-primary">{account?.code}</span>
+                  <span className="mx-2 font-normal text-muted-foreground">·</span>
+                  {account?.name}
+                </DialogTitle>
+                <DialogDescription className="mt-1.5 max-w-3xl">
+                  Reconcile the posted balance and follow each movement to its voucher, source and linked document.
+                </DialogDescription>
+              </div>
+              <div className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-2 text-xs sm:min-w-[220px]">
+                {activity?.account && <>
+                  <div><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Classification</p><p className="mt-0.5 font-medium">{display(activity.account.classification)}</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Account type</p><p className="mt-0.5 font-medium">{display(activity.account.type)}</p></div>
+                  <div className="col-span-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Account branch</p><p className="mt-0.5 font-medium">{display(activity.account.branch)}</p></div>
+                </>}
+              </div>
             </div>
-            <DialogTitle className="text-xl sm:text-2xl" data-testid="account-detail-title">
-              {account?.code} <span className="font-normal text-muted-foreground">/</span> {account?.name}
-            </DialogTitle>
-            <DialogDescription className="mt-1.5 max-w-3xl">
-              Trace posted balance movements to their voucher and source document. Activity includes this account and its descendants.
-            </DialogDescription>
           </div>
         </DialogHeader>
 
@@ -264,7 +281,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
             aria-selected={activeTab === "activity"}
             data-testid="tab-account-activity"
             onClick={() => setActiveTab("activity")}
-            className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             <ClipboardList className="h-4 w-4" /> Posted activity
             {activity && <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{activity.totalCount}</span>}
@@ -275,13 +292,13 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
             aria-selected={activeTab === "receipts"}
             data-testid="tab-linked-grns"
             onClick={() => setActiveTab("receipts")}
-            className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${activeTab === "receipts" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${activeTab === "receipts" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             <BookOpen className="h-4 w-4" /> Linked GRNs
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-5">
           {activeTab === "activity" ? (
             <div className="space-y-5" role="tabpanel" data-testid="panel-account-activity">
               {activityQuery.isLoading ? (
@@ -301,35 +318,35 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                 </div>
               ) : activity ? (
                 <>
-                  <section aria-label="Account balance reconciliation" data-testid="account-reconciliation">
+                  <section aria-label="Account balance reconciliation" data-testid="account-reconciliation" className="rounded-xl border bg-card p-4 sm:p-5">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="text-sm font-semibold">Balance reconciliation</h2>
-                         <p className="text-xs text-muted-foreground">All posted movements · BHD · Normal-side balance</p>
+                        <h2 className="text-sm font-semibold tracking-tight">Balance reconciliation</h2>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Account-wide posted totals · BHD · Normal-side balance</p>
                       </div>
-                      <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      <span className="rounded-full border bg-muted/50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                         {activity.account.isGroupAccount ? "Group account" : "Posting account"}
                       </span>
                     </div>
-                    <p className="mb-2 mt-1 text-xs text-muted-foreground">
+                    <p className="mb-3 mt-2 max-w-4xl text-[11px] leading-relaxed text-muted-foreground">
                       Opening balance is derived from the current chart balance less all posted movements. Draft and unposted entries are excluded. Filters below narrow the history list; these reconciliation totals remain account-wide.
                     </p>
-                    <div className="grid grid-cols-2 overflow-hidden rounded-xl border bg-muted/20 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 overflow-hidden rounded-lg border bg-muted/20 sm:grid-cols-4">
                       <div className="border-b p-3 sm:border-b-0 sm:border-r sm:p-4">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Opening balance</p>
-                        <p className="mt-1 font-mono text-sm font-semibold tabular-nums" data-testid="value-opening-balance">{formatBhd(activity.openingBalance)}</p>
+                        <p className="mt-1.5 font-mono text-sm font-semibold tabular-nums tracking-tight" data-testid="value-opening-balance">{formatBhd(activity.openingBalance)}</p>
                       </div>
                       <div className="border-b p-3 sm:border-b-0 sm:border-r sm:p-4">
                         <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><ArrowDownLeft className="h-3 w-3" /> Total debit</p>
-                        <p className="mt-1 font-mono text-sm font-semibold tabular-nums" data-testid="value-total-debit">{formatBhd(activity.totalDebit)}</p>
+                        <p className="mt-1.5 font-mono text-sm font-semibold tabular-nums tracking-tight" data-testid="value-total-debit">{formatBhd(activity.totalDebit)}</p>
                       </div>
                       <div className="border-r p-3 sm:p-4">
                         <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><ArrowUpRight className="h-3 w-3" /> Total credit</p>
-                        <p className="mt-1 font-mono text-sm font-semibold tabular-nums" data-testid="value-total-credit">{formatBhd(activity.totalCredit)}</p>
+                        <p className="mt-1.5 font-mono text-sm font-semibold tabular-nums tracking-tight" data-testid="value-total-credit">{formatBhd(activity.totalCredit)}</p>
                       </div>
-                      <div className="bg-primary/[0.06] p-3 sm:p-4">
+                      <div className="border-t border-primary/20 bg-primary/[0.07] p-3 sm:border-l sm:border-t-0 sm:p-4">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Closing balance</p>
-                        <p className="mt-1 font-mono text-sm font-bold tabular-nums text-primary" data-testid="value-closing-balance">{formatBhd(activity.closingBalance)}</p>
+                        <p className="mt-1.5 font-mono text-sm font-bold tabular-nums tracking-tight text-primary" data-testid="value-closing-balance">{formatBhd(activity.closingBalance)}</p>
                       </div>
                     </div>
                   </section>
@@ -338,7 +355,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                       <div>
                         <h2 className="text-sm font-semibold">Posted movement history</h2>
-                        <p className="text-xs text-muted-foreground">Click a voucher or journal ID to open its posted journal. GRN references open the linked receipt.</p>
+                        <p className="text-xs text-muted-foreground">Open a voucher to inspect its posted journal. Linked receipt references open the source GRN.</p>
                       </div>
                       {activity.totalCount > 0 && (
                         <p className="text-xs tabular-nums text-muted-foreground" data-testid="activity-result-range">
@@ -346,9 +363,10 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                         </p>
                       )}
                     </div>
-                    <div className="mb-4 rounded-xl border bg-muted/10 p-3">
-                      <p className="mb-2 text-xs text-muted-foreground">
-                        Source: posted journal lines, linked to finance posting events or approved opening-balance records.
+                      <div className="mb-4 rounded-xl border bg-muted/10 p-3 sm:p-4">
+                       <p className="mb-3 flex items-center gap-2 text-[11px] leading-relaxed text-muted-foreground">
+                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                         Posted journal lines linked to finance posting events or approved opening-balance records.
                       </p>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
                         <label className="relative space-y-1 sm:col-span-2 lg:col-span-1">
@@ -358,7 +376,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                             <Input
                               value={search}
                               onChange={event => { setSearch(event.target.value); setPage(1); }}
-                              placeholder="IDs, ref, description…"
+                              placeholder="Voucher, reference, description…"
                               className="pl-9"
                               data-testid="activity-filter-search"
                             />
