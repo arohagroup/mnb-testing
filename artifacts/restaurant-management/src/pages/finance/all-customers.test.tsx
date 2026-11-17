@@ -170,6 +170,14 @@ describe("All Customer finance submodule", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "View Blue Events Catering account activity" }));
     const activity = screen.getByRole("table", { name: "Blue Events Catering account activity" });
+    const printStatement = screen.getByTestId("customer-print-only");
+    expect(within(printStatement).getByText("MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.")).toBeTruthy();
+    expect(within(printStatement).getByText("Customer Account Activity Statement")).toBeTruthy();
+    const printInfo = [...printStatement.querySelectorAll(".customer-print-info p")];
+    expect(printInfo.find(paragraph => paragraph.textContent?.includes("Report period"))?.textContent).toContain("Beginning to Current");
+    expect(printInfo.find(paragraph => paragraph.textContent?.includes("Billing address"))?.textContent).toContain("Manama");
+    expect(within(printStatement).queryByRole("combobox")).toBeNull();
+    expect(within(printStatement).queryByRole("button")).toBeNull();
     expect(within(activity).getByText("Opening balance")).toBeTruthy();
     expect(within(activity).getByText("Opening settlement")).toBeTruthy();
     expect(within(activity).getByText("Receipt")).toBeTruthy();

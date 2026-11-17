@@ -350,9 +350,22 @@ export default function AllCustomers() {
         @media print {
           @page { size: landscape; margin: 10mm; }
           body { background:#fff !important; }
-          [data-testid="page-all-customers"] { background:#fff !important; padding:0 !important; }
-          [data-testid="page-all-customers"] .screen-only { display:none !important; }
-          [data-testid="page-all-customers"] .customer-print-only { display:block !important; }
+          body * { visibility:hidden !important; }
+          [data-testid="page-all-customers"] { background:#fff !important; padding:0 !important; min-height:0 !important; }
+          [data-testid="page-all-customers"] .customer-print-only,
+          [data-testid="page-all-customers"] .customer-print-only * { visibility:visible !important; }
+          [data-testid="page-all-customers"] .customer-print-only {
+            display:block !important; position:absolute; left:0; top:0; width:100%;
+            padding:0; color:#17211e; font-size:10pt;
+          }
+          .customer-print-only h1 { margin:0 0 3px; text-align:center; font-size:15pt; font-weight:700; }
+          .customer-print-only h2 { margin:0 0 14px; text-align:center; font-size:11pt; font-weight:600; }
+          .customer-print-info {
+            display:grid; grid-template-columns:1fr 1fr; gap:5px 18px;
+            margin:0 0 14px; padding:9px 11px; border:1px solid #86918e;
+          }
+          .customer-print-info p { margin:0; overflow-wrap:anywhere; }
+          .customer-print-info .wide { grid-column:1 / -1; }
           .customer-print-table { width:100%; border-collapse:collapse; font-size:9pt; }
           .customer-print-table th,.customer-print-table td { border:1px solid #86918e; padding:5px 7px; text-align:left; }
           .customer-print-table th { background:#e9eeeb !important; }
@@ -503,14 +516,20 @@ export default function AllCustomers() {
         </section>
 
         {selectedLedger && (
-          <div className="customer-print-only">
-            <h1>Customer statement · {selectedLedger.customer.name}</h1>
-            <p>{selectedLedger.customer.id} · {selectedLedger.customer.type} · {detailFilters.branch || "All branches"}</p>
-            <p>
-              Period: {detailFilters.from ? dateLabel(detailFilters.from) : "Beginning"} — {detailFilters.to ? dateLabel(detailFilters.to) : "Current"}
-              {detailFilters.activity ? ` · ${detailFilters.activity}` : ""}
-              {detailFilters.reference ? ` · Reference: ${detailFilters.reference}` : ""}
-            </p>
+          <div className="customer-print-only" data-testid="customer-print-only">
+            <h1>MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.</h1>
+            <h2>Customer Account Activity Statement</h2>
+            <div className="customer-print-info">
+              <p><strong>Customer:</strong> {selectedLedger.customer.name}</p>
+              <p><strong>Customer ID:</strong> {selectedLedger.customer.id}</p>
+              <p><strong>Report period:</strong> {detailFilters.from ? dateLabel(detailFilters.from) : "Beginning"} to {detailFilters.to ? dateLabel(detailFilters.to) : "Current"}</p>
+              <p><strong>Customer type:</strong> {selectedLedger.customer.type}</p>
+              <p><strong>Contact person:</strong> {selectedLedger.customer.contactPerson || "—"}</p>
+              <p><strong>Phone:</strong> {selectedLedger.customer.phone || "—"}</p>
+              <p><strong>Email:</strong> {selectedLedger.customer.email || "—"}</p>
+              <p className="wide"><strong>Billing address:</strong> {selectedLedger.customer.billingAddress || "—"}</p>
+              {selectedLedger.customer.type === "Corporate" && <p className="wide"><strong>CR number:</strong> {selectedLedger.customer.crNumber || "—"} <span> · </span><strong>VAT number:</strong> {selectedLedger.customer.vatNumber || "—"}</p>}
+            </div>
             <table className="customer-print-table"><thead><tr>{["Date", "Branch", "Activity", "Reference", "Description", "Debit", "Credit"].map(label => <th key={label}>{label}</th>)}</tr></thead>
               <tbody>{detailRows.map(row => <tr key={row.key}><td>{dateLabel(row.date)}</td><td>{row.branch || "—"}</td><td>{row.kind}</td><td>{row.reference}</td><td>{row.description}</td><td>{row.debit ? row.debit.toFixed(3) : "—"}</td><td>{row.credit ? row.credit.toFixed(3) : "—"}</td></tr>)}
                 <tr><td colSpan={5}><strong>Opening balance</strong></td><td colSpan={2}>{detailOpening.toFixed(3)}</td></tr>
