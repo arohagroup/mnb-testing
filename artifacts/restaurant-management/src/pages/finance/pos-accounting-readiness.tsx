@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Eye, EyeOff, LoaderCircle, RefreshCw, Utensils } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, LoaderCircle, RefreshCw, Utensils } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { api } from "@/lib/api";
@@ -125,19 +125,20 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
       </div>
       <Button
         type="button"
-        size="sm"
+        size="icon"
         variant="ghost"
         aria-expanded={!isCollapsed}
         aria-controls="pos-readiness-details"
+        aria-label={`${isCollapsed ? "Expand" : "Minimize"} POS accounting readiness`}
+        title={`${isCollapsed ? "Expand" : "Minimize"} POS accounting readiness`}
         data-testid="button-toggle-pos-accounting-readiness"
         onClick={() => {
           if (!isCollapsed) setSelectedBranch(null);
           setIsCollapsed(value => !value);
         }}
-        className="h-8 shrink-0 gap-1.5 text-xs"
+        className="h-8 w-8 shrink-0"
       >
-        {isCollapsed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-        {isCollapsed ? "Show" : "Hide"}
+        {isCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
       </Button>
     </div>
     {!isCollapsed && <div id="pos-readiness-details" className="space-y-4" data-testid="pos-accounting-readiness-details">

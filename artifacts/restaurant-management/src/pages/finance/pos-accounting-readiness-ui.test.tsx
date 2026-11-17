@@ -44,11 +44,11 @@ describe("POS recipe and stock readiness dialog", () => {
     );
 
     expect(screen.getByRole("button", { name: "Check recipes & stock" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    fireEvent.click(screen.getByTestId("button-toggle-pos-accounting-readiness"));
     expect(screen.queryByRole("button", { name: "Check recipes & stock" })).toBeNull();
     expect(screen.queryByTestId("pos-accounting-readiness-details")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    fireEvent.click(screen.getByTestId("button-toggle-pos-accounting-readiness"));
     expect(screen.getByRole("button", { name: "Check recipes & stock" })).toBeTruthy();
   });
 

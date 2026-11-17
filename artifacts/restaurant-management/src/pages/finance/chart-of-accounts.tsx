@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { Search, Plus, Edit2, Trash2, Power, Eye, EyeOff, Download, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { Search, Plus, Edit2, Trash2, Power, Eye, Download, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -227,6 +227,7 @@ export default function ChartOfAccounts() {
   const { data: purchaseEntries = [] } = useQuery({ queryKey: ["purchase-entries"], queryFn: api.purchaseEntries.list });
   const postingEventsQuery = useQuery({ queryKey: ["finance-posting-events"], queryFn: api.finance.postingEvents });
   const [expandedPostingEvents, setExpandedPostingEvents] = useState<Record<string, boolean>>({});
+  const [postingReviewCollapsed, setPostingReviewCollapsed] = useState(false);
   const [accountCorrectionEvent, setAccountCorrectionEvent] = useState<any | null>(null);
   const [correctionAccountId, setCorrectionAccountId] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
@@ -560,16 +561,17 @@ export default function ChartOfAccounts() {
             </Button>}
             <Button
               type="button"
-              size="sm"
+              size="icon"
               variant="ghost"
               aria-expanded={!mappingCollapsed}
               aria-controls="finance-account-mapping-fields"
+              aria-label={`${mappingCollapsed ? "Expand" : "Minimize"} finance account mappings`}
+              title={`${mappingCollapsed ? "Expand" : "Minimize"} finance account mappings`}
               data-testid="button-toggle-finance-account-mappings"
               onClick={() => setMappingCollapsed(value => !value)}
-              className="h-9 gap-1.5 text-xs"
+              className="h-9 w-9"
             >
-              {mappingCollapsed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-              {mappingCollapsed ? "Show" : "Hide"}
+              {mappingCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
             </Button>
           </div>
         </div>
@@ -694,10 +696,27 @@ export default function ChartOfAccounts() {
       </Card>
 
       <Card className="rounded-2xl border p-5">
-        <div className="mb-4">
-          <h2 className="font-semibold">Posting review</h2>
-          <p className="text-sm text-muted-foreground">Events requiring review before they can affect the ledger.</p>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Posting review</h2>
+            {!postingReviewCollapsed && <p className="text-sm text-muted-foreground">Events requiring review before they can affect the ledger.</p>}
+          </div>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-expanded={!postingReviewCollapsed}
+            aria-controls="posting-review-events"
+            aria-label={`${postingReviewCollapsed ? "Expand" : "Minimize"} posting review`}
+            title={`${postingReviewCollapsed ? "Expand" : "Minimize"} posting review`}
+            data-testid="button-toggle-posting-review"
+            onClick={() => setPostingReviewCollapsed(value => !value)}
+            className="h-8 w-8 shrink-0"
+          >
+            {postingReviewCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          </Button>
         </div>
+        {!postingReviewCollapsed && <div id="posting-review-events">
         {postingEventsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading posting events…</p>
           : postingEventsQuery.isError ? <p className="text-sm text-destructive">Unable to load posting events. Please try again.</p>
           : !postingEventsQuery.data?.events?.length ? <p className="text-sm text-muted-foreground">No posting review events.</p>
@@ -851,6 +870,7 @@ export default function ChartOfAccounts() {
               </div>;
             })}
           </div>}
+        </div>}
       </Card>
 
       <Dialog

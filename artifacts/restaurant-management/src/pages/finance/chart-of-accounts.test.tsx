@@ -200,6 +200,12 @@ describe("Chart of Accounts GRN links", () => {
     await user.click(screen.getByTestId("button-toggle-finance-account-mappings"));
     expect(screen.getByText("Mapping scope")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save mappings" })).toBeTruthy();
+
+    expect(screen.getByText("No posting review events.")).toBeTruthy();
+    await user.click(screen.getByTestId("button-toggle-posting-review"));
+    expect(screen.queryByText("No posting review events.")).toBeNull();
+    await user.click(screen.getByTestId("button-toggle-posting-review"));
+    expect(screen.getByText("No posting review events.")).toBeTruthy();
   });
 
   it("edits a branch's mapping without replacing base or other branch mappings", async () => {
