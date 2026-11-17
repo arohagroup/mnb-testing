@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, FileText, Check, Save, ArrowLeft, Trash2, Search, AlertCircle, Eye, Edit2, Copy, ChevronDown, ChevronUp, Download } from "lucide-react";
+import { Plus, FileText, Check, Save, ArrowLeft, Trash2, Search, AlertCircle, Eye, Edit2, Copy, ChevronDown, ChevronUp, ChevronRight, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +56,7 @@ export default function JournalEntries() {
 
   // List filters
   const linkedJournalId = new URLSearchParams(window.location.search).get("journal") || "";
+  const openedFromAccountActivity = new URLSearchParams(window.location.search).get("from") === "account-activity";
   const [openedLinkedJournal, setOpenedLinkedJournal] = useState("");
   const [search, setSearch] = useState(linkedJournalId);
   const [appliedSearch, setAppliedSearch] = useState(linkedJournalId);
@@ -327,6 +328,17 @@ export default function JournalEntries() {
     const cr = lines.reduce((s:number,l:any)=>s+Number(l.credit||0),0);
     return (
       <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
+        {openedFromAccountActivity && (
+          <nav
+            aria-label="Navigation path"
+            data-testid="account-activity-breadcrumb"
+            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+          >
+            <span>Accounts &amp; Finance</span>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span aria-current="page" className="text-foreground">Journal Entry</span>
+          </nav>
+        )}
         <div className="flex items-center gap-3">
           <Button variant="ghost" onClick={()=>setView("list")} className="gap-2"><ArrowLeft className="w-4 h-4"/>Back</Button>
           <h1 className="text-2xl font-bold">{selectedEntry.no}</h1>

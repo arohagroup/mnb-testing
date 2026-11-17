@@ -154,10 +154,10 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
   };
 
   const journalHref = (journalId: string) =>
-    `/finance/journal-entries?journal=${encodeURIComponent(journalId)}`;
+    `/finance/journal-entries?journal=${encodeURIComponent(journalId)}&from=account-activity`;
   const sourceHref = (line: NonNullable<typeof activity>["lines"][number]) =>
     line.sourceType === "goods_receiving" && line.sourceId
-      ? `/procurement/receiving?grnId=${encodeURIComponent(line.sourceId)}&grnNo=${encodeURIComponent(line.referenceNo)}`
+      ? `/procurement/receiving?grnId=${encodeURIComponent(line.sourceId)}&grnNo=${encodeURIComponent(line.referenceNo)}&from=account-activity`
       : null;
 
   const renderActivityLine = (line: NonNullable<typeof activity>["lines"][number]) => {

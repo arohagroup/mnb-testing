@@ -126,6 +126,41 @@ describe("Goods Receiving branch selector", () => {
     expect(screen.queryByRole("button", { name: "Create & Post" })).toBeNull();
   });
 
+  it("shows the account-finance breadcrumb when opened from a linked account activity record", async () => {
+    const grn = {
+      id: "grn-linked",
+      no: "GRN-2026-005",
+      date: "2026-11-06",
+      poRef: "PO-2026-003",
+      vendor: "Approved Supplier",
+      branch: "Hoora",
+      status: "Posted",
+      lines: [{ item: "Rice", orderedQty: 2, receivedQty: 2, unit: "kg", unitCost: 3 }],
+      remarks: "",
+    };
+    mocks.goodsReceivingList.mockResolvedValue([grn]);
+    const originalUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.history.replaceState(
+      {},
+      "",
+      "/procurement/receiving?grnId=grn-linked&grnNo=GRN-2026-005&from=account-activity",
+    );
+    try {
+      renderPage();
+
+      expect((await screen.findByTestId("account-activity-breadcrumb")).textContent).toContain(
+        "Accounts & Finance",
+      );
+      expect(screen.getByTestId("account-activity-breadcrumb").textContent).toContain("Goods Receipt Note");
+      expect((await screen.findByTestId("account-activity-grn-breadcrumb")).textContent).toContain(
+        "Accounts & Finance",
+      );
+      expect(screen.getByTestId("account-activity-grn-breadcrumb").textContent).toContain("Goods Receipt Note");
+    } finally {
+      window.history.replaceState({}, "", originalUrl || "/");
+    }
+  });
+
   it("offers draft creation without an immediate-post action", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New GRN" }));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, Package, CheckCircle2, FileCheck } from "lucide-react";
+import { Search, Plus, Package, CheckCircle2, FileCheck, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -112,6 +112,7 @@ export default function GoodsReceiving() {
   const { selectedLocation } = useLocationContext();
   const { toast } = useToast();
   const qc = useQueryClient();
+  const openedFromAccountActivity = new URLSearchParams(window.location.search).get("from") === "account-activity";
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<GRNStatus | null>(null);
   const [viewGRN, setViewGRN] = useState<GRN | null>(null);
@@ -522,6 +523,17 @@ export default function GoodsReceiving() {
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
 
       {/* Header */}
+      {openedFromAccountActivity && (
+        <nav
+          aria-label="Navigation path"
+          data-testid="account-activity-breadcrumb"
+          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+        >
+          <span>Accounts &amp; Finance</span>
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span aria-current="page" className="text-foreground">Goods Receipt Note</span>
+        </nav>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Goods Receipt Note</h1>
@@ -592,6 +604,17 @@ export default function GoodsReceiving() {
       <Dialog open={!!viewGRN} onOpenChange={v => !v && setViewGRN(null)}>
         <DialogContent className="sm:max-w-[640px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
+            {openedFromAccountActivity && (
+              <nav
+                aria-label="Navigation path"
+                data-testid="account-activity-grn-breadcrumb"
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+              >
+                <span>Accounts &amp; Finance</span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span aria-current="page" className="text-foreground">Goods Receipt Note</span>
+              </nav>
+            )}
             <DialogTitle>{viewGRN?.no}</DialogTitle>
             <DialogDescription>PO Ref: {viewGRN?.poRef || "—"} · {viewGRN?.vendor} · {fmtDate(viewGRN?.date ?? "")}</DialogDescription>
           </DialogHeader>

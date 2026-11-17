@@ -134,8 +134,8 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.getByLabelText("Search")).toBeTruthy();
     expect(screen.queryByText("Division:")).toBeNull();
     expect(screen.queryByText("Cost centre:")).toBeNull();
-    expect(screen.getByRole("link", { name: "JV-GRN-005" }).getAttribute("href")).toBe(`/finance/journal-entries?journal=${journalUuid}`);
-    expect(screen.getByRole("link", { name: "GRN-2026-005" }).getAttribute("href")).toContain(`grnId=${sourceUuid}`);
+    expect(screen.getByRole("link", { name: "JV-GRN-005" }).getAttribute("href")).toBe(`/finance/journal-entries?journal=${journalUuid}&from=account-activity`);
+    expect(screen.getByRole("link", { name: "GRN-2026-005" }).getAttribute("href")).toContain(`grnId=${sourceUuid}&grnNo=GRN-2026-005&from=account-activity`);
     expect(activityQueryKeyMock).toHaveBeenCalledWith({
       accountId: accountUuid,
       page: 1,
