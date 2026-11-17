@@ -40,6 +40,10 @@ describe("Chart of Accounts account activity detail", () => {
 
   it("reconciles the balance, paginates posted movements, and preserves linked GRNs", async () => {
     const user = userEvent.setup();
+    const accountUuid = "f5c877d1-49db-48d0-bfc8-eb6531fbb0dc";
+    const journalUuid = "2a5d894f-8f54-405b-a0b5-df65d8b40112";
+    const sourceUuid = "8dbbf8de-e187-4b60-83c3-f6298f9b1dd4";
+    const postingEventUuid = "1d47042f-d8f4-4c40-90fb-57d3f022ca9c";
     vi.mocked(api.accounts.goodsReceipts).mockResolvedValue([{
       id: "grn-1",
       no: "GRN-2026-005",
@@ -75,10 +79,10 @@ describe("Chart of Accounts account activity detail", () => {
         availableBranches: ["Hoora", "Muharraq"],
         availableSources: ["goods_receiving:posted", "expense:approved"],
         lines: [{
-          id: `journal-${page}:1`,
-          journalId: `journal-${page}`,
-          sourceId: `grn-id-${page}`,
-          postingEventId: `event-id-${page}`,
+          id: `${journalUuid}:${page}:1`,
+          journalId: journalUuid,
+          sourceId: sourceUuid,
+          postingEventId: postingEventUuid,
           date: page === 1 ? "2026-10-30" : "2026-11-01",
           voucher: page === 1 ? "JV-GRN-005" : "JV-GRN-006",
           voucherType: "JV",
@@ -106,7 +110,7 @@ describe("Chart of Accounts account activity detail", () => {
 
     renderWithQuery(
       <AccountGoodsReceiptsDialog
-        account={{ id: "account-computers", code: "10030", name: "Computers & Accessories" }}
+        account={{ id: accountUuid, code: "10030", name: "Computers & Accessories" }}
         onClose={vi.fn()}
       />,
     );
@@ -116,19 +120,24 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.getByTestId("value-total-debit").textContent).toContain("BHD 240.000");
     expect(screen.getByTestId("value-total-credit").textContent).toContain("BHD 0.000");
     expect(screen.getByTestId("value-closing-balance").textContent).toContain("BHD 240.000");
-    expect(screen.getByTestId("activity-balance-journal-1:1").textContent).toContain("BHD 240.000");
-    expect(screen.getByText("Account ID:").parentElement?.textContent).toContain("account-computers");
-    expect(screen.getByText("Transaction ID:").parentElement?.textContent).toContain("journal-1");
-    expect(screen.getByText("Journal line ID:").parentElement?.textContent).toContain("journal-1:1");
-    expect(screen.getByRole("link", { name: "account-computers" }).getAttribute("href")).toBe("/finance/general-ledger?accountId=account-computers");
-    expect(screen.getByText("Posting event ID:").parentElement?.textContent).toContain("event-id-1");
+    expect(screen.getByTestId(`activity-balance-${journalUuid}:1:1`).textContent).toContain("BHD 240.000");
+    expect(screen.queryByText("Account ID:")).toBeNull();
+    expect(screen.queryByText("Transaction ID:")).toBeNull();
+    expect(screen.queryByText("Journal line ID:")).toBeNull();
+    expect(screen.queryByText("Source record ID:")).toBeNull();
+    expect(screen.queryByText("Posting event ID:")).toBeNull();
+    expect(screen.getByText("Account:").parentElement?.textContent).toContain("10030 · Computers & Accessories");
+    expect(screen.queryByText(accountUuid)).toBeNull();
+    expect(screen.queryByText(journalUuid)).toBeNull();
+    expect(screen.queryByText(sourceUuid)).toBeNull();
+    expect(screen.queryByText(postingEventUuid)).toBeNull();
     expect(screen.getByLabelText("Search")).toBeTruthy();
     expect(screen.queryByText("Division:")).toBeNull();
     expect(screen.queryByText("Cost centre:")).toBeNull();
-    expect(screen.getByRole("link", { name: "JV-GRN-005" }).getAttribute("href")).toBe("/finance/journal-entries?journal=journal-1");
-    expect(screen.getByRole("link", { name: "GRN-2026-005" }).getAttribute("href")).toContain("grnId=grn-id-1");
+    expect(screen.getByRole("link", { name: "JV-GRN-005" }).getAttribute("href")).toBe(`/finance/journal-entries?journal=${journalUuid}`);
+    expect(screen.getByRole("link", { name: "GRN-2026-005" }).getAttribute("href")).toContain(`grnId=${sourceUuid}`);
     expect(activityQueryKeyMock).toHaveBeenCalledWith({
-      accountId: "account-computers",
+      accountId: accountUuid,
       page: 1,
       dateFrom: undefined,
       dateTo: undefined,
@@ -140,7 +149,7 @@ describe("Chart of Accounts account activity detail", () => {
     fireEvent.change(screen.getByTestId("activity-filter-branch"), { target: { value: "Hoora" } });
     expect(await screen.findByTestId("activity-result-range")).toBeTruthy();
     expect(activityQueryKeyMock).toHaveBeenLastCalledWith({
-      accountId: "account-computers",
+      accountId: accountUuid,
       page: 1,
       dateFrom: undefined,
       dateTo: undefined,
@@ -152,7 +161,7 @@ describe("Chart of Accounts account activity detail", () => {
     await user.click(screen.getByRole("button", { name: "Next activity page" }));
     expect(await screen.findByText("JV-GRN-006")).toBeTruthy();
     expect(activityQueryKeyMock).toHaveBeenCalledWith({
-      accountId: "account-computers",
+      accountId: accountUuid,
       page: 2,
       dateFrom: undefined,
       dateTo: undefined,
@@ -164,6 +173,6 @@ describe("Chart of Accounts account activity detail", () => {
     await user.click(screen.getByRole("tab", { name: /Linked GRNs/ }));
     expect(await screen.findByText("Bahrain Office Supply")).toBeTruthy();
     expect(screen.getByText("PO-2026-014")).toBeTruthy();
-    expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-computers");
+    expect(api.accounts.goodsReceipts).toHaveBeenCalledWith(accountUuid);
   });
 });

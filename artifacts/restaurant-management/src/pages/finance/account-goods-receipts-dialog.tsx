@@ -165,29 +165,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
     const accountLabel = [line.accountCode, line.accountName].filter(hasDisplayValue).join(" · ");
     const metadata = [
       hasDisplayValue(sourceLabel) && <span key="source"><span className="font-medium text-foreground">Source:</span> {sourceLabel}</span>,
-      hasDisplayValue(line.accountId) && (
-        <span key="account-id">
-          <span className="font-medium text-foreground">Account ID:</span>{" "}
-          <a className="font-mono text-primary hover:underline" href={`/finance/general-ledger?accountId=${encodeURIComponent(line.accountId)}`}>{line.accountId}</a>
-        </span>
-      ),
       hasDisplayValue(accountLabel) && <span key="account"><span className="font-medium text-foreground">Account:</span> {accountLabel}</span>,
-      hasDisplayValue(line.journalId) && (
-        <span key="transaction">
-          <span className="font-medium text-foreground">Transaction ID:</span>{" "}
-          <a className="font-mono text-primary hover:underline" href={journalHref(line.journalId)}>{line.journalId}</a>
-        </span>
-      ),
-      hasDisplayValue(line.id) && <span key="line-id"><span className="font-medium text-foreground">Journal line ID:</span> <span className="font-mono">{line.id}</span></span>,
-      hasDisplayValue(line.sourceId) && (
-        <span key="source-id">
-          <span className="font-medium text-foreground">Source record ID:</span>{" "}
-          {sourceHref(line)
-            ? <a className="font-mono text-primary hover:underline" href={sourceHref(line)!}>{line.sourceId}</a>
-            : <span className="font-mono">{line.sourceId}</span>}
-        </span>
-      ),
-      hasDisplayValue(line.postingEventId) && <span key="event-id"><span className="font-medium text-foreground">Posting event ID:</span> <span className="font-mono">{line.postingEventId}</span></span>,
       hasDisplayValue(line.journalDescription) && line.journalDescription !== line.description && (
         <span key="journal-description"><span className="font-medium text-foreground">Journal description:</span> {line.journalDescription}</span>
       ),
