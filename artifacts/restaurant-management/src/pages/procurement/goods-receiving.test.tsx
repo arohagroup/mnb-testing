@@ -126,7 +126,22 @@ describe("Goods Receiving branch selector", () => {
     expect(screen.queryByRole("button", { name: "Create & Post" })).toBeNull();
   });
 
-  it("shows the account-finance breadcrumb when opened from a linked account activity record", async () => {
+  it.each([
+    {
+      from: "account-activity",
+      origin: "Accounts & Finance",
+      pageTestId: "account-activity-breadcrumb",
+      dialogTestId: "account-activity-grn-breadcrumb",
+    },
+    {
+      from: "all-vendors",
+      origin: "Purchase",
+      pageTestId: "navigation-context-breadcrumb",
+      dialogTestId: "source-document-grn-breadcrumb",
+    },
+  ])("shows the $origin breadcrumb when opened from a linked account activity record", async ({
+    from, origin, pageTestId, dialogTestId,
+  }) => {
     const grn = {
       id: "grn-linked",
       no: "GRN-2026-005",
@@ -143,19 +158,17 @@ describe("Goods Receiving branch selector", () => {
     window.history.replaceState(
       {},
       "",
-      "/procurement/receiving?grnId=grn-linked&grnNo=GRN-2026-005&from=account-activity",
+      `/procurement/receiving?grnId=grn-linked&grnNo=GRN-2026-005&from=${from}`,
     );
     try {
       renderPage();
 
-      expect((await screen.findByTestId("account-activity-breadcrumb")).textContent).toContain(
-        "Accounts & Finance",
-      );
-      expect(screen.getByTestId("account-activity-breadcrumb").textContent).toContain("Goods Receipt Note");
-      expect((await screen.findByTestId("account-activity-grn-breadcrumb")).textContent).toContain(
-        "Accounts & Finance",
-      );
-      expect(screen.getByTestId("account-activity-grn-breadcrumb").textContent).toContain("Goods Receipt Note");
+      const pageBreadcrumb = await screen.findByTestId(pageTestId);
+      expect(pageBreadcrumb.textContent).toContain(origin);
+      expect(pageBreadcrumb.textContent).toContain("Goods Receipt Note");
+      const dialogBreadcrumb = await screen.findByTestId(dialogTestId);
+      expect(dialogBreadcrumb.textContent).toContain(origin);
+      expect(dialogBreadcrumb.textContent).toContain("Goods Receipt Note");
     } finally {
       window.history.replaceState({}, "", originalUrl || "/");
     }

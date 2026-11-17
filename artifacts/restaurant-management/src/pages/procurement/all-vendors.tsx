@@ -126,6 +126,10 @@ export default function AllVendors() {
     () => new Map((ws.data?.goodsReturns ?? []).map(goodsReturn => [`GoodsReturn:${goodsReturn.id}`, goodsReturn])),
     [ws.data?.goodsReturns],
   );
+  const orderByActivityId = useMemo(
+    () => new Map((ws.data?.orders ?? []).map(order => [`PurchaseOrder:${order.id}`, order])),
+    [ws.data?.orders],
+  );
 
   const linkedReferences = (row: LedgerRow) => {
     const refs: string[] = [];
@@ -198,9 +202,15 @@ export default function AllVendors() {
       Payment: ["/procurement/vendor-payments", "paymentId", "paymentNo"],
       PurchaseReturn: ["/procurement/purchase-returns", "creditId", "creditNo"],
     }[row.kind];
-    if (!source) return row.sourcePath;
+    if (!source) {
+      if (!row.sourcePath) return row.sourcePath;
+      const [path, search = ""] = row.sourcePath.split("?");
+      const params = new URLSearchParams(search);
+      params.set("from", "all-vendors");
+      return `${path}?${params.toString()}`;
+    }
     const [path, idKey, numberKey] = source;
-    const params = new URLSearchParams({ [idKey]: sourceId, [numberKey]: row.reference });
+    const params = new URLSearchParams({ [idKey]: sourceId, [numberKey]: row.reference, from: "all-vendors" });
     return `${path}?${params.toString()}`;
   };
 
@@ -500,27 +510,165 @@ export default function AllVendors() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
-        <DialogContent className="rounded-2xl sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{selected?.reference}</DialogTitle>
-            <DialogDescription>{selected ? ACTIVITY_LABELS[selected.kind] ?? selected.kind : ""} · {selected?.vendorName}</DialogDescription>
-          </DialogHeader>
-          {selected && <dl className="grid grid-cols-3 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Date</dt><dd className="col-span-2">{fmtDate(selected.date)}</dd>
-            <dt className="text-muted-foreground">Branch / Division</dt><dd className="col-span-2">{selected.branch || "—"}</dd>
-            <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{selected.status}</dd>
-            <dt className="text-muted-foreground">Linked PO / Invoice</dt><dd className="col-span-2">{linkedReferences(selected)}</dd>
-            <dt className="text-muted-foreground">Description</dt><dd className="col-span-2">{selected.description || "—"}</dd>
-            <dt className="text-muted-foreground">Amount</dt><dd className="col-span-2">{selected.currency} {selected.amount.toFixed(3)}</dd>
-            <dt className="text-muted-foreground">Balance impact</dt><dd className="col-span-2">{fmtBHD(selected.balanceImpact)}</dd>
-            <dt className="text-muted-foreground">Running balance</dt><dd className="col-span-2">{fmtBHD(selected.running)}</dd>
-            {paymentByActivityId.get(selected.id) && <>
-              <dt className="text-muted-foreground">Payment method / reference</dt>
-              <dd className="col-span-2">{[paymentByActivityId.get(selected.id)?.method, paymentByActivityId.get(selected.id)?.reference].filter(Boolean).join(" · ") || "—"}</dd>
-            </>}
-            <dt className="text-muted-foreground">Source</dt>
-            <dd className="col-span-2">{selected.sourcePath ? <a href={sourceHref(selected)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Open source document</a> : "—"}</dd>
-          </dl>}
+        <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-full">
+          {selected && (() => {
+            const payment = paymentByActivityId.get(selected.id);
+            const invoice = invoiceByActivityId.get(selected.id);
+            const receipt = receiptByActivityId.get(selected.id);
+            const credit = creditByActivityId.get(selected.id);
+            const goodsReturn = goodsReturnByActivityId.get(selected.id);
+            const order = orderByActivityId.get(selected.id);
+            const currency = selected.currency || "BHD";
+            const money = (value: number) => currency === "BHD" ? fmtBHD(value) : `${currency} ${value.toFixed(3)}`;
+            const sectionTitle = "mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground";
+            const field = (label: string, value: string | number | null | undefined) => value !== undefined && value !== null && value !== "" && (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
+              </div>
+            );
+            const itemRows = order?.lines.map(line => ({
+              item: line.item, quantity: `${line.qty} ${line.unit}`, unitPrice: money(line.unitPrice), total: money(line.total),
+            })) ?? receipt?.lines.map(line => ({
+              item: line.item, quantity: `${line.receivedQty} ${line.unit}`, unitPrice: money(line.unitCost), total: money(line.receivedQty * line.unitCost),
+            })) ?? goodsReturn?.lines.map(line => ({
+              item: line.item, quantity: `${line.returnedQty} ${line.unit}`, unitPrice: "—", total: "—",
+            })) ?? [];
+            return <>
+              <DialogHeader className="shrink-0 border-b bg-muted/20 px-6 py-5 pr-14 sm:px-8">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{ACTIVITY_LABELS[selected.kind] ?? selected.kind}</p>
+                    <DialogTitle className="mt-1 break-words text-2xl">{selected.reference}</DialogTitle>
+                    <DialogDescription className="mt-1">{selected.vendorName} · {fmtDate(selected.date)}</DialogDescription>
+                  </div>
+                  <Badge variant="outline" className={`${statusClass(selected.status)} mt-1`}>{selected.status}</Badge>
+                </div>
+              </DialogHeader>
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5 sm:px-8">
+                <section aria-labelledby="transaction-summary-heading" className="rounded-xl border bg-card p-4 sm:p-5">
+                  <h3 id="transaction-summary-heading" className={sectionTitle}>Transaction summary</h3>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+                    {field("Reference", selected.reference)}
+                    {field("Vendor", selected.vendorName)}
+                    {field("Vendor ID", selected.vendorId)}
+                    {field("Date", fmtDate(selected.date))}
+                    {field("Branch / Division", selected.branch || undefined)}
+                    {field("Activity", ACTIVITY_LABELS[selected.kind] ?? selected.kind)}
+                    {field("Status", selected.status)}
+                    {field("Linked documents", linkedReferences(selected) === "—" ? undefined : linkedReferences(selected))}
+                    {field("Description", selected.description)}
+                  </dl>
+                </section>
+
+                <section aria-labelledby="financial-impact-heading" className="rounded-xl border bg-muted/20 p-4 sm:p-5">
+                  <h3 id="financial-impact-heading" className={sectionTitle}>Financial impact</h3>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                    {field("Document amount", money(selected.amount))}
+                    {field("Currency", currency)}
+                    {field("Debit impact", selected.balanceImpact < 0 ? money(Math.abs(selected.balanceImpact)) : "—")}
+                    {field("Credit impact", selected.balanceImpact > 0 ? money(selected.balanceImpact) : "—")}
+                    {field("Running balance", fmtBHD(selected.running))}
+                  </dl>
+                </section>
+
+                {(payment || invoice || receipt || credit || goodsReturn || order) && <section aria-labelledby="linked-record-heading" className="rounded-xl border p-4 sm:p-5">
+                  <h3 id="linked-record-heading" className={sectionTitle}>Linked record details</h3>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+                    {order && <>
+                      {field("Purchase order", order.no)}
+                      {field("Order date", fmtDate(order.date))}
+                      {field("Delivery date", order.deliveryDate ? fmtDate(order.deliveryDate) : undefined)}
+                      {field("Order status", order.status)}
+                      {field("Order total", money(order.total))}
+                      {field("Order notes", order.notes)}
+                    </>}
+                    {invoice && <>
+                      {field("Invoice number", invoice.invoiceNo || invoice.no)}
+                      {field("Invoice status", invoice.status)}
+                      {field("Category", invoice.category)}
+                      {field("Quantity", invoice.quantity)}
+                      {field("Unit price", money(invoice.unitPrice))}
+                      {field("VAT rate", `${invoice.vat}%`)}
+                      {field("Invoice total", money(invoice.total))}
+                    </>}
+                    {receipt && <>
+                      {field("Goods receipt note", receipt.no)}
+                      {field("PO reference", receipt.poRef)}
+                      {field("Receipt status", receipt.status)}
+                      {field("Remarks", receipt.remarks)}
+                    </>}
+                    {goodsReturn && <>
+                      {field("Goods return", goodsReturn.no)}
+                      {field("Source GRN", goodsReturn.sourceGrnNo)}
+                      {field("Return reason", goodsReturn.reason)}
+                      {field("Return value", money(goodsReturn.totalValue))}
+                    </>}
+                    {payment && <>
+                      {field("Payment number", payment.no)}
+                      {field("Payment method", payment.method)}
+                      {field("Payment reference", payment.reference)}
+                      {field("Payment status", payment.status)}
+                      {field("PO reference", payment.poRef)}
+                      {field("Payment amount", money(payment.amount))}
+                    </>}
+                    {credit && <>
+                      {field("Credit note", credit.no)}
+                      {field("Source invoice", credit.sourceInvoiceNo)}
+                      {field("Purchase order", credit.purchaseOrderNo)}
+                      {field("Credit status", credit.status)}
+                      {field("Finance status", credit.financeStatus)}
+                      {field("Quantity", credit.quantity)}
+                      {field("Unit price", money(credit.unitPrice))}
+                      {field("VAT rate", `${credit.vatRate}%`)}
+                      {field("Net amount", money(credit.netAmount))}
+                      {field("VAT amount", money(credit.vatAmount))}
+                      {field("Credit total", money(credit.total))}
+                      {field("Reason", credit.reason)}
+                      {field("Notes", credit.notes)}
+                      {field("Finance reason", credit.financeReason)}
+                    </>}
+                  </dl>
+                </section>}
+
+                {(itemRows.length > 0 || (credit?.item || invoice?.item)) && <section aria-labelledby="line-items-heading" className="overflow-hidden rounded-xl border">
+                  <div className="border-b bg-muted/20 px-4 py-3 sm:px-5">
+                    <h3 id="line-items-heading" className={sectionTitle + " mb-0"}>Line items</h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-sm" aria-label="Transaction line items">
+                      <thead className="bg-muted/30 text-left text-xs text-muted-foreground"><tr>
+                        <th className="px-4 py-3 font-medium">Item</th><th className="px-4 py-3 font-medium">Quantity</th>
+                        <th className="px-4 py-3 text-right font-medium">Unit price / cost</th><th className="px-4 py-3 text-right font-medium">Line total</th>
+                      </tr></thead>
+                      <tbody>
+                        {itemRows.map((line, index) => <tr key={`${line.item}-${index}`} className="border-t">
+                          <td className="px-4 py-3 font-medium">{line.item}</td><td className="px-4 py-3">{line.quantity}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">{line.unitPrice}</td><td className="px-4 py-3 text-right tabular-nums">{line.total}</td>
+                        </tr>)}
+                        {(invoice || credit) && !order && itemRows.length === 0 && <tr className="border-t">
+                          <td className="px-4 py-3 font-medium">{credit?.item || invoice?.item}</td>
+                          <td className="px-4 py-3">{credit?.quantity ?? invoice?.quantity}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">{money(credit?.unitPrice ?? invoice?.unitPrice ?? 0)}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">{money(credit?.total ?? invoice?.total ?? 0)}</td>
+                        </tr>}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>}
+
+                <section aria-labelledby="source-heading" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 sm:px-5">
+                  <div>
+                    <h3 id="source-heading" className="text-sm font-semibold">Source document</h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Open the original procurement record for its full audit trail.</p>
+                  </div>
+                  {selected.sourcePath
+                    ? <a href={sourceHref(selected)} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary hover:underline">Open source document</a>
+                    : <span className="text-sm text-muted-foreground">Not available</span>}
+                </section>
+              </div>
+            </>;
+          })()}
         </DialogContent>
       </Dialog>
     </>

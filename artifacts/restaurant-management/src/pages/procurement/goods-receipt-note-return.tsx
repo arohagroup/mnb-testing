@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import type { GoodsReceiptReturn, GoodsReceiptReturnInput } from "@workspace/api-client-react";
 
 interface GRNLine {
@@ -202,6 +203,7 @@ export default function GoodsReceiptNoteReturn() {
 
   return (
     <div className="p-4 sm:p-6 space-y-5">
+      <NavigationContextBreadcrumb destination="Goods Receipt Note Return" />
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Local Purchase - Goods Receipt Note Return</h1>
@@ -499,6 +501,7 @@ export default function GoodsReceiptNoteReturn() {
       <Dialog open={!!selectedReturn} onOpenChange={open => { if (!open) setSelectedReturn(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-xl">
           <DialogHeader>
+            <NavigationContextBreadcrumb destination="Goods Receipt Note Return" />
             <DialogTitle>{selectedReturn?.no}</DialogTitle>
             <DialogDescription>Supplier return note · {selectedReturn?.vendor}</DialogDescription>
           </DialogHeader>

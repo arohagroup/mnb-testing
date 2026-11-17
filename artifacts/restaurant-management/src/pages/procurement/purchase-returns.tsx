@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -113,6 +114,7 @@ export default function PurchaseReturns() {
 
   return (
     <div className="p-4 sm:p-6 space-y-5" data-testid="page-purchase-returns">
+      <NavigationContextBreadcrumb destination="Purchase Return" />
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Purchase Return</h1>
@@ -270,7 +272,11 @@ export default function PurchaseReturns() {
       <Dialog open={!!detail && !decision} onOpenChange={o => { if (!o) setDetail(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-xl">
           {detail && <>
-            <DialogHeader><DialogTitle>{detail.no}</DialogTitle><DialogDescription>{detail.vendorName} - {detail.branch}</DialogDescription></DialogHeader>
+            <DialogHeader>
+              <NavigationContextBreadcrumb destination="Purchase Return" />
+              <DialogTitle>{detail.no}</DialogTitle>
+              <DialogDescription>{detail.vendorName} - {detail.branch}</DialogDescription>
+            </DialogHeader>
             <dl className="grid grid-cols-3 gap-y-2 text-sm">
               {([
                 ["Status", `${detail.status} (v${detail.version})`], ["Date", fmtDate(detail.date)],

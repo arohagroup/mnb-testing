@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, Package, CheckCircle2, FileCheck, ChevronRight } from "lucide-react";
+import { Search, Plus, Package, CheckCircle2, FileCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { getGetInventoryCatalogQueryKey, listInventoryUnits, useGetInventoryCatalog } from "@workspace/api-client-react";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
+import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -523,17 +524,10 @@ export default function GoodsReceiving() {
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
 
       {/* Header */}
-      {openedFromAccountActivity && (
-        <nav
-          aria-label="Navigation path"
-          data-testid="account-activity-breadcrumb"
-          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-        >
-          <span>Accounts &amp; Finance</span>
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-          <span aria-current="page" className="text-foreground">Goods Receipt Note</span>
-        </nav>
-      )}
+      <NavigationContextBreadcrumb
+        destination="Goods Receipt Note"
+        testId={openedFromAccountActivity ? "account-activity-breadcrumb" : "navigation-context-breadcrumb"}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Goods Receipt Note</h1>
@@ -604,17 +598,10 @@ export default function GoodsReceiving() {
       <Dialog open={!!viewGRN} onOpenChange={v => !v && setViewGRN(null)}>
         <DialogContent className="sm:max-w-[640px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            {openedFromAccountActivity && (
-              <nav
-                aria-label="Navigation path"
-                data-testid="account-activity-grn-breadcrumb"
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-              >
-                <span>Accounts &amp; Finance</span>
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                <span aria-current="page" className="text-foreground">Goods Receipt Note</span>
-              </nav>
-            )}
+            <NavigationContextBreadcrumb
+              destination="Goods Receipt Note"
+              testId={openedFromAccountActivity ? "account-activity-grn-breadcrumb" : "source-document-grn-breadcrumb"}
+            />
             <DialogTitle>{viewGRN?.no}</DialogTitle>
             <DialogDescription>PO Ref: {viewGRN?.poRef || "—"} · {viewGRN?.vendor} · {fmtDate(viewGRN?.date ?? "")}</DialogDescription>
           </DialogHeader>

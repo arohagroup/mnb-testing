@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { fmtBHD, type VendorPayment, type PaymentMethod } from "@/data/shared-data";
 import { api } from "@/lib/api";
+import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 
 const METHODS: PaymentMethod[] = ["Bank Transfer", "Cheque", "Cash"];
 
@@ -171,6 +172,7 @@ export default function VendorPayments() {
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
+      <NavigationContextBreadcrumb destination="Vendor Payment" />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Payment</h1>
@@ -391,6 +393,7 @@ export default function VendorPayments() {
       <Dialog open={!!viewPayment} onOpenChange={open => !open && setViewPayment(null)}>
         <DialogContent className="rounded-2xl sm:max-w-lg">
           <DialogHeader>
+            <NavigationContextBreadcrumb destination="Vendor Payment" />
             <DialogTitle>{viewPayment?.paymentNo}</DialogTitle>
             <DialogDescription>Vendor payment · {viewPayment?.vendorName}</DialogDescription>
           </DialogHeader>

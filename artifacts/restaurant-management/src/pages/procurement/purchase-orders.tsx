@@ -13,6 +13,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { fmtBHD, type PurchaseOrder, type POStatus } from "@/data/shared-data";
 import { api } from "@/lib/api";
+import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseOrderImportDefinition } from "@/lib/excel-import-transactions";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
@@ -195,6 +196,7 @@ export default function PurchaseOrders() {
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
+      <NavigationContextBreadcrumb destination="Purchase Order" />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Purchase Order - LPO</h1>
@@ -289,6 +291,7 @@ export default function PurchaseOrders() {
           {viewPO && (
             <>
               <DialogHeader>
+                <NavigationContextBreadcrumb destination="Purchase Order" />
                 <DialogTitle className="flex items-center gap-3">{viewPO.poNumber}<Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[viewPO.status as POStatus] ?? ""}`}>{viewPO.status}</Badge></DialogTitle>
                 <DialogDescription>{viewPO.vendorName} · Issued {viewPO.issueDate}</DialogDescription>
               </DialogHeader>

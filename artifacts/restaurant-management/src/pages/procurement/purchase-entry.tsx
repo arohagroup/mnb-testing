@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseEntryImportDefinition } from "@/lib/excel-import-transactions";
 
@@ -199,6 +200,7 @@ export default function PurchaseEntry() {
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
+      <NavigationContextBreadcrumb destination="Vendor Invoice" />
       {taxLoading && <div data-testid="status-tax-loading" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">Loading tax settings…</div>}
       {taxError && <div data-testid="status-tax-error" role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Tax settings could not be loaded. Purchase entry creation is disabled until saved tax settings are available.</div>}
 
@@ -295,6 +297,7 @@ export default function PurchaseEntry() {
       <Dialog open={!!selected} onOpenChange={v => !v && setSelected(null)}>
           <DialogContent className="sm:max-w-[460px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
+            <NavigationContextBreadcrumb destination="Vendor Invoice" />
             <DialogTitle className="flex items-center justify-between gap-2">
               <span>{selected?.no}</span>
               <Badge variant="outline" className={`text-xs font-semibold border ${selected ? STATUS_COLORS[selected.status] : ""}`}>{selected?.status}</Badge>

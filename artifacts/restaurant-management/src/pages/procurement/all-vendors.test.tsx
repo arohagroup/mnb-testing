@@ -55,11 +55,25 @@ describe("All Vendors report", () => {
         ],
         payments: [{
           id: "pay-a",
+          no: "VP-2026-014",
+          amount: 100,
+          status: "Completed",
           method: "Cheque",
           reference: "CHQ-007",
           poRef: "PO-A-01",
         }],
-        invoices: [{ id: "inv-a", no: "INV-A-01", invoiceNo: "INV-A-01" }],
+        invoices: [{
+          id: "inv-a",
+          no: "INV-A-01",
+          invoiceNo: "INV-A-01",
+          item: "Aged basmati rice",
+          category: "Dry goods",
+          quantity: 20,
+          unitPrice: 5,
+          vat: 0,
+          total: 100,
+          status: "Received",
+        }],
         receipts: [],
         credits: [],
         goodsReturns: [],
@@ -107,11 +121,18 @@ describe("All Vendors report", () => {
     const invoiceRow = within(activityTable).getByTestId("row-vendor-transaction-Invoice:inv-a");
     const invoiceSourceLink = within(invoiceRow).getByRole("link", { name: /Source/ });
     expect(invoiceSourceLink.getAttribute("href")).toContain("/procurement/purchase-entry?purchaseId=inv-a");
+    expect(invoiceSourceLink.getAttribute("href")).toContain("from=all-vendors");
     expect(invoiceSourceLink.getAttribute("target")).toBe("_blank");
     expect(invoiceSourceLink.getAttribute("rel")).toContain("noopener");
     fireEvent.click(within(activityTable).getByRole("button", { name: "INV-A-01" }));
     const transactionDialog = screen.getByRole("dialog", { name: "INV-A-01" });
     expect(transactionDialog.textContent).toContain("Supplier invoice INV-A-01");
+    expect(transactionDialog.getAttribute("class")).toContain("max-w-5xl");
+    expect(within(transactionDialog).getByText("Transaction summary")).toBeTruthy();
+    expect(within(transactionDialog).getByText("Financial impact")).toBeTruthy();
+    expect(within(transactionDialog).getByText("Aged basmati rice")).toBeTruthy();
+    expect(within(transactionDialog).getByText("Dry goods")).toBeTruthy();
+    expect(transactionDialog.textContent).not.toContain("inv-a");
     const detailSourceLink = within(transactionDialog).getByRole("link", { name: "Open source document" });
     expect(detailSourceLink.getAttribute("target")).toBe("_blank");
 
@@ -123,6 +144,39 @@ describe("All Vendors report", () => {
     expect(container.querySelectorAll(".all-vendors-print-table thead th")).toHaveLength(13);
     expect(container.querySelector("[data-testid='page-all-vendors'] > [data-testid='print-context']")).toBeTruthy();
     expect(container.querySelector("style")?.textContent).toContain("> [data-testid=\"print-context\"]");
+  });
+
+  it("keeps internal source UUIDs out of the transaction detail text", () => {
+    const internalId = "8ac448f2-4c4f-4f86-902d-113421b7a910";
+    workspace.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+      data: {
+        suppliers: [{ id: "vendor-a", name: "Alpha Vendor" }],
+        activity: [{
+          ...invoice(internalId, "INV-UUID-CHECK", "vendor-a", "Alpha Vendor", 34.5),
+          id: `Invoice:${internalId}`,
+        }],
+        invoices: [{
+          id: internalId, no: "INV-UUID-CHECK", invoiceNo: "INV-UUID-CHECK",
+          item: "Cooking oil", category: "Pantry", quantity: 3, unitPrice: 11.5, vat: 0, total: 34.5, status: "Received",
+        }],
+        orders: [],
+        payments: [],
+        receipts: [],
+        credits: [],
+        goodsReturns: [],
+      },
+    });
+    render(<AllVendors />);
+    fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
+    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
+    fireEvent.click(within(activityTable).getByRole("button", { name: "INV-UUID-CHECK" }));
+    const dialog = screen.getByRole("dialog", { name: "INV-UUID-CHECK" });
+    expect(dialog.textContent).toContain("Cooking oil");
+    expect(dialog.textContent).not.toContain(internalId);
   });
 
   it("filters a vendor's popup by activity and invoice or reference number", () => {
@@ -187,7 +241,7 @@ describe("All Vendors report", () => {
       const sourceLink = within(row).getByRole("link", { name: `Source for ${reference}` });
       expect(sourceLink.getAttribute("target")).toBe("_blank");
       expect(sourceLink.getAttribute("href")).toBe(
-        `${path}?${idKey}=${id}&${numberKey}=${encodeURIComponent(reference)}`,
+        `${path}?${idKey}=${id}&${numberKey}=${encodeURIComponent(reference)}&from=all-vendors`,
       );
     });
   });
