@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, LoaderCircle, RefreshCw, Utensils } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, LoaderCircle, RefreshCw, Utensils } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { api } from "@/lib/api";
@@ -47,6 +47,7 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
   const [linkingMenuItem, setLinkingMenuItem] = useState<{ id: string; name: string } | null>(null);
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
   const [confirmRecipeMove, setConfirmRecipeMove] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const readinessQuery = useQuery({
     queryKey: ["pos-recipe-stock-readiness", selectedBranch],
     queryFn: async () => {
@@ -114,14 +115,33 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
   const readyCount = readinessItems.filter(item => item.status === "ready").length;
   const needsAttentionCount = readinessItems.length - readyCount;
 
-  return <Card className="p-5 space-y-4">
-    <div>
-      <h2 className="font-semibold">POS accounting readiness</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Finance account mappings appear below. Run a read-only recipe and stock check for a branch to see recipe coverage, ingredient shortages, and estimated portions available.
-      </p>
+  return <Card className="space-y-4 p-5">
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <h2 className="font-semibold">POS accounting readiness</h2>
+        {!isCollapsed && <p className="mt-1 text-sm text-muted-foreground">
+          Finance account mappings appear below. Run a read-only recipe and stock check for a branch to see recipe coverage, ingredient shortages, and estimated portions available.
+        </p>}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        aria-expanded={!isCollapsed}
+        aria-controls="pos-readiness-details"
+        data-testid="button-toggle-pos-accounting-readiness"
+        onClick={() => {
+          if (!isCollapsed) setSelectedBranch(null);
+          setIsCollapsed(value => !value);
+        }}
+        className="h-8 shrink-0 gap-1.5 text-xs"
+      >
+        {isCollapsed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+        {isCollapsed ? "Show" : "Hide"}
+      </Button>
     </div>
-    {branches.map(branch => {
+    {!isCollapsed && <div id="pos-readiness-details" className="space-y-4" data-testid="pos-accounting-readiness-details">
+      {branches.map(branch => {
       const gaps = posAccountingGaps(branch, mappings, accounts, methods);
       const branchSlug = branch.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       return <div key={branch} className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-start sm:justify-between">
@@ -146,7 +166,7 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
           </Button>
         </div>
       </div>;
-    })}
+      })}
     <Dialog open={Boolean(selectedBranch)} onOpenChange={open => { if (!open) setSelectedBranch(null); }}>
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto rounded-2xl">
         <DialogHeader>
@@ -346,5 +366,6 @@ export function PosAccountingReadiness({ branches, mappings, accounts, methods, 
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </div>}
   </Card>;
 }

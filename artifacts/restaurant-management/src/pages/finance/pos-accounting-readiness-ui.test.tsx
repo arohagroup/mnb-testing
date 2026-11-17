@@ -32,6 +32,26 @@ function renderWithQuery(ui: ReactElement) {
 describe("POS recipe and stock readiness dialog", () => {
   afterEach(() => vi.clearAllMocks());
 
+  it("allows the readiness card to be hidden and shown again", () => {
+    renderWithQuery(
+      <PosAccountingReadiness
+        branches={["Hoora"]}
+        mappings={{}}
+        accounts={[]}
+        methods={[]}
+        onConfigure={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Check recipes & stock" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByRole("button", { name: "Check recipes & stock" })).toBeNull();
+    expect(screen.queryByTestId("pos-accounting-readiness-details")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByRole("button", { name: "Check recipes & stock" })).toBeTruthy();
+  });
+
   it("checks recipes and branch stock together and shows portions and shortages", async () => {
     vi.mocked(api.menu.items).mockResolvedValue([
       { id: "menu-chicken", name: "Chicken Tikka", price: 4.5, available: true },
