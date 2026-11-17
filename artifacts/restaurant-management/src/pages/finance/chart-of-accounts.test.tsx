@@ -170,6 +170,54 @@ describe("Chart of Accounts GRN links", () => {
     expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Goods Received Not Invoiced (GRNI)" })).toBeTruthy();
   });
 
+  it("keeps account type and status filtering and clears them together", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      {
+        id: "active-assets",
+        code: "12000",
+        name: "Cash in Hand",
+        type: "Assets",
+        status: "Active",
+        branch: "All Branches",
+        is_group_account: false,
+      },
+      {
+        id: "inactive-revenue",
+        code: "41000",
+        name: "Archived Sales",
+        type: "Revenue",
+        status: "Inactive",
+        branch: "All Branches",
+        is_group_account: false,
+      },
+    ] as any);
+    vi.mocked(api.accounts.classifications).mockResolvedValue({} as any);
+    vi.mocked(api.config.branches).mockResolvedValue([] as any);
+    vi.mocked(api.finance.accountMappings).mockResolvedValue({} as any);
+    vi.mocked(api.finance.bankAccounts).mockResolvedValue([] as any);
+    vi.mocked(api.finance.postingEvents).mockResolvedValue({ events: [] } as any);
+    vi.mocked(api.paymentMethods.list).mockResolvedValue([] as any);
+    vi.mocked(api.expenses.list).mockResolvedValue([] as any);
+    vi.mocked(api.pettyCash.list).mockResolvedValue([] as any);
+    vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
+
+    renderWithQuery(<ChartOfAccounts />);
+    await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Cash in Hand" });
+    expect(screen.getByText("2 accounts")).toBeTruthy();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by account type" }), "Assets");
+    expect(screen.getByText("1 account")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View account activity and linked goods receipt notes for Archived Sales" })).toBeNull();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by status" }), "Inactive");
+    expect(screen.getByText("0 accounts")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByText("2 accounts")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Cash in Hand" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View account activity and linked goods receipt notes for Archived Sales" })).toBeTruthy();
+  });
+
   it("starts sections minimized and keeps manually expanded sections open on refresh", async () => {
     const user = userEvent.setup();
     vi.mocked(api.accounts.list).mockResolvedValue([{
