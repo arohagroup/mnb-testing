@@ -1238,6 +1238,7 @@ export interface OpeningSubledgerRow {
   batchNo: string;
   branch: string;
   division: string;
+  entityId: string;
   code: string;
   name: string;
   date: string;

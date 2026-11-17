@@ -159,13 +159,14 @@ components:
   schemas:
     OpeningSubledgerRow:
       type: object
-      required: [id, batchId, batchNo, branch, division, code, name, date, transactionNo, reference, description, debit, credit, settledAmount, outstandingAmount, netBalance, ledgerAccountId, journalId]
+      required: [id, batchId, batchNo, branch, division, entityId, code, name, date, transactionNo, reference, description, debit, credit, settledAmount, outstandingAmount, netBalance, ledgerAccountId, journalId]
       properties:
         id: { type: string }
         batchId: { type: string }
         batchNo: { type: string }
         branch: { type: string }
         division: { type: string }
+        entityId: { type: string }
         code: { type: string }
         name: { type: string }
         date: { type: string }

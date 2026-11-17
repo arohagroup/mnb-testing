@@ -214,6 +214,7 @@ export async function openingSubledger(client: OpeningClient, kind: "vendor" | "
     const sign = kind === "vendor" ? Number(l.credit) - Number(l.debit) : Number(l.debit) - Number(l.credit);
     const remaining = Math.max(0, Math.round((Math.abs(sign) - settled) * 1000) / 1000);
     return { id: l.id, batchId: l.batch_id, batchNo: l.batch_no, branch: l.branch, division: l.division,
+      entityId: l.entity_id,
       code: l.account_code, name: l.account_name, date: String(l.date).slice(0, 10), transactionNo: l.transaction_no,
       reference: l.reference, description: l.description, debit: Number(l.debit), credit: Number(l.credit),
       settledAmount: settled, outstandingAmount: remaining, netBalance: sign >= 0 ? remaining : -remaining,

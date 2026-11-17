@@ -156,7 +156,12 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Profit & Loss", href: "/finance/pnl", locked: false },
       { label: "Balance Sheet", href: "/finance/balance-sheet", locked: false },
       { label: "Accounts Payable", href: "/finance/payable", locked: false },
-      { label: "Accounts Receivable", href: "/finance/receivable", locked: false },
+      {
+        label: "Accounts Receivable", href: "/finance/receivable", locked: false, children: [
+          { label: "Open Invoices", href: "/finance/receivable", locked: false, permission: "finance" },
+          { label: "All Customer", href: "/finance/all-customers", locked: false, permission: "finance" },
+        ],
+      },
       { label: "Receipt Voucher", href: "/finance/receipt-voucher", locked: false },
       { label: "Cash & Bank Ledger", href: "/finance/cash-bank-ledger", locked: false },
       { label: "Expenses", href: "/finance/expenses", locked: false },

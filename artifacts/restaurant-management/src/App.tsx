@@ -103,6 +103,7 @@ import TrialBalance from "@/pages/finance/trial-balance";
 import PnL from "@/pages/finance/pnl";
 import BalanceSheet from "@/pages/finance/balance-sheet";
 import Receivable from "@/pages/finance/receivable";
+import AllCustomers from "@/pages/finance/all-customers";
 import ReceiptVoucher from "@/pages/finance/receipt-voucher";
 import Payable from "@/pages/finance/payable";
 import CashBankLedger from "@/pages/finance/cash-bank-ledger";
@@ -326,6 +327,7 @@ function AppRoutes() {
         <Route path="/finance/pnl" component={PnL} />
         <Route path="/finance/balance-sheet" component={BalanceSheet} />
         <Route path="/finance/receivable" component={Receivable} />
+        <Route path="/finance/all-customers" component={AllCustomers} />
         <Route path="/finance/receipt-voucher" component={ReceiptVoucher} />
         <Route path="/finance/payable" component={Payable} />
         <Route path="/finance/cash-bank-ledger" component={CashBankLedger} />

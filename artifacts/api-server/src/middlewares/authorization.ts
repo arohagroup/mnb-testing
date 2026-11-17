@@ -240,6 +240,23 @@ export const requireStaffAuth: RequestHandler = async (req, res, next) => {
 };
 
 export const requireModulePermission: RequestHandler = (req, res, next) => {
+  // Finance's All Customer submodule reuses the shared customer master for
+  // listing and adding customers. Keep edits and deletion CRM-only.
+  if (
+    (req.path === "/customers" || req.path.startsWith("/customers/")) &&
+    (req.method === "GET" || req.method === "POST")
+  ) {
+    if (hasModulePermission(req.staff, "crm") || hasModulePermission(req.staff, "finance")) {
+      next();
+      return;
+    }
+    res.status(403).json({
+      error: "You do not have permission to use this module.",
+      code: "PERMISSION_DENIED",
+      permission: "crm or finance",
+    });
+    return;
+  }
   if (req.method === "GET" && req.path === "/inventory/catalog" &&
     (hasModulePermission(req.staff, "inventory") || hasModulePermission(req.staff, "procurement"))) {
     next(); return;
