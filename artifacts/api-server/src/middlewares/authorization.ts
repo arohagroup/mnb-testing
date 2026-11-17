@@ -241,10 +241,10 @@ export const requireStaffAuth: RequestHandler = async (req, res, next) => {
 
 export const requireModulePermission: RequestHandler = (req, res, next) => {
   // Finance's All Customer submodule reuses the shared customer master for
-  // listing and adding customers. Keep edits and deletion CRM-only.
+  // maintaining customer details. Deletion remains CRM-only.
   if (
     (req.path === "/customers" || req.path.startsWith("/customers/")) &&
-    (req.method === "GET" || req.method === "POST")
+    (req.method === "GET" || req.method === "POST" || req.method === "PUT")
   ) {
     if (hasModulePermission(req.staff, "crm") || hasModulePermission(req.staff, "finance")) {
       next();

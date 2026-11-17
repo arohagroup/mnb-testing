@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   useListInvoiceReceipts: vi.fn(),
   listCustomers: vi.fn(),
   createCustomer: vi.fn(),
+  updateCustomer: vi.fn(),
 }));
 
 vi.mock("@workspace/api-client-react", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/lib/api", () => ({
     customers: {
       list: mocks.listCustomers,
       create: mocks.createCustomer,
+      update: mocks.updateCustomer,
     },
   },
 }));
@@ -152,6 +154,11 @@ describe("All Customer finance submodule", () => {
       totalOrders: 0,
       totalSpend: 0,
     }));
+    mocks.updateCustomer.mockImplementation(async (id, payload) => ({
+      ...customers.find(customer => customer.id === id),
+      ...payload,
+      id,
+    }));
   });
 
   it("shows customer receivables and detailed posted activity without guessing opening-balance ownership", async () => {
@@ -194,6 +201,26 @@ describe("All Customer finance submodule", () => {
       type: "Corporate",
       phone: "+973 32222222",
       contactPerson: "Sara",
+    })));
+  });
+
+  it("edits existing customer contact and billing details", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "View Blue Events Catering account activity" }));
+    fireEvent.click(screen.getByTestId("button-edit-customer"));
+
+    const dialog = screen.getByRole("dialog", { name: "Edit customer" });
+    expect((within(dialog).getByLabelText("Contact person") as HTMLInputElement).value).toBe("Amina");
+    expect((within(dialog).getByLabelText("Billing address") as HTMLInputElement).value).toBe("Manama");
+
+    fireEvent.change(within(dialog).getByLabelText("Contact person"), { target: { value: "Mariam" } });
+    fireEvent.change(within(dialog).getByLabelText("Billing address"), { target: { value: "Seef, Manama" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(mocks.updateCustomer).toHaveBeenCalledWith("customer-events", expect.objectContaining({
+      contactPerson: "Mariam",
+      billingAddress: "Seef, Manama",
+      name: "Blue Events Catering",
     })));
   });
 });

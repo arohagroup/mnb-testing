@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2, CalendarDays, Check, ChevronRight, CircleAlert,
-  Eye, Mail, MapPin, Phone, Plus, Printer, Search, UserRound,
+  Eye, Mail, MapPin, Pencil, Phone, Plus, Printer, Search, UserRound,
 } from "lucide-react";
 import {
   useGetAccountsReceivable,
@@ -122,6 +122,7 @@ export default function AllCustomers() {
   const [filters, setFilters] = useState<Filters>({ search: "", branch: "", from: "", to: "" });
   const [selectedId, setSelectedId] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [editingCustomerId, setEditingCustomerId] = useState("");
   const [form, setForm] = useState<CustomerForm>(emptyForm);
   const [detailFilters, setDetailFilters] = useState({ from: "", to: "", branch: "", activity: "", reference: "" });
 
@@ -135,13 +136,25 @@ export default function AllCustomers() {
 
   const saveMutation = useMutation({
     mutationFn: (payload: CustomerForm) => api.customers.create(payload),
-    onSuccess: (saved: Customer) => {
-      void queryClient.invalidateQueries({ queryKey: ["customers"] });
+    onSuccess: async (saved: Customer) => {
+      await queryClient.invalidateQueries({ queryKey: ["customers"] });
       toast({ title: "Customer added", description: `${saved?.name ?? form.name} saved to the customer master.` });
       setFormOpen(false);
       setForm(emptyForm);
     },
     onError: (error: Error) => toast({ title: "Unable to save customer", description: error.message, variant: "destructive" }),
+  });
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: CustomerForm }) => api.customers.update(id, payload),
+    onSuccess: async (saved: Customer) => {
+      await queryClient.invalidateQueries({ queryKey: ["customers"] });
+      toast({ title: "Customer updated", description: `${saved?.name ?? form.name} details were saved.` });
+      setFormOpen(false);
+      setForm(emptyForm);
+      setEditingCustomerId("");
+      if (saved?.id) setSelectedId(saved.id);
+    },
+    onError: (error: Error) => toast({ title: "Unable to update customer", description: error.message, variant: "destructive" }),
   });
 
   const customers = customersQuery.data ?? [];
@@ -285,7 +298,26 @@ export default function AllCustomers() {
   const canShowRows = customersQuery.data !== undefined;
 
   const openCreate = () => {
+    setEditingCustomerId("");
     setForm(emptyForm);
+    setFormOpen(true);
+  };
+  const openEdit = () => {
+    const customer = selectedLedger?.customer;
+    if (!customer) return;
+    setForm({
+      type: customer.type,
+      name: customer.name ?? "",
+      crNumber: customer.crNumber ?? "",
+      vatNumber: customer.vatNumber ?? "",
+      billingAddress: customer.billingAddress ?? "",
+      contactPerson: customer.contactPerson ?? "",
+      phone: customer.phone ?? "",
+      email: customer.email ?? "",
+      status: customer.status,
+    });
+    setEditingCustomerId(customer.id);
+    setSelectedId("");
     setFormOpen(true);
   };
   const saveCustomer = (event: React.FormEvent<HTMLFormElement>) => {
@@ -299,10 +331,15 @@ export default function AllCustomers() {
       name: form.name.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
-      ...(form.type === "Individual" ? { crNumber: "", vatNumber: "", billingAddress: "", contactPerson: "" } : {}),
+      contactPerson: (form.contactPerson ?? "").trim(),
+      billingAddress: (form.billingAddress ?? "").trim(),
+      ...(form.type === "Individual" ? { crNumber: "", vatNumber: "" } : {}),
     };
-    saveMutation.mutate(payload);
+    if (editingCustomerId) updateMutation.mutate({ id: editingCustomerId, payload });
+    else saveMutation.mutate(payload);
   };
+  const isSavingCustomer = saveMutation.isPending || updateMutation.isPending;
+  const customerSaveError = saveMutation.error ?? updateMutation.error;
   const resetFilters = () => setFilters({ search: "", branch: "", from: "", to: "" });
   const printStatement = () => window.print();
 
@@ -493,6 +530,9 @@ export default function AllCustomers() {
                 <DialogDescription className="mt-1 text-xs text-[#6d7c76]">{selectedLedger?.customer.type} · {selectedLedger?.customer.id} · Finance activity from invoices, posted receipts, and posted opening balances.</DialogDescription>
               </div>
               <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={openEdit} className="h-8 gap-1.5 border-[#cdd8d2] bg-white text-xs text-[#36564a]" data-testid="button-edit-customer">
+                  <Pencil className="h-3.5 w-3.5" />Edit customer
+                </Button>
                 <Button variant="outline" size="sm" onClick={printStatement} disabled={isLoading || financeDataError} className="h-8 gap-1.5 border-[#cdd8d2] bg-white text-xs text-[#36564a]" data-testid="button-print-customer-statement"><Printer className="h-3.5 w-3.5" />Print statement</Button>
               </div>
             </div>
@@ -568,8 +608,8 @@ export default function AllCustomers() {
       <Dialog open={formOpen} onOpenChange={open => { if (!open) setFormOpen(false); }}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-lg border-[#d5dfd9] sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-[#263c35]">Add customer</DialogTitle>
-            <DialogDescription className="text-xs text-[#71817b]">Add an individual or corporate customer to the existing customer master. Record maintenance stays in CRM Customer Management.</DialogDescription>
+            <DialogTitle className="text-[#263c35]">{editingCustomerId ? "Edit customer" : "Add customer"}</DialogTitle>
+            <DialogDescription className="text-xs text-[#71817b]">{editingCustomerId ? "Update the customer's contact and billing details in the shared customer master." : "Add an individual or corporate customer to the existing customer master."}</DialogDescription>
           </DialogHeader>
           <form onSubmit={saveCustomer} className="space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -578,20 +618,20 @@ export default function AllCustomers() {
               </div>
               <Field label="Customer type" htmlFor="form-customer-type"><select id="form-customer-type" data-testid="select-customer-type" value={form.type} onChange={event => setForm(current => ({ ...current, type: event.target.value as Customer["type"] }))} className="h-10 w-full rounded-md border border-[#d5dfd9] bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#558779]"><option value="Individual">Individual</option><option value="Corporate">Corporate / catering</option></select></Field>
               <Field label="Status" htmlFor="form-customer-status"><select id="form-customer-status" data-testid="select-customer-status" value={form.status} onChange={event => setForm(current => ({ ...current, status: event.target.value as Customer["status"] }))} className="h-10 w-full rounded-md border border-[#d5dfd9] bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#558779]"><option value="Active">Active</option><option value="Inactive">Inactive</option></select></Field>
+              <Field label="Contact person" htmlFor="form-contact-person"><Input id="form-contact-person" data-testid="input-customer-contact-person" value={form.contactPerson} onChange={event => setForm(current => ({ ...current, contactPerson: event.target.value }))} placeholder="Main contact name" className="border-[#d5dfd9]" /></Field>
               {form.type === "Corporate" && <>
-                <Field label="Contact person" htmlFor="form-contact-person"><Input id="form-contact-person" data-testid="input-customer-contact-person" value={form.contactPerson} onChange={event => setForm(current => ({ ...current, contactPerson: event.target.value }))} className="border-[#d5dfd9]" /></Field>
                 <Field label="CR number" htmlFor="form-cr-number"><Input id="form-cr-number" data-testid="input-customer-cr-number" value={form.crNumber} onChange={event => setForm(current => ({ ...current, crNumber: event.target.value }))} className="border-[#d5dfd9] font-mono" /></Field>
                 <Field label="VAT number" htmlFor="form-vat-number"><Input id="form-vat-number" data-testid="input-customer-vat-number" value={form.vatNumber} onChange={event => setForm(current => ({ ...current, vatNumber: event.target.value }))} className="border-[#d5dfd9] font-mono" /></Field>
-                <div className="sm:col-span-2"><Field label="Billing address" htmlFor="form-billing-address"><Input id="form-billing-address" data-testid="input-customer-billing-address" value={form.billingAddress} onChange={event => setForm(current => ({ ...current, billingAddress: event.target.value }))} className="border-[#d5dfd9]" /></Field></div>
               </>}
+              <div className="sm:col-span-2"><Field label="Billing address" htmlFor="form-billing-address"><Input id="form-billing-address" data-testid="input-customer-billing-address" value={form.billingAddress} onChange={event => setForm(current => ({ ...current, billingAddress: event.target.value }))} placeholder="Street, building, area, city" className="border-[#d5dfd9]" /></Field></div>
               <Field label="Phone *" htmlFor="form-phone"><Input id="form-phone" data-testid="input-customer-phone" type="tel" required value={form.phone} onChange={event => setForm(current => ({ ...current, phone: event.target.value }))} placeholder="+973" className="border-[#d5dfd9]" /></Field>
               <Field label="Email" htmlFor="form-email"><Input id="form-email" data-testid="input-customer-email" type="email" value={form.email} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} className="border-[#d5dfd9]" /></Field>
             </div>
-            {saveMutation.isError && <p role="alert" className="rounded-md border border-[#e6c5b9] bg-[#fff7f3] px-3 py-2 text-xs text-[#814732]" data-testid="status-customer-save-error">{saveMutation.error instanceof Error ? saveMutation.error.message : "Customer could not be saved."}</p>}
+            {customerSaveError && <p role="alert" className="rounded-md border border-[#e6c5b9] bg-[#fff7f3] px-3 py-2 text-xs text-[#814732]" data-testid="status-customer-save-error">{customerSaveError instanceof Error ? customerSaveError.message : "Customer could not be saved."}</p>}
             <DialogFooter className="gap-2 border-t border-[#e4eae6] pt-4">
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)} className="border-[#d4ddd8] text-[#53665e]" data-testid="button-cancel-customer-form">Cancel</Button>
-              <Button type="submit" disabled={saveMutation.isPending} className="gap-2 bg-[#245e50] text-white hover:bg-[#194b40]" data-testid="button-save-customer">
-                {saveMutation.isPending ? <><span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/60" />Saving…</> : <><Check className="h-4 w-4" />Add customer</>}
+              <Button type="submit" disabled={isSavingCustomer} className="gap-2 bg-[#245e50] text-white hover:bg-[#194b40]" data-testid="button-save-customer">
+                {isSavingCustomer ? <><span className="h-3.5 w-3.5 animate-pulse rounded-full bg-white/60" />Saving…</> : <><Check className="h-4 w-4" />{editingCustomerId ? "Save changes" : "Add customer"}</>}
               </Button>
             </DialogFooter>
           </form>
