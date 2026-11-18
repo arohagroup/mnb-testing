@@ -40,6 +40,7 @@ declare global {
 
 const permissionRules: Array<[string, PermissionKey | null]> = [
   ["/admin", "admin"],
+  ["/doc", "admin"],
   ["/docs", "admin"],
   ["/settings", "settings"],
   ["/delivery", "delivery"],

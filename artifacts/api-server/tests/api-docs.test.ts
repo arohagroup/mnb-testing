@@ -26,6 +26,7 @@ describe("collectApiEndpoints", () => {
     const root = Router();
     root.get("/docs", (_req, res) => res.end());
     root.get("/docs/endpoints", (_req, res) => res.json([]));
+    root.get("/doc", (_req, res) => res.redirect("/docs"));
     root.get("/vendors", (_req, res) => res.json([]));
 
     expect(collectApiEndpoints(root).map(({ path }) => path)).toEqual(["/vendors"]);
@@ -34,6 +35,7 @@ describe("collectApiEndpoints", () => {
   it("keeps API documentation restricted to administrators", () => {
     expect(getPermissionForPath("/docs")).toBe("admin");
     expect(getPermissionForPath("/docs/endpoints")).toBe("admin");
+    expect(getPermissionForPath("/doc")).toBe("admin");
   });
 
   it("discovers the application's mounted API routes", () => {

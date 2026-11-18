@@ -105,7 +105,8 @@ export function collectApiEndpoints(router: IRouter): ApiEndpoint[] {
         for (const routePath of routePaths) {
           if (typeof routePath !== "string") continue;
           const path = joinPaths(parentPath, routePath);
-          if (path === "/docs" || path.startsWith("/docs/")) continue;
+          if (path === "/doc" || path.startsWith("/doc/") ||
+              path === "/docs" || path.startsWith("/docs/")) continue;
           for (const method of methods) {
             endpoints.set(`${method} ${path}`, { method, path, group: endpointGroup(path) });
           }

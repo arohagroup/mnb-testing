@@ -28,6 +28,10 @@ export function createApiDocsRouter(getEndpoints: () => ApiEndpoint[]): IRouter 
     ],
   );
 
+  router.get("/doc", (_req, res) => {
+    res.redirect(308, "/api/docs");
+  });
+
   router.get("/docs/openapi.json", (_req, res) => {
     res.json(buildOpenApiDocument(getEndpoints(), { production, writeTestingEnabled }));
   });
