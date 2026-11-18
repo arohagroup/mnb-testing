@@ -36,9 +36,19 @@ export function createApiDocsRouter(getEndpoints: () => ApiEndpoint[]): IRouter 
     res.json(buildOpenApiDocument(getEndpoints(), { production, writeTestingEnabled }));
   });
 
+  const noStoreSwaggerAssets = swaggerUi.serveWithOptions({
+    setHeaders: (res) => {
+      res.setHeader("Cache-Control", "no-store");
+    },
+  });
+
   router.use(
     "/docs",
-    swaggerUi.serve,
+    (_req, res, next) => {
+      res.setHeader("Cache-Control", "no-store");
+      next();
+    },
+    noStoreSwaggerAssets,
     swaggerUi.setup(undefined, {
       swaggerOptions: {
         url: "/api/docs/openapi.json",
