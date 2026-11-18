@@ -1,5 +1,5 @@
 import app from "./app";
-import { pool } from "@workspace/db";
+import { assertApiTestDatabaseReady, isApiTestMode, pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureAdminTables } from "./routes/admin";
 import { ensureInventoryUnitSettingsTable } from "./routes/inventory-units";
@@ -26,21 +26,26 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 async function startServer() {
-  if (
-    process.env.NODE_ENV !== "production" &&
-    process.env.SKIP_DATABASE_BOOTSTRAP !== "true"
-  ) {
-    // Payment schema initialization depends on the base orders table.
-    await runSeed();
-    await ensureAdminTables();
-    await ensureInventoryUnitSettingsTable();
-    await ensureInventoryCategorySettingsTable();
-    await ensurePaymentMethodsTable();
-    await ensurePosPaymentSchema();
+  if (isApiTestMode) {
+    // Test requests must never bootstrap, seed, or migrate a database implicitly.
+    await assertApiTestDatabaseReady();
+  } else {
+    if (
+      process.env.NODE_ENV !== "production" &&
+      process.env.SKIP_DATABASE_BOOTSTRAP !== "true"
+    ) {
+      // Payment schema initialization depends on the base orders table.
+      await runSeed();
+      await ensureAdminTables();
+      await ensureInventoryUnitSettingsTable();
+      await ensureInventoryCategorySettingsTable();
+      await ensurePaymentMethodsTable();
+      await ensurePosPaymentSchema();
+    }
+    await ensureRestaurantFlowSchema(pool);
+    await ensurePurchaseOrderVatSchema(pool);
+    await ensurePettyCashVoucherSchema(pool);
   }
-  await ensureRestaurantFlowSchema(pool);
-  await ensurePurchaseOrderVatSchema(pool);
-  await ensurePettyCashVoucherSchema(pool);
   app.listen(port, (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");

@@ -44,7 +44,8 @@ import settingsExtendedRouter from "./settings-extended";
 import { inventoryUnitsRouter } from "./inventory-units";
 import { inventoryCategoriesRouter } from "./inventory-categories";
 import { publicQrRouter, staffQrRouter } from "./qr-orders";
-import { collectApiEndpoints, createApiDocsRouter } from "./api-docs";
+import { createApiDocsRouter } from "./api-docs";
+import { collectApiEndpoints } from "./api-endpoint-catalog";
 
 const router: IRouter = Router();
 

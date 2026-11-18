@@ -30,3 +30,11 @@ NODE_ENV = "production"
 
 [services.production.health.startup]
 path = "/api/healthz"
+
+[[services]]
+localPort = 8008
+name = "API Test Server"
+paths = ["/api/test"]
+
+[services.development]
+run = "pnpm --filter @workspace/api-server run build:test && API_TEST_MODE=true NODE_ENV=development USE_PRODUCTION_DATABASE=false SKIP_DATABASE_BOOTSTRAP=true PORT=8008 node --enable-source-maps dist-test/index.mjs"

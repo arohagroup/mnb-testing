@@ -31,6 +31,6 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/api", router);
+app.use(process.env.API_TEST_MODE === "true" ? "/api/test" : "/api", router);
 
 export default app;
