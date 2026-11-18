@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { Router } from "express";
+import apiRouter from "../src/routes";
+import { collectApiEndpoints } from "../src/routes/api-docs";
+
+describe("collectApiEndpoints", () => {
+  it("lists methods from nested routers and groups them by module", () => {
+    const financeRoutes = Router();
+    financeRoutes.get("/journal-entries", (_req, res) => res.json([]));
+    financeRoutes.post("/journal-entries", (_req, res) => res.status(201).end());
+
+    const root = Router();
+    root.use(financeRoutes);
+    root.get("/healthz", (_req, res) => res.json({ status: "ok" }));
+
+    expect(collectApiEndpoints(root)).toEqual([
+      { method: "GET", path: "/journal-entries", group: "Finance" },
+      { method: "POST", path: "/journal-entries", group: "Finance" },
+      { method: "GET", path: "/healthz", group: "System" },
+    ]);
+  });
+
+  it("does not list the documentation routes themselves", () => {
+    const root = Router();
+    root.get("/docs", (_req, res) => res.end());
+    root.get("/docs/endpoints", (_req, res) => res.json([]));
+    root.get("/vendors", (_req, res) => res.json([]));
+
+    expect(collectApiEndpoints(root).map(({ path }) => path)).toEqual(["/vendors"]);
+  });
+
+  it("discovers the application's mounted API routes", () => {
+    const endpoints = collectApiEndpoints(apiRouter);
+    expect(endpoints.length).toBeGreaterThan(150);
+    expect(endpoints).toContainEqual({
+      method: "GET",
+      path: "/journal-entries",
+      group: "Finance",
+    });
+    expect(endpoints).toContainEqual({
+      method: "POST",
+      path: "/goods-receiving",
+      group: "Purchase",
+    });
+  });
+});

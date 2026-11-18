@@ -44,6 +44,7 @@ import settingsExtendedRouter from "./settings-extended";
 import { inventoryUnitsRouter } from "./inventory-units";
 import { inventoryCategoriesRouter } from "./inventory-categories";
 import { publicQrRouter, staffQrRouter } from "./qr-orders";
+import { collectApiEndpoints, createApiDocsRouter } from "./api-docs";
 
 const router: IRouter = Router();
 
@@ -54,6 +55,7 @@ router.use(requireStaffAuth);
 router.use(authRouter);
 router.use(requireModulePermission);
 router.use(enforceBranchScope);
+router.use(createApiDocsRouter(() => collectApiEndpoints(router)));
 router.use(staffQrRouter);
 router.use(inventoryUnitsRouter);
 router.use(inventoryCategoriesRouter);
