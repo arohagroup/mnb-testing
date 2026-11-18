@@ -58176,6 +58176,7 @@ function clearSessionCookie(res) {
 init_outlets();
 var permissionRules = [
   ["/admin", "admin"],
+  ["/doc", "admin"],
   ["/docs", "admin"],
   ["/settings", "settings"],
   ["/delivery", "delivery"],
@@ -85449,6 +85450,9 @@ function createApiDocsRouter(getEndpoints) {
       process.env.BACKUP_DATABASE_URL
     ]
   );
+  router43.get("/doc", (_req, res) => {
+    res.redirect(308, "/api/docs");
+  });
   router43.get("/docs/openapi.json", (_req, res) => {
     res.json(buildOpenApiDocument(getEndpoints(), { production, writeTestingEnabled }));
   });
@@ -85548,7 +85552,7 @@ function collectApiEndpoints(router43) {
         for (const routePath of routePaths) {
           if (typeof routePath !== "string") continue;
           const path = joinPaths(parentPath, routePath);
-          if (path === "/docs" || path.startsWith("/docs/")) continue;
+          if (path === "/doc" || path.startsWith("/doc/") || path === "/docs" || path.startsWith("/docs/")) continue;
           for (const method of methods) {
             endpoints.set(`${method} ${path}`, { method, path, group: endpointGroup(path) });
           }
