@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Router } from "express";
 import apiRouter from "../src/routes";
 import { collectApiEndpoints } from "../src/routes/api-docs";
+import { getPermissionForPath } from "../src/middlewares/authorization";
 
 describe("collectApiEndpoints", () => {
   it("lists methods from nested routers and groups them by module", () => {
@@ -27,6 +28,11 @@ describe("collectApiEndpoints", () => {
     root.get("/vendors", (_req, res) => res.json([]));
 
     expect(collectApiEndpoints(root).map(({ path }) => path)).toEqual(["/vendors"]);
+  });
+
+  it("keeps API documentation restricted to administrators", () => {
+    expect(getPermissionForPath("/docs")).toBe("admin");
+    expect(getPermissionForPath("/docs/endpoints")).toBe("admin");
   });
 
   it("discovers the application's mounted API routes", () => {
