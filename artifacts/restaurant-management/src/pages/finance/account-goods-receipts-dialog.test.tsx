@@ -112,12 +112,12 @@ describe("Chart of Accounts account activity detail", () => {
             voucherType: "JV",
             sourceType: "goods_receiving",
             sourceEventType: "posted",
-            referenceNo: "GRN-2026-005",
+            referenceNo: postingEventUuid,
             journalDescription: "Goods receipt",
             description: "Computer received · unit 2",
             branch: "Hoora",
             accountId,
-            accountCode: "10030",
+            accountCode: accountUuid,
             accountName: "Computers & Accessories",
             division: "",
             costCenter: "",
@@ -171,7 +171,9 @@ describe("Chart of Accounts account activity detail", () => {
     const transaction = screen.getByTestId("activity-transaction-JV-GRN-005");
     const transactionTable = within(transaction).getByRole("table", { name: "Account lines for JV-GRN-005" });
     expect(within(transactionTable).getAllByRole("row")).toHaveLength(3);
-    expect(within(transaction).getByText("All rows below belong to this journal transaction")).toBeTruthy();
+    const transactionSummary = within(transaction).getByRole("table", { name: "Transaction summary for JV-GRN-005" });
+    expect(within(transactionSummary).getByText("Goods receipt")).toBeTruthy();
+    expect(within(transactionSummary).getByText("2 lines")).toBeTruthy();
     expect(within(transaction).getByText("Computer received · unit 1")).toBeTruthy();
     expect(within(transaction).getByText("Computer received · unit 2")).toBeTruthy();
     expect(screen.getByTestId(`activity-balance-${journalUuid}:1:2`).textContent).toContain("BHD 240.000");
@@ -185,6 +187,7 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.queryByText(journalUuid)).toBeNull();
     expect(screen.queryByText(sourceUuid)).toBeNull();
     expect(screen.queryByText(postingEventUuid)).toBeNull();
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i);
     expect(screen.getByLabelText("Search")).toBeTruthy();
     expect(screen.queryByText("Division:")).toBeNull();
     expect(screen.queryByText("Cost centre:")).toBeNull();

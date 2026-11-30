@@ -86,6 +86,19 @@ function hasDisplayValue(value?: string | null): value is string {
   return Boolean(normalized && normalized !== "—" && normalized !== "-");
 }
 
+const OPAQUE_IDENTIFIER_PATTERN = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{24}|[0-9a-f]{32,})$/i;
+const EMBEDDED_OPAQUE_IDENTIFIER_PATTERN = /\b(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{24}|[0-9a-f]{32,})\b/gi;
+
+function readableText(value?: string | null): string {
+  if (!hasDisplayValue(value)) return "—";
+  return value.trim().replace(EMBEDDED_OPAQUE_IDENTIFIER_PATTERN, "linked record");
+}
+
+function readableIdentifier(value?: string | null): string {
+  if (!hasDisplayValue(value) || OPAQUE_IDENTIFIER_PATTERN.test(value.trim())) return "—";
+  return readableText(value);
+}
+
 export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
   const accountId = account ? String(account.id) : "";
   const [page, setPage] = useState(1);
@@ -177,9 +190,9 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                   Finance audit trail <span aria-hidden="true" className="text-border">/</span> Read only
                 </div>
                 <DialogTitle className="text-xl tracking-tight sm:text-2xl" data-testid="account-detail-title">
-                  <span className="font-mono text-primary">{account?.code}</span>
+                  <span className="font-mono text-primary">{readableIdentifier(account?.code)}</span>
                   <span className="mx-2 font-normal text-muted-foreground">·</span>
-                  {account?.name}
+                  {readableText(account?.name)}
                 </DialogTitle>
                 <DialogDescription className="mt-1.5 max-w-3xl">
                   Reconcile the posted balance and follow each movement to its voucher, source and linked document.
@@ -187,9 +200,9 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
               </div>
               <div className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-2 text-xs sm:min-w-[220px]">
                 {activity?.account && <>
-                  <div><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Classification</p><p className="mt-0.5 font-medium">{display(activity.account.classification)}</p></div>
-                  <div><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Account type</p><p className="mt-0.5 font-medium">{display(activity.account.type)}</p></div>
-                  <div className="col-span-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Account branch</p><p className="mt-0.5 font-medium">{display(activity.account.branch)}</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Classification</p><p className="mt-0.5 font-medium">{readableText(activity.account.classification)}</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Account type</p><p className="mt-0.5 font-medium">{readableText(activity.account.type)}</p></div>
+                  <div className="col-span-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Account branch</p><p className="mt-0.5 font-medium">{readableText(activity.account.branch)}</p></div>
                 </>}
               </div>
             </div>
@@ -354,38 +367,53 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                       <div className="space-y-4">
                         {Array.from(activityTransactions.entries()).map(([transactionKey, lines]) => {
                           const transaction = lines[0];
-                          const sourceLabel = financeSourceLabel(transaction.sourceType, transaction.sourceEventType);
+                          const voucher = readableIdentifier(transaction.voucher);
+                          const sourceLabel = readableText(financeSourceLabel(transaction.sourceType, transaction.sourceEventType));
+                          const reference = readableIdentifier(transaction.referenceNo);
+                          const journalDescription = readableText(transaction.journalDescription);
                           return (
                             <article
                               key={transactionKey}
                               data-testid={`activity-transaction-${transaction.voucher}`}
                               className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm"
                             >
-                              <header className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/20 px-4 py-3 sm:px-5">
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Transaction</span>
-                                    <a
-                                      href={journalHref(transaction.journalId)}
-                                      className="font-mono text-sm font-bold tracking-tight text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                      data-testid={`activity-voucher-${transaction.id}`}
-                                      title="Open the posted journal entry"
-                                    >
-                                      {display(transaction.voucher)}
-                                    </a>
-                                    <Badge variant="outline" className="border-primary/20 bg-primary/[0.05] text-[10px] font-semibold">{voucherTypeLabel(transaction.voucherType)}</Badge>
-                                    <span className="text-xs tabular-nums text-muted-foreground">{formatDate(transaction.date)}</span>
-                                  </div>
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    {display(sourceLabel)}
-                                    {hasDisplayValue(transaction.journalDescription) && ` · ${transaction.journalDescription}`}
-                                    {` · ${lines.length} ${lines.length === 1 ? "account line" : "related account lines"}`}
-                                  </p>
-                                </div>
-                                <p className="text-[10px] text-muted-foreground">All rows below belong to this journal transaction</p>
-                              </header>
+                              <div className="overflow-x-auto border-b">
+                                <table className="w-full min-w-[900px] text-left text-xs" aria-label={`Transaction summary for ${voucher === "—" ? "posted journal" : voucher}`}>
+                                  <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
+                                    <tr>
+                                      {["Voucher", "Type", "Date", "Source", "Reference", "Description", "Lines"].map(label => (
+                                        <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    <tr className="align-top">
+                                      <td className="whitespace-nowrap px-3 py-3 font-semibold">
+                                        <a
+                                          href={journalHref(transaction.journalId)}
+                                          className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                          data-testid={`activity-voucher-${transaction.id}`}
+                                          title="Open the posted journal entry"
+                                        >
+                                          {voucher === "—" ? "Voucher not assigned" : voucher}
+                                        </a>
+                                      </td>
+                                      <td className="px-3 py-3">{readableText(voucherTypeLabel(transaction.voucherType))}</td>
+                                      <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDate(transaction.date)}</td>
+                                      <td className="px-3 py-3">{sourceLabel}</td>
+                                      <td className="px-3 py-3 font-medium">
+                                        {reference === "—" ? "—" : sourceHref(transaction)
+                                          ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={sourceHref(transaction)!}>{reference}</a>
+                                          : reference}
+                                      </td>
+                                      <td className="max-w-[240px] whitespace-normal px-3 py-3">{journalDescription}</td>
+                                      <td className="whitespace-nowrap px-3 py-3 tabular-nums">{lines.length} {lines.length === 1 ? "line" : "lines"}</td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
                               <div className="overflow-x-auto">
-                                <table className="w-full min-w-[1000px] text-left text-xs" aria-label={`Account lines for ${display(transaction.voucher)}`}>
+                                <table className="w-full min-w-[1000px] text-left text-xs" aria-label={`Account lines for ${voucher === "—" ? "posted journal" : voucher}`}>
                                   <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
                                     <tr>
                                       {["Account / journal line", "Division / cost centre", "Source document", "Branch", "Debit", "Credit", "Running balance"].map(label => (
@@ -395,25 +423,26 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                                   </thead>
                                   <tbody className="divide-y">
                                     {lines.map(line => {
-                                      const lineAccount = [line.accountCode, line.accountName].filter(hasDisplayValue).join(" · ");
+                                      const lineAccount = [readableIdentifier(line.accountCode), readableText(line.accountName)].filter(value => value !== "—").join(" · ");
+                                      const lineReference = readableIdentifier(line.referenceNo);
                                       const linkedSource = sourceHref(line);
                                       return (
                                         <tr key={line.id} data-testid={`activity-line-${line.id}`} className="align-top hover:bg-muted/10">
                                           <td className="max-w-[280px] px-3 py-3">
                                             <p className="font-medium"><span className="mr-1 text-muted-foreground">Account:</span>{hasDisplayValue(lineAccount) ? lineAccount : "Account not specified"}</p>
-                                            <p className="mt-1 whitespace-normal text-foreground">{display(line.description)}</p>
+                                            <p className="mt-1 whitespace-normal text-foreground">{readableText(line.description)}</p>
                                           </td>
                                           <td className="px-3 py-3 text-muted-foreground">
-                                            {[line.division, line.costCenter].filter(hasDisplayValue).join(" · ") || "—"}
+                                            {[readableText(line.division), readableText(line.costCenter)].filter(value => value !== "—").join(" · ") || "—"}
                                           </td>
                                           <td className="px-3 py-3 font-medium">
-                                            {hasDisplayValue(line.referenceNo) ? (
+                                            {lineReference !== "—" ? (
                                               linkedSource
-                                                ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={linkedSource}>{line.referenceNo}</a>
-                                                : line.referenceNo
+                                                ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={linkedSource}>{lineReference}</a>
+                                                : lineReference
                                             ) : "—"}
                                           </td>
-                                          <td className="px-3 py-3">{display(line.branch)}</td>
+                                          <td className="px-3 py-3">{readableText(line.branch)}</td>
                                           <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-debit-${line.id}`}>{formatBhd(line.debit)}</td>
                                           <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-credit-${line.id}`}>{formatBhd(line.credit)}</td>
                                           <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold tabular-nums" data-testid={`activity-balance-${line.id}`}>{formatBhd(line.balance)}</td>
@@ -455,23 +484,25 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                 <div className="space-y-3">
                   {notes.map(note => {
                     const lines = receiptLines(note);
+                    const receiptNumber = readableIdentifier(note.no);
+                    const receiptLabel = receiptNumber === "—" ? "Goods Receipt Note" : receiptNumber;
                     return (
                       <Card key={note.id} data-testid={`grn-card-${note.id}`} className="rounded-xl p-4 space-y-3">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <h3 className="font-semibold text-primary">{note.no || `GRN #${note.id}`}</h3>
+                            <h3 className="font-semibold text-primary">{receiptLabel}</h3>
                             <p className="text-xs text-muted-foreground">{formatDate(note.date)}</p>
                           </div>
-                          {note.status && <Badge variant="outline">{note.status}</Badge>}
+                          {hasDisplayValue(note.status) && <Badge variant="outline">{readableText(note.status)}</Badge>}
                         </div>
                         <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-                          <p><span className="text-muted-foreground">Vendor: </span>{note.vendor || "—"}</p>
-                          <p><span className="text-muted-foreground">Branch: </span>{note.branch || "—"}</p>
-                          <p><span className="text-muted-foreground">PO Ref: </span>{note.poRef || "—"}</p>
+                          <p><span className="text-muted-foreground">Vendor: </span>{readableText(note.vendor)}</p>
+                          <p><span className="text-muted-foreground">Branch: </span>{readableText(note.branch)}</p>
+                          <p><span className="text-muted-foreground">PO Ref: </span>{readableIdentifier(note.poRef)}</p>
                         </div>
                         {lines.length > 0 ? (
                           <div className="overflow-x-auto rounded-lg border">
-                            <table className="w-full min-w-[560px] text-sm" aria-label={`Items received on ${note.no || `GRN ${note.id}`}`}>
+                            <table className="w-full min-w-[560px] text-sm" aria-label={`Items received on ${receiptLabel}`}>
                               <thead className="bg-muted/30 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
                                 <tr>
                                   {["Item", "Received quantity", "Unit cost", "Line total"].map(label => (
@@ -484,8 +515,8 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                                   const values = lineValues(line);
                                   return (
                                     <tr key={`${note.id}-line-${index}`} className="hover:bg-muted/10">
-                                      <td className="px-3 py-2.5 font-medium">{line.item || "Item"}</td>
-                                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{values.received} {line.unit || ""}</td>
+                                      <td className="px-3 py-2.5 font-medium">{readableText(line.item) === "—" ? "Item" : readableText(line.item)}</td>
+                                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{values.received} {readableText(line.unit) === "—" ? "" : readableText(line.unit)}</td>
                                       <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{formatBhd(values.unitCost)}</td>
                                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{formatBhd(values.total)}</td>
                                     </tr>
@@ -501,7 +532,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                             </table>
                           </div>
                         ) : <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">No receipt line details were provided for this GRN.</p>}
-                        {note.remarks && <p className="text-sm text-muted-foreground">Remarks: {note.remarks}</p>}
+                        {hasDisplayValue(note.remarks) && <p className="text-sm text-muted-foreground">Remarks: {readableText(note.remarks)}</p>}
                       </Card>
                     );
                   })}
