@@ -586,61 +586,59 @@ export default function AllVendors() {
                             </p>
                           </div>
                         </header>
-                        <ol className="divide-y">
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[1050px] text-left text-xs" aria-label={`${flow.label} transactions`}>
+                            <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
+                              <tr>
+                                {["Step", "Date", "Reference / description", "Status", "Amount", "Debit", "Credit", "Running balance", "Actions"].map(label => (
+                                  <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y">
                           {flow.rows.map((row, index) => {
                             const payment = paymentByActivityId.get(row.id);
                             const linked = linkedReferences(row);
                             return (
-                              <li key={row.id} className="px-4 py-4 sm:px-5" data-testid={`row-vendor-transaction-${row.id}`}>
-                                <article className="flex min-w-0 gap-3">
-                                  <div className="flex w-7 shrink-0 flex-col items-center">
-                                    <span className="flex h-7 w-7 items-center justify-center rounded-full border bg-background text-xs font-semibold tabular-nums">{index + 1}</span>
-                                    {index < flow.rows.length - 1 && <span className="mt-1 w-px flex-1 bg-border" aria-hidden="true" />}
+                              <tr key={row.id} className="align-top hover:bg-muted/10" data-testid={`row-vendor-transaction-${row.id}`}>
+                                <td className="whitespace-nowrap px-3 py-3 font-medium">Step {index + 1}<span className="mt-1 block text-[10px] font-normal text-muted-foreground">{ACTIVITY_LABELS[row.kind] ?? row.kind}</span></td>
+                                <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{fmtDate(row.date)}</td>
+                                <td className="max-w-[290px] px-3 py-3">
+                                  <button
+                                    type="button"
+                                    className="break-all text-left font-semibold text-primary hover:underline"
+                                    onClick={() => setSelected(row)}
+                                    data-testid={`button-transaction-details-${row.id}`}
+                                  >
+                                    {row.reference}
+                                  </button>
+                                  <p className="mt-1 whitespace-normal text-foreground">{row.description || "—"}</p>
+                                  {linked !== "—" && <p className="mt-1 whitespace-normal text-[10px] text-muted-foreground">Linked: {linked}</p>}
+                                  {payment && <p className="mt-1 text-[10px] text-muted-foreground">Payment: {[payment.method, payment.reference].filter(Boolean).join(" · ") || "—"}</p>}
+                                </td>
+                                <td className="px-3 py-3"><Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge></td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{fmtBHD(row.running)}</td>
+                                <td className="whitespace-nowrap px-3 py-3">
+                                  <div className="flex items-center gap-1">
+                                    <Button type="button" size="sm" variant="outline" className="h-7 px-2" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
+                                      <Eye className="h-3.5 w-3.5" /><span className="sr-only">Details</span>
+                                    </Button>
+                                    {row.sourcePath && (
+                                      <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex h-7 items-center rounded-md px-2 text-primary hover:bg-primary/5 hover:underline">
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                      </a>
+                                    )}
                                   </div>
-                                  <div className="min-w-0 flex-1 space-y-3">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Step {index + 1} · {ACTIVITY_LABELS[row.kind] ?? row.kind}
-                                      </p>
-                                      <Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge>
-                                      <span className="ml-auto text-xs text-muted-foreground">{fmtDate(row.date)}</span>
-                                    </div>
-                                    <div className="min-w-0">
-                                      <button
-                                        type="button"
-                                        className="break-all text-left text-sm font-semibold text-primary hover:underline"
-                                        onClick={() => setSelected(row)}
-                                        data-testid={`button-transaction-details-${row.id}`}
-                                      >
-                                        {row.reference}
-                                      </button>
-                                      <p className="mt-1 text-sm text-foreground">{row.description || "—"}</p>
-                                      {linked !== "—" && <p className="mt-1 text-xs text-muted-foreground">Linked documents: {linked}</p>}
-                                    </div>
-                                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/20 p-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
-                                      <div><dt className="text-muted-foreground">Branch</dt><dd className="mt-1 font-medium">{row.branch || "—"}</dd></div>
-                                      <div><dt className="text-muted-foreground">Document amount</dt><dd className="mt-1 font-medium tabular-nums">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</dd></div>
-                                      <div><dt className="text-muted-foreground">Debit</dt><dd className="mt-1 font-medium tabular-nums">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</dd></div>
-                                      <div><dt className="text-muted-foreground">Credit</dt><dd className="mt-1 font-medium tabular-nums">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</dd></div>
-                                      <div><dt className="text-muted-foreground">Running balance</dt><dd className="mt-1 font-semibold tabular-nums">{fmtBHD(row.running)}</dd></div>
-                                      {payment && <div><dt className="text-muted-foreground">Payment method / reference</dt><dd className="mt-1 font-medium">{[payment.method, payment.reference].filter(Boolean).join(" · ") || "—"}</dd></div>}
-                                    </dl>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
-                                        <Eye className="h-3.5 w-3.5" /> Details
-                                      </Button>
-                                      {row.sourcePath && (
-                                        <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:bg-primary/5 hover:underline">
-                                          Open source<ExternalLink className="h-3.5 w-3.5" />
-                                        </a>
-                                      )}
-                                    </div>
-                                  </div>
-                                </article>
-                              </li>
+                                </td>
+                              </tr>
                             );
                           })}
-                        </ol>
+                            </tbody>
+                          </table>
+                        </div>
                       </section>
                     );
                   })}

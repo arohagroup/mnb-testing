@@ -167,14 +167,17 @@ describe("All Vendors report", () => {
     expect(screen.getByLabelText("Invoice / PO / reference")).toBeTruthy();
     expect(screen.getByTestId("button-print-vendor-activity")).toBeTruthy();
     const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
-    expect(within(activityFlows).queryByRole("table")).toBeNull();
     const purchaseFlow = within(activityFlows).getByTestId("vendor-flow-po-PO-A-01");
     expect(within(purchaseFlow).getByText("Purchase flow")).toBeTruthy();
     expect(within(purchaseFlow).getByRole("heading", { name: "PO-A-01" })).toBeTruthy();
-    expect(within(purchaseFlow).getByText("Step 1 · Purchase order")).toBeTruthy();
-    expect(within(purchaseFlow).getByText("Step 2 · Goods receipt (GRN)")).toBeTruthy();
-    expect(within(purchaseFlow).getByText("Step 3 · Supplier invoice")).toBeTruthy();
-    expect(within(purchaseFlow).getByText("Step 4 · Vendor payment")).toBeTruthy();
+    const purchaseTable = within(purchaseFlow).getByRole("table", { name: "PO-A-01 transactions" });
+    expect(within(purchaseTable).getAllByRole("columnheader").map(header => header.textContent)).toEqual([
+      "Step", "Date", "Reference / description", "Status", "Amount", "Debit", "Credit", "Running balance", "Actions",
+    ]);
+    expect(within(purchaseTable).getByTestId("row-vendor-transaction-PurchaseOrder:po-a").textContent).toContain("Purchase order");
+    expect(within(purchaseTable).getByTestId("row-vendor-transaction-Receipt:grn-a").textContent).toContain("Goods receipt (GRN)");
+    expect(within(purchaseTable).getByTestId("row-vendor-transaction-Invoice:inv-a").textContent).toContain("Supplier invoice");
+    expect(within(purchaseTable).getByTestId("row-vendor-transaction-Payment:pay-a").textContent).toContain("Vendor payment");
     expect(within(purchaseFlow).getAllByText(/Invoice INV-A-01/).length).toBeGreaterThan(0);
     expect(within(purchaseFlow).getAllByText(/GRN GRN-A-01/).length).toBeGreaterThan(0);
     expect(within(purchaseFlow).getAllByText(/PO PO-A-01/).length).toBeGreaterThan(0);
