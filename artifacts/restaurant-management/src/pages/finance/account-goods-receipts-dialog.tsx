@@ -129,6 +129,11 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
     },
   });
   const activity = activityQuery.data;
+  const activityTransactions = new Map<string, NonNullable<typeof activity>["lines"]>();
+  activity?.lines.forEach(line => {
+    const transactionKey = line.journalId || `line:${line.id}`;
+    activityTransactions.set(transactionKey, [...(activityTransactions.get(transactionKey) ?? []), line]);
+  });
 
   const notesQuery = useQuery<GoodsReceiptNote[]>({
     queryKey: ["account-goods-receipts", accountId],
@@ -159,89 +164,6 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
     line.sourceType === "goods_receiving" && line.sourceId
       ? `/procurement/receiving?grnId=${encodeURIComponent(line.sourceId)}&grnNo=${encodeURIComponent(line.referenceNo)}&from=account-activity`
       : null;
-
-  const renderActivityLine = (line: NonNullable<typeof activity>["lines"][number]) => {
-    const sourceLabel = financeSourceLabel(line.sourceType, line.sourceEventType);
-    const accountLabel = [line.accountCode, line.accountName].filter(hasDisplayValue).join(" · ");
-    const metadata = [
-      hasDisplayValue(sourceLabel) && <span key="source"><span className="font-medium text-foreground">Source:</span> {sourceLabel}</span>,
-      hasDisplayValue(accountLabel) && <span key="account"><span className="font-medium text-foreground">Account:</span> {accountLabel}</span>,
-      hasDisplayValue(line.journalDescription) && line.journalDescription !== line.description && (
-        <span key="journal-description"><span className="font-medium text-foreground">Journal description:</span> {line.journalDescription}</span>
-      ),
-      hasDisplayValue(line.division) && <span key="division"><span className="font-medium text-foreground">Division:</span> {line.division}</span>,
-      hasDisplayValue(line.costCenter) && <span key="cost-center"><span className="font-medium text-foreground">Cost centre:</span> {line.costCenter}</span>,
-    ].filter(Boolean);
-
-    return (
-      <article
-        key={line.id}
-        data-testid={`activity-line-${line.id}`}
-        className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm transition-shadow hover:shadow-md"
-      >
-        <div className="flex flex-col gap-3 border-b bg-muted/20 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:px-5">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={journalHref(line.journalId)}
-                className="font-mono text-sm font-bold tracking-tight text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-testid={`activity-voucher-${line.id}`}
-                title="Open the posted journal entry"
-              >
-                {display(line.voucher)}
-              </a>
-              <Badge variant="outline" className="border-primary/20 bg-primary/[0.05] text-[10px] font-semibold">{voucherTypeLabel(line.voucherType)}</Badge>
-              <span className="text-xs tabular-nums text-muted-foreground">{formatDate(line.date)}</span>
-            </div>
-            {hasDisplayValue(line.description) && (
-              <p className="mt-1.5 text-sm leading-snug text-foreground">
-                <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Line</span>
-                <span className="font-medium">{line.description}</span>
-              </p>
-            )}
-          </div>
-          <div className="flex items-baseline justify-between gap-3 sm:block sm:text-right">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Running balance</p>
-            <p className="font-mono text-base font-bold tabular-nums tracking-tight text-foreground" data-testid={`activity-balance-${line.id}`}>
-              {formatBhd(line.balance)}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 divide-x border-b sm:grid-cols-4">
-          <div className="px-4 py-3 sm:px-5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Debit</p>
-            <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground" data-testid={`activity-debit-${line.id}`}>
-              {formatBhd(line.debit)}
-            </p>
-          </div>
-          <div className="px-4 py-3 sm:px-5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Credit</p>
-            <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground" data-testid={`activity-credit-${line.id}`}>
-              {formatBhd(line.credit)}
-            </p>
-          </div>
-          {hasDisplayValue(line.branch) && <div className="border-t px-4 py-3 sm:border-t-0 sm:px-5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Branch</p>
-            <p className="mt-1 text-sm font-medium">{line.branch}</p>
-          </div>}
-          {hasDisplayValue(line.referenceNo) && <div className="border-t px-4 py-3 sm:border-t-0 sm:px-5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Linked document</p>
-            <p className="mt-1 text-sm font-semibold">
-              {sourceHref(line)
-                ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={sourceHref(line)!}>{line.referenceNo}</a>
-                : line.referenceNo}
-            </p>
-          </div>}
-        </div>
-        {metadata.length > 0 && (
-          <div className="flex flex-wrap gap-x-5 gap-y-2 px-4 py-3 text-xs text-muted-foreground sm:px-5">
-            {metadata.map((item, index) => <span key={index} className="[&>span:first-child]:mr-1">{item}</span>)}
-          </div>
-        )}
-      </article>
-    );
-  };
 
   return (
     <Dialog open={!!account} onOpenChange={open => !open && onClose()}>
@@ -331,23 +253,20 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                     <p className="mb-3 mt-2 max-w-4xl text-[11px] leading-relaxed text-muted-foreground">
                       Opening balance is derived from the current chart balance less all posted movements. Draft and unposted entries are excluded. Filters below narrow the history list; these reconciliation totals remain account-wide.
                     </p>
-                    <div className="grid grid-cols-2 overflow-hidden rounded-lg border bg-muted/20 sm:grid-cols-4">
-                      <div className="border-b p-3 sm:border-b-0 sm:border-r sm:p-4">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Opening balance</p>
-                        <p className="mt-1.5 font-mono text-sm font-semibold tabular-nums tracking-tight" data-testid="value-opening-balance">{formatBhd(activity.openingBalance)}</p>
-                      </div>
-                      <div className="border-b p-3 sm:border-b-0 sm:border-r sm:p-4">
-                        <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><ArrowDownLeft className="h-3 w-3" /> Total debit</p>
-                        <p className="mt-1.5 font-mono text-sm font-semibold tabular-nums tracking-tight" data-testid="value-total-debit">{formatBhd(activity.totalDebit)}</p>
-                      </div>
-                      <div className="border-r p-3 sm:p-4">
-                        <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><ArrowUpRight className="h-3 w-3" /> Total credit</p>
-                        <p className="mt-1.5 font-mono text-sm font-semibold tabular-nums tracking-tight" data-testid="value-total-credit">{formatBhd(activity.totalCredit)}</p>
-                      </div>
-                      <div className="border-t border-primary/20 bg-primary/[0.07] p-3 sm:border-l sm:border-t-0 sm:p-4">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Closing balance</p>
-                        <p className="mt-1.5 font-mono text-sm font-bold tabular-nums tracking-tight text-primary" data-testid="value-closing-balance">{formatBhd(activity.closingBalance)}</p>
-                      </div>
+                    <div className="overflow-x-auto rounded-lg border">
+                      <table className="w-full text-sm" aria-label="Balance reconciliation totals">
+                        <thead className="bg-muted/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                          <tr><th scope="col" className="px-4 py-2.5 font-semibold">Reconciliation item</th><th scope="col" className="px-4 py-2.5 text-right font-semibold">Account-wide total · BHD</th></tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          <tr><th scope="row" className="px-4 py-3 text-left font-medium">Opening balance</th><td className="px-4 py-3 text-right font-mono font-semibold tabular-nums" data-testid="value-opening-balance">{formatBhd(activity.openingBalance)}</td></tr>
+                          <tr><th scope="row" className="px-4 py-3 text-left font-medium"><span className="inline-flex items-center gap-1"><ArrowDownLeft className="h-3 w-3 text-muted-foreground" />Total debit</span></th><td className="px-4 py-3 text-right font-mono font-semibold tabular-nums" data-testid="value-total-debit">{formatBhd(activity.totalDebit)}</td></tr>
+                          <tr><th scope="row" className="px-4 py-3 text-left font-medium"><span className="inline-flex items-center gap-1"><ArrowUpRight className="h-3 w-3 text-muted-foreground" />Total credit</span></th><td className="px-4 py-3 text-right font-mono font-semibold tabular-nums" data-testid="value-total-credit">{formatBhd(activity.totalCredit)}</td></tr>
+                        </tbody>
+                        <tfoot className="border-t bg-primary/[0.05]">
+                          <tr><th scope="row" className="px-4 py-3 text-left font-semibold text-primary">Closing balance</th><td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-primary" data-testid="value-closing-balance">{formatBhd(activity.closingBalance)}</td></tr>
+                        </tfoot>
+                      </table>
                     </div>
                   </section>
 
@@ -432,8 +351,81 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                         <p className="mt-1 text-xs text-muted-foreground">{hasFilters ? "Adjust or clear the filters to see more account activity." : "When a journal is posted to this account or a child account, its voucher trail will appear here."}</p>
                       </div>
                     ) : (
-                      <div className="space-y-3">
-                        {activity.lines.map(renderActivityLine)}
+                      <div className="space-y-4">
+                        {Array.from(activityTransactions.entries()).map(([transactionKey, lines]) => {
+                          const transaction = lines[0];
+                          const sourceLabel = financeSourceLabel(transaction.sourceType, transaction.sourceEventType);
+                          return (
+                            <article
+                              key={transactionKey}
+                              data-testid={`activity-transaction-${transaction.voucher}`}
+                              className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm"
+                            >
+                              <header className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/20 px-4 py-3 sm:px-5">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Transaction</span>
+                                    <a
+                                      href={journalHref(transaction.journalId)}
+                                      className="font-mono text-sm font-bold tracking-tight text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                      data-testid={`activity-voucher-${transaction.id}`}
+                                      title="Open the posted journal entry"
+                                    >
+                                      {display(transaction.voucher)}
+                                    </a>
+                                    <Badge variant="outline" className="border-primary/20 bg-primary/[0.05] text-[10px] font-semibold">{voucherTypeLabel(transaction.voucherType)}</Badge>
+                                    <span className="text-xs tabular-nums text-muted-foreground">{formatDate(transaction.date)}</span>
+                                  </div>
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    {display(sourceLabel)}
+                                    {hasDisplayValue(transaction.journalDescription) && ` · ${transaction.journalDescription}`}
+                                    {` · ${lines.length} ${lines.length === 1 ? "account line" : "related account lines"}`}
+                                  </p>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">All rows below belong to this journal transaction</p>
+                              </header>
+                              <div className="overflow-x-auto">
+                                <table className="w-full min-w-[1000px] text-left text-xs" aria-label={`Account lines for ${display(transaction.voucher)}`}>
+                                  <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
+                                    <tr>
+                                      {["Account / journal line", "Division / cost centre", "Source document", "Branch", "Debit", "Credit", "Running balance"].map(label => (
+                                        <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y">
+                                    {lines.map(line => {
+                                      const lineAccount = [line.accountCode, line.accountName].filter(hasDisplayValue).join(" · ");
+                                      const linkedSource = sourceHref(line);
+                                      return (
+                                        <tr key={line.id} data-testid={`activity-line-${line.id}`} className="align-top hover:bg-muted/10">
+                                          <td className="max-w-[280px] px-3 py-3">
+                                            <p className="font-medium"><span className="mr-1 text-muted-foreground">Account:</span>{hasDisplayValue(lineAccount) ? lineAccount : "Account not specified"}</p>
+                                            <p className="mt-1 whitespace-normal text-foreground">{display(line.description)}</p>
+                                          </td>
+                                          <td className="px-3 py-3 text-muted-foreground">
+                                            {[line.division, line.costCenter].filter(hasDisplayValue).join(" · ") || "—"}
+                                          </td>
+                                          <td className="px-3 py-3 font-medium">
+                                            {hasDisplayValue(line.referenceNo) ? (
+                                              linkedSource
+                                                ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={linkedSource}>{line.referenceNo}</a>
+                                                : line.referenceNo
+                                            ) : "—"}
+                                          </td>
+                                          <td className="px-3 py-3">{display(line.branch)}</td>
+                                          <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-debit-${line.id}`}>{formatBhd(line.debit)}</td>
+                                          <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-credit-${line.id}`}>{formatBhd(line.credit)}</td>
+                                          <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold tabular-nums" data-testid={`activity-balance-${line.id}`}>{formatBhd(line.balance)}</td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </article>
+                          );
+                        })}
                       </div>
                     )}
                   </section>
@@ -477,27 +469,39 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                           <p><span className="text-muted-foreground">Branch: </span>{note.branch || "—"}</p>
                           <p><span className="text-muted-foreground">PO Ref: </span>{note.poRef || "—"}</p>
                         </div>
-                        {lines.length > 0 && (
-                          <div className="divide-y rounded-lg border">
-                            {lines.map((line, index) => {
-                              const values = lineValues(line);
-                              return (
-                                <div key={`${note.id}-line-${index}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                                  <span className="font-medium">{line.item || "Item"}</span>
-                                  <span className="text-muted-foreground">
-                                    {values.received} {line.unit || ""} × BHD {values.unitCost.toFixed(3)}
-                                  </span>
-                                  <span className="font-medium">BHD {values.total.toFixed(3)}</span>
-                                </div>
-                              );
-                            })}
+                        {lines.length > 0 ? (
+                          <div className="overflow-x-auto rounded-lg border">
+                            <table className="w-full min-w-[560px] text-sm" aria-label={`Items received on ${note.no || `GRN ${note.id}`}`}>
+                              <thead className="bg-muted/30 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
+                                <tr>
+                                  {["Item", "Received quantity", "Unit cost", "Line total"].map(label => (
+                                    <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y">
+                                {lines.map((line, index) => {
+                                  const values = lineValues(line);
+                                  return (
+                                    <tr key={`${note.id}-line-${index}`} className="hover:bg-muted/10">
+                                      <td className="px-3 py-2.5 font-medium">{line.item || "Item"}</td>
+                                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{values.received} {line.unit || ""}</td>
+                                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{formatBhd(values.unitCost)}</td>
+                                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{formatBhd(values.total)}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                              <tfoot className="border-t bg-muted/20">
+                                <tr>
+                                  <th scope="row" colSpan={3} className="px-3 py-2.5 text-right font-semibold">Total received for this GRN</th>
+                                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">{formatBhd(lines.reduce((total, line) => total + lineValues(line).total, 0))}</td>
+                                </tr>
+                              </tfoot>
+                            </table>
                           </div>
-                        )}
+                        ) : <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">No receipt line details were provided for this GRN.</p>}
                         {note.remarks && <p className="text-sm text-muted-foreground">Remarks: {note.remarks}</p>}
-                        <div className="flex justify-between border-t pt-2 text-sm font-semibold">
-                          <span>Total received</span>
-                          <span>BHD {lines.reduce((total, line) => total + lineValues(line).total, 0).toFixed(3)}</span>
-                        </div>
                       </Card>
                     );
                   })}

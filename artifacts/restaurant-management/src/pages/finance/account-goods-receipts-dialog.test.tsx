@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -78,28 +78,75 @@ describe("Chart of Accounts account activity detail", () => {
         totalPages: 2,
         availableBranches: ["Hoora", "Muharraq"],
         availableSources: ["goods_receiving:posted", "expense:approved"],
-        lines: [{
+        lines: page === 1 ? [
+          {
+            id: `${journalUuid}:${page}:1`,
+            journalId: journalUuid,
+            sourceId: sourceUuid,
+            postingEventId: postingEventUuid,
+            date: "2026-10-30",
+            voucher: "JV-GRN-005",
+            voucherType: "JV",
+            sourceType: "goods_receiving",
+            sourceEventType: "posted",
+            referenceNo: "GRN-2026-005",
+            journalDescription: "Goods receipt",
+            description: "Computer received · unit 1",
+            branch: "Hoora",
+            accountId,
+            accountCode: "10030",
+            accountName: "Computers & Accessories",
+            division: "",
+            costCenter: "",
+            debit: 120,
+            credit: 0,
+            balance: 120,
+          },
+          {
+            id: `${journalUuid}:${page}:2`,
+            journalId: journalUuid,
+            sourceId: sourceUuid,
+            postingEventId: postingEventUuid,
+            date: "2026-10-30",
+            voucher: "JV-GRN-005",
+            voucherType: "JV",
+            sourceType: "goods_receiving",
+            sourceEventType: "posted",
+            referenceNo: "GRN-2026-005",
+            journalDescription: "Goods receipt",
+            description: "Computer received · unit 2",
+            branch: "Hoora",
+            accountId,
+            accountCode: "10030",
+            accountName: "Computers & Accessories",
+            division: "",
+            costCenter: "",
+            debit: 120,
+            credit: 0,
+            balance: 240,
+          },
+        ] : [{
           id: `${journalUuid}:${page}:1`,
           journalId: journalUuid,
           sourceId: sourceUuid,
           postingEventId: postingEventUuid,
-          date: page === 1 ? "2026-10-30" : "2026-11-01",
-          voucher: page === 1 ? "JV-GRN-005" : "JV-GRN-006",
+          date: "2026-11-01",
+          voucher: "JV-GRN-006",
           voucherType: "JV",
           sourceType: "goods_receiving",
           sourceEventType: "posted",
-          referenceNo: page === 1 ? "GRN-2026-005" : "GRN-2026-006",
+          referenceNo: "GRN-2026-006",
           journalDescription: "Goods receipt",
-          description: page === 1 ? "Computer received" : "Printer received",
+          description: "Printer received",
           branch: "Hoora",
           accountId,
           accountCode: "10030",
           accountName: "Computers & Accessories",
           division: "",
           costCenter: "",
-          debit: page === 1 ? 240 : 0,
+          debit: 0,
           credit: 0,
-          balance: page === 1 ? 240 : 240,
+          balance: 240,
         }],
       },
       isLoading: false,
@@ -120,13 +167,20 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.getByTestId("value-total-debit").textContent).toContain("BHD 240.000");
     expect(screen.getByTestId("value-total-credit").textContent).toContain("BHD 0.000");
     expect(screen.getByTestId("value-closing-balance").textContent).toContain("BHD 240.000");
-    expect(screen.getByTestId(`activity-balance-${journalUuid}:1:1`).textContent).toContain("BHD 240.000");
+    expect(screen.getByRole("table", { name: "Balance reconciliation totals" })).toBeTruthy();
+    const transaction = screen.getByTestId("activity-transaction-JV-GRN-005");
+    const transactionTable = within(transaction).getByRole("table", { name: "Account lines for JV-GRN-005" });
+    expect(within(transactionTable).getAllByRole("row")).toHaveLength(3);
+    expect(within(transaction).getByText("All rows below belong to this journal transaction")).toBeTruthy();
+    expect(within(transaction).getByText("Computer received · unit 1")).toBeTruthy();
+    expect(within(transaction).getByText("Computer received · unit 2")).toBeTruthy();
+    expect(screen.getByTestId(`activity-balance-${journalUuid}:1:2`).textContent).toContain("BHD 240.000");
     expect(screen.queryByText("Account ID:")).toBeNull();
     expect(screen.queryByText("Transaction ID:")).toBeNull();
     expect(screen.queryByText("Journal line ID:")).toBeNull();
     expect(screen.queryByText("Source record ID:")).toBeNull();
     expect(screen.queryByText("Posting event ID:")).toBeNull();
-    expect(screen.getByText("Account:").parentElement?.textContent).toContain("10030 · Computers & Accessories");
+    expect(screen.getAllByText("Account:")[0].parentElement?.textContent).toContain("10030 · Computers & Accessories");
     expect(screen.queryByText(accountUuid)).toBeNull();
     expect(screen.queryByText(journalUuid)).toBeNull();
     expect(screen.queryByText(sourceUuid)).toBeNull();
@@ -135,7 +189,7 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.queryByText("Division:")).toBeNull();
     expect(screen.queryByText("Cost centre:")).toBeNull();
     expect(screen.getByRole("link", { name: "JV-GRN-005" }).getAttribute("href")).toBe(`/finance/journal-entries?journal=${journalUuid}&from=account-activity`);
-    expect(screen.getByRole("link", { name: "GRN-2026-005" }).getAttribute("href")).toContain(`grnId=${sourceUuid}&grnNo=GRN-2026-005&from=account-activity`);
+    expect(screen.getAllByRole("link", { name: "GRN-2026-005" })[0].getAttribute("href")).toContain(`grnId=${sourceUuid}&grnNo=GRN-2026-005&from=account-activity`);
     expect(activityQueryKeyMock).toHaveBeenCalledWith({
       accountId: accountUuid,
       page: 1,
@@ -173,6 +227,10 @@ describe("Chart of Accounts account activity detail", () => {
     await user.click(screen.getByRole("tab", { name: /Linked GRNs/ }));
     expect(await screen.findByText("Bahrain Office Supply")).toBeTruthy();
     expect(screen.getByText("PO-2026-014")).toBeTruthy();
+    const receiptTable = screen.getByRole("table", { name: "Items received on GRN-2026-005" });
+    expect(within(receiptTable).getAllByRole("row")).toHaveLength(3);
+    expect(within(receiptTable).getByText("Total received for this GRN")).toBeTruthy();
+    expect(within(receiptTable).getAllByText("BHD 240.000")).toHaveLength(2);
     expect(api.accounts.goodsReceipts).toHaveBeenCalledWith(accountUuid);
   });
 });
