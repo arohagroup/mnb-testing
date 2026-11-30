@@ -93,6 +93,10 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
     const order = paymentOrder(p);
     return globalPurchaseScope(staff) || Boolean(paymentInvoice(p)) || (order && visibleOrderIds.has(order.id));
   });
+  const receiptsById = new Map(receiptsRaw.map(receipt => [String(receipt.id), receipt]));
+  const receiptForInvoice = (invoice: any) => invoice?.goods_receipt_id == null
+    ? undefined
+    : receiptsById.get(String(invoice.goods_receipt_id));
   const vendorIdFor = (name: string) => {
     const candidates = suppliers.filter(v => normalizedName(v.name) === normalizedName(name));
     return candidates.length === 1 ? candidates[0].id : null;
@@ -105,11 +109,15 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
       item: str(l.item), qty: num(l.qty), unit: str(l.unit), unitPrice: num(l.unit_price), total: num(l.total),
     })),
   }));
-  const invoices = invoicesRaw.map(i => ({
-    id: num(i.id), no: str(i.no), invoiceNo: str(i.invoice_no), vendor: str(i.vendor), date: str(i.date),
-    item: str(i.item), category: str(i.category), quantity: num(i.quantity), unitPrice: num(i.unit_price),
-    vat: num(i.vat), total: num(i.total), status: str(i.status), branch: str(i.branch),
-  }));
+  const invoices = invoicesRaw.map(i => {
+    const receipt = receiptForInvoice(i);
+    return {
+      id: num(i.id), no: str(i.no), invoiceNo: str(i.invoice_no), vendor: str(i.vendor), date: str(i.date),
+      item: str(i.item), category: str(i.category), quantity: num(i.quantity), unitPrice: num(i.unit_price),
+      vat: num(i.vat), total: num(i.total), status: str(i.status), branch: str(i.branch),
+      goodsReceiptNo: str(receipt?.no), purchaseOrderNo: str(receipt?.po_ref),
+    };
+  });
   const receipts = receiptsRaw.map(r => ({
     id: num(r.id), no: str(r.no), date: str(r.date), vendor: str(r.vendor), branch: str(r.branch),
     poRef: str(r.po_ref), status: str(r.status), remarks: str(r.remarks),
@@ -124,12 +132,21 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
       sourceLineIndex: num(l.sourceLineIndex), item: str(l.item), returnedQty: num(l.returnedQty), unit: str(l.unit),
     })),
   }));
-  const payments = paymentsRaw.map(p => ({
-    id: str(p.id), no: str(p.no), date: str(p.date), vendorId: p.vendor_id ?? vendorIdFor(p.vendor_name),
-    vendorName: str(p.vendor_name), poRef: str(p.po_ref), amount: num(p.amount),
-    method: str(p.method), status: str(p.status), currency: str(p.currency ?? "BHD"), reference: str(p.reference),
-    branch: str(paymentInvoice(p)?.branch ?? paymentOrder(p)?.branch),
-  }));
+  const payments = paymentsRaw.map(p => {
+    const invoice = paymentInvoice(p);
+    const receipt = receiptForInvoice(invoice);
+    const linkedOrder = paymentOrder(p);
+    const visibleOrder = linkedOrder && visibleOrderIds.has(linkedOrder.id) ? linkedOrder : undefined;
+    const purchaseOrderNo = str(receipt?.po_ref || visibleOrder?.no);
+    return {
+      id: str(p.id), no: str(p.no), date: str(p.date), vendorId: p.vendor_id ?? vendorIdFor(p.vendor_name),
+      vendorName: str(p.vendor_name), poRef: str(p.po_ref), amount: num(p.amount),
+      method: str(p.method), status: str(p.status), currency: str(p.currency ?? "BHD"), reference: str(p.reference),
+      branch: str(invoice?.branch ?? visibleOrder?.branch),
+      purchaseInvoiceNo: invoice ? str(invoice.invoice_no || invoice.no) : "",
+      purchaseOrderNo,
+    };
+  });
   const credits = creditsRaw.map(serializePurchaseCredit);
   const activity: any[] = [];
   const event = (kind: string, row: any, amount: number, impact: number, sourcePath: string, description: string) => {

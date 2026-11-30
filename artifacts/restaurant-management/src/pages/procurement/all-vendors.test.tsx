@@ -35,6 +35,36 @@ describe("All Vendors report", () => {
           { id: "vendor-b", name: "Beta Vendor" },
         ],
         activity: [
+          {
+            id: "PurchaseOrder:po-a",
+            kind: "PurchaseOrder",
+            date: "2026-02-27",
+            vendorId: "vendor-a",
+            vendorName: "Alpha Vendor",
+            branch: "Hoora",
+            reference: "PO-A-01",
+            status: "Received",
+            amount: 100,
+            balanceImpact: 0,
+            sourcePath: "/procurement/orders",
+            description: "Order commitment only",
+            currency: "BHD",
+          },
+          {
+            id: "Receipt:grn-a",
+            kind: "Receipt",
+            date: "2026-02-28",
+            vendorId: "vendor-a",
+            vendorName: "Alpha Vendor",
+            branch: "Hoora",
+            reference: "GRN-A-01",
+            status: "Posted",
+            amount: 100,
+            balanceImpact: 0,
+            sourcePath: "/procurement/receiving",
+            description: "PO-A-01",
+            currency: "BHD",
+          },
           invoice("inv-a", "INV-A-01", "vendor-a", "Alpha Vendor", 100),
           {
             id: "Payment:pay-a",
@@ -61,6 +91,8 @@ describe("All Vendors report", () => {
           method: "Cheque",
           reference: "CHQ-007",
           poRef: "PO-A-01",
+          purchaseInvoiceNo: "INV-A-01",
+          purchaseOrderNo: "PO-A-01",
         }],
         invoices: [{
           id: "inv-a",
@@ -73,8 +105,33 @@ describe("All Vendors report", () => {
           vat: 0,
           total: 100,
           status: "Received",
+          goodsReceiptNo: "GRN-A-01",
+          purchaseOrderNo: "PO-A-01",
         }],
-        receipts: [],
+        orders: [{
+          id: "po-a",
+          no: "PO-A-01",
+          date: "2026-02-27",
+          vendorId: "vendor-a",
+          vendorName: "Alpha Vendor",
+          branch: "Hoora",
+          status: "Received",
+          total: 100,
+          deliveryDate: "",
+          notes: "",
+          lines: [],
+        }],
+        receipts: [{
+          id: "grn-a",
+          no: "GRN-A-01",
+          date: "2026-02-28",
+          vendor: "Alpha Vendor",
+          branch: "Hoora",
+          poRef: "PO-A-01",
+          status: "Posted",
+          remarks: "",
+          lines: [],
+        }],
         credits: [],
         goodsReturns: [],
       },
@@ -109,22 +166,25 @@ describe("All Vendors report", () => {
     expect(screen.getByLabelText("Activity type")).toBeTruthy();
     expect(screen.getByLabelText("Invoice / PO / reference")).toBeTruthy();
     expect(screen.getByTestId("button-print-vendor-activity")).toBeTruthy();
-    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
-    expect(within(activityTable).getByRole("columnheader", { name: "Debit" })).toBeTruthy();
-    expect(within(activityTable).getByRole("columnheader", { name: "Credit" })).toBeTruthy();
-    expect(within(activityTable).getByRole("columnheader", { name: "Invoice Number" })).toBeTruthy();
-    expect(within(activityTable).queryByRole("columnheader", { name: "Debit impact" })).toBeNull();
-    expect(within(activityTable).queryByRole("columnheader", { name: "Credit impact" })).toBeNull();
-    expect(within(activityTable).getByText("Invoice INV-A-01")).toBeTruthy();
-    expect(within(activityTable).getByText(/PO PO-A-01/)).toBeTruthy();
-    expect(within(activityTable).queryAllByText("Alpha Vendor")).toHaveLength(0);
-    const invoiceRow = within(activityTable).getByTestId("row-vendor-transaction-Invoice:inv-a");
+    const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
+    expect(within(activityFlows).queryByRole("table")).toBeNull();
+    const purchaseFlow = within(activityFlows).getByTestId("vendor-flow-po-PO-A-01");
+    expect(within(purchaseFlow).getByText("Purchase flow")).toBeTruthy();
+    expect(within(purchaseFlow).getByRole("heading", { name: "PO-A-01" })).toBeTruthy();
+    expect(within(purchaseFlow).getByText("Step 1 · Purchase order")).toBeTruthy();
+    expect(within(purchaseFlow).getByText("Step 2 · Goods receipt (GRN)")).toBeTruthy();
+    expect(within(purchaseFlow).getByText("Step 3 · Supplier invoice")).toBeTruthy();
+    expect(within(purchaseFlow).getByText("Step 4 · Vendor payment")).toBeTruthy();
+    expect(within(purchaseFlow).getAllByText(/Invoice INV-A-01/).length).toBeGreaterThan(0);
+    expect(within(purchaseFlow).getAllByText(/GRN GRN-A-01/).length).toBeGreaterThan(0);
+    expect(within(purchaseFlow).getAllByText(/PO PO-A-01/).length).toBeGreaterThan(0);
+    const invoiceRow = within(purchaseFlow).getByTestId("row-vendor-transaction-Invoice:inv-a");
     const invoiceSourceLink = within(invoiceRow).getByRole("link", { name: /Source/ });
     expect(invoiceSourceLink.getAttribute("href")).toContain("/procurement/purchase-entry?purchaseId=inv-a");
     expect(invoiceSourceLink.getAttribute("href")).toContain("from=all-vendors");
     expect(invoiceSourceLink.getAttribute("target")).toBe("_blank");
     expect(invoiceSourceLink.getAttribute("rel")).toContain("noopener");
-    fireEvent.click(within(activityTable).getByRole("button", { name: "INV-A-01" }));
+    fireEvent.click(within(purchaseFlow).getByRole("button", { name: "INV-A-01" }));
     const transactionDialog = screen.getByRole("dialog", { name: "INV-A-01" });
     expect(transactionDialog.textContent).toContain("Supplier invoice INV-A-01");
     expect(transactionDialog.getAttribute("class")).toContain("max-w-5xl");
@@ -172,8 +232,8 @@ describe("All Vendors report", () => {
     });
     render(<AllVendors />);
     fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
-    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
-    fireEvent.click(within(activityTable).getByRole("button", { name: "INV-UUID-CHECK" }));
+    const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
+    fireEvent.click(within(activityFlows).getByRole("button", { name: "INV-UUID-CHECK" }));
     const dialog = screen.getByRole("dialog", { name: "INV-UUID-CHECK" });
     expect(dialog.textContent).toContain("Cooking oil");
     expect(dialog.textContent).not.toContain(internalId);
@@ -183,15 +243,15 @@ describe("All Vendors report", () => {
     render(<AllVendors />);
 
     fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
-    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
+    const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
     fireEvent.change(screen.getByLabelText("Activity type"), { target: { value: "Payment" } });
-    expect(within(activityTable).queryByText("INV-A-01")).toBeNull();
-    expect(within(activityTable).getByText("PAY-A-01")).toBeTruthy();
-    expect(within(activityTable).getByText("Vendor payment")).toBeTruthy();
+    expect(within(activityFlows).queryByRole("button", { name: "INV-A-01" })).toBeNull();
+    expect(within(activityFlows).getByRole("button", { name: "PAY-A-01" })).toBeTruthy();
+    expect(within(activityFlows).getByText(/Vendor payment/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Invoice / PO / reference"), { target: { value: "INV-A-01" } });
-    expect(within(activityTable).getByText("PAY-A-01")).toBeTruthy();
+    expect(within(activityFlows).getByRole("button", { name: "PAY-A-01" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-03-01" } });
-    expect(within(activityTable).getByText("No transactions match these filters.")).toBeTruthy();
+    expect(within(activityFlows).getByText("No transactions match these filters.")).toBeTruthy();
   });
 
   it("links every activity type to its specific source record", () => {
@@ -235,9 +295,9 @@ describe("All Vendors report", () => {
 
     render(<AllVendors />);
     fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
-    const activityTable = screen.getByRole("table", { name: "Alpha Vendor transactions" });
+    const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
     sources.forEach(([kind, id, reference, path, idKey, numberKey]) => {
-      const row = within(activityTable).getByTestId(`row-vendor-transaction-${kind}:${id}`);
+      const row = within(activityFlows).getByTestId(`row-vendor-transaction-${kind}:${id}`);
       const sourceLink = within(row).getByRole("link", { name: `Source for ${reference}` });
       expect(sourceLink.getAttribute("target")).toBe("_blank");
       expect(sourceLink.getAttribute("href")).toBe(

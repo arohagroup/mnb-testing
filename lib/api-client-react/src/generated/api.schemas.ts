@@ -1727,6 +1727,9 @@ export interface ProcurementInvoice {
   vat: number;
   total: number;
   status: string;
+  branch: string;
+  goodsReceiptNo: string;
+  purchaseOrderNo: string;
 }
 
 export interface ProcurementReceiptLine {
@@ -1783,6 +1786,8 @@ export interface ProcurementPayment {
   currency: string;
   reference: string;
   branch: string;
+  purchaseInvoiceNo: string;
+  purchaseOrderNo: string;
 }
 
 export type ProcurementActivityKind = typeof ProcurementActivityKind[keyof typeof ProcurementActivityKind];

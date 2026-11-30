@@ -2159,7 +2159,10 @@ export const GetProcurementWorkspaceResponse = zod.object({
   "unitPrice": zod.number(),
   "vat": zod.number(),
   "total": zod.number(),
-  "status": zod.string()
+  "status": zod.string(),
+  "branch": zod.string(),
+  "goodsReceiptNo": zod.string(),
+  "purchaseOrderNo": zod.string()
 })),
   "receipts": zod.array(zod.object({
   "id": zod.number(),
@@ -2207,7 +2210,9 @@ export const GetProcurementWorkspaceResponse = zod.object({
   "status": zod.string(),
   "currency": zod.string(),
   "reference": zod.string(),
-  "branch": zod.string()
+  "branch": zod.string(),
+  "purchaseInvoiceNo": zod.string(),
+  "purchaseOrderNo": zod.string()
 })),
   "credits": zod.array(zod.object({
   "id": zod.string(),

@@ -20,4 +20,6 @@ export interface ProcurementPayment {
   currency: string;
   reference: string;
   branch: string;
+  purchaseInvoiceNo: string;
+  purchaseOrderNo: string;
 }

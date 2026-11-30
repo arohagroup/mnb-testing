@@ -41,6 +41,14 @@ type VendorLedger = {
   rows: LedgerRow[];
 };
 
+type VendorFlow = {
+  key: string;
+  label: string;
+  type: "Purchase flow" | "Receipt flow" | "Invoice flow" | "Standalone activity";
+  branch: string;
+  rows: LedgerRow[];
+};
+
 export default function AllVendors() {
   const ws = useWorkspace("supplier-activity");
   const [filters, setFilters] = useState(initialFilters);
@@ -137,6 +145,8 @@ export default function AllVendors() {
     if (row.kind === "Invoice") {
       const invoice = invoiceByActivityId.get(row.id);
       refs.push(`Invoice ${invoice?.invoiceNo || invoice?.no || row.reference}`);
+      if (invoice?.goodsReceiptNo) refs.push(`GRN ${invoice.goodsReceiptNo}`);
+      if (invoice?.purchaseOrderNo) refs.push(`PO ${invoice.purchaseOrderNo}`);
     }
     if (row.kind === "Receipt") {
       const receipt = receiptByActivityId.get(row.id);
@@ -144,8 +154,10 @@ export default function AllVendors() {
     }
     if (row.kind === "Payment") {
       const payment = paymentByActivityId.get(row.id);
-      if (payment?.poRef) refs.push(`PO ${payment.poRef}`);
-      if (row.description.startsWith("Allocated to invoice ")) {
+      if (payment?.purchaseOrderNo) refs.push(`PO ${payment.purchaseOrderNo}`);
+      else if (payment?.poRef) refs.push(`PO ${payment.poRef}`);
+      if (payment?.purchaseInvoiceNo) refs.push(`Invoice ${payment.purchaseInvoiceNo}`);
+      else if (row.description.startsWith("Allocated to invoice ")) {
         refs.push(`Invoice ${row.description.slice("Allocated to invoice ".length)}`);
       }
     }
@@ -157,6 +169,10 @@ export default function AllVendors() {
     if (row.kind === "GoodsReturn") {
       const goodsReturn = goodsReturnByActivityId.get(row.id);
       if (goodsReturn?.sourceGrnNo) refs.push(`GRN ${goodsReturn.sourceGrnNo}`);
+      const sourceReceipt = goodsReturn
+        ? receiptByActivityId.get(`Receipt:${goodsReturn.sourceGrnId}`)
+        : undefined;
+      if (sourceReceipt?.poRef) refs.push(`PO ${sourceReceipt.poRef}`);
     }
     return [...new Set(refs)].filter(ref => ref !== row.reference).join(" · ") || "—";
   };
@@ -183,6 +199,105 @@ export default function AllVendors() {
         payment?.method,
       ].join(" ").toLowerCase().includes(query));
   });
+  const flowGroups = useMemo<VendorFlow[]>(() => {
+    const groups = new Map<string, VendorFlow>();
+    const flowFor = (row: LedgerRow): Omit<VendorFlow, "rows"> => {
+      const invoice = invoiceByActivityId.get(row.id);
+      const receipt = receiptByActivityId.get(row.id);
+      const payment = paymentByActivityId.get(row.id);
+      const credit = creditByActivityId.get(row.id);
+      const goodsReturn = goodsReturnByActivityId.get(row.id);
+      const returnReceipt = goodsReturn
+        ? receiptByActivityId.get(`Receipt:${goodsReturn.sourceGrnId}`)
+        : undefined;
+      const order = row.kind === "PurchaseOrder" ? orderByActivityId.get(row.id) : undefined;
+      const purchaseOrderNo = order?.no
+        || receipt?.poRef
+        || invoice?.purchaseOrderNo
+        || payment?.purchaseOrderNo
+        || credit?.purchaseOrderNo
+        || returnReceipt?.poRef
+        || "";
+      if (purchaseOrderNo) {
+        return {
+          key: `po:${purchaseOrderNo}`,
+          label: purchaseOrderNo,
+          type: "Purchase flow",
+          branch: row.branch,
+        };
+      }
+
+      const goodsReceiptNo = receipt?.no
+        || invoice?.goodsReceiptNo
+        || goodsReturn?.sourceGrnNo
+        || "";
+      if (goodsReceiptNo) {
+        return {
+          key: `grn:${goodsReceiptNo}`,
+          label: goodsReceiptNo,
+          type: "Receipt flow",
+          branch: row.branch,
+        };
+      }
+
+      const invoiceNo = invoice?.invoiceNo
+        || invoice?.no
+        || payment?.purchaseInvoiceNo
+        || credit?.sourceInvoiceNo
+        || "";
+      if (invoiceNo) {
+        return {
+          key: `invoice:${invoiceNo}`,
+          label: invoiceNo,
+          type: "Invoice flow",
+          branch: row.branch,
+        };
+      }
+      return {
+        key: `activity:${row.id}`,
+        label: row.reference || ACTIVITY_LABELS[row.kind] || row.kind,
+        type: "Standalone activity",
+        branch: row.branch,
+      };
+    };
+
+    for (const row of selectedVendorRows) {
+      const meta = flowFor(row);
+      const current = groups.get(meta.key);
+      if (current) current.rows.push(row);
+      else groups.set(meta.key, { ...meta, rows: [row] });
+    }
+
+    const stageOrder: Record<string, number> = {
+      PurchaseOrder: 0,
+      Receipt: 1,
+      GoodsReturn: 2,
+      Invoice: 3,
+      PurchaseReturn: 4,
+      Payment: 5,
+    };
+    return [...groups.values()]
+      .map(group => ({
+        ...group,
+        rows: group.rows.slice().sort((a, b) =>
+          day(a.date).localeCompare(day(b.date))
+          || (stageOrder[a.kind] ?? 99) - (stageOrder[b.kind] ?? 99)
+          || a.reference.localeCompare(b.reference),
+        ),
+      }))
+      .sort((a, b) =>
+        day(a.rows[0]?.date ?? "").localeCompare(day(b.rows[0]?.date ?? ""))
+        || a.label.localeCompare(b.label),
+      );
+  }, [
+    creditByActivityId,
+    goodsReturnByActivityId,
+    invoiceByActivityId,
+    orderByActivityId,
+    paymentByActivityId,
+    receiptByActivityId,
+    selectedVendorRows,
+  ]);
 
   const dataEmpty = vendorLedgers.length === 0;
   const selectedVendorName = selectedVendor?.vendorName ?? "All vendors";
@@ -442,68 +557,98 @@ export default function AllVendors() {
                 <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                   Amount is the document value. Debit impact reduces the payable; credit impact increases it. Running balance shows the payable after each activity.
                 </div>
-                <div className="overflow-hidden rounded-xl border">
-                  <table className="w-full table-fixed text-[10px] leading-tight" aria-label={`${selectedVendor.vendorName} transactions`}>
-                    <colgroup>
-                      {["7%", "7%", "8%", "8%", "10%", "7%", "13%", "7%", "7%", "7%", "9%", "10%"].map((width, index) =>
-                        <col key={index} style={{ width }} />)}
-                    </colgroup>
-                    <thead className="bg-muted/40 text-left"><tr>
-                      {["Date", "Branch / Division", "Activity", "Reference", "Invoice Number", "Status", "Description"].map(label =>
-                        <th key={label} scope="col" className={`${thCls} px-1.5 py-2 text-[9px] leading-tight break-words`}>{label}</th>)}
-                      {["Amount", "Debit", "Credit", "Running balance"].map(label =>
-                        <th key={label} scope="col" className={`${thCls} px-1.5 py-2 text-right text-[9px] leading-tight break-words`}>{label}</th>)}
-                      <th scope="col" className={`${thCls} px-1.5 py-2 text-[9px] leading-tight`}>Action</th>
-                    </tr></thead>
-                    <tbody>
-                      <tr className="border-t bg-muted/20 font-medium">
-                        <td className="px-1.5 py-2" colSpan={7}>Opening balance</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums break-words">{fmtBHD(detailLedger.opening)}</td>
-                        <td className="px-1.5 py-2">—</td>
-                      </tr>
-                      {selectedVendorRows.length === 0 ? (
-                        <tr><td colSpan={12} className="px-3 py-8 text-center text-muted-foreground">No transactions match these filters.</td></tr>
-                      ) : selectedVendorRows.map(row => (
-                        <tr key={row.id} className="border-t align-top" data-testid={`row-vendor-transaction-${row.id}`}>
-                          <td className="px-1.5 py-2">{fmtDate(row.date)}</td>
-                          <td className="px-1.5 py-2 break-words">{row.branch || "—"}</td>
-                          <td className="px-1.5 py-2 break-words">{ACTIVITY_LABELS[row.kind] ?? row.kind}</td>
-                          <td className="px-1.5 py-2 break-all">
-                            <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setSelected(row)} data-testid={`button-transaction-details-${row.id}`}>{row.reference}</button>
-                          </td>
-                          <td className="px-1.5 py-2 break-words">{linkedReferences(row)}</td>
-                          <td className="px-1.5 py-2 break-words"><Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge></td>
-                          <td className="px-1.5 py-2 break-words">{row.description || "—"}</td>
-                          <td className="px-1.5 py-2 text-right tabular-nums break-words">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</td>
-                          <td className="px-1.5 py-2 text-right tabular-nums break-words">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</td>
-                          <td className="px-1.5 py-2 text-right tabular-nums break-words">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</td>
-                          <td className="px-1.5 py-2 text-right font-semibold tabular-nums break-words">{fmtBHD(row.running)}</td>
-                          <td className="px-1.5 py-2">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <Button size="icon" variant="outline" className="h-7 w-7 shrink-0" aria-label={`Details for ${row.reference}`} title="Details" onClick={() => setSelected(row)}>
-                                <Eye className="h-3 w-3" />
-                              </Button>
-                              {row.sourcePath && <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex items-center gap-0.5 text-[9px] text-primary hover:underline">
-                                Source<ExternalLink className="h-3 w-3 shrink-0" />
-                              </a>}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      <tr className="border-t bg-muted/20 font-semibold">
-                        <td className="px-1.5 py-2" colSpan={7}>Closing balance</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums">—</td>
-                        <td className="px-1.5 py-2 text-right tabular-nums break-words">{fmtBHD(detailLedger.closing)}</td>
-                        <td className="px-1.5 py-2">—</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                <section
+                  aria-label={`${selectedVendor.vendorName} transactions`}
+                  className="space-y-3"
+                  data-testid="vendor-transaction-flows"
+                >
+                  {selectedVendorRows.length === 0 ? (
+                    <div className="rounded-xl border px-4 py-10 text-center text-sm text-muted-foreground">
+                      No transactions match these filters.
+                    </div>
+                  ) : flowGroups.map(flow => {
+                    const flowImpact = flow.rows.reduce((sum, row) => sum + row.balanceImpact, 0);
+                    const safeFlowKey = flow.key.replace(/[^a-zA-Z0-9_-]/g, "-");
+                    return (
+                      <section key={flow.key} className="overflow-hidden rounded-xl border bg-card" data-testid={`vendor-flow-${safeFlowKey}`}>
+                        <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3 sm:px-5">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{flow.type}</p>
+                            <h3 className="mt-0.5 break-words text-base font-semibold">{flow.label}</h3>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {flow.branch || "Branch not assigned"} · {flow.rows.length} {flow.rows.length === 1 ? "transaction" : "transactions"}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border bg-background px-3 py-2 text-right">
+                            <p className="text-[10px] text-muted-foreground">Net payable impact</p>
+                            <p className={`text-sm font-semibold tabular-nums ${flowImpact < 0 ? "text-emerald-700" : flowImpact > 0 ? "text-amber-700" : ""}`}>
+                              {flowImpact > 0 ? "+" : flowImpact < 0 ? "−" : ""}{fmtBHD(Math.abs(flowImpact))}
+                            </p>
+                          </div>
+                        </header>
+                        <ol className="divide-y">
+                          {flow.rows.map((row, index) => {
+                            const payment = paymentByActivityId.get(row.id);
+                            const linked = linkedReferences(row);
+                            return (
+                              <li key={row.id} className="px-4 py-4 sm:px-5" data-testid={`row-vendor-transaction-${row.id}`}>
+                                <article className="flex min-w-0 gap-3">
+                                  <div className="flex w-7 shrink-0 flex-col items-center">
+                                    <span className="flex h-7 w-7 items-center justify-center rounded-full border bg-background text-xs font-semibold tabular-nums">{index + 1}</span>
+                                    {index < flow.rows.length - 1 && <span className="mt-1 w-px flex-1 bg-border" aria-hidden="true" />}
+                                  </div>
+                                  <div className="min-w-0 flex-1 space-y-3">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                        Step {index + 1} · {ACTIVITY_LABELS[row.kind] ?? row.kind}
+                                      </p>
+                                      <Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge>
+                                      <span className="ml-auto text-xs text-muted-foreground">{fmtDate(row.date)}</span>
+                                    </div>
+                                    <div className="min-w-0">
+                                      <button
+                                        type="button"
+                                        className="break-all text-left text-sm font-semibold text-primary hover:underline"
+                                        onClick={() => setSelected(row)}
+                                        data-testid={`button-transaction-details-${row.id}`}
+                                      >
+                                        {row.reference}
+                                      </button>
+                                      <p className="mt-1 text-sm text-foreground">{row.description || "—"}</p>
+                                      {linked !== "—" && <p className="mt-1 text-xs text-muted-foreground">Linked documents: {linked}</p>}
+                                    </div>
+                                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-muted/20 p-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
+                                      <div><dt className="text-muted-foreground">Branch</dt><dd className="mt-1 font-medium">{row.branch || "—"}</dd></div>
+                                      <div><dt className="text-muted-foreground">Document amount</dt><dd className="mt-1 font-medium tabular-nums">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</dd></div>
+                                      <div><dt className="text-muted-foreground">Debit</dt><dd className="mt-1 font-medium tabular-nums">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</dd></div>
+                                      <div><dt className="text-muted-foreground">Credit</dt><dd className="mt-1 font-medium tabular-nums">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</dd></div>
+                                      <div><dt className="text-muted-foreground">Running balance</dt><dd className="mt-1 font-semibold tabular-nums">{fmtBHD(row.running)}</dd></div>
+                                      {payment && <div><dt className="text-muted-foreground">Payment method / reference</dt><dd className="mt-1 font-medium">{[payment.method, payment.reference].filter(Boolean).join(" · ") || "—"}</dd></div>}
+                                    </dl>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
+                                        <Eye className="h-3.5 w-3.5" /> Details
+                                      </Button>
+                                      {row.sourcePath && (
+                                        <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:bg-primary/5 hover:underline">
+                                          Open source<ExternalLink className="h-3.5 w-3.5" />
+                                        </a>
+                                      )}
+                                    </div>
+                                  </div>
+                                </article>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </section>
+                    );
+                  })}
+                  <div className="flex flex-wrap justify-between gap-2 rounded-xl border bg-muted/20 px-4 py-3 text-sm">
+                    <span className="text-muted-foreground">Opening balance: <strong className="text-foreground">{fmtBHD(detailLedger.opening)}</strong></span>
+                    <span className="font-semibold">Closing balance: {fmtBHD(detailLedger.closing)}</span>
+                  </div>
+                </section>
               </>
             )}
           </div>

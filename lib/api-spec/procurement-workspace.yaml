@@ -166,7 +166,7 @@ components:
         lines: { type: array, items: { $ref: "#/components/schemas/ProcurementOrderLine" } }
     ProcurementInvoice:
       type: object
-      required: [id, no, invoiceNo, vendor, date, item, category, quantity, unitPrice, vat, total, status]
+      required: [id, no, invoiceNo, vendor, date, item, category, quantity, unitPrice, vat, total, status, branch, goodsReceiptNo, purchaseOrderNo]
       properties:
         id: { type: number }
         no: { type: string }
@@ -180,6 +180,9 @@ components:
         vat: { type: number }
         total: { type: number }
         status: { type: string }
+        branch: { type: string }
+        goodsReceiptNo: { type: string }
+        purchaseOrderNo: { type: string }
     ProcurementReceiptLine:
       type: object
       required: [item, orderedQty, receivedQty, unit, unitCost]
@@ -226,7 +229,7 @@ components:
         lines: { type: array, items: { $ref: "#/components/schemas/ProcurementGoodsReturnLine" } }
     ProcurementPayment:
       type: object
-      required: [id, no, date, vendorId, vendorName, poRef, amount, method, status, currency, reference, branch]
+      required: [id, no, date, vendorId, vendorName, poRef, amount, method, status, currency, reference, branch, purchaseInvoiceNo, purchaseOrderNo]
       properties:
         id: { type: string }
         no: { type: string }
@@ -240,6 +243,8 @@ components:
         currency: { type: string }
         reference: { type: string }
         branch: { type: string }
+        purchaseInvoiceNo: { type: string }
+        purchaseOrderNo: { type: string }
     ProcurementWorkspace:
       type: object
       required: [suppliers, orders, invoices, receipts, goodsReturns, payments, credits, activity, canConfirm, generatedAt]

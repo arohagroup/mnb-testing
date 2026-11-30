@@ -19,4 +19,7 @@ export interface ProcurementInvoice {
   vat: number;
   total: number;
   status: string;
+  branch: string;
+  goodsReceiptNo: string;
+  purchaseOrderNo: string;
 }
