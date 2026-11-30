@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
-import { buildLedger, ctx, day, downloadCsv, fmtBHD, fmtDate, statusClass, supplierKey, type LedgerRow } from "@/lib/procurement-utils";
+import { buildLedger, buildP2PPositions, compareActivity, ctx, day, downloadCsv, fmtBHD, fmtDate, statusClass, supplierKey, type LedgerRow } from "@/lib/procurement-utils";
 
 const ACTIVITY_KINDS = ["PurchaseOrder", "Receipt", "GoodsReturn", "Invoice", "Payment", "PurchaseReturn"];
 const ACTIVITY_LABELS: Record<string, string> = {
@@ -62,6 +62,8 @@ export default function AllVendors() {
   const setDetail = (key: keyof typeof initialDetailFilters) => (value: string) =>
     setDetailFilters(current => ({ ...current, [key]: value }));
   const activity = ws.data?.activity ?? [];
+  const p2pPositions = useMemo(() => buildP2PPositions(activity), [activity]);
+  const readable = (value: string) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? "Not available" : value;
 
   const vendorOptions = useMemo(() => {
     const vendors = new Map<string, string>();
@@ -186,6 +188,12 @@ export default function AllVendors() {
       branch: detailFilters.branch,
     })
     : { opening: 0, closing: 0, rows: [] as LedgerRow[] };
+  const postedSourceAp = selectedVendor ? activity.filter(row =>
+    supplierKey(row.vendorId, row.vendorName) === selectedVendor.key
+    && (!detailFilters.branch || row.branch === detailFilters.branch)
+    && (!detailFilters.to || day(row.date) <= detailFilters.to))
+    .reduce((sum, row) => sum + (row.postedApImpact ?? 0), 0) : 0;
+  const sourceApDifference = Math.round((postedSourceAp - detailLedger.closing) * 1000) / 1000;
   const query = detailFilters.reference.trim().toLowerCase();
   const selectedVendorRows = detailLedger.rows.filter(row => {
     const payment = paymentByActivityId.get(row.id);
@@ -202,6 +210,10 @@ export default function AllVendors() {
   const flowGroups = useMemo<VendorFlow[]>(() => {
     const groups = new Map<string, VendorFlow>();
     const flowFor = (row: LedgerRow): Omit<VendorFlow, "rows"> => {
+      if (row.flowReference) return {
+        key: `flow:${row.branch}:${row.flowReference}`, label: readable(row.flowReference),
+        type: "Purchase flow", branch: row.branch,
+      };
       const invoice = invoiceByActivityId.get(row.id);
       const receipt = receiptByActivityId.get(row.id);
       const payment = paymentByActivityId.get(row.id);
@@ -268,22 +280,10 @@ export default function AllVendors() {
       else groups.set(meta.key, { ...meta, rows: [row] });
     }
 
-    const stageOrder: Record<string, number> = {
-      PurchaseOrder: 0,
-      Receipt: 1,
-      GoodsReturn: 2,
-      Invoice: 3,
-      PurchaseReturn: 4,
-      Payment: 5,
-    };
     return [...groups.values()]
       .map(group => ({
         ...group,
-        rows: group.rows.slice().sort((a, b) =>
-          day(a.date).localeCompare(day(b.date))
-          || (stageOrder[a.kind] ?? 99) - (stageOrder[b.kind] ?? 99)
-          || a.reference.localeCompare(b.reference),
-        ),
+        rows: group.rows.slice().sort(compareActivity),
       }))
       .sort((a, b) =>
         day(a.rows[0]?.date ?? "").localeCompare(day(b.rows[0]?.date ?? ""))
@@ -301,14 +301,14 @@ export default function AllVendors() {
 
   const dataEmpty = vendorLedgers.length === 0;
   const selectedVendorName = selectedVendor?.vendorName ?? "All vendors";
-  const selectedVendorId = selectedVendor?.key.startsWith("id:") ? selectedVendor.key.slice(3) : "—";
+  const selectedVendorId = selectedVendor?.key.startsWith("id:") ? readable(selectedVendor.key.slice(3)) : "—";
   const printPeriod = `${detailFilters.from ? fmtDate(detailFilters.from) : "Beginning"} until ${detailFilters.to ? fmtDate(detailFilters.to) : "Current"}`;
   const openVendor = (key: string) => {
     setDetailFilters({ ...initialDetailFilters, branch: filters.branch });
     setSelectedVendorKey(key);
   };
   const sourceHref = (row: LedgerRow) => {
-    const sourceId = row.id.startsWith(`${row.kind}:`) ? row.id.slice(row.kind.length + 1) : row.id;
+    const sourceId = row.sourceId || (row.id.startsWith(`${row.kind}:`) ? row.id.slice(row.kind.length + 1) : row.id);
     const source = {
       PurchaseOrder: ["/procurement/orders", "poId", "poNo"],
       Invoice: ["/procurement/purchase-entry", "purchaseId", "purchaseNo"],
@@ -438,7 +438,7 @@ export default function AllVendors() {
               {vendorLedgers.map(ledger => (
                 <tr key={ledger.key} className="border-t hover:bg-muted/20" data-testid={`row-vendor-${ledger.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`}>
                   <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
-                    {ledger.key.startsWith("id:") ? ledger.key.slice(3) : "—"}
+                    {ledger.key.startsWith("id:") ? readable(ledger.key.slice(3)) : "—"}
                   </td>
                   <td className="px-3 py-3">
                     <button
@@ -549,14 +549,21 @@ export default function AllVendors() {
             {selectedVendor && (
               <>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <Stat label="Opening balance" value={fmtBHD(detailLedger.opening)} note="Before the selected start date" />
-                  <Stat label="Debit" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact < 0 ? Math.abs(row.balanceImpact) : 0), 0))} note="Reduces amount payable" />
-                  <Stat label="Credit" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact > 0 ? row.balanceImpact : 0), 0))} note="Increases amount payable" />
-                  <Stat label="Closing balance" value={fmtBHD(detailLedger.closing)} note="Positive means payable to vendor" />
+                  <Stat label="Opening balance" value={fmtBHD(detailLedger.opening)} note="Supplier documents before the start date" />
+                  <Stat label="Debit" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact < 0 ? Math.abs(row.balanceImpact) : 0), 0))} note="Payments / credits reducing document AP" />
+                  <Stat label="Credit" value={fmtBHD(detailLedger.rows.reduce((sum, row) => sum + (row.balanceImpact > 0 ? row.balanceImpact : 0), 0))} note="Finalized invoices increasing document AP" />
+                  <Stat label="Closing balance" value={fmtBHD(detailLedger.closing)} note="Supplier document balance, not GRNI or PO" />
                 </div>
                 <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                  Amount is the document value. Debit impact reduces the payable; credit impact increases it. Running balance shows the payable after each activity.
+                  Summary above: supplier document payable. Tables below: actual posted journal debits/credits and separate balances for each purchase flow.
+                  PO open is the unreceived commitment at PO prices, excluding VAT. GRNI and AP are separate liabilities.
+                  Cash / bank paid is the posted payment total, not the bank account balance.
+                  Balances include earlier steps outside the date filter; a dash means no verified posting. Reversals are shown separately.
                 </div>
+                {sourceApDifference !== 0 && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Reconciliation needs review: supplier documents show {fmtBHD(detailLedger.closing)}, but linked posted AP movements total {fmtBHD(postedSourceAp)}.
+                  Difference: {fmtBHD(sourceApDifference)}. Check missing postings, unallocated payments and reversals. This comparison excludes unrelated manual journals and opening balances.
+                </p>}
                 <section
                   aria-label={`${selectedVendor.vendorName} transactions`}
                   className="space-y-3"
@@ -580,17 +587,17 @@ export default function AllVendors() {
                             </p>
                           </div>
                           <div className="rounded-lg border bg-background px-3 py-2 text-right">
-                            <p className="text-[10px] text-muted-foreground">Net payable impact</p>
+                            <p className="text-[10px] text-muted-foreground">Document AP impact</p>
                             <p className={`text-sm font-semibold tabular-nums ${flowImpact < 0 ? "text-emerald-700" : flowImpact > 0 ? "text-amber-700" : ""}`}>
                               {flowImpact > 0 ? "+" : flowImpact < 0 ? "−" : ""}{fmtBHD(Math.abs(flowImpact))}
                             </p>
                           </div>
                         </header>
                         <div className="overflow-x-auto">
-                          <table className="w-full min-w-[1050px] text-left text-xs" aria-label={`${flow.label} transactions`}>
+                          <table className="w-full min-w-[1500px] text-left text-xs" aria-label={`${flow.label} transactions`}>
                             <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
                               <tr>
-                                {["Step", "Date", "Reference / description", "Status", "Amount", "Debit", "Credit", "Running balance", "Actions"].map(label => (
+                                {["Step", "Date", "Reference / description", "Status / posting", "Amount", "Journal debit", "Journal credit", "PO open", "GRNI balance", "AP balance", "Cash / bank paid", "Journal", "Actions"].map(label => (
                                   <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
                                 ))}
                               </tr>
@@ -599,6 +606,8 @@ export default function AllVendors() {
                           {flow.rows.map((row, index) => {
                             const payment = paymentByActivityId.get(row.id);
                             const linked = linkedReferences(row);
+                            const position = p2pPositions.get(row.id);
+                            const posted = row.postingStatus === "Posted";
                             return (
                               <tr key={row.id} className="align-top hover:bg-muted/10" data-testid={`row-vendor-transaction-${row.id}`}>
                                 <td className="whitespace-nowrap px-3 py-3 font-medium">Step {index + 1}<span className="mt-1 block text-[10px] font-normal text-muted-foreground">{ACTIVITY_LABELS[row.kind] ?? row.kind}</span></td>
@@ -610,17 +619,30 @@ export default function AllVendors() {
                                     onClick={() => setSelected(row)}
                                     data-testid={`button-transaction-details-${row.id}`}
                                   >
-                                    {row.reference}
+                                    {readable(row.reference)}
                                   </button>
                                   <p className="mt-1 whitespace-normal text-foreground">{row.description || "—"}</p>
                                   {linked !== "—" && <p className="mt-1 whitespace-normal text-[10px] text-muted-foreground">Linked: {linked}</p>}
-                                  {payment && <p className="mt-1 text-[10px] text-muted-foreground">Payment: {[payment.method, payment.reference].filter(Boolean).join(" · ") || "—"}</p>}
+                                  {payment && <p className="mt-1 text-[10px] text-muted-foreground">Payment: {[payment.method, row.bankName, payment.reference].filter(Boolean).join(" · ") || "—"}</p>}
                                 </td>
-                                <td className="px-3 py-3"><Badge variant="outline" className={statusClass(row.status)}>{row.status}</Badge></td>
+                                <td className="px-3 py-3">
+                                  <Badge variant="outline" className={statusClass(row.displayStatus || row.status)}>{row.displayStatus || row.status}</Badge>
+                                  <p className="mt-1 text-[10px] text-muted-foreground">{row.postingStatus || "Posting not verified"}</p>
+                                  {row.postingReason && <p className="mt-1 max-w-48 text-destructive">{row.postingReason}</p>}
+                                </td>
                                 <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{row.balanceImpact < 0 ? fmtBHD(Math.abs(row.balanceImpact)) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{row.balanceImpact > 0 ? fmtBHD(row.balanceImpact) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{fmtBHD(row.running)}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{posted ? fmtBHD(row.journalDebit ?? 0) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{posted ? fmtBHD(row.journalCredit ?? 0) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{position?.commitment != null ? fmtBHD(position.commitment) : "Review"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{position ? fmtBHD(position.grni) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{position ? fmtBHD(position.ap) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{position ? fmtBHD(position.paid) : "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3">
+                                  {row.journalId && row.journalNo
+                                    ? <a href={`/finance/journal-entries?journal=${encodeURIComponent(row.journalId)}&from=all-vendors`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{readable(row.journalNo)}</a>
+                                    : <span className="text-muted-foreground">{row.kind === "PurchaseOrder" ? "No GL entry" : "—"}</span>}
+                                  {row.postedBy && <p className="mt-1 text-[10px] text-muted-foreground">{row.postedBy}</p>}
+                                </td>
                                 <td className="whitespace-nowrap px-3 py-3">
                                   <div className="flex items-center gap-1">
                                     <Button type="button" size="sm" variant="outline" className="h-7 px-2" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>

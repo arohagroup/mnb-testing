@@ -1593,6 +1593,16 @@ export interface PurchaseOrderDocument {
   estimatedVat: number | null;
   /** @nullable */
   estimatedGrossTotal: number | null;
+  /** @nullable */
+  receivedAmount?: number | null;
+  /** @nullable */
+  remainingCommitment?: number | null;
+  receiptStatus?: string;
+  /**
+     * Unreceived PO commitment at PO prices, not supplier Accounts Payable.
+     * @nullable
+     */
+  outstandingAmount?: number | null;
   lines: PurchaseOrderDocumentLinesItem[];
   [key: string]: unknown;
  }
@@ -1711,6 +1721,11 @@ export interface ProcurementOrder {
   total: number;
   deliveryDate: string;
   notes: string;
+  /** @nullable */
+  receivedAmount?: number | null;
+  /** @nullable */
+  remainingCommitment?: number | null;
+  receiptStatus?: string;
   lines: ProcurementOrderLine[];
 }
 
@@ -1730,6 +1745,9 @@ export interface ProcurementInvoice {
   branch: string;
   goodsReceiptNo: string;
   purchaseOrderNo: string;
+  paidAmount?: number;
+  outstandingAmount?: number;
+  paymentStatus?: string;
 }
 
 export interface ProcurementReceiptLine {
@@ -1788,6 +1806,7 @@ export interface ProcurementPayment {
   branch: string;
   purchaseInvoiceNo: string;
   purchaseOrderNo: string;
+  bankName?: string;
 }
 
 export type ProcurementActivityKind = typeof ProcurementActivityKind[keyof typeof ProcurementActivityKind];
@@ -1814,6 +1833,22 @@ export interface ProcurementActivity {
   status: string;
   amount: number;
   balanceImpact: number;
+  sourceId?: string;
+  flowReference?: string;
+  displayStatus?: string;
+  postingStatus?: string;
+  postingReason?: string;
+  postedBy?: string;
+  bankName?: string;
+  journalId?: string;
+  journalNo?: string;
+  journalDebit?: number;
+  journalCredit?: number;
+  postedApImpact?: number;
+  grniImpact?: number;
+  /** @nullable */
+  commitmentImpact?: number | null;
+  paymentImpact?: number;
   sourcePath: string;
   description: string;
   currency: string;

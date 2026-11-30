@@ -29,6 +29,7 @@ const STATUS_COLORS: Record<POStatus, string> = {
   Partially: "bg-amber-100 text-amber-700 border-amber-200",
   Cancelled: "bg-red-100 text-red-600 border-red-200",
 };
+const receiptStatusLabel = (status: string) => status === "Partially" ? "Partially Received" : status === "Received" ? "Fully Received" : status;
 
 type POLine = { catalogItemId?: string; description: string; qty: number; unit: string; unitPrice: number };
 const emptyPOLine = (): POLine => ({ catalogItemId: undefined, description: "", qty: 1, unit: "kg", unitPrice: 0 });
@@ -185,7 +186,7 @@ export default function PurchaseOrders() {
   const advanceStatus = (id: string) => {
     const o = (orders as PurchaseOrder[]).find(x => x.id === id);
     if (!o) return;
-    const sequence: POStatus[] = ["Draft", "Pending", "Approved", "Sent", "Received"];
+    const sequence: POStatus[] = ["Draft", "Pending", "Approved", "Sent"];
     const idx = sequence.indexOf(o.status as POStatus);
     const next = idx >= 0 && idx < sequence.length - 1 ? sequence[idx + 1] : o.status;
     statusMutation.mutate({ id, status: next });
@@ -257,10 +258,10 @@ export default function PurchaseOrders() {
                 <span className="text-sm font-semibold font-mono text-right">{fmtBHD(o.total)}
                   {o.estimatedGrossTotal != null && <span className="block text-[10px] text-muted-foreground font-normal">Est. incl. VAT {fmtBHD(o.estimatedGrossTotal)}</span>}
                 </span>
-                <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${STATUS_COLORS[o.status as POStatus] ?? ""}`}>{o.status}</Badge>
+                <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${STATUS_COLORS[o.status as POStatus] ?? ""}`}>{receiptStatusLabel(o.status)}</Badge>
                 <div className="flex items-center justify-end gap-1 opacity-60 hover:opacity-100">
                   <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={ev => { ev.stopPropagation(); setViewPO(o); }}><Eye className="w-4 h-4" /></Button>
-                  {(["Draft","Approved","Sent"] as POStatus[]).includes(o.status as POStatus) && (
+                  {(["Draft","Approved"] as POStatus[]).includes(o.status as POStatus) && (
                     <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs px-2" onClick={ev => { ev.stopPropagation(); advanceStatus(o.id); }}>
                       {o.status === "Draft" ? "Submit →" : "Advance →"}
                     </Button>
@@ -272,7 +273,7 @@ export default function PurchaseOrders() {
               <div key={`m-${o.id}`} onClick={() => setViewPO(o)} className="md:hidden px-4 py-3 cursor-pointer active:bg-muted/30 space-y-1.5">
                 <div className="flex items-start justify-between">
                   <div><p className="text-sm font-mono font-semibold text-primary">{o.poNumber}</p><p className="text-xs text-muted-foreground">{o.vendorName}</p></div>
-                  <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[o.status as POStatus] ?? ""}`}>{o.status}</Badge>
+                  <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[o.status as POStatus] ?? ""}`}>{receiptStatusLabel(o.status)}</Badge>
                 </div>
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>{o.issueDate}</span>
@@ -292,7 +293,7 @@ export default function PurchaseOrders() {
             <>
               <DialogHeader>
                 <NavigationContextBreadcrumb destination="Purchase Order" />
-                <DialogTitle className="flex items-center gap-3">{viewPO.poNumber}<Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[viewPO.status as POStatus] ?? ""}`}>{viewPO.status}</Badge></DialogTitle>
+                <DialogTitle className="flex items-center gap-3">{viewPO.poNumber}<Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[viewPO.status as POStatus] ?? ""}`}>{receiptStatusLabel(viewPO.status)}</Badge></DialogTitle>
                 <DialogDescription>{viewPO.vendorName} · Issued {viewPO.issueDate}</DialogDescription>
               </DialogHeader>
               <div className="grid grid-cols-2 gap-3 text-sm py-2">
@@ -302,6 +303,8 @@ export default function PurchaseOrders() {
                   { label: "Issue Date",    value: viewPO.issueDate       },
                   { label: "Delivery Date", value: viewPO.deliveryDate || "—" },
                   { label: "Total",         value: fmtBHD(viewPO.total)   },
+                  { label: "Received at PO prices", value: viewPO.receivedAmount == null ? "Needs review" : fmtBHD(viewPO.receivedAmount) },
+                  { label: "Unreceived commitment", value: viewPO.remainingCommitment == null ? "Needs review" : fmtBHD(viewPO.remainingCommitment) },
                 ].map(f => (
                   <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
                     <p className="text-xs text-muted-foreground">{f.label}</p>
@@ -309,6 +312,9 @@ export default function PurchaseOrders() {
                   </div>
                 ))}
               </div>
+              {viewPO.recordedStatus && viewPO.recordedStatus !== viewPO.status && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Receipt-derived status shown. The saved historical status is {viewPO.recordedStatus}; it has not been overwritten.
+              </p>}
               {/* Items */}
               <div>
                 <div className="grid grid-cols-[3fr_1fr_1fr_1fr_1fr] gap-3 px-3 py-2 bg-muted/40 rounded-t-xl text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
@@ -340,7 +346,7 @@ export default function PurchaseOrders() {
               {viewPO.notes && <p className="text-sm text-muted-foreground bg-muted/30 rounded-xl px-4 py-3"><span className="font-semibold">Notes: </span>{viewPO.notes}</p>}
               <DialogFooter className="gap-2 border-t pt-4">
                 <Button variant="outline" onClick={() => setViewPO(null)} className="rounded-xl">Close</Button>
-                {(["Draft","Approved","Sent"] as POStatus[]).includes(viewPO.status as POStatus) && (
+                {(["Draft","Approved"] as POStatus[]).includes(viewPO.status as POStatus) && (
                   <Button onClick={() => { advanceStatus(viewPO.id); setViewPO(null); }} className="rounded-xl">
                     {viewPO.status === "Draft" ? "Submit for Approval" : "Advance Status →"}
                   </Button>

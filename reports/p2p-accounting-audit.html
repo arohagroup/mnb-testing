@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MNB Purchase-to-Payment — Implementation and Audit Report</title>
+<style>
+body{font:15px/1.6 system-ui,sans-serif;margin:0;background:#f5f6fa;color:#172033}main{max-width:1050px;margin:32px auto;background:white;padding:36px;border:1px solid #ddd;border-radius:12px}h1{font-size:28px;line-height:1.2}h2{margin-top:32px;font-size:21px}h3{font-size:16px}p,li{max-width:95ch}table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}th,td{border:1px solid #d7dce4;padding:9px 12px;text-align:left;vertical-align:top}th{background:#eef2f8}code{font-size:12px;overflow-wrap:anywhere}aside{border-left:4px solid #bf7a00;background:#fff5db;padding:12px 18px}.ok{color:#146534}.warn{color:#985600}small{color:#596375}a{color:#3538a0}@media print{body{background:white}main{border:0;margin:0;padding:12px}tr{break-inside:avoid}}
+</style></head><body><main>
+<h1>Purchase-to-Payment<br>Implementation and Audit Report</h1>
+<p><strong>Mohammed Noor Bukhari Restaurant</strong> · 30 November 2026</p>
+<aside><strong>Status: core flow corrected and tested; full brief is not complete.</strong>
+<p>The existing single-GRN/full-value invoice and single-invoice payment path was verified. Partial invoicing, multi-invoice payment allocation, the complete requested approval/status lifecycle, and source-linked reversal settlement still require work. No production transactions or historical journal balances were changed for testing.</p></aside>
+
+<h2>1. Existing issues and saved-record findings</h2>
+<p>The selected example was inspected using a read-only database transaction, separately from disposable test transactions.</p>
+<table><thead><tr><th>Record</th><th>Verified saved state</th><th>Finding</th></tr></thead><tbody>
+<tr><td>PO-2026-003</td><td>BHD 100.000; saved status Received</td><td>Only one posted linked receipt exists, for BHD 50.000. The saved receipt status is inconsistent. The UI now derives Partially Received and BHD 50.000 unreceived commitment without overwriting the historical record.</td></tr>
+<tr><td>GRN-2026-004</td><td>BHD 50.000; Posted; JV-2026-014</td><td>Receipt finance posting exists. The supplier activity screen previously did not show its journal debit/credit because its columns represented AP document movements.</td></tr>
+<tr><td>PUR-0004</td><td>BHD 50.000; Paid; JV-2026-015; BHD 50.000 completed payments allocated</td><td>The Paid status is supported by an actual allocation, not merely by invoice posting.</td></tr>
+<tr><td>VP-2026-003</td><td>BHD 50.000; Completed; BPV-2026-002; allocated to PUR-0004</td><td>The saved paying bank resolves to Al Salam Bank - Hoora. Its finance posting exists.</td></tr>
+</tbody></table>
+<ul>
+<li>PO remaining amounts previously used payments/credits against the order rather than unreceived quantities at PO prices.</li>
+<li>Receipt statuses could be manually advanced independently of actual posted GRNs.</li>
+<li>New invoices could advance to Received even when accounting was left in NeedsReview.</li>
+<li>Duplicate invoice/payment references were not consistently checked by supplier or bank identity.</li>
+<li>The journal reversal lookup depended on a created_at column absent from the existing database.</li>
+<li>Matching checked full net value but did not adequately reject a changed single-line quantity/price that produced the same total.</li>
+</ul>
+
+<h2>2. Why BHD 50.000 repeated in the running balance</h2>
+<p>The old activity table's debit, credit and running balance were supplier <strong>document AP</strong>, not the complete journal. PO and GRN events correctly had zero AP impact, so the AP balance could remain unchanged while Inventory and GRNI changed elsewhere. Grouping different source types after running-balance calculation, with alphabetical ordering on the same date, also made the sequence harder to interpret.</p>
+<p>The revised table separates journal debit/credit, PO open commitment, GRNI balance, AP balance and cash/bank paid. Each balance is calculated within its purchase flow in date/stage order. Earlier steps remain included when display filters hide them. The supplier document summary is retained, explicitly labelled, and a warning appears when it differs from linked posted AP movements.</p>
+
+<h2>3. Expected accounting and validated example</h2>
+<p>The core journals were already the intended double-entry pattern; no historical journal was rewritten. The changes improve visibility, matching, posting atomicity, reference controls and status derivation.</p>
+<table><thead><tr><th>Stage</th><th>Debit</th><th>Credit</th><th>PO open</th><th>GRNI</th><th>AP</th></tr></thead><tbody>
+<tr><td>PO 100.000</td><td>No journal</td><td>No journal</td><td>100.000</td><td>0.000</td><td>0.000</td></tr>
+<tr><td>GRN 50.000</td><td>Inventory 50.000</td><td>GRNI 50.000</td><td>50.000</td><td>50.000</td><td>0.000</td></tr>
+<tr><td>Invoice 50.000</td><td>GRNI 50.000</td><td>AP 50.000</td><td>50.000</td><td>0.000</td><td>50.000</td></tr>
+<tr><td>Payment 50.000</td><td>AP 50.000</td><td>Bank 50.000</td><td>50.000</td><td>0.000</td><td>0.000</td></tr>
+</tbody></table>
+<p>Amounts are BHD. Actual invoice VAT, when present, is debited to Input VAT and included in AP; it does not increase PO goods commitment or GRNI. The no-VAT example was exercised end-to-end using a BHD 20.000 partial payment followed by a BHD 30.000 final payment. Bank reduction and allocated paid amount total BHD 50.000.</p>
+
+<h2>4. Files and components changed</h2>
+<h3>Server accounting and projections</h3>
+<ul>
+<li><code>artifacts/api-server/src/lib/p2p-audit.ts</code> — read-only receipt commitments, payment-status presentation and original-journal balance projections; transactional PO receipt-status update after successful new posting.</li>
+<li><code>artifacts/api-server/src/lib/purchase-duplicate-controls.ts</code> — transaction-scoped, normalized duplicate reference checks with advisory locks.</li>
+<li><code>artifacts/api-server/src/lib/purchase-workspace.ts</code> — scoped journal metadata, separate balance movements, bank labels, canonical PO references and posted reversal activity.</li>
+<li><code>artifacts/api-server/src/lib/inventory-catalog.ts</code>, <code>grni-accounting.ts</code>, <code>purchase-order-policy.ts</code> — PO price validation, single-line invoice quantity/price validation, and protection against manual receipt-status assumptions.</li>
+<li><code>artifacts/api-server/src/routes/procurement.ts</code>, <code>procurement-entries.ts</code>, <code>vendor-invoice-workflow.ts</code>, <code>finance.ts</code> — existing endpoints updated; no duplicate posting service introduced.</li>
+</ul>
+<h3>Client</h3>
+<ul>
+<li><code>artifacts/restaurant-management/src/pages/procurement/all-vendors.tsx</code> — existing grouped transaction tables extended with actual journal totals, balances, bank labels, journal links, posting status and reconciliation warnings.</li>
+<li><code>artifacts/restaurant-management/src/lib/procurement-utils.ts</code> — consistent chronology and per-flow balances.</li>
+<li><code>artifacts/restaurant-management/src/lib/api.ts</code> and <code>src/data/shared-data.ts</code> — receipt-derived PO status and commitment fields, retaining the saved status separately.</li>
+<li><code>src/pages/procurement/purchase-entry.tsx</code>, <code>purchase-orders.tsx</code>, <code>reports/orders.tsx</code> — settlement presentation, receipt-driven status and unreceived commitment reporting instead of PO-based AP.</li>
+</ul>
+<h3>Contracts and tests</h3>
+<p><code>lib/api-spec/procurement-workspace.yaml</code> and <code>purchase-order-vat.yaml</code> were extended; React client and Zod contracts/types were regenerated. New focused tests: <code>src/lib/p2p-audit.test.ts</code>, <code>p2p-api.test.ts</code>, and server <code>tests/finance/p2p-postgres.ts</code>. Existing vendor-table, PO VAT, GRN VAT, GRNI fixture and finance screen inventory tests were updated for the changed contract and validations.</p>
+<p>New runners: <code>artifacts/api-server/tests/run-p2p-postgres.mjs</code> and <code>run-p2p-disposable.sh</code>.</p>
+
+<h2>5. Database changes</h2>
+<p><strong>No application database schema migration or business-data rewrite was applied.</strong> Existing posting events, journals and source document relations were reused. The historical PO status remains unchanged in storage and is disclosed in its details when the receipt-derived display differs.</p>
+<p>The configured API test target failed the isolation comparison. Instead, PostgreSQL 18 was started temporarily on loopback, initialized from a schema-only read, and tested using empty temporary tables and isolated sequences. The instance and schema dump were removed afterward. No customer records were copied.</p>
+<p>Supporting multiple invoices per GRN requires a reviewed change to the current unique goods_receipt_id constraint and explicit allocation validation. Multiple invoice allocations per payment require a reviewed allocation model instead of overloading the existing scalar purchase_invoice_id.</p>
+
+<h2>6. Existing APIs/services updated</h2>
+<table><thead><tr><th>Existing API</th><th>Change</th></tr></thead><tbody>
+<tr><td>GET /procurement/workspace</td><td>Additional optional balance/posting/journal fields; readable source links and reversal rows. Authorization and branch scoping remain applied before returning activity.</td></tr>
+<tr><td>GET /purchase-orders and /purchase-orders/:id</td><td>Received amount, remaining commitment and receipt status. The list's outstandingAmount now means unreceived commitment, not AP.</td></tr>
+<tr><td>POST/PATCH /goods-receiving</td><td>PO price matching; successful new stock/GRNI posting updates PO receipt status atomically.</td></tr>
+<tr><td>GET/POST/PUT/PATCH /purchase-entries</td><td>Derived payment status, supplier invoice duplicate checks, stronger single-line matching and revalidation; new invoice finalization rolls back if finance cannot post.</td></tr>
+<tr><td>POST/PUT /vendor-payments</td><td>Duplicate reference checks normalized by supplier/cash or canonical bank identity; existing invoice allocation and cash/bank posting retained.</td></tr>
+<tr><td>POST /journal-entries/:id/reverse</td><td>Active reversal lookup uses existing date/document fields instead of the absent timestamp column.</td></tr>
+</tbody></table>
+<p>Stored legacy status tokens such as Received and Partially remain compatible. The UI presents Posted/Partially Paid/Paid and receipt-derived partial/full receipt labels rather than changing every historical enum.</p>
+
+<h2>7. Test execution</h2>
+<table><thead><tr><th>Check</th><th>Result</th><th>Scope</th></tr></thead><tbody>
+<tr><td>Focused P2P unit/client tests</td><td class="ok">17 passed</td><td>Commitment calculation, accounting/VAT impacts, ordering, partial payment balances, reversal balances, supplier/bank reference controls, preserved historical status, filtering and journal links.</td></tr>
+<tr><td>Disposable PostgreSQL API scenario</td><td class="ok">Passed</td><td>Partial GRN; GRNI journal; price/quantity mismatch rejection; invoice/AP posting; posting failure rollback; partial/final bank payment; duplicate/overpayment guards; unchanged stock on invoice/payment; supplier GL reconciliation; Trial Balance equality; Balance Sheet Inventory/Bank/AP; reversal draft/posting and duplicate guard.</td></tr>
+<tr><td>Finance regression suite</td><td class="ok">103 passed</td><td>API/accounting controls, existing reporting and source-data checks, VAT and inventory posting checks.</td></tr>
+<tr><td>Bank reconciliation suite</td><td class="ok">9 passed</td><td>Existing reconciliation rules, matching and completion guards. No customer bank statement was reconciled as part of this work.</td></tr>
+<tr><td>Shared generated libraries / frontend TypeScript</td><td class="ok">Passed</td><td>Regenerated contracts and updated frontend.</td></tr>
+<tr><td>API-wide TypeScript</td><td class="warn">28 errors remain</td><td>Existing route return-path and implicit-any diagnostics. New audit helpers did not report type errors.</td></tr>
+<tr><td>Broader procurement UI suite</td><td class="warn">38 passed / 12 failed in the recorded run</td><td>Failures include tests querying native select/options against searchable dropdowns and a saved-estimate expectation. This suite is not green and requires repair/verification.</td></tr>
+<tr><td>Workflow and visual check</td><td>Services running</td><td>Frontend and API restarted successfully. Screenshot rendered sign-in; the authenticated table was verified by component tests, not by a signed-in browser screenshot.</td></tr>
+</tbody></table>
+
+<h2>8. Regression and safety conclusions</h2>
+<ul>
+<li>Receipts, invoices and payments continue to use the existing accounting services and posting-event keys.</li>
+<li>GRN and invoice retry/duplicate controls prevent the same finalized source from posting again.</li>
+<li>New invoice posting failures no longer advance the document as if AP existed.</li>
+<li>Existing completed payments and posted journals are not silently edited or deleted.</li>
+<li>Standalone journal reversals are visible in the timeline. They correctly expose a source-subledger mismatch rather than inventing a payment reallocation.</li>
+<li>The saved example's Paid status and bank link were verified read-only. Global historical duplicates, opening balances and every finance account were not fully re-audited.</li>
+</ul>
+
+<h2>9. Remaining work and limitations</h2>
+<ol>
+<li><strong>Partial invoicing and multi-invoice payment allocations:</strong> not implemented. The current full-value GRN match and single-invoice payment relationship remain. A coordinated schema/API/UI rollout and concurrency tests are required.</li>
+<li><strong>Complete lifecycle/approval coverage:</strong> the brief's entire set of Draft/Pending Approval/Approved/Failed/Reversed/Closed/Cancelled states and user-level history is not newly implemented. Existing approval controls were preserved, new receipt status is event-derived, and invoice payment labels are derived from allocations.</li>
+<li><strong>Source-linked reversal settlement:</strong> generic journal reversal does not change an immutable payment allocation or automatically reopen its invoice. It is flagged for finance review; a controlled source correction/reallocation workflow is still needed.</li>
+<li><strong>Legacy operational status correction:</strong> PO-2026-003 remains Received in storage, with Partially Received displayed from actual receipts. Any historical operational data correction should be explicit and audited, not a startup backfill.</li>
+<li><strong>Multi-line invoice detail matching:</strong> the existing invoice document has a single summary item. Single-line receipt matching is stricter; complete per-line three-way allocation for multi-line invoices still requires extension.</li>
+<li><strong>Reporting boundaries:</strong> per-flow balances represent linked source movements, not complete account balances with unrelated manual journals/openings. Current PO closures apply; historical amendments cannot be reconstructed without retained event history. Ambiguous receipt-price mappings show review rather than an invented commitment.</li>
+<li><strong>Validation gaps:</strong> API-wide type checking and the broader procurement UI suite are not fully passing. A signed-in browser interaction check was not performed. The current work is therefore not a declaration that the full P2P brief is complete or ready to publish.</li>
+</ol>
+<p><small>Open the application at Purchase → All Vendors → select supplier to review the updated activity tables. Open Purchase Order Report for received amounts and unreceived commitments.</small></p>
+</main></body></html>

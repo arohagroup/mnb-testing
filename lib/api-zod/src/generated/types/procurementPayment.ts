@@ -22,4 +22,5 @@ export interface ProcurementPayment {
   branch: string;
   purchaseInvoiceNo: string;
   purchaseOrderNo: string;
+  bankName?: string;
 }

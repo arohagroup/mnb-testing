@@ -9,6 +9,7 @@ import { getConfiguredInvoiceVatRate, loadTaxSettings } from "../lib/tax-calcula
 import { assertProcurementBranch } from "../lib/procurement-access";
 import { GRNI_FLOW, milli, buildMatchedInvoiceLines, receiptMatchDetails, validateInvoiceMatch } from "../lib/grni-accounting";
 import { BRANCH_LOCATION_NAMES_SQL } from "../lib/branch-options";
+import { assertUniqueSupplierInvoice } from "../lib/purchase-duplicate-controls";
 
 const router = Router();
 const camelize = (row: any) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
@@ -142,12 +143,14 @@ async function saveInvoice(req: any, res: any, editing: boolean) {
     const vendor = input.vendor.trim();
     const item = input.item.trim();
     if (!vendor || !item) throw error("Vendor and item cannot be blank", 400);
+    await assertUniqueSupplierInvoice(client, vendor, input.invoiceNo || "", current?.id ?? 0);
     let accountId = input.accountId?.trim() || null;
     let branch = String(current?.branch ?? req.body?.branch ?? (req.staff?.branch === "All Branches" ? "" : req.staff?.branch) ?? "").trim();
     let matchedValue: number | null = null;
     let matchedReceiptDate: string | null = null;
     if (input.goodsReceiptId) {
-      const match = await validateInvoiceMatch(client, input.goodsReceiptId, vendor, net, current?.id ?? 0);
+      const match = await validateInvoiceMatch(client, input.goodsReceiptId, vendor, net, current?.id ?? 0,
+        { item, quantity: qty, unitPrice: price });
       assertProcurementBranch(req.staff, match.receipt.branch);
       if (accountId && accountId !== match.debitAccountId) throw error("The matched invoice account must be the original GRN debit account", 400);
       accountId = match.debitAccountId;
@@ -212,6 +215,10 @@ router.patch("/purchase-entries/:id/status", async (req, res) => {
     if (order.indexOf(req.body.status) !== order.indexOf(row.status) + 1) throw error("Move the invoice forward one status at a time; posted invoices cannot be reset");
     let financePosting: any;
     if (req.body.status === "Received") {
+      await assertUniqueSupplierInvoice(client, row.vendor, row.invoice_no || "", row.id);
+      if (row.grni_flow && row.goods_receipt_id) await validateInvoiceMatch(client, row.goods_receipt_id, row.vendor,
+        milli(Number(row.quantity) * Number(row.unit_price)) / 1000, row.id,
+        { item: row.item, quantity: Number(row.quantity), unitPrice: Number(row.unit_price) });
       const payload = {
         accountingFlow: row.goods_receipt_id ? GRNI_FLOW : "direct_v1",
         manualReviewOnly: !row.grni_flow, goodsReceiptId: row.goods_receipt_id,
@@ -239,6 +246,9 @@ router.patch("/purchase-entries/:id/status", async (req, res) => {
         ...proposal, description: `Vendor invoice ${row.no}${row.goods_receipt_id ? ` matched to GRN ${row.goods_receipt_id}` : ""}`,
         date: row.date, branch: row.branch, createdBy: req.staff?.name,
       }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
+      if (row.grni_flow && financePosting.status !== "Posted") {
+        throw error(`Invoice accounting could not post: ${financePosting.reason || "check the account mappings"}. The invoice remains Approved; no liability or stock was saved.`);
+      }
       // A matched receipt already supplied the stock. Never receive it twice.
       if (!row.goods_receipt_id) await postInventoryMovement(client, {
         sourceType: "purchase_entry", sourceId: String(row.id), eventType: "received_stock",

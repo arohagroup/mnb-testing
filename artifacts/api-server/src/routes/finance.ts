@@ -1090,7 +1090,7 @@ router.post("/journal-entries/:id/reverse", async (req, res) => {
     }
     const marker = `Reversal of journal ${original.id} (${original.no})`;
     const existing = await client.query(
-      `SELECT * FROM journal_entries WHERE description LIKE $1 AND status NOT IN ('Rejected','Cancelled') ORDER BY created_at DESC LIMIT 1`,
+      `SELECT * FROM journal_entries WHERE description LIKE $1 AND status NOT IN ('Rejected','Cancelled') ORDER BY date DESC,no DESC LIMIT 1`,
       [`${marker}%`],
     );
     if (existing.rows[0]) {

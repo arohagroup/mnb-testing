@@ -11,7 +11,8 @@ test("all finance menu pages read through the API, not static finance fixtures",
     .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
     .sort();
 
-  assert.equal(pageFiles.length, 23, "finance screen/component inventory changed; review this audit");
+  assert.equal(pageFiles.length, 24, "finance screen/component inventory changed; review this audit");
+  assert(pageFiles.includes("posted-cash-bank-ledger.tsx"), "The posted bank ledger must remain in the API-data audit");
 
   for (const file of pageFiles) {
     const source = await readFile(path.join(pagesDir, file), "utf8");

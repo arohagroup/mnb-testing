@@ -25,6 +25,7 @@ interface PurchaseEntry {
   status: PurchaseStatus; accountId?: string | null;
   grniFlow?: boolean; goodsReceiptId?: number | null; goodsReceiptNo?: string | null;
   financeStatus?: string | null; financeReason?: string | null;
+  paymentStatus?: string;
 }
 interface AccountOption {
   id: string;
@@ -285,7 +286,7 @@ export default function PurchaseEntry() {
                 </div>
                 <span className="text-sm text-muted-foreground hidden md:block">{pur.category}</span>
                 <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(pur.date)}</span>
-                <Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[pur.status]}`}>{pur.status}</Badge>
+                <Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[pur.status]}`}>{pur.paymentStatus || (pur.status === "Received" ? "Posted" : pur.status)}</Badge>
                 <span className="text-sm font-semibold whitespace-nowrap">BHD {Number(pur.total).toFixed(3)}</span>
               </div>
             ))}
@@ -300,7 +301,7 @@ export default function PurchaseEntry() {
             <NavigationContextBreadcrumb destination="Vendor Invoice" />
             <DialogTitle className="flex items-center justify-between gap-2">
               <span>{selected?.no}</span>
-              <Badge variant="outline" className={`text-xs font-semibold border ${selected ? STATUS_COLORS[selected.status] : ""}`}>{selected?.status}</Badge>
+              <Badge variant="outline" className={`text-xs font-semibold border ${selected ? STATUS_COLORS[selected.status] : ""}`}>{selected?.paymentStatus || (selected?.status === "Received" ? "Posted" : selected?.status)}</Badge>
             </DialogTitle>
           </DialogHeader>
           {selected && (
@@ -343,7 +344,7 @@ export default function PurchaseEntry() {
                        disabled={statusMutation.isPending || ALL_STATUSES.indexOf(s) !== ALL_STATUSES.indexOf(selected.status) + 1}
                       className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${selected.status === s ? `${STATUS_COLORS[s]} border-current scale-[1.02]` : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
                       {selected.status === s && <div className="w-1.5 h-1.5 rounded-full bg-current" />}
-                      {s === "Received" ? "Received (Post Invoice)" : s}
+                      {s === "Received" ? "Post Invoice" : s}
                     </button>
                   ))}
                 </div>

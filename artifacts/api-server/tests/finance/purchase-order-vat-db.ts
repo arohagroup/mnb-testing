@@ -18,7 +18,7 @@ export const pool = {
     if (sql.includes("FROM tax_settings")) return { rows: [{ data: state.vat }] };
     if (sql.includes("FROM vendors")) return { rows: [{ id: "v1", name: "ABC Spice Supplier", status: "Active" }] };
     if (sql.includes("FROM branches")) return { rows: [{ name: "Isa Town" }] };
-    if (sql.includes("FROM purchase_returns") || sql.includes("FROM vendor_payments")) return { rows: [] };
+    if (sql.includes("FROM purchase_returns") || sql.includes("FROM vendor_payments") || sql.includes("FROM goods_receiving")) return { rows: [] };
     throw new Error(`Unexpected SQL: ${sql}`);
   },
 };

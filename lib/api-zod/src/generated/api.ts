@@ -1073,6 +1073,10 @@ export const ListPurchaseOrdersResponseItem = zod.object({
   "vatRate": zod.number().nullable(),
   "estimatedVat": zod.number().nullable(),
   "estimatedGrossTotal": zod.number().nullable(),
+  "receivedAmount": zod.number().nullish(),
+  "remainingCommitment": zod.number().nullish(),
+  "receiptStatus": zod.string().optional(),
+  "outstandingAmount": zod.number().nullish().describe('Unreceived PO commitment at PO prices, not supplier Accounts Payable.'),
   "lines": zod.array(zod.record(zod.string(), zod.unknown()))
 })
 export const ListPurchaseOrdersResponse = zod.array(ListPurchaseOrdersResponseItem)
@@ -1111,6 +1115,10 @@ export const CreatePurchaseOrderResponse = zod.object({
   "vatRate": zod.number().nullable(),
   "estimatedVat": zod.number().nullable(),
   "estimatedGrossTotal": zod.number().nullable(),
+  "receivedAmount": zod.number().nullish(),
+  "remainingCommitment": zod.number().nullish(),
+  "receiptStatus": zod.string().optional(),
+  "outstandingAmount": zod.number().nullish().describe('Unreceived PO commitment at PO prices, not supplier Accounts Payable.'),
   "lines": zod.array(zod.record(zod.string(), zod.unknown()))
 })
 
@@ -1126,6 +1134,10 @@ export const GetPurchaseOrderResponse = zod.object({
   "vatRate": zod.number().nullable(),
   "estimatedVat": zod.number().nullable(),
   "estimatedGrossTotal": zod.number().nullable(),
+  "receivedAmount": zod.number().nullish(),
+  "remainingCommitment": zod.number().nullish(),
+  "receiptStatus": zod.string().optional(),
+  "outstandingAmount": zod.number().nullish().describe('Unreceived PO commitment at PO prices, not supplier Accounts Payable.'),
   "lines": zod.array(zod.record(zod.string(), zod.unknown()))
 })
 
@@ -1167,6 +1179,10 @@ export const UpdatePurchaseOrderResponse = zod.object({
   "vatRate": zod.number().nullable(),
   "estimatedVat": zod.number().nullable(),
   "estimatedGrossTotal": zod.number().nullable(),
+  "receivedAmount": zod.number().nullish(),
+  "remainingCommitment": zod.number().nullish(),
+  "receiptStatus": zod.string().optional(),
+  "outstandingAmount": zod.number().nullish().describe('Unreceived PO commitment at PO prices, not supplier Accounts Payable.'),
   "lines": zod.array(zod.record(zod.string(), zod.unknown()))
 })
 
@@ -2139,6 +2155,9 @@ export const GetProcurementWorkspaceResponse = zod.object({
   "total": zod.number(),
   "deliveryDate": zod.string(),
   "notes": zod.string(),
+  "receivedAmount": zod.number().nullish(),
+  "remainingCommitment": zod.number().nullish(),
+  "receiptStatus": zod.string().optional(),
   "lines": zod.array(zod.object({
   "item": zod.string(),
   "qty": zod.number(),
@@ -2162,7 +2181,10 @@ export const GetProcurementWorkspaceResponse = zod.object({
   "status": zod.string(),
   "branch": zod.string(),
   "goodsReceiptNo": zod.string(),
-  "purchaseOrderNo": zod.string()
+  "purchaseOrderNo": zod.string(),
+  "paidAmount": zod.number().optional(),
+  "outstandingAmount": zod.number().optional(),
+  "paymentStatus": zod.string().optional()
 })),
   "receipts": zod.array(zod.object({
   "id": zod.number(),
@@ -2212,7 +2234,8 @@ export const GetProcurementWorkspaceResponse = zod.object({
   "reference": zod.string(),
   "branch": zod.string(),
   "purchaseInvoiceNo": zod.string(),
-  "purchaseOrderNo": zod.string()
+  "purchaseOrderNo": zod.string(),
+  "bankName": zod.string().optional()
 })),
   "credits": zod.array(zod.object({
   "id": zod.string(),
@@ -2255,6 +2278,21 @@ export const GetProcurementWorkspaceResponse = zod.object({
   "status": zod.string(),
   "amount": zod.number(),
   "balanceImpact": zod.number(),
+  "sourceId": zod.string().optional(),
+  "flowReference": zod.string().optional(),
+  "displayStatus": zod.string().optional(),
+  "postingStatus": zod.string().optional(),
+  "postingReason": zod.string().optional(),
+  "postedBy": zod.string().optional(),
+  "bankName": zod.string().optional(),
+  "journalId": zod.string().optional(),
+  "journalNo": zod.string().optional(),
+  "journalDebit": zod.number().optional(),
+  "journalCredit": zod.number().optional(),
+  "postedApImpact": zod.number().optional(),
+  "grniImpact": zod.number().optional(),
+  "commitmentImpact": zod.number().nullish(),
+  "paymentImpact": zod.number().optional(),
   "sourcePath": zod.string(),
   "description": zod.string(),
   "currency": zod.string()

@@ -51,6 +51,34 @@ export function activeFor(order: ProcurementOrder, payments: ProcurementPayment[
 }
 
 export type LedgerRow = ProcurementActivity & { running: number };
+const stageOrder: Record<string, number> = { PurchaseOrder: 0, Receipt: 1, GoodsReturn: 2, Invoice: 3, PurchaseReturn: 4, Payment: 5 };
+export const compareActivity = (a: ProcurementActivity, b: ProcurementActivity) =>
+  day(a.date).localeCompare(day(b.date))
+  || Number(a.id.startsWith("Reversal:")) - Number(b.id.startsWith("Reversal:"))
+  || (stageOrder[a.kind] ?? 99) - (stageOrder[b.kind] ?? 99)
+  || a.id.localeCompare(b.id);
+
+/** Per-purchase-flow posted balances include pre-period history; display filters must not change them. */
+export function buildP2PPositions(activity: ProcurementActivity[]) {
+  type Position = { commitment: number | null; grni: number; ap: number; paid: number };
+  const byFlow = new Map<string, Position>();
+  const positions = new Map<string, Position>();
+  for (const row of [...activity].sort(compareActivity)) {
+    if (!row.flowReference) continue;
+    const flowKey = `${supplierKey(row.vendorId, row.vendorName)}|${row.branch}|${row.flowReference}`;
+    const previous = byFlow.get(flowKey) ?? { commitment: 0, grni: 0, ap: 0, paid: 0 };
+    const position = {
+      commitment: previous.commitment === null || row.commitmentImpact === null ? null
+        : round3(previous.commitment + (row.commitmentImpact ?? 0)),
+      grni: round3(previous.grni + (row.grniImpact ?? 0)),
+      ap: round3(previous.ap + (row.postedApImpact ?? 0)),
+      paid: round3(previous.paid + (row.paymentImpact ?? 0)),
+    };
+    byFlow.set(flowKey, position);
+    positions.set(row.id, position);
+  }
+  return positions;
+}
 
 /** Opening from all pre-from history; running balance over every in-range row (filters applied later for display only). */
 export function buildLedger(
@@ -59,7 +87,7 @@ export function buildLedger(
 ) {
   const scoped = activity
     .filter(a => (!o.supplier || supplierKey(a.vendorId, a.vendorName) === o.supplier) && (!o.branch || a.branch === o.branch))
-    .sort((a, b) => day(a.date).localeCompare(day(b.date)) || a.id.localeCompare(b.id));
+    .sort(compareActivity);
   const opening = scoped.filter(a => o.from && day(a.date) < o.from).reduce((t, a) => t + a.balanceImpact, 0);
   let run = opening;
   const rows: LedgerRow[] = scoped

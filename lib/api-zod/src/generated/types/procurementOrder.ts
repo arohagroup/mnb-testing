@@ -19,5 +19,10 @@ export interface ProcurementOrder {
   total: number;
   deliveryDate: string;
   notes: string;
+  /** @nullable */
+  receivedAmount?: number | null;
+  /** @nullable */
+  remainingCommitment?: number | null;
+  receiptStatus?: string;
   lines: ProcurementOrderLine[];
 }

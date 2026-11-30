@@ -110,8 +110,14 @@ function mapEmployee(e: any) {
   };
 }
 function mapPO(o: any) {
+  const derivedStatus = ["Approved", "Sent", "Partially", "Received"].includes(o.status)
+    ? o.receiptStatus === "Partially Received" ? "Partially"
+      : o.receiptStatus === "Fully Received" ? "Received" : o.status
+    : o.status;
   return {
     ...o,
+    recordedStatus: o.status,
+    status: derivedStatus,
     poNumber: o.no ?? o.poNumber,
     issueDate: o.date ?? o.issueDate,
     items: (o.lines ?? o.items ?? []).map((l: any) => ({

@@ -22,4 +22,7 @@ export interface ProcurementInvoice {
   branch: string;
   goodsReceiptNo: string;
   purchaseOrderNo: string;
+  paidAmount?: number;
+  outstandingAmount?: number;
+  paymentStatus?: string;
 }

@@ -50,3 +50,9 @@ For BHD ledger checks, compare values in integer thousandths rather than with Ja
 **Why:** Binary floating-point arithmetic can make a correct three-decimal PostgreSQL balance appear unequal to an expected balance after a large debit or credit.
 
 **How to apply:** Convert stored and expected BHD values to rounded thousandths before asserting balances or deltas. If a post-commit check fails, inspect the saved journals and balances read-only before considering any retry.
+
+A configured API test URL can identify the same database as an app URL. Do not weaken the isolation guard because the secret is named as a test database.
+
+**Why:** Isolation checks have rejected this workspace's configured test target. Schema-only reads plus a fresh disposable loopback PostgreSQL server allow real SQL tests without customer data or writes to the source.
+
+**How to apply:** Keep the source read-only, use a matching PostgreSQL major, bind disposable servers to loopback, and stop/remove them after the test. PostgreSQL's text rendering of a loopback inet value may include `/32`; validate that representation explicitly rather than broadly relaxing the host check.

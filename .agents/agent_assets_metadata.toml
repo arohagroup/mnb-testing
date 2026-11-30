@@ -303,3 +303,17 @@ mtime_ms = 1794565492175
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/64e4e284-cc00-42a7-a70f-de0b51ad9a15/0384cf9e-a014-4960-b3e7-00edbd8e4e2f"
 storage_version_token = "1794565493798073"
 content_type = "text/csv"
+
+[[outputs]]
+id = "KMBTXIRftsV2WIk4BeGRv"
+uri = "file://reports/p2p-accounting-audit.html"
+type = "html"
+title = "P2P Accounting Audit and Implementation Report"
+description = "Verified saved-record findings, changes, accounting checks, test results, and the requirements that remain unfinished."
+logical_id = "9b155577-c54b-43ad-b844-fcf98235fb65"
+content_hash = "sha256:1e0e2c33205e0473398299d81ff4cbf98d9c5df2063cc8d4daed5d91adb479d1"
+size = 15884
+mtime_ms = 1796020573258
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/9b155577-c54b-43ad-b844-fcf98235fb65/92719c3c-7777-4a23-8a35-034492441296"
+storage_version_token = "1796020636742036"
+content_type = "text/html"

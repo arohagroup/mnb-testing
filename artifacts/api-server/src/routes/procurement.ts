@@ -15,6 +15,8 @@ import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-work
 import { purchaseOrderNet, purchaseOrderVatSummary, resolvePurchaseOrderVatRate } from "../lib/purchase-order-vat";
 import { orderErrorStatus, validateOrderContext, validateOrderLines, validateOrderTransition } from "../lib/purchase-order-policy";
 import { bindCatalogLines, catalogTransactionClient } from "../lib/inventory-catalog";
+import { orderReceiptPosition } from "../lib/p2p-audit";
+import { assertUniquePaymentReference } from "../lib/purchase-duplicate-controls";
 
 const router = Router();
 
@@ -127,12 +129,16 @@ router.get("/purchase-orders", async (req, res) => {
     const lines  = await db.select().from(purchaseOrderLines);
     const { rows: credits } = await pool.query("SELECT * FROM purchase_returns WHERE status='Confirmed'");
     const { rows: payments } = await pool.query("SELECT * FROM vendor_payments WHERE status='Completed'");
+    const { rows: receipts } = await pool.query("SELECT * FROM goods_receiving WHERE status='Posted'");
     const result = orders.map(o => ({
       ...o,
       ...purchaseOrderVatSummary(o),
+      ...orderReceiptPosition(o, lines.filter(l => l.poId === o.id), receipts),
       ...(() => {
         const b = orderBalances({ ...o, vendor_id: o.vendorId, vendor_name: o.vendorName }, payments, credits);
-        return { paidAmount: b.paid, creditAmount: b.credit, outstandingAmount: o.status === "Received" ? b.outstanding : 0, supplierCredit: b.supplierCredit };
+        const position = orderReceiptPosition(o, lines.filter(l => l.poId === o.id), receipts);
+        return { paidAmount: b.paid, creditAmount: b.credit,
+          outstandingAmount: position.remainingCommitment, supplierCredit: b.supplierCredit };
       })(),
       lines: lines.filter(l => l.poId === o.id),
     }));
@@ -148,7 +154,8 @@ router.get("/purchase-orders/:id", async (req, res) => {
     if (!order) { res.status(404).json({ error: "Not found" }); return; }
     assertProcurementBranch(req.staff, order.branch);
     const lines = await db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, order.id));
-    res.json({ ...order, ...purchaseOrderVatSummary(order), lines });
+    const receipts = (await pool.query("SELECT * FROM goods_receiving WHERE po_ref=$1 OR po_ref=$2", [order.id, order.no])).rows;
+    res.json({ ...order, ...purchaseOrderVatSummary(order), ...orderReceiptPosition(order, lines, receipts), lines });
   } catch (e: any) {
     res.status(orderErrorStatus(e)).json({ error: e.message });
   }
@@ -313,6 +320,7 @@ router.post("/vendor-payments", async (req, res) => {
   try {
     await client.query("BEGIN");
     transactionOpen = true;
+    await assertUniquePaymentReference(client, { reference: body.reference, vendorName, bank: body.bank, method, status });
     let order: any;
     let invoice: any;
     if (invoiceId) {
@@ -426,6 +434,9 @@ router.put("/vendor-payments/:id", async (req, res) => {
         && (!(body.bank ?? current.bank) || !String(body.reference ?? current.reference ?? "").trim()))) {
       throw Object.assign(new Error("Select a supported method, bank account and payment reference."), { statusCode: 400 });
     }
+    await assertUniquePaymentReference(client, {
+      reference: body.reference ?? current.reference, vendorName, bank: body.bank ?? current.bank, method, status,
+    }, String(current.id));
     const { rows } = await client.query(
       `UPDATE vendor_payments SET
          date=$1,vendor_id=$2,vendor_name=$3,po_ref=$4,amount=$5,method=$6,bank=$7,

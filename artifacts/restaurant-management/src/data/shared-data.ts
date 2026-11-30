@@ -237,6 +237,10 @@ export interface PurchaseOrder {
   vatRate?: number | null;
   estimatedVat?: number | null;
   estimatedGrossTotal?: number | null;
+  receivedAmount?: number | null;
+  remainingCommitment?: number | null;
+  receiptStatus?: string;
+  recordedStatus?: string;
 }
 
 // Helper to compute total from lines

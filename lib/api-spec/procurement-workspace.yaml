@@ -163,6 +163,9 @@ components:
         total: { type: number }
         deliveryDate: { type: string }
         notes: { type: string }
+        receivedAmount: { type: [number, "null"] }
+        remainingCommitment: { type: [number, "null"] }
+        receiptStatus: { type: string }
         lines: { type: array, items: { $ref: "#/components/schemas/ProcurementOrderLine" } }
     ProcurementInvoice:
       type: object
@@ -183,6 +186,9 @@ components:
         branch: { type: string }
         goodsReceiptNo: { type: string }
         purchaseOrderNo: { type: string }
+        paidAmount: { type: number }
+        outstandingAmount: { type: number }
+        paymentStatus: { type: string }
     ProcurementReceiptLine:
       type: object
       required: [item, orderedQty, receivedQty, unit, unitCost]
@@ -245,6 +251,7 @@ components:
         branch: { type: string }
         purchaseInvoiceNo: { type: string }
         purchaseOrderNo: { type: string }
+        bankName: { type: string }
     ProcurementWorkspace:
       type: object
       required: [suppliers, orders, invoices, receipts, goodsReturns, payments, credits, activity, canConfirm, generatedAt]
@@ -273,6 +280,21 @@ components:
         status: { type: string }
         amount: { type: number }
         balanceImpact: { type: number }
+        sourceId: { type: string }
+        flowReference: { type: string }
+        displayStatus: { type: string }
+        postingStatus: { type: string }
+        postingReason: { type: string }
+        postedBy: { type: string }
+        bankName: { type: string }
+        journalId: { type: string }
+        journalNo: { type: string }
+        journalDebit: { type: number }
+        journalCredit: { type: number }
+        postedApImpact: { type: number }
+        grniImpact: { type: number }
+        commitmentImpact: { type: [number, "null"] }
+        paymentImpact: { type: number }
         sourcePath: { type: string }
         description: { type: string }
         currency: { type: string }

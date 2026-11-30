@@ -127,10 +127,22 @@ export async function receiptMatchDetails(client: FinancePostingClient, receiptI
   return { ...original, remainingValue, vatRate };
 }
 
-export async function validateInvoiceMatch(client: FinancePostingClient, receiptId: number, vendor: string, net: number, excludeInvoiceId = 0) {
+export async function validateInvoiceMatch(client: FinancePostingClient, receiptId: number, vendor: string, net: number, excludeInvoiceId = 0,
+  detail?: { item: string; quantity: number; unitPrice: number }) {
   const match = await receiptMatchDetails(client, receiptId, excludeInvoiceId);
   if (String(match.receipt.vendor).trim().toLowerCase() !== vendor.trim().toLowerCase()) throw fail("The invoice vendor must match the selected GRN vendor");
   if (milli(net) !== milli(match.remainingValue)) throw fail(`This full-value match requires invoice goods value BHD ${match.remainingValue.toFixed(3)} before VAT`);
+  const receivedLines = (parse(match.receipt.lines) ?? []).filter((l: any) => Number(l.receivedQty ?? l.received_qty) > 0);
+  if (detail && receivedLines.length === 1) {
+    const line = receivedLines[0];
+    const cost = Number(line.unitCost ?? line.unit_cost);
+    const expectedQuantity = match.remainingValue / cost;
+    const normalize = (value: string) => String(value).trim().replace(/\s+/g, " ").toLowerCase();
+    if (normalize(detail.item) !== normalize(line.item) || milli(detail.unitPrice) !== milli(cost)
+        || milli(detail.quantity) !== milli(expectedQuantity)) {
+      throw fail("Invoice item, quantity and unit price must match the remaining GRN goods. Resolve quantity or price differences before posting.");
+    }
+  }
   return match;
 }
 

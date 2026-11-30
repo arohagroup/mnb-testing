@@ -19,6 +19,22 @@ export interface ProcurementActivity {
   status: string;
   amount: number;
   balanceImpact: number;
+  sourceId?: string;
+  flowReference?: string;
+  displayStatus?: string;
+  postingStatus?: string;
+  postingReason?: string;
+  postedBy?: string;
+  bankName?: string;
+  journalId?: string;
+  journalNo?: string;
+  journalDebit?: number;
+  journalCredit?: number;
+  postedApImpact?: number;
+  grniImpact?: number;
+  /** @nullable */
+  commitmentImpact?: number | null;
+  paymentImpact?: number;
   sourcePath: string;
   description: string;
   currency: string;

@@ -18,6 +18,16 @@ export interface PurchaseOrderDocument {
   estimatedVat: number | null;
   /** @nullable */
   estimatedGrossTotal: number | null;
+  /** @nullable */
+  receivedAmount?: number | null;
+  /** @nullable */
+  remainingCommitment?: number | null;
+  receiptStatus?: string;
+  /**
+     * Unreceived PO commitment at PO prices, not supplier Accounts Payable.
+     * @nullable
+     */
+  outstandingAmount?: number | null;
   lines: PurchaseOrderDocumentLinesItem[];
   [key: string]: unknown;
  }

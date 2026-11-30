@@ -30,9 +30,10 @@ export async function validateOrderContext(client: Queryable, staff: any, input:
 
 export function validateOrderTransition(current: string, next: unknown) {
   if (next === current) return;
+  if (next === "Received" || next === "Partially") invalid("Receipt status is updated automatically by posted GRNs. Open Goods Receiving to receive this order.", 409);
   if (next === "Approved" || next === "Cancelled") invalid("Use Approval Workflow to approve or reject this purchase order.");
   const transitions: Record<string, string[]> = {
-    Draft: ["Pending"], Approved: ["Sent"], Sent: ["Partially", "Received"], Partially: ["Received"],
+    Draft: ["Pending"], Approved: ["Sent"],
   };
   if (typeof next !== "string" || !transitions[current]?.includes(next)) {
     invalid("Follow the order sequence: Draft → approval → Approved → Sent → Received.", 409);

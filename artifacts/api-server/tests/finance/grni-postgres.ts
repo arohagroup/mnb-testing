@@ -74,7 +74,7 @@ export async function run(client: any) {
     return call(`/goods-receiving/${g.id}/status`, "PATCH", { status: "Posted" });
   };
   const invoice = (g: any, amount = 100, vat = 10) => ({
-    vendor: "Test Vendor", item: "Invoice for furniture", quantity: 1, unitPrice: amount, vat,
+    vendor: "Test Vendor", item: "Test Furniture Item", quantity: amount / 10, unitPrice: 10, vat,
     goodsReceiptId: g.id, accountId: "asset", date: "2026-10-20",
   });
   try {

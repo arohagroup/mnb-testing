@@ -90,6 +90,11 @@ export async function validateReceiptOrder(client: CatalogClient, receipt: any) 
     if (!matching.length || (line.catalogItemId && matching.some(candidate => candidate.catalog_id && candidate.catalog_id !== line.catalogItemId))) {
       throw catalogError("Receipt items, catalog identities and units must match the linked purchase order.", 400);
     }
+    const prices = new Set(matching.map(candidate => Math.round(Number(candidate.unit_price ?? candidate.unitPrice) * 1000)));
+    const receivedPrice = Math.round(Number(line.unitCost ?? line.unit_cost) * 1000);
+    if (prices.size !== 1 || !prices.has(receivedPrice)) {
+      throw catalogError(`${line.item}: receipt unit cost must match the PO unit price. Resolve ambiguous lines or price differences before posting.`);
+    }
     used.set(key(line), (used.get(key(line)) || 0) + quantity);
     if (used.get(key(line))! > (capacity.get(key(line)) || 0) + 0.0005) {
       throw catalogError(`${line.item}: received quantity exceeds the purchase order's remaining quantity.`);

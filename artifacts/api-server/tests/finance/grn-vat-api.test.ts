@@ -16,7 +16,7 @@ test("GRN VAT is saved as an estimate and rejected when VAT registration is off"
     if (sql.includes("SELECT * FROM purchase_orders")) return { rows: [{
       id: params[0], no: params[0], branch: "Hoora", vendor_name: "Test Vendor", status: "Approved",
     }] } as any;
-    if (sql.includes("FROM purchase_order_lines")) return { rows: [{ item: "Rice", qty: 5, unit: "kg" }] } as any;
+    if (sql.includes("FROM purchase_order_lines")) return { rows: [{ item: "Rice", qty: 5, unit: "kg", unit_price: 10 }] } as any;
     if (sql.includes("SELECT lines FROM goods_receiving")) return { rows: [] } as any;
     if (/SELECT \* FROM accounts/.test(sql)) {
       return { rows: [{ id: "receipt-account", type: "Assets", status: "Active", branch: "Hoora", is_group_account: false }] } as any;

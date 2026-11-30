@@ -101,6 +101,12 @@ components:
         vatRate: { type: number, nullable: true }
         estimatedVat: { type: number, nullable: true }
         estimatedGrossTotal: { type: number, nullable: true }
+        receivedAmount: { type: [number, "null"] }
+        remainingCommitment: { type: [number, "null"] }
+        receiptStatus: { type: string }
+        outstandingAmount:
+          type: [number, "null"]
+          description: Unreceived PO commitment at PO prices, not supplier Accounts Payable.
         lines:
           type: array
           items:

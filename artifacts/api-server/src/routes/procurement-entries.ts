@@ -10,6 +10,8 @@ import { isGroup } from "../lib/accounting-rules";
 import vendorInvoiceWorkflowRouter from "./vendor-invoice-workflow";
 import { recordBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 import { bindCatalogLines, validateReceiptOrder } from "../lib/inventory-catalog";
+import { invoicePaymentStatus } from "../lib/p2p-audit";
+import { updateOrderReceiptStatus } from "../lib/p2p-audit";
 
 const router = Router();
 
@@ -85,12 +87,21 @@ router.get("/purchase-entries/account-options", async (_req, res) => {
 
 router.get("/purchase-entries", async (_req, res) => {
   const { rows } = await pool.query(
-    `SELECT p.*, g.no AS goods_receipt_no, f.status AS finance_status, f.reason AS finance_reason
+    `SELECT p.*, g.no AS goods_receipt_no, f.status AS finance_status, f.reason AS finance_reason,
+       j.status AS journal_status,
+       COALESCE((SELECT SUM(v.amount) FROM vendor_payments v WHERE v.purchase_invoice_id=p.id
+         AND v.status='Completed' AND COALESCE(v.currency,'BHD')='BHD'),0) AS paid_amount,
+       COALESCE((SELECT SUM(c.total) FROM purchase_returns c WHERE c.source_invoice_id=p.id
+         AND c.status='Confirmed'),0) AS credit_amount
      FROM purchase_entries p LEFT JOIN goods_receiving g ON g.id=p.goods_receipt_id
      LEFT JOIN finance_posting_events f ON f.source_type='purchase_entry' AND f.source_id=p.id::text AND f.event_type='received'
+     LEFT JOIN journal_entries j ON j.id=f.journal_id
      ORDER BY p.date DESC,p.id DESC`
   );
-  res.json(camelize(rows));
+  res.json(camelize(rows.map(row => ({
+    ...row, payment_status: invoicePaymentStatus(row, Number(row.paid_amount), Number(row.credit_amount),
+      row.finance_status === "Posted" && row.journal_status === "Posted"),
+  }))));
 });
 
 router.use(vendorInvoiceWorkflowRouter);
@@ -194,6 +205,7 @@ async function postGoodsReceipt(client: any, row: any, staff: any) {
     "UPDATE goods_receiving SET lines=$1::jsonb WHERE id=$2",
     [JSON.stringify(savedLines), row.id],
   );
+  await updateOrderReceiptStatus(client, row);
   return { financePosting, inventoryPosting, inventoryStatus, inventoryReason };
 }
 

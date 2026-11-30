@@ -2,6 +2,8 @@ import { pool } from "@workspace/db";
 import type { StaffPrincipal } from "../middlewares/authorization";
 import { RESTAURANT_OUTLETS, recordBranchesForOutlets } from "./outlets";
 import { money, normalizedName, sameSupplier } from "./purchase-credit-policy";
+import { invoiceBalance } from "./supplier-payables";
+import { invoicePaymentStatus, journalAudit, orderReceiptPosition, originalControlAccount, receiptCommitmentValue } from "./p2p-audit";
 
 export const purchaseViewPaths = {
   "purchase-returns": "/procurement/purchase-returns",
@@ -67,7 +69,7 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
   const empty = { suppliers, orders: [], invoices: [], receipts: [], goodsReturns: [], payments: [], credits: [], activity: [],
     canConfirm: canConfirmPurchaseCredit(staff), generatedAt: new Date().toISOString() };
   if (view === "suppliers") return empty;
-  const [poResult, lineResult, invoiceResult, receiptResult, goodsResult, paymentResult, creditResult] = await Promise.all([
+  const [poResult, lineResult, invoiceResult, receiptResult, goodsResult, paymentResult, creditResult, postingResult, bankResult, reversalResult] = await Promise.all([
     pool.query("SELECT * FROM purchase_orders ORDER BY date,id"),
     pool.query("SELECT * FROM purchase_order_lines ORDER BY id"),
     pool.query("SELECT * FROM purchase_entries ORDER BY date,id"),
@@ -75,7 +77,17 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
     pool.query("SELECT * FROM goods_receiving_returns ORDER BY date,id"),
     pool.query("SELECT * FROM vendor_payments ORDER BY date,id"),
     pool.query(`${creditSelect} ORDER BY c.date,c.id`),
+    pool.query(`SELECT f.*, j.no AS journal_no, j.status AS journal_status, j.lines AS journal_lines,
+        j.created_by, j.date AS journal_date
+      FROM finance_posting_events f LEFT JOIN journal_entries j ON j.id=f.journal_id
+      WHERE f.source_type IN ('goods_receiving','goods_receiving_return','purchase_entry','vendor_payment','purchase_return')`),
+    pool.query("SELECT id,code,name,bank_name FROM bank_accounts"),
+    pool.query("SELECT * FROM journal_entries WHERE description LIKE 'Reversal of journal %' AND status='Posted'"),
   ]);
+  const postingFor = (type: string, id: unknown, eventType: string) => postingResult.rows.find(p =>
+    p.source_type === type && String(p.source_id) === String(id) && p.event_type === eventType);
+  const receiptPosting = (id: unknown) => postingFor("goods_receiving", id, "posted");
+  const invoicePosting = (id: unknown) => postingFor("purchase_entry", id, "received");
   const allOrders = poResult.rows;
   const ordersRaw = allOrders.filter(o => purchaseBranchAllowed(staff, o.branch));
   const visibleOrderIds = new Set(ordersRaw.map(o => o.id));
@@ -94,6 +106,7 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
     return globalPurchaseScope(staff) || Boolean(paymentInvoice(p)) || (order && visibleOrderIds.has(order.id));
   });
   const receiptsById = new Map(receiptsRaw.map(receipt => [String(receipt.id), receipt]));
+  const orderNumber = (reference: unknown) => ordersRaw.find(o => [String(o.id), String(o.no)].includes(String(reference)))?.no ?? reference;
   const receiptForInvoice = (invoice: any) => invoice?.goods_receipt_id == null
     ? undefined
     : receiptsById.get(String(invoice.goods_receipt_id));
@@ -105,22 +118,26 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
     id: str(o.id), no: str(o.no), date: str(o.date), vendorId: o.vendor_id ?? vendorIdFor(o.vendor_name),
     vendorName: str(o.vendor_name), branch: str(o.branch), status: str(o.status), total: num(o.total),
     deliveryDate: str(o.delivery_date), notes: str(o.notes),
+    ...orderReceiptPosition(o, lineResult.rows.filter(l => l.po_id === o.id), receiptsRaw),
     lines: lineResult.rows.filter(l => l.po_id === o.id).map(l => ({
       item: str(l.item), qty: num(l.qty), unit: str(l.unit), unitPrice: num(l.unit_price), total: num(l.total),
     })),
   }));
   const invoices = invoicesRaw.map(i => {
     const receipt = receiptForInvoice(i);
+    const balance = invoiceBalance(i, paymentsRaw, creditsRaw);
     return {
       id: num(i.id), no: str(i.no), invoiceNo: str(i.invoice_no), vendor: str(i.vendor), date: str(i.date),
       item: str(i.item), category: str(i.category), quantity: num(i.quantity), unitPrice: num(i.unit_price),
       vat: num(i.vat), total: num(i.total), status: str(i.status), branch: str(i.branch),
-      goodsReceiptNo: str(receipt?.no), purchaseOrderNo: str(receipt?.po_ref),
+      goodsReceiptNo: str(receipt?.no), purchaseOrderNo: str(orderNumber(receipt?.po_ref)),
+      paidAmount: balance.paid, outstandingAmount: balance.outstanding,
+      paymentStatus: invoicePaymentStatus(i, balance.paid, balance.credit, journalAudit(invoicePosting(i.id)).postingStatus === "Posted"),
     };
   });
   const receipts = receiptsRaw.map(r => ({
     id: num(r.id), no: str(r.no), date: str(r.date), vendor: str(r.vendor), branch: str(r.branch),
-    poRef: str(r.po_ref), status: str(r.status), remarks: str(r.remarks),
+    poRef: str(orderNumber(r.po_ref)), status: str(r.status), remarks: str(r.remarks),
     lines: (Array.isArray(r.lines) ? r.lines : []).map((l: any) => ({
       item: str(l.item), orderedQty: num(l.orderedQty), receivedQty: num(l.receivedQty), unit: str(l.unit), unitCost: num(l.unitCost),
     })),
@@ -137,7 +154,7 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
     const receipt = receiptForInvoice(invoice);
     const linkedOrder = paymentOrder(p);
     const visibleOrder = linkedOrder && visibleOrderIds.has(linkedOrder.id) ? linkedOrder : undefined;
-    const purchaseOrderNo = str(receipt?.po_ref || visibleOrder?.no);
+    const purchaseOrderNo = str(orderNumber(receipt?.po_ref) || visibleOrder?.no);
     return {
       id: str(p.id), no: str(p.no), date: str(p.date), vendorId: p.vendor_id ?? vendorIdFor(p.vendor_name),
       vendorName: str(p.vendor_name), poRef: str(p.po_ref), amount: num(p.amount),
@@ -145,6 +162,8 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
       branch: str(invoice?.branch ?? visibleOrder?.branch),
       purchaseInvoiceNo: invoice ? str(invoice.invoice_no || invoice.no) : "",
       purchaseOrderNo,
+      bankName: p.method === "Cash" ? "Cash" : str(bankResult.rows.find(b =>
+        [b.id, b.code, b.name, b.bank_name].some(v => v && String(v) === String(p.bank)))?.name || "Bank account unavailable"),
     };
   });
   const credits = creditsRaw.map(serializePurchaseCredit);
@@ -169,6 +188,57 @@ export async function loadPurchaseWorkspace(staff: StaffPrincipal, view: Purchas
   }
   for (const c of credits) event("PurchaseReturn", c, c.total, c.status === "Confirmed" ? -c.total : 0,
     "/procurement/purchase-returns", `${c.sourceInvoiceNo} / ${c.purchaseOrderNo} — ${c.reason}`);
+  const reversals: any[] = [];
+  const sourceTypes: Record<string, [string, string]> = {
+    Receipt: ["goods_receiving", "posted"], Invoice: ["purchase_entry", "received"],
+    Payment: ["vendor_payment", "completed"], GoodsReturn: ["goods_receiving_return", "recorded"],
+    PurchaseReturn: ["purchase_return", "confirmed"],
+  };
+  for (const a of activity) {
+    const id = a.id.slice(a.kind.length + 1);
+    const invoice = a.kind === "Invoice" ? invoicesRaw.find(i => String(i.id) === id)
+      : a.kind === "Payment" ? paymentInvoice(paymentsRaw.find(p => String(p.id) === id) ?? {})
+      : a.kind === "PurchaseReturn" ? invoicesRaw.find(i => Number(i.id) === Number(creditsRaw.find(c => String(c.id) === id)?.source_invoice_id))
+      : undefined;
+    const receipt = a.kind === "Receipt" ? receiptsRaw.find(r => String(r.id) === id)
+      : a.kind === "GoodsReturn" ? receiptsById.get(String(goodsRaw.find(r => String(r.id) === id)?.source_grn_id))
+      : receiptForInvoice(invoice);
+    const order = a.kind === "PurchaseOrder" ? ordersRaw.find(o => String(o.id) === id)
+      : ordersRaw.find(o => [String(o.id), String(o.no)].includes(String(receipt?.po_ref ?? "")));
+    const source = sourceTypes[a.kind];
+    const grniAccount = receipt?.grni_flow ? originalControlAccount(receiptPosting(receipt.id), "credit") : undefined;
+    const apAccount = originalControlAccount(invoicePosting(invoice?.id), "credit");
+    const audit = journalAudit(source ? postingFor(source[0], id, source[1]) : undefined, grniAccount, apAccount);
+    Object.assign(a, audit, {
+      flowReference: str(order?.no || receipt?.no || invoice?.no || a.reference),
+      commitmentImpact: a.kind === "PurchaseOrder" ? (["Cancelled", "Closed"].includes(a.status) ? 0 : a.amount)
+        : a.kind === "Receipt" && receipt?.status === "Posted" && order && !["Cancelled", "Closed"].includes(order.status)
+          ? (() => { const v = receiptCommitmentValue(order, lineResult.rows.filter(l => l.po_id === order.id), receipt); return v === null ? null : -v; })() : 0,
+      paymentImpact: a.kind === "Payment" && audit.postingStatus === "Posted" ? a.amount : 0,
+    });
+    if (a.kind === "PurchaseOrder") a.postingStatus = "Commitment only";
+    if (a.kind === "Invoice") a.displayStatus = invoices.find(i => String(i.id) === id)?.paymentStatus;
+    if (a.kind === "PurchaseOrder") a.displayStatus = ["Cancelled", "Closed", "Draft", "Pending"].includes(a.status)
+      ? a.status : orders.find(o => String(o.id) === id)?.receiptStatus;
+    // Posted accounting is shown separately from the supplier document balance.
+    if (a.kind === "Payment") a.bankName = payments.find(p => p.id === id)?.bankName;
+    if (a.kind === "Payment" && !invoice && audit.postingStatus === "Posted") {
+      a.postingReason = "Posted payment has no verified invoice allocation. Its AP attribution requires finance review.";
+    }
+    for (const reversal of reversalResult.rows.filter(r =>
+      audit.journalId && String(r.description).startsWith(`Reversal of journal ${audit.journalId} (`))) {
+      reversals.push({
+        ...a, ...journalAudit({ status: "Posted", journal_status: reversal.status,
+          journal_id: reversal.id, journal_no: reversal.no, journal_lines: reversal.lines,
+          created_by: reversal.created_by }, grniAccount, apAccount),
+        id: `Reversal:${reversal.id}`, sourceId: id, reference: reversal.no, date: str(reversal.date),
+        description: `Reversal of ${a.reference} — ${String(reversal.description).split(" — ").slice(1).join(" — ") || "Finance correction"}`,
+        displayStatus: "Reversal posted", status: "Posted", balanceImpact: 0, commitmentImpact: 0,
+        paymentImpact: a.kind === "Payment" ? -a.paymentImpact : 0,
+      });
+    }
+  }
+  activity.push(...reversals);
   activity.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   return {
     ...empty,

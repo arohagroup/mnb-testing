@@ -172,7 +172,7 @@ describe("All Vendors report", () => {
     expect(within(purchaseFlow).getByRole("heading", { name: "PO-A-01" })).toBeTruthy();
     const purchaseTable = within(purchaseFlow).getByRole("table", { name: "PO-A-01 transactions" });
     expect(within(purchaseTable).getAllByRole("columnheader").map(header => header.textContent)).toEqual([
-      "Step", "Date", "Reference / description", "Status", "Amount", "Debit", "Credit", "Running balance", "Actions",
+      "Step", "Date", "Reference / description", "Status / posting", "Amount", "Journal debit", "Journal credit", "PO open", "GRNI balance", "AP balance", "Cash / bank paid", "Journal", "Actions",
     ]);
     expect(within(purchaseTable).getByTestId("row-vendor-transaction-PurchaseOrder:po-a").textContent).toContain("Purchase order");
     expect(within(purchaseTable).getByTestId("row-vendor-transaction-Receipt:grn-a").textContent).toContain("Goods receipt (GRN)");
@@ -240,6 +240,34 @@ describe("All Vendors report", () => {
     const dialog = screen.getByRole("dialog", { name: "INV-UUID-CHECK" });
     expect(dialog.textContent).toContain("Cooking oil");
     expect(dialog.textContent).not.toContain(internalId);
+  });
+
+  it("shows actual GRN journal totals separately from AP and preserves earlier balances when filtered", () => {
+    const current = workspace();
+    current.data.activity = current.data.activity.map((a: any) => ({
+      ...a, flowReference: "PO-A-01",
+      postingStatus: a.kind === "PurchaseOrder" ? "Commitment only" : "Posted",
+      commitmentImpact: a.kind === "PurchaseOrder" ? 100 : a.kind === "Receipt" ? -100 : 0,
+      grniImpact: a.kind === "Receipt" ? 100 : a.kind === "Invoice" ? -100 : 0,
+      postedApImpact: a.balanceImpact,
+      paymentImpact: a.kind === "Payment" ? 100 : 0,
+      journalId: a.kind === "Receipt" ? "8ac448f2-4c4f-4f86-902d-113421b7a910" : "",
+      journalNo: a.kind === "Receipt" ? "JV-GRN-01" : "",
+      journalDebit: a.kind === "PurchaseOrder" ? 0 : a.amount,
+      journalCredit: a.kind === "PurchaseOrder" ? 0 : a.amount,
+    }));
+    render(<AllVendors />);
+    fireEvent.click(screen.getByRole("button", { name: "View activity for Alpha Vendor" }));
+    const grnRow = screen.getByTestId("row-vendor-transaction-Receipt:grn-a");
+    const cells = within(grnRow).getAllByRole("cell").map(c => c.textContent);
+    expect(cells.slice(5, 11)).toEqual(["BHD 100.000", "BHD 100.000", "BHD 0.000", "BHD 100.000", "BHD 0.000", "BHD 0.000"]);
+    const journal = within(grnRow).getByRole("link", { name: "JV-GRN-01" });
+    expect(journal.getAttribute("href")).toContain("/finance/journal-entries?journal=");
+    expect(grnRow.textContent).not.toContain("8ac448f2");
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-03-02" } });
+    fireEvent.change(screen.getByLabelText("Activity type"), { target: { value: "Payment" } });
+    const paid = within(screen.getByTestId("row-vendor-transaction-Payment:pay-a")).getAllByRole("cell").map(c => c.textContent);
+    expect(paid.slice(7, 11)).toEqual(["BHD 0.000", "BHD 0.000", "BHD 0.000", "BHD 100.000"]);
   });
 
   it("filters a vendor's popup by activity and invoice or reference number", () => {
