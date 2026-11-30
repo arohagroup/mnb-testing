@@ -364,97 +364,70 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                         <p className="mt-1 text-xs text-muted-foreground">{hasFilters ? "Adjust or clear the filters to see more account activity." : "When a journal is posted to this account or a child account, its voucher trail will appear here."}</p>
                       </div>
                     ) : (
-                      <div className="space-y-4">
-                        {Array.from(activityTransactions.entries()).map(([transactionKey, lines]) => {
-                          const transaction = lines[0];
-                          const voucher = readableIdentifier(transaction.voucher);
-                          const sourceLabel = readableText(financeSourceLabel(transaction.sourceType, transaction.sourceEventType));
-                          const reference = readableIdentifier(transaction.referenceNo);
-                          const journalDescription = readableText(transaction.journalDescription);
-                          return (
-                            <article
-                              key={transactionKey}
-                              data-testid={`activity-transaction-${transaction.voucher}`}
-                              className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm"
-                            >
-                              <div className="overflow-x-auto border-b">
-                                <table className="w-full min-w-[900px] text-left text-xs" aria-label={`Transaction summary for ${voucher === "—" ? "posted journal" : voucher}`}>
-                                  <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
-                                    <tr>
-                                      {["Voucher", "Type", "Date", "Source", "Reference", "Description", "Lines"].map(label => (
-                                        <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
-                                      ))}
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    <tr className="align-top">
-                                      <td className="whitespace-nowrap px-3 py-3 font-semibold">
-                                        <a
-                                          href={journalHref(transaction.journalId)}
-                                          className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                          data-testid={`activity-voucher-${transaction.id}`}
-                                          title="Open the posted journal entry"
-                                        >
-                                          {voucher === "—" ? "Voucher not assigned" : voucher}
-                                        </a>
+                      <div className="overflow-x-auto rounded-xl border">
+                        <table className="w-full min-w-[1500px] text-left text-xs" aria-label="Posted movements and account lines">
+                          <thead className="sticky top-0 bg-muted text-[10px] uppercase tracking-wide text-muted-foreground">
+                            <tr>
+                              {["Voucher", "Type", "Date", "Source", "Reference", "Transaction description", "Account / journal line", "Division / cost centre", "Branch", "Debit", "Credit", "Running balance"].map(label => (
+                                <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          {Array.from(activityTransactions.entries()).map(([transactionKey, lines]) => {
+                            const transaction = lines[0];
+                            const voucher = readableIdentifier(transaction.voucher);
+                            const sourceLabel = readableText(financeSourceLabel(transaction.sourceType, transaction.sourceEventType));
+                            const reference = readableIdentifier(transaction.referenceNo);
+                            const journalDescription = readableText(transaction.journalDescription);
+                            const linkedSource = sourceHref(transaction);
+                            return (
+                              <tbody key={transactionKey} data-testid={`activity-transaction-${transaction.voucher}`} className="divide-y border-t">
+                                {lines.map((line, index) => {
+                                  const lineAccount = [readableIdentifier(line.accountCode), readableText(line.accountName)].filter(value => value !== "—").join(" · ");
+                                  return (
+                                    <tr key={line.id} data-testid={`activity-line-${line.id}`} className="align-top hover:bg-muted/10">
+                                      {index === 0 && (
+                                        <>
+                                          <th scope="rowgroup" rowSpan={lines.length} className="whitespace-nowrap px-3 py-3 font-semibold">
+                                            <a
+                                              href={journalHref(transaction.journalId)}
+                                              className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                              data-testid={`activity-voucher-${transaction.id}`}
+                                              title="Open the posted journal entry"
+                                            >
+                                              {voucher === "—" ? "Voucher not assigned" : voucher}
+                                            </a>
+                                            <span className="mt-1 block text-[10px] font-normal text-muted-foreground">{lines.length} {lines.length === 1 ? "line" : "lines"} in this transaction</span>
+                                          </th>
+                                          <td rowSpan={lines.length} className="whitespace-nowrap px-3 py-3">{readableText(voucherTypeLabel(transaction.voucherType))}</td>
+                                          <td rowSpan={lines.length} className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDate(transaction.date)}</td>
+                                          <td rowSpan={lines.length} className="px-3 py-3">{sourceLabel}</td>
+                                          <td rowSpan={lines.length} className="px-3 py-3 font-medium">
+                                            {reference === "—" ? "—" : linkedSource
+                                              ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={linkedSource}>{reference}</a>
+                                              : reference}
+                                          </td>
+                                          <td rowSpan={lines.length} className="max-w-[220px] whitespace-normal px-3 py-3">{journalDescription}</td>
+                                        </>
+                                      )}
+                                      <td className="max-w-[280px] px-3 py-3">
+                                        <p className="font-medium">{hasDisplayValue(lineAccount) ? lineAccount : "Account not specified"}</p>
+                                        <p className="mt-1 whitespace-normal text-foreground">{readableText(line.description)}</p>
                                       </td>
-                                      <td className="px-3 py-3">{readableText(voucherTypeLabel(transaction.voucherType))}</td>
-                                      <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDate(transaction.date)}</td>
-                                      <td className="px-3 py-3">{sourceLabel}</td>
-                                      <td className="px-3 py-3 font-medium">
-                                        {reference === "—" ? "—" : sourceHref(transaction)
-                                          ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={sourceHref(transaction)!}>{reference}</a>
-                                          : reference}
+                                      <td className="px-3 py-3 text-muted-foreground">
+                                        {[readableText(line.division), readableText(line.costCenter)].filter(value => value !== "—").join(" · ") || "—"}
                                       </td>
-                                      <td className="max-w-[240px] whitespace-normal px-3 py-3">{journalDescription}</td>
-                                      <td className="whitespace-nowrap px-3 py-3 tabular-nums">{lines.length} {lines.length === 1 ? "line" : "lines"}</td>
+                                      <td className="px-3 py-3">{readableText(line.branch)}</td>
+                                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-debit-${line.id}`}>{formatBhd(line.debit)}</td>
+                                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-credit-${line.id}`}>{formatBhd(line.credit)}</td>
+                                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold tabular-nums" data-testid={`activity-balance-${line.id}`}>{formatBhd(line.balance)}</td>
                                     </tr>
-                                  </tbody>
-                                </table>
-                              </div>
-                              <div className="overflow-x-auto">
-                                <table className="w-full min-w-[1000px] text-left text-xs" aria-label={`Account lines for ${voucher === "—" ? "posted journal" : voucher}`}>
-                                  <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
-                                    <tr>
-                                      {["Account / journal line", "Division / cost centre", "Source document", "Branch", "Debit", "Credit", "Running balance"].map(label => (
-                                        <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
-                                      ))}
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y">
-                                    {lines.map(line => {
-                                      const lineAccount = [readableIdentifier(line.accountCode), readableText(line.accountName)].filter(value => value !== "—").join(" · ");
-                                      const lineReference = readableIdentifier(line.referenceNo);
-                                      const linkedSource = sourceHref(line);
-                                      return (
-                                        <tr key={line.id} data-testid={`activity-line-${line.id}`} className="align-top hover:bg-muted/10">
-                                          <td className="max-w-[280px] px-3 py-3">
-                                            <p className="font-medium"><span className="mr-1 text-muted-foreground">Account:</span>{hasDisplayValue(lineAccount) ? lineAccount : "Account not specified"}</p>
-                                            <p className="mt-1 whitespace-normal text-foreground">{readableText(line.description)}</p>
-                                          </td>
-                                          <td className="px-3 py-3 text-muted-foreground">
-                                            {[readableText(line.division), readableText(line.costCenter)].filter(value => value !== "—").join(" · ") || "—"}
-                                          </td>
-                                          <td className="px-3 py-3 font-medium">
-                                            {lineReference !== "—" ? (
-                                              linkedSource
-                                                ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={linkedSource}>{lineReference}</a>
-                                                : lineReference
-                                            ) : "—"}
-                                          </td>
-                                          <td className="px-3 py-3">{readableText(line.branch)}</td>
-                                          <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-debit-${line.id}`}>{formatBhd(line.debit)}</td>
-                                          <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-credit-${line.id}`}>{formatBhd(line.credit)}</td>
-                                          <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold tabular-nums" data-testid={`activity-balance-${line.id}`}>{formatBhd(line.balance)}</td>
-                                        </tr>
-                                      );
-                                    })}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </article>
-                          );
-                        })}
+                                  );
+                                })}
+                              </tbody>
+                            );
+                          })}
+                        </table>
                       </div>
                     )}
                   </section>

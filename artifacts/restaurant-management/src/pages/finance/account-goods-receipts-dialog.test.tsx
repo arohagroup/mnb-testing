@@ -168,12 +168,13 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.getByTestId("value-total-credit").textContent).toContain("BHD 0.000");
     expect(screen.getByTestId("value-closing-balance").textContent).toContain("BHD 240.000");
     expect(screen.getByRole("table", { name: "Balance reconciliation totals" })).toBeTruthy();
+    const activityTable = screen.getByRole("table", { name: "Posted movements and account lines" });
     const transaction = screen.getByTestId("activity-transaction-JV-GRN-005");
-    const transactionTable = within(transaction).getByRole("table", { name: "Account lines for JV-GRN-005" });
-    expect(within(transactionTable).getAllByRole("row")).toHaveLength(3);
-    const transactionSummary = within(transaction).getByRole("table", { name: "Transaction summary for JV-GRN-005" });
-    expect(within(transactionSummary).getByText("Goods receipt")).toBeTruthy();
-    expect(within(transactionSummary).getByText("2 lines")).toBeTruthy();
+    expect(within(activityTable).getAllByRole("row")).toHaveLength(3);
+    expect(within(transaction).getAllByRole("row")).toHaveLength(2);
+    expect(within(transaction).getByRole("link", { name: "JV-GRN-005" })).toBeTruthy();
+    expect(within(transaction).getByText("Goods receipt")).toBeTruthy();
+    expect(within(transaction).getByText("2 lines in this transaction")).toBeTruthy();
     expect(within(transaction).getByText("Computer received · unit 1")).toBeTruthy();
     expect(within(transaction).getByText("Computer received · unit 2")).toBeTruthy();
     expect(screen.getByTestId(`activity-balance-${journalUuid}:1:2`).textContent).toContain("BHD 240.000");
@@ -182,7 +183,7 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.queryByText("Journal line ID:")).toBeNull();
     expect(screen.queryByText("Source record ID:")).toBeNull();
     expect(screen.queryByText("Posting event ID:")).toBeNull();
-    expect(screen.getAllByText("Account:")[0].parentElement?.textContent).toContain("10030 · Computers & Accessories");
+    expect(screen.getByText("10030 · Computers & Accessories")).toBeTruthy();
     expect(screen.queryByText(accountUuid)).toBeNull();
     expect(screen.queryByText(journalUuid)).toBeNull();
     expect(screen.queryByText(sourceUuid)).toBeNull();
