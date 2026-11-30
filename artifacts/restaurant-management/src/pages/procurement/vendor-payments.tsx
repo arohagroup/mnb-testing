@@ -232,7 +232,14 @@ export default function VendorPayments() {
           <div className="divide-y divide-border/50">
             {filtered.map(p => (
               <div key={p.id} className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3.5 items-center hover:bg-muted/10 transition-colors">
-                <span className="text-sm font-mono font-semibold text-primary">{p.paymentNo}</span>
+                <button
+                  type="button"
+                  className="w-fit text-left text-sm font-mono font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`View details for payment ${p.paymentNo}`}
+                  onClick={() => setViewPayment(p)}
+                >
+                  {p.paymentNo}
+                </button>
                 <span className="text-sm font-medium text-foreground">{p.vendorName}</span>
                 <span className="text-sm text-muted-foreground">{p.paymentDate}</span>
                 <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${METHOD_COLORS[p.method]}`}>{p.method}</Badge>
@@ -249,7 +256,17 @@ export default function VendorPayments() {
             {filtered.map(p => (
               <div key={`m-${p.id}`} className="md:hidden px-4 py-3 space-y-1.5">
                 <div className="flex items-start justify-between">
-                  <div><p className="text-sm font-mono font-semibold text-primary">{p.paymentNo}</p><p className="text-xs text-muted-foreground">{p.vendorName}</p></div>
+                  <div>
+                    <button
+                      type="button"
+                      className="text-left text-sm font-mono font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`View details for payment ${p.paymentNo}`}
+                      onClick={() => setViewPayment(p)}
+                    >
+                      {p.paymentNo}
+                    </button>
+                    <p className="text-xs text-muted-foreground">{p.vendorName}</p>
+                  </div>
                   <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[p.status]}`}>{p.status}</Badge>
                 </div>
                 <div className="flex justify-between text-xs text-muted-foreground">
@@ -406,7 +423,7 @@ export default function VendorPayments() {
               <dt className="text-muted-foreground">Bank / Cash</dt><dd className="col-span-2">{viewPayment.bank || (viewPayment.method === "Cash" ? "Cash" : "—")}</dd>
               <dt className="text-muted-foreground">Payment reference</dt><dd className="col-span-2">{viewPayment.reference || "—"}</dd>
               <dt className="text-muted-foreground">Purchase order</dt><dd className="col-span-2">{viewPayment.poRef || viewPayment.poNumber || "—"}</dd>
-              <dt className="text-muted-foreground">Supplier invoice ID</dt><dd className="col-span-2">{viewPayment.purchaseInvoiceId ?? "—"}</dd>
+              <dt className="text-muted-foreground">Supplier invoice</dt><dd className="col-span-2">{invoices.find(invoice => String(invoice.id) === String(viewPayment.purchaseInvoiceId))?.no ?? "Not linked"}</dd>
               <dt className="text-muted-foreground">Notes</dt><dd className="col-span-2">{viewPayment.notes || "—"}</dd>
             </dl>
           )}

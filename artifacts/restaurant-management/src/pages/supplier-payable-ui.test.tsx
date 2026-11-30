@@ -105,6 +105,38 @@ describe("Supplier invoice payable flow", () => {
     expect(vi.mocked(api.vendorPayments.create).mock.calls[0][0].poRef).toBeUndefined();
   });
 
+  it("opens readable payment details from the payment number", async () => {
+    vi.mocked(api.vendorPayments.list).mockResolvedValue([{
+      id: "vp-3",
+      no: "VP-2026-003",
+      paymentNo: "VP-2026-003",
+      vendorId: "supplier",
+      vendorName: "ABC Spices",
+      poRef: "PO-2026-003",
+      amount: 20,
+      method: "Bank Transfer",
+      bank: "Hoora Bank",
+      reference: "TRF-003",
+      status: "Completed",
+      currency: "BHD",
+      paymentDate: "2026-10-02",
+      purchaseInvoiceId: 1,
+    }] as any);
+    const user = userEvent.setup();
+    wrap(<VendorPayments />);
+
+    const paymentNumberButtons = await screen.findAllByRole("button", { name: "View details for payment VP-2026-003" });
+    await user.click(paymentNumberButtons[0]);
+
+    const dialog = await screen.findByRole("dialog", { name: "VP-2026-003" });
+    expect(dialog.textContent).toContain("ABC Spices");
+    expect(dialog.textContent).toContain("BHD 20.000");
+    expect(within(dialog).getByText("Hoora Bank")).toBeTruthy();
+    expect(within(dialog).getByText("TRF-003")).toBeTruthy();
+    expect(within(dialog).getByText("PUR-1")).toBeTruthy();
+    expect(within(dialog).queryByText("Supplier invoice ID")).toBeNull();
+  });
+
   it("completes an existing pending payment only after invoice selection and confirmation", async () => {
     vi.mocked(api.vendorPayments.list).mockResolvedValue([{
       id: "vp-3", paymentNo: "VP-2026-003", vendorId: "supplier", vendorName: "ABC Spices",
