@@ -397,7 +397,9 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                                             >
                                               {voucher === "—" ? "Voucher not assigned" : voucher}
                                             </a>
-                                            <span className="mt-1 block text-[10px] font-normal text-muted-foreground">{lines.length} {lines.length === 1 ? "line" : "lines"} in this transaction</span>
+                                            {lines.length > 1 && (
+                                              <span className="mt-1 block text-[10px] font-normal text-muted-foreground">{lines.length} lines in this transaction</span>
+                                            )}
                                           </th>
                                           <td rowSpan={lines.length} className="whitespace-nowrap px-3 py-3">{readableText(voucherTypeLabel(transaction.voucherType))}</td>
                                           <td rowSpan={lines.length} className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDate(transaction.date)}</td>

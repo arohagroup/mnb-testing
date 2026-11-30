@@ -218,6 +218,8 @@ describe("Chart of Accounts account activity detail", () => {
 
     await user.click(screen.getByRole("button", { name: "Next activity page" }));
     expect(await screen.findByText("JV-GRN-006")).toBeTruthy();
+    const singleLineTransaction = screen.getByTestId("activity-transaction-JV-GRN-006");
+    expect(within(singleLineTransaction).queryByText(/lines in this transaction/)).toBeNull();
     expect(activityQueryKeyMock).toHaveBeenCalledWith({
       accountId: accountUuid,
       page: 2,
