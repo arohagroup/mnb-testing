@@ -31,6 +31,12 @@ const METHOD_COLORS: Record<PaymentMethod, string> = {
 };
 
 const OPAQUE_BANK_ID = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{24}|[0-9a-f]{32,})$/i;
+const OPAQUE_DOCUMENT_ID = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{24}|[0-9a-f]{32,})$/i;
+
+function readableDocumentNumber(value: unknown): string {
+  const text = String(value ?? "").trim();
+  return text && !OPAQUE_DOCUMENT_ID.test(text) ? text : "";
+}
 
 function paymentAccountLabel(payment: VendorPayment, banks: Record<string, any>[]): string {
   if (payment.method === "Cash") return "Cash";
@@ -90,6 +96,12 @@ export default function VendorPayments() {
   const { data: vendors = [] } = useQuery<any[]>({ queryKey: ["vendors"], queryFn: api.vendors.list });
   const { data: paymentOptions, isError: optionsError } = useQuery({ queryKey: ["supplier-payment-options"], queryFn: api.vendorPayments.options, refetchInterval: 30_000 });
   const invoices: any[] = paymentOptions?.invoices ?? [];
+  const { data: purchaseOrders = [] } = useQuery<any[]>({
+    queryKey: ["purchase-orders"],
+    queryFn: api.purchaseOrders.list,
+    enabled: Boolean(viewPayment),
+    staleTime: 60_000,
+  });
   const completionInvoices = completion
     ? invoices.filter(invoice =>
         invoice.postingStatus === "Posted"
@@ -145,6 +157,31 @@ export default function VendorPayments() {
   const totalPaid      = (payments as VendorPayment[]).filter(p => p.status === "Completed").reduce((s, p) => s + Number(p.amount), 0);
   const totalPending   = (payments as VendorPayment[]).filter(p => p.status === "Pending").reduce((s, p) => s + Number(p.amount), 0);
   const totalProcessed = (payments as VendorPayment[]).filter(p => p.status === "Processed").reduce((s, p) => s + Number(p.amount), 0);
+  const linkedPaymentInvoice = viewPayment
+    ? invoices.find(invoice => String(invoice.id) === String(viewPayment.purchaseInvoiceId))
+    : undefined;
+  const supplierInvoiceNo = readableDocumentNumber(linkedPaymentInvoice?.no ?? linkedPaymentInvoice?.invoiceNo);
+  const explicitPurchaseOrderRef = String(viewPayment?.poRef ?? viewPayment?.poNumber ?? "").trim();
+  const invoicePurchaseOrderRef = String(linkedPaymentInvoice?.purchase_order_no ?? linkedPaymentInvoice?.purchaseOrderNo ?? "").trim();
+  const matchedPurchaseOrder = (purchaseOrders as any[]).find(order =>
+    [explicitPurchaseOrderRef, invoicePurchaseOrderRef].some(reference => reference && (
+      String(order.id) === reference || String(order.no) === reference || String(order.poNumber) === reference
+    )),
+  );
+  const supplierPurchaseOrderNo = readableDocumentNumber(
+    matchedPurchaseOrder?.no
+      ?? matchedPurchaseOrder?.poNumber
+      ?? invoicePurchaseOrderRef
+      ?? explicitPurchaseOrderRef,
+  );
+  const supplierPurchaseOrderId = matchedPurchaseOrder?.id
+    ?? (!supplierPurchaseOrderNo && OPAQUE_DOCUMENT_ID.test(explicitPurchaseOrderRef) ? explicitPurchaseOrderRef : "");
+  const supplierInvoiceHref = viewPayment?.purchaseInvoiceId != null
+    ? `/procurement/purchase-entry?purchaseId=${encodeURIComponent(String(viewPayment.purchaseInvoiceId))}${supplierInvoiceNo ? `&purchaseNo=${encodeURIComponent(supplierInvoiceNo)}` : ""}&from=vendor-payment`
+    : "";
+  const supplierPurchaseOrderHref = supplierPurchaseOrderId || supplierPurchaseOrderNo
+    ? `/procurement/orders?${supplierPurchaseOrderId ? `poId=${encodeURIComponent(String(supplierPurchaseOrderId))}&` : ""}${supplierPurchaseOrderNo ? `poNo=${encodeURIComponent(supplierPurchaseOrderNo)}` : ""}`
+    : "";
 
   const handleSave = () => {
     if (!form.vendorId || !Number.isFinite(form.amount) || Number(form.amount) <= 0) {
@@ -442,8 +479,18 @@ export default function VendorPayments() {
               <dt className="text-muted-foreground">Method</dt><dd className="col-span-2">{viewPayment.method}</dd>
               <dt className="text-muted-foreground">Paid from</dt><dd className="col-span-2">{paymentAccountLabel(viewPayment, paymentOptions?.banks ?? [])}</dd>
               <dt className="text-muted-foreground">Payment reference</dt><dd className="col-span-2">{viewPayment.reference || "—"}</dd>
-              <dt className="text-muted-foreground">Purchase order</dt><dd className="col-span-2">{viewPayment.poRef || viewPayment.poNumber || "—"}</dd>
-              <dt className="text-muted-foreground">Supplier invoice</dt><dd className="col-span-2">{invoices.find(invoice => String(invoice.id) === String(viewPayment.purchaseInvoiceId))?.no ?? "Not linked"}</dd>
+              <dt className="text-muted-foreground">Purchase order</dt>
+              <dd className="col-span-2">
+                {supplierPurchaseOrderHref
+                  ? <a className="text-primary underline-offset-2 hover:underline" href={supplierPurchaseOrderHref}>{supplierPurchaseOrderNo || "Open purchase order"}</a>
+                  : "Not linked"}
+              </dd>
+              <dt className="text-muted-foreground">Supplier invoice</dt>
+              <dd className="col-span-2">
+                {supplierInvoiceHref
+                  ? <a className="text-primary underline-offset-2 hover:underline" href={supplierInvoiceHref}>{supplierInvoiceNo || "Open supplier invoice"}</a>
+                  : "Not linked"}
+              </dd>
               <dt className="text-muted-foreground">Notes</dt><dd className="col-span-2">{viewPayment.notes || "—"}</dd>
             </dl>
           )}

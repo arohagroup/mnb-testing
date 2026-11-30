@@ -10,6 +10,7 @@ vi.mock("@/lib/api", () => ({ api: {
   finance: { accountsPayable: vi.fn() },
   vendors: { list: vi.fn() },
   vendorPayments: { list: vi.fn(), options: vi.fn(), create: vi.fn(), update: vi.fn() },
+  purchaseOrders: { list: vi.fn() },
 } }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
@@ -28,6 +29,7 @@ beforeEach(() => {
   vi.mocked(api.vendors.list).mockResolvedValue([{ id: "supplier", name: "ABC Spices" }]);
   vi.mocked(api.vendorPayments.list).mockResolvedValue([]);
   vi.mocked(api.vendorPayments.options).mockResolvedValue({ ...report, banks: [] } as any);
+  vi.mocked(api.purchaseOrders.list).mockResolvedValue([]);
 });
 
 describe("Supplier invoice payable flow", () => {
@@ -109,6 +111,7 @@ describe("Supplier invoice payable flow", () => {
     const bankAccountId = "8e5c2a4d-7b31-4f08-9a62-1c5d8f3a6b20";
     vi.mocked(api.vendorPayments.options).mockResolvedValue({
       ...report,
+      invoices: [{ ...report.invoices[0], purchase_order_no: "PO-2026-003" }],
       banks: [{ id: bankAccountId, code: "ASB-01", name: "Al Salam Operating Account", bank_name: "Al Salam Bank" }],
     } as any);
     vi.mocked(api.vendorPayments.list).mockResolvedValue([{
@@ -140,6 +143,10 @@ describe("Supplier invoice payable flow", () => {
     expect(dialog.textContent).not.toContain(bankAccountId);
     expect(within(dialog).getByText("TRF-003")).toBeTruthy();
     expect(within(dialog).getByText("PUR-1")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "PUR-1" }).getAttribute("href"))
+      .toBe("/procurement/purchase-entry?purchaseId=1&purchaseNo=PUR-1&from=vendor-payment");
+    expect(within(dialog).getByRole("link", { name: "PO-2026-003" }).getAttribute("href"))
+      .toBe("/procurement/orders?poNo=PO-2026-003");
     expect(within(dialog).queryByText("Supplier invoice ID")).toBeNull();
   });
 
