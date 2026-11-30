@@ -30,6 +30,26 @@ const METHOD_COLORS: Record<PaymentMethod, string> = {
   "Cash":          "bg-emerald-100 text-emerald-700 border-emerald-200",
 };
 
+const OPAQUE_BANK_ID = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{24}|[0-9a-f]{32,})$/i;
+
+function paymentAccountLabel(payment: VendorPayment, banks: Record<string, any>[]): string {
+  if (payment.method === "Cash") return "Cash";
+  const savedBank = String(payment.bank ?? "").trim();
+  if (!savedBank) return "Bank account not specified";
+
+  const matchedBank = banks.find(bank =>
+    [bank.id, bank.code, bank.name, bank.bankName, bank.bank_name]
+      .some(value => value != null && String(value).trim() === savedBank),
+  );
+  if (matchedBank) {
+    const name = [matchedBank.name, matchedBank.bank_name, matchedBank.bankName, matchedBank.code]
+      .find(value => value != null && String(value).trim() && !OPAQUE_BANK_ID.test(String(value).trim()));
+    return name ? String(name).trim() : "Bank account name unavailable";
+  }
+
+  return OPAQUE_BANK_ID.test(savedBank) ? "Bank account name unavailable" : savedBank;
+}
+
 export default function VendorPayments() {
   const { toast } = useToast();
   const [search, setSearch]       = useState("");
@@ -353,7 +373,7 @@ export default function VendorPayments() {
                 <p><span className="text-muted-foreground">Payment:</span> <strong className="font-mono">{completion.payment.paymentNo}</strong></p>
                 <p className="mt-1"><span className="text-muted-foreground">Vendor:</span> {completion.payment.vendorName}</p>
                 <p className="mt-1"><span className="text-muted-foreground">Amount:</span> <strong>{fmtBHD(completionAmount)}</strong></p>
-                <p className="mt-1"><span className="text-muted-foreground">Method:</span> {completion.payment.method} · {completion.payment.bank || "Cash"}</p>
+                <p className="mt-1"><span className="text-muted-foreground">Method:</span> {completion.payment.method} · {paymentAccountLabel(completion.payment, paymentOptions?.banks ?? [])}</p>
                 <p className="mt-1"><span className="text-muted-foreground">Reference:</span> {completion.payment.reference || "—"}</p>
               </div>
               <div className="space-y-2">
@@ -420,7 +440,7 @@ export default function VendorPayments() {
               <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{viewPayment.status}</dd>
               <dt className="text-muted-foreground">Amount</dt><dd className="col-span-2">{viewPayment.currency || "BHD"} {Number(viewPayment.amount).toFixed(3)}</dd>
               <dt className="text-muted-foreground">Method</dt><dd className="col-span-2">{viewPayment.method}</dd>
-              <dt className="text-muted-foreground">Bank / Cash</dt><dd className="col-span-2">{viewPayment.bank || (viewPayment.method === "Cash" ? "Cash" : "—")}</dd>
+              <dt className="text-muted-foreground">Paid from</dt><dd className="col-span-2">{paymentAccountLabel(viewPayment, paymentOptions?.banks ?? [])}</dd>
               <dt className="text-muted-foreground">Payment reference</dt><dd className="col-span-2">{viewPayment.reference || "—"}</dd>
               <dt className="text-muted-foreground">Purchase order</dt><dd className="col-span-2">{viewPayment.poRef || viewPayment.poNumber || "—"}</dd>
               <dt className="text-muted-foreground">Supplier invoice</dt><dd className="col-span-2">{invoices.find(invoice => String(invoice.id) === String(viewPayment.purchaseInvoiceId))?.no ?? "Not linked"}</dd>

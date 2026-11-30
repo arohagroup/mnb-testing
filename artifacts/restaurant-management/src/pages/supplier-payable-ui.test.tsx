@@ -106,6 +106,11 @@ describe("Supplier invoice payable flow", () => {
   });
 
   it("opens readable payment details from the payment number", async () => {
+    const bankAccountId = "8e5c2a4d-7b31-4f08-9a62-1c5d8f3a6b20";
+    vi.mocked(api.vendorPayments.options).mockResolvedValue({
+      ...report,
+      banks: [{ id: bankAccountId, code: "ASB-01", name: "Al Salam Operating Account", bank_name: "Al Salam Bank" }],
+    } as any);
     vi.mocked(api.vendorPayments.list).mockResolvedValue([{
       id: "vp-3",
       no: "VP-2026-003",
@@ -115,7 +120,7 @@ describe("Supplier invoice payable flow", () => {
       poRef: "PO-2026-003",
       amount: 20,
       method: "Bank Transfer",
-      bank: "Hoora Bank",
+      bank: bankAccountId,
       reference: "TRF-003",
       status: "Completed",
       currency: "BHD",
@@ -131,7 +136,8 @@ describe("Supplier invoice payable flow", () => {
     const dialog = await screen.findByRole("dialog", { name: "VP-2026-003" });
     expect(dialog.textContent).toContain("ABC Spices");
     expect(dialog.textContent).toContain("BHD 20.000");
-    expect(within(dialog).getByText("Hoora Bank")).toBeTruthy();
+    expect(within(dialog).getByText("Al Salam Operating Account")).toBeTruthy();
+    expect(dialog.textContent).not.toContain(bankAccountId);
     expect(within(dialog).getByText("TRF-003")).toBeTruthy();
     expect(within(dialog).getByText("PUR-1")).toBeTruthy();
     expect(within(dialog).queryByText("Supplier invoice ID")).toBeNull();
