@@ -317,3 +317,17 @@ mtime_ms = 1796020573258
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/9b155577-c54b-43ad-b844-fcf98235fb65/92719c3c-7777-4a23-8a35-034492441296"
 storage_version_token = "1796020636742036"
 content_type = "text/html"
+
+[[outputs]]
+id = "68tPgohw9jYNsWt4ttx-L"
+uri = "file://generated-artifacts/chart-of-accounts_2026-12-02.pdf"
+type = "pdf"
+title = "Chart of Accounts — 2 December 2026"
+description = "10-page A3 landscape PDF with all 204 accounts, account codes, classifications, parent names, branches, balances and statuses. Read-only export; includes active and inactive accounts."
+logical_id = "1fbce06a-5fdb-48cf-b5e9-ede1cac1bdb1"
+content_hash = "sha256:17d6842224ea865f2af658ef78559b5a7938d4394fccbc0106db8620eb65f863"
+size = 351880
+mtime_ms = 1796224229424
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/1fbce06a-5fdb-48cf-b5e9-ede1cac1bdb1/e8c8f7c7-695a-4394-b3f9-6ba89df6ab3e"
+storage_version_token = "1796224293051324"
+content_type = "application/pdf"

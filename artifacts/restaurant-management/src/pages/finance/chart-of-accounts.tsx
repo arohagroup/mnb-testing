@@ -178,6 +178,7 @@ export default function ChartOfAccounts() {
   const [filterStatus, setFilterStatus] = useState("");
   const [showRetainedAccounts, setShowRetainedAccounts] = useState(false);
   const [typeCardFilter, setTypeCardFilter] = useState<string|null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<any|null>(null);
   const [deleteId, setDeleteId] = useState<string|null>(null);
@@ -372,6 +373,45 @@ export default function ChartOfAccounts() {
     if (filterStatus && a.status !== filterStatus) return false;
     return true;
   }).sort((a,b)=>(a.code||"").localeCompare(b.code)), [visibleAccounts, search, typeCardFilter, filterType, filterStatus]);
+  const downloadAccountsPdf = async () => {
+    setIsExportingPdf(true);
+    try {
+      const rows = filtered.map(account => {
+        const parentId = getParentId(account);
+        const parentName = parentId
+          ? accounts.find(candidate => String(candidate.id) === String(parentId))?.name ?? "Parent account unavailable"
+          : "—";
+        return {
+          code: String(account.code ?? ""),
+          name: String(account.name ?? ""),
+          type: String(account.type ?? ""),
+          classification: String(account.classification ?? ""),
+          parent: parentName,
+          branch: String(account.branch ?? "All Branches"),
+          balance: Number(account.balance ?? 0),
+          status: String(account.status ?? ""),
+          role: account.is_group_account ? "Group account" : "Posting account",
+          level: levelFor(parentId),
+        };
+      });
+      const activeFilters = [
+        filterType || (typeCardFilter ? `${typeCardFilter} type` : "All account types"),
+        filterStatus || "All statuses",
+        showRetainedAccounts ? "Retained accounts included" : "Retired-branch accounts hidden",
+        search.trim() ? `Search: ${search.trim()}` : "",
+      ].filter(Boolean);
+      const { chartOfAccountsPdfFilename, createChartOfAccountsPdf } = await import("@/lib/chart-of-accounts-pdf");
+      createChartOfAccountsPdf(rows, `Filters: ${activeFilters.join(" · ")}`).save(chartOfAccountsPdfFilename());
+    } catch (error) {
+      toast({
+        title: "PDF could not be created",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   const stats = {
     total: visibleAccounts.length,
@@ -497,6 +537,16 @@ export default function ChartOfAccounts() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
             <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search accounts…" className="pl-9 rounded-xl"/>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={downloadAccountsPdf}
+            disabled={isLoading || accountsError && raw === undefined || filtered.length === 0 || isExportingPdf}
+            className="rounded-xl gap-2"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            {isExportingPdf ? "Preparing PDF…" : "Download PDF"}
+          </Button>
           <Button onClick={openCreate} className="rounded-xl gap-2"><Plus className="w-4 h-4"/>Add Account</Button>
         </div>
       </div>
