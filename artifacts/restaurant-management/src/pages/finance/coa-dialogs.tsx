@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileCheck2 } from "lucide-react";
-import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { existingCodeLabel, newCodeLabel } from "@/lib/account-hierarchy";
+import { newCodeLabel } from "@/lib/account-hierarchy";
 
 const FIELD_LABELS: Record<string, string> = {
   code: "Existing code", newCode: "New code", name: "Name", type: "Type", classification: "Classification",
@@ -189,57 +187,3 @@ export function FinancialDimensionsDialog({ open, onClose }: { open: boolean; on
   );
 }
 
-/** Summary of the Excel migration plus the old-to-new code mapping download. */
-export function CoaImportReportCard({ accounts }: { accounts: any[] }) {
-  const { data: report, isError } = useQuery({ queryKey: ["coa-import-report"], queryFn: api.accounts.importReport, retry: false });
-  if (isError || !report) return null;
-  const download = () => {
-    const posting = accounts.filter(account => !account.is_group_account);
-    const parentName = (id: string | null) => accounts.find(account => String(account.id) === String(id))?.name ?? "";
-    const mappingSheet = XLSX.utils.aoa_to_sheet([
-      ["Existing Code", "New Code", "Account Name", "Type", "Classification", "Category", "Status"],
-      ...posting
-        .sort((a, b) => String(a.new_code ?? "").localeCompare(String(b.new_code ?? "")))
-        .map(account => {
-          const parent = accounts.find(item => String(item.id) === String(account.parent_id));
-          return [existingCodeLabel(account), newCodeLabel(account), account.name, account.type, account.classification ?? "",
-            parentName(parent?.parent_id ?? null), account.status];
-        }),
-    ]);
-    const summarySheet = XLSX.utils.aoa_to_sheet([
-      ["Chart of Accounts import validation report"],
-      ["Source", report.source],
-      ["Imported at", report.generatedAt],
-      ["Workbook rows", report.workbookRows],
-      ["Successful", report.successful?.length ?? 0],
-      ["Duplicates", report.duplicates?.length ?? 0],
-      ["Missing mappings", report.missingMappings?.length ?? 0],
-      ["Errors", report.errors?.length ?? 0],
-      ["Groups created", report.groupsCreated?.length ?? 0],
-      [],
-      ["Approved new-code overrides (workbook duplicates)"],
-      ["Existing Code", "New Code"],
-      ...Object.entries(report.approvedOverrides ?? {}),
-    ]);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, summarySheet, "Validation Report");
-    XLSX.utils.book_append_sheet(workbook, mappingSheet, "Old to New Codes");
-    XLSX.writeFile(workbook, "coa-import-validation-report.xlsx");
-  };
-  return (
-    <section aria-label="Chart of accounts import report" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm">
-      <div className="flex items-start gap-2">
-        <FileCheck2 className="mt-0.5 h-4 w-4 text-emerald-600" aria-hidden="true" />
-        <div>
-          <p className="font-semibold">Multi-level chart imported from Excel</p>
-          <p className="text-xs text-muted-foreground">
-            {report.successful?.length ?? 0} accounts linked · {report.groupsCreated?.length ?? 0} groups ·
-            {" "}{report.duplicates?.length ?? 0} duplicates · {report.missingMappings?.length ?? 0} missing mappings · {report.errors?.length ?? 0} errors.
-            {" "}Existing codes are kept for history; new codes are used for new references.
-          </p>
-        </div>
-      </div>
-      <Button variant="outline" size="sm" onClick={download} className="gap-1.5"><Download className="h-3.5 w-3.5" />Validation report &amp; code mapping</Button>
-    </section>
-  );
-}

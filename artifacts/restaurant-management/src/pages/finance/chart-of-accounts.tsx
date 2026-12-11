@@ -19,7 +19,7 @@ import { PosAccountingReadiness } from "./pos-accounting-readiness";
 import { CHART_OF_ACCOUNTS_SECTION_KEYS, isSectionExpanded, setSectionExpanded } from "@/lib/chart-of-accounts-section-state";
 import { accountDisplayLabel, buildAccountTree, filterAccountTree, flattenTree, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
 import { CoaTreeTable } from "./coa-tree-table";
-import { AccountDimensionsDialog, AccountHistoryDialog, CoaImportReportCard, FinancialDimensionsDialog } from "./coa-dialogs";
+import { AccountDimensionsDialog, AccountHistoryDialog, FinancialDimensionsDialog } from "./coa-dialogs";
 
 const ACCOUNT_TYPES = ["Assets","Liabilities","Equity","Revenue","Cost of Goods Sold","Expenses","Other Income","Other Expenses"];
 
@@ -611,7 +611,6 @@ export default function ChartOfAccounts() {
             Show retained linked accounts ({retainedAccounts.length})
           </label>
         </div>}
-      <CoaImportReportCard accounts={accounts} />
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {summaryCards.map(c => (
           <Card
