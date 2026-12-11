@@ -345,3 +345,17 @@ mtime_ms = 1796975296848
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/6b867eef-c4ca-4059-9f24-c520ac53b0d4/81d95824-27af-4b7e-acec-cc2d8e62fbd6"
 storage_version_token = "1796975305800819"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "f4t49XLOOnC1laGdxKeyg"
+uri = "file://exports/Finance_Account_Mappings.xlsx"
+type = "table"
+title = "Finance Account Mappings by Branch"
+description = "Read-only workbook with shared defaults, an all-branches sheet, and separate tabs for all eight active branches. Account IDs are shown as readable account codes and names."
+logical_id = "8f018d84-c48c-438b-b62b-5aadb677fa46"
+content_hash = "sha256:6f371dcf4ad27bb0bb64cb278fe1485b1a3503b2b97b166dad40dd5a775aa60f"
+size = 391025
+mtime_ms = 1796987346044
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/8f018d84-c48c-438b-b62b-5aadb677fa46/357a5378-ee61-4d3c-bc66-eba8a6a275a7"
+storage_version_token = "1796987355612759"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
