@@ -17,6 +17,7 @@ import { getGetInventoryCatalogQueryKey, listInventoryUnits, useGetInventoryCata
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -633,8 +634,8 @@ export default function GoodsReceiving() {
                         { value: NO_ACCOUNT_OPTION, label: "Select receipt account" },
                         ...viewAccountOptions.map(account => ({
                           value: String(account.id),
-                          label: `${account.code} — ${account.name}`,
-                          searchText: `${account.code} ${account.name}`,
+                          label: `${accountDisplayLabel(account)}`,
+                          searchText: `${(account as any).new_code ?? ""} ${account.code} ${account.name}`,
                         })),
                       ]}
                       placeholder={branchAccountOptionsLoading ? "Loading accounts…" : "Select receipt account"}
@@ -943,8 +944,8 @@ export default function GoodsReceiving() {
                     ].filter(Boolean);
                     return {
                       value: String(account.id),
-                      label: `${account.code} — ${account.name}${flags.length ? ` (${flags.join(", ")})` : ""}`,
-                      searchText: `${account.code} ${account.name}`,
+                      label: `${accountDisplayLabel(account)}${flags.length ? ` (${flags.join(", ")})` : ""}`,
+                      searchText: `${(account as any).new_code ?? ""} ${account.code} ${account.name}`,
                     };
                   }),
                   ]}

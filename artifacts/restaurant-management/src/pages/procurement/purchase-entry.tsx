@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseEntryImportDefinition } from "@/lib/excel-import-transactions";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 type PurchaseStatus = "Draft" | "Approved" | "Received" | "Paid";
 
@@ -493,8 +494,8 @@ export default function PurchaseEntry() {
                     ].filter(Boolean);
                      return {
                        value: String(account.id),
-                       label: `${account.code} — ${account.name}${flags.length ? ` (${flags.join(", ")})` : ""}`,
-                       searchText: `${account.code} ${account.name}`,
+                       label: `${accountDisplayLabel(account)}${flags.length ? ` (${flags.join(", ")})` : ""}`,
+                       searchText: `${(account as any).new_code ?? ""} ${account.code} ${account.name}`,
                      };
                    }),
                    ]}

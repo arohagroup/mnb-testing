@@ -25,6 +25,7 @@ import {
   settlementLabel, toInput, type DraftHeader,
 } from "@/lib/opening-balance-validation";
 import { BatchEditor } from "./opening-balance-editor";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 const KINDS: OpeningBalanceKind[] = ["vendor", "customer", "gl"];
 export const STATUS_STYLE: Record<string, string> = {
@@ -101,7 +102,7 @@ export default function OpeningBalances() {
 
   const batches = useMemo(() => (ws?.batches ?? []).filter(b => b.kind === kind), [ws, kind]);
   const selected = ws?.batches.find(b => b.id === selectedId) ?? null;
-  const accountLabel = (id?: string | null) => { const a = ws?.accounts.find(x => x.id === id); return a ? `${a.code} - ${a.name}` : id ? "Unavailable account" : "-"; };
+  const accountLabel = (id?: string | null) => { const a = ws?.accounts.find(x => x.id === id); return a ? `${accountDisplayLabel(a)}` : id ? "Unavailable account" : "-"; };
   const mayDecide = (createdById: string) => !!ws?.canApprove && createdById !== ws.staffId;
 
   const startNew = () => { setSelectedId(null); setEditing({ draft: { kind, branch: "", controlAccountId: "", offsetAccountId: "", lines: [emptyLine()] } }); };
@@ -380,7 +381,7 @@ function SettlementDialog({ ws, batch, line, saving, onClose, onSubmit }: {
               onValueChange={value => setForm(f => ({ ...f, cashAccountId: value }))}
               options={[
                 { value: "", label: "Select account" },
-                ...cashAccounts.map(a => ({ value: String(a.id), label: `${a.code} - ${a.name}`, searchText: `${a.code} ${a.name}` })),
+                ...cashAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? ""} ${a.code} ${a.name}` })),
               ]}
               placeholder="Select account"
               searchPlaceholder="Search account code or name…"

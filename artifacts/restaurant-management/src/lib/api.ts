@@ -478,6 +478,16 @@ export const api = {
     update:       (id: string, data: any)      => request<any>(`/accounts/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     updateStatus: (id: string, status: string) => request<any>(`/accounts/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
     delete:       (id: string)                 => request<any>(`/accounts/${id}`, { method: "DELETE" }),
+    audit:        (id: string)                 => request<any[]>(`/accounts/${encodeURIComponent(id)}/audit`),
+    importReport: ()                           => request<any>("/finance/coa-import-report"),
+    dimensionRules: (id: string)               => request<any[]>(`/accounts/${encodeURIComponent(id)}/dimension-rules`),
+    saveDimensionRules: (id: string, rules: Array<{ dimensionId: string; requirement: string }>) =>
+      request<any>(`/accounts/${encodeURIComponent(id)}/dimension-rules`, { method: "PUT", body: JSON.stringify({ rules }) }),
+    dimensions:   ()                           => request<any[]>("/finance/dimensions"),
+    addDimensionValue: (dimensionId: string, data: { code: string; name: string }) =>
+      request<any>(`/finance/dimensions/${encodeURIComponent(dimensionId)}/values`, { method: "POST", body: JSON.stringify(data) }),
+    updateDimensionValue: (id: string, data: { name: string; status: string }) =>
+      request<any>(`/finance/dimension-values/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(data) }),
   },
   // Finance — Journal Entries
   journalEntries: {

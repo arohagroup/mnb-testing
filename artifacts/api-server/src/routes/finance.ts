@@ -876,13 +876,13 @@ router.get("/finance/account-classifications", (_req, res) => {
 router.post("/accounts", async (req, res) => {
   try {
     res.status(201).json(await maintainAccount(req.staff, req.body));
-   } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+   } catch (e: any) { res.status(e.statusCode ?? (e.code === "23505" ? 409 : 500)).json({ error: e.code === "23505" ? "That account code or new code is already in use." : e.message }); }
  });
 
 router.put("/accounts/:id", async (req, res) => {
   try {
     res.json(await maintainAccount(req.staff, req.body, req.params.id));
-  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+  } catch (e: any) { res.status(e.statusCode ?? (e.code === "23505" ? 409 : 500)).json({ error: e.code === "23505" ? "That account code or new code is already in use." : e.message }); }
 });
 
 router.patch("/accounts/:id/status", async (req, res) => {
@@ -896,6 +896,124 @@ router.delete("/accounts/:id", async (req, res) => {
     await maintainAccount(req.staff, {}, req.params.id, true);
     res.json({ ok: true, deactivated: true });
   } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
+});
+
+// ── Account audit history, import report and financial dimensions ──────────
+router.get("/accounts/:id/audit", async (req, res) => {
+  try {
+    const { rows } = await q(
+      `SELECT id, account_id, action, changes, actor_name, created_at
+       FROM account_audit_log WHERE account_id=$1 ORDER BY created_at DESC, id DESC LIMIT 200`,
+      [req.params.id],
+    );
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/finance/coa-import-report", async (_req, res) => {
+  try {
+    const { rows } = await q(`SELECT value FROM company_settings WHERE key='coa_import_report'`);
+    if (!rows[0]?.value) { res.status(404).json({ error: "No Chart of Accounts import report is available." }); return; }
+    res.json(JSON.parse(rows[0].value));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/finance/dimensions", async (_req, res) => {
+  try {
+    const [dimensions, values] = await Promise.all([
+      q(`SELECT * FROM financial_dimensions ORDER BY display_order, name`),
+      q(`SELECT * FROM financial_dimension_values ORDER BY code`),
+    ]);
+    res.json(dimensions.rows.map((dimension: any) => ({
+      ...dimension,
+      values: values.rows.filter((value: any) => value.dimension_id === dimension.id),
+    })));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/finance/dimensions/:id/values", async (req, res) => {
+  try {
+    if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    const code = String(req.body?.code ?? "").trim();
+    const name = String(req.body?.name ?? "").trim();
+    if (!code || !name) { res.status(400).json({ error: "Dimension value code and name are required." }); return; }
+    const { rows: dims } = await q(`SELECT id FROM financial_dimensions WHERE id=$1`, [req.params.id]);
+    if (!dims[0]) { res.status(404).json({ error: "Financial dimension not found." }); return; }
+    const { rows } = await q(
+      `INSERT INTO financial_dimension_values (id, dimension_id, code, name) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (dimension_id, code) DO NOTHING RETURNING *`,
+      [randomUUID(), req.params.id, code, name],
+    );
+    if (!rows[0]) { res.status(409).json({ error: `Value code ${code} already exists for this dimension.` }); return; }
+    res.status(201).json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.put("/finance/dimension-values/:id", async (req, res) => {
+  try {
+    if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+    const name = String(req.body?.name ?? "").trim();
+    const status = String(req.body?.status ?? "Active");
+    if (!name || !["Active", "Inactive"].includes(status)) { res.status(400).json({ error: "A name and Active/Inactive status are required." }); return; }
+    const { rows } = await q(
+      `UPDATE financial_dimension_values SET name=$1, status=$2, updated_at=NOW() WHERE id=$3 RETURNING *`,
+      [name, status, req.params.id],
+    );
+    if (!rows[0]) { res.status(404).json({ error: "Dimension value not found." }); return; }
+    res.json(rows[0]);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/accounts/:id/dimension-rules", async (req, res) => {
+  try {
+    const { rows } = await q(
+      `SELECT d.id AS dimension_id, d.name AS dimension_name,
+              COALESCE(r.requirement, 'Allowed') AS requirement
+       FROM financial_dimensions d
+       LEFT JOIN account_dimension_rules r ON r.dimension_id=d.id AND r.account_id=$1
+       WHERE d.status='Active' ORDER BY d.display_order, d.name`,
+      [req.params.id],
+    );
+    res.json(rows);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.put("/accounts/:id/dimension-rules", async (req, res) => {
+  if (!req.staff) { res.status(401).json({ error: "Authenticated staff session required" }); return; }
+  const rules = Array.isArray(req.body?.rules) ? req.body.rules : null;
+  if (!rules || rules.some((rule: any) => typeof rule?.dimensionId !== "string" ||
+      !["Required", "Allowed", "Not allowed"].includes(rule?.requirement))) {
+    res.status(400).json({ error: "Each rule needs a dimension and a Required, Allowed or Not allowed setting." });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [account] } = await client.query(`SELECT * FROM accounts WHERE id=$1 FOR UPDATE`, [req.params.id]);
+    if (!account) { await client.query("ROLLBACK"); res.status(404).json({ error: "Account not found." }); return; }
+    if (account.is_group_account) {
+      await client.query("ROLLBACK");
+      res.status(400).json({ error: "Dimension rules apply to posting accounts, not groups." });
+      return;
+    }
+    const { rows: before } = await client.query(`SELECT dimension_id, requirement FROM account_dimension_rules WHERE account_id=$1`, [req.params.id]);
+    for (const rule of rules) {
+      await client.query(
+        `INSERT INTO account_dimension_rules (account_id, dimension_id, requirement) VALUES ($1,$2,$3)
+         ON CONFLICT (account_id, dimension_id) DO UPDATE SET requirement=EXCLUDED.requirement, updated_at=NOW()`,
+        [req.params.id, rule.dimensionId, rule.requirement],
+      );
+    }
+    await client.query(
+      `INSERT INTO account_audit_log (account_id,action,changes,actor_id,actor_name) VALUES ($1,'Dimension rules updated',$2,$3,$4)`,
+      [req.params.id, JSON.stringify({ dimensionRules: { from: before, to: rules } }), req.staff.id ?? null, req.staff.name ?? null],
+    );
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.code === "23503" ? 400 : 500).json({ error: e.code === "23503" ? "Unknown financial dimension." : e.message });
+  } finally { client.release(); }
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1204,6 +1322,39 @@ const signedAccountBalance = (account: any) => {
   return debitNormalAccountTypes.has(String(account.type)) ? balance : -balance;
 };
 
+/**
+ * Attach the stored Category (level 1) and Classification (level 2) groups to
+ * each account so reports can group, subtotal and drill down by hierarchy.
+ */
+function withHierarchy<T extends Record<string, any>>(rows: T[], accounts: any[]) {
+  const byId = new Map(accounts.map((account: any) => [String(account.id), account]));
+  return rows.map((row) => {
+    const chain: any[] = [];
+    const seen = new Set<string>();
+    let parentId = row.parent_id ? String(row.parent_id) : "";
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = byId.get(parentId);
+      if (!parent) break;
+      chain.unshift(parent);
+      parentId = parent.parent_id ? String(parent.parent_id) : "";
+    }
+    const category = chain.find(node => Number(node.hierarchy_level) === 1) ?? chain[0];
+    const classification = chain.find(node => Number(node.hierarchy_level) === 2) ?? chain[1];
+    return {
+      ...row,
+      category_id: category?.id ?? null,
+      category_name: category?.name ?? row.type ?? null,
+      category_code: category?.new_code ?? null,
+      category_order: category?.display_order ?? null,
+      classification_group_id: classification?.id ?? null,
+      classification_group_name: classification?.name ?? row.classification ?? null,
+      classification_group_code: classification?.new_code ?? null,
+      classification_order: classification?.display_order ?? null,
+    };
+  });
+}
+
 router.get("/general-ledger", async (req, res) => {
   try {
     if (req.query.page !== undefined) {
@@ -1296,6 +1447,7 @@ router.get("/general-ledger", async (req, res) => {
           branch: je.branch ?? "",
           account_id: accountId,
           account_code: acc?.code ?? "",
+          account_new_code: acc?.new_code ?? "",
           account_name: acc?.name ?? accountId,
           description: l.description || je.description,
           debit, credit, balance: runningBal[accountId],
@@ -1309,7 +1461,7 @@ router.get("/general-ledger", async (req, res) => {
         });
       }
     }
-    res.json({ accounts: ledgerAccounts, lines });
+    res.json({ accounts: withHierarchy(ledgerAccounts, accs), lines });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1382,9 +1534,9 @@ router.get("/trial-balance", async (req, res) => {
         r.period_debit > 0 || r.period_credit > 0 ||
         r.opening_debit > 0 || r.opening_credit > 0 ||
         r.closing_debit > 0 || r.closing_credit > 0;
-      return hasActivityOrBalance || (r.status === "Active" && !isGroup(r, accs));
+      return !isGroup(r, accs) && (hasActivityOrBalance || r.status === "Active");
     });
-    res.json(rows);
+    res.json(withHierarchy(rows, accs));
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1441,8 +1593,8 @@ router.get("/pnl", async (req, res) => {
       // credit-normal balance; expenses and costs have a debit-normal balance.
       // Do not substitute stored account balances for period activity.
       period_amount: (creditNormalTypes.has(a.type) ? -1 : 1) * (totals[a.id] ?? 0),
-    }));
-    res.json(rows);
+    })).filter((a: any) => !isGroup(a, accs));
+    res.json(withHierarchy(rows, accs));
   } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
 });
 
@@ -1667,8 +1819,8 @@ router.get("/balance-sheet", async (req, res): Promise<void> => {
       signedAccountBalance(account) - (laterMovements.get(String(account.id)) ?? 0);
     const balanceSheetTypes = new Set(["Assets", "Liabilities", "Equity"]);
     const profitLossTypes = new Set(["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"]);
-    const rows = accounts
-      .filter((account: any) => balanceSheetTypes.has(String(account.type)))
+    const rows: any[] = withHierarchy(accounts
+      .filter((account: any) => balanceSheetTypes.has(String(account.type)) && !isGroup(account, accounts)), accounts)
       .map((account: any) => {
         const signedBalance = signedBalanceAsOf(account);
         return {
@@ -1693,6 +1845,8 @@ router.get("/balance-sheet", async (req, res): Promise<void> => {
       type: "Equity",
       balance: unclosedPnlBalance,
       statement_balance: unclosedPnlBalance,
+      category_name: "Equity",
+      classification_group_name: "Current period result",
       is_calculated: true,
     });
     res.json(rows);

@@ -1,0 +1,132 @@
+// Shared helpers for the stored three-level Chart of Accounts:
+// Level 1 category → Level 2 classification → Level 3 posting account.
+
+export type AccountNode = {
+  account: any;
+  children: AccountNode[];
+  /** Number of posting accounts below this node (all levels). */
+  postingCount: number;
+};
+
+export const accountParentId = (account: any): string | null =>
+  (account?.parentId ?? account?.parent_id ?? null) ? String(account.parentId ?? account.parent_id) : null;
+
+export const isGroupNode = (account: any) => Boolean(account?.is_group_account ?? account?.isGroupAccount);
+
+/** Group nodes have generated internal codes; show only the stored legacy code for posting accounts. */
+export const existingCodeLabel = (account: any) => isGroupNode(account) ? "" : String(account?.code ?? "");
+
+export const newCodeLabel = (account: any) => String(account?.new_code ?? account?.newCode ?? "");
+
+/** "110000 — Cash In Hand" once migrated; falls back to the legacy code. */
+export function accountDisplayLabel(account: any) {
+  const code = newCodeLabel(account) || String(account?.code ?? "");
+  return code ? `${code} — ${account?.name ?? ""}` : String(account?.name ?? "");
+}
+
+const sortValue = (account: any) => {
+  const order = Number(account?.display_order ?? account?.displayOrder);
+  return Number.isFinite(order) && order > 0 ? order : Number.MAX_SAFE_INTEGER;
+};
+
+export function compareAccounts(a: any, b: any) {
+  return sortValue(a) - sortValue(b) ||
+    (newCodeLabel(a) || String(a.code ?? "")).localeCompare(newCodeLabel(b) || String(b.code ?? "")) ||
+    String(a.name ?? "").localeCompare(String(b.name ?? ""));
+}
+
+/** Build the stored parent/child tree. Accounts whose parent is missing become roots. */
+export function buildAccountTree(accounts: any[]): AccountNode[] {
+  const ids = new Set(accounts.map(account => String(account.id)));
+  const childrenOf = new Map<string, any[]>();
+  const roots: any[] = [];
+  for (const account of accounts) {
+    const parentId = accountParentId(account);
+    if (parentId && ids.has(parentId) && parentId !== String(account.id)) {
+      childrenOf.set(parentId, [...(childrenOf.get(parentId) ?? []), account]);
+    } else {
+      roots.push(account);
+    }
+  }
+  const visit = (account: any, seen: Set<string>): AccountNode => {
+    const id = String(account.id);
+    const nextSeen = new Set(seen).add(id);
+    const children = (childrenOf.get(id) ?? [])
+      .filter(child => !nextSeen.has(String(child.id)))
+      .sort(compareAccounts)
+      .map(child => visit(child, nextSeen));
+    const postingCount = children.reduce((sum, child) => sum + child.postingCount, 0) + (isGroupNode(account) ? 0 : 1);
+    return { account, children, postingCount };
+  };
+  return roots.sort(compareAccounts).map(root => visit(root, new Set()));
+}
+
+/**
+ * Keep the hierarchy while filtering: a node stays when it matches or any
+ * descendant matches. Matching groups keep all their children.
+ */
+export function filterAccountTree(nodes: AccountNode[], matches: (account: any) => boolean): AccountNode[] {
+  const result: AccountNode[] = [];
+  for (const node of nodes) {
+    if (matches(node.account)) {
+      result.push(node);
+      continue;
+    }
+    const children = filterAccountTree(node.children, matches);
+    if (children.length) {
+      result.push({ ...node, children, postingCount: children.reduce((sum, child) => sum + child.postingCount, 0) });
+    }
+  }
+  return result;
+}
+
+export function flattenTree(nodes: AccountNode[]): any[] {
+  return nodes.flatMap(node => [node.account, ...flattenTree(node.children)]);
+}
+
+/** Group report rows (posting accounts) into Category → Classification. */
+export type ReportGroup<T> = {
+  key: string;
+  name: string;
+  code: string;
+  classifications: Array<{ key: string; name: string; code: string; rows: T[] }>;
+  rows: T[];
+};
+
+export function groupReportRows<T extends Record<string, any>>(rows: T[], typeOrder: string[] = []): ReportGroup<T>[] {
+  const categories = new Map<string, ReportGroup<T> & { order: number }>();
+  for (const row of rows) {
+    const categoryName = String(row.category_name ?? row.type ?? "Unassigned");
+    // Calculated rows (e.g. unclosed P&L) carry only a category name; attach them to the stored group.
+    const namedMatch = row.category_id ? undefined
+      : rows.find(other => other.category_id && String(other.category_name) === categoryName)?.category_id;
+    const categoryKey = String(row.category_id ?? namedMatch ?? `type:${categoryName}`);
+    const typeIndex = typeOrder.indexOf(String(row.type ?? categoryName));
+    const order = Number(row.category_order ?? (typeIndex >= 0 ? typeIndex + 1 : 99));
+    if (!categories.has(categoryKey)) {
+      categories.set(categoryKey, {
+        key: categoryKey, name: categoryName, code: String(row.category_code ?? ""),
+        classifications: [], rows: [], order,
+      });
+    }
+    const category = categories.get(categoryKey)!;
+    category.rows.push(row);
+    const classificationName = String(row.classification_group_name ?? row.classification ?? "Unclassified");
+    const classificationKey = String(row.classification_group_id ?? `${categoryKey}:${classificationName}`);
+    let classification = category.classifications.find(item => item.key === classificationKey);
+    if (!classification) {
+      classification = { key: classificationKey, name: classificationName, code: String(row.classification_group_code ?? ""), rows: [] };
+      (classification as any).order = Number(row.classification_order ?? 99);
+      category.classifications.push(classification);
+    }
+    classification.rows.push(row);
+  }
+  return [...categories.values()]
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+    .map(category => ({
+      ...category,
+      classifications: category.classifications
+        .sort((a: any, b: any) => a.order - b.order || a.name.localeCompare(b.name))
+        .map(item => ({ ...item, rows: [...item.rows].sort(compareAccounts) })),
+    }));
+}

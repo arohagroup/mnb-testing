@@ -10,6 +10,7 @@ import { formatFinanceCreator } from "@/lib/finance-display";
 import { financeSourceLabel, voucherTypeLabel } from "@/lib/finance-voucher-label";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -132,7 +133,7 @@ export default function GeneralLedger() {
             onValueChange={value=>{setPage(1);setFilterAccount(value);}}
             options={[
               { value: "", label: "All Accounts" },
-              ...accounts.map((a:any) => ({ value: String(a.id), label: `${a.code} — ${a.name}`, searchText: `${a.code} ${a.name}` })),
+              ...accounts.map((a:any) => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${a.new_code ?? ""} ${a.code} ${a.name}` })),
             ]}
             placeholder="All Accounts"
             searchPlaceholder="Search account code or name…"
@@ -250,7 +251,15 @@ export default function GeneralLedger() {
                     </td>
                     <td className="px-4 py-2.5">
                       <p className="font-medium text-xs">{l.accountName ?? l.account_name}</p>
-                      <p className="text-xs text-muted-foreground font-mono">{l.accountCode ?? l.account_code}</p>
+                      <p className="text-xs text-muted-foreground font-mono">
+                        {l.account_new_code ? <><span className="font-semibold text-foreground/80">{l.account_new_code}</span> · old {l.accountCode ?? l.account_code}</> : (l.accountCode ?? l.account_code)}
+                      </p>
+                      {(() => {
+                        const account = accounts.find((a: any) => String(a.id) === String(l.account_id ?? l.accountId));
+                        return account?.classification_group_name ? (
+                          <p className="text-[11px] text-muted-foreground">{account.category_name} › {account.classification_group_name}</p>
+                        ) : null;
+                      })()}
                     </td>
                     <td className="px-4 py-2.5 max-w-xs truncate text-xs">{l.description}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{l.branch}</td>
@@ -308,7 +317,7 @@ export default function GeneralLedger() {
                   ["Branch", selectedLine.branch || "—"],
                   ["Created By", formatFinanceCreator(selectedLine.created_by)],
                   ["Created At", selectedLine.created_at ? new Date(selectedLine.created_at).toLocaleString() : "—"],
-                  ["Account", `${selectedLine.account_code ?? ""} ${selectedLine.account_name ?? ""}`.trim()],
+                  ["Account", `${selectedLine.account_new_code || selectedLine.account_code || ""} ${selectedLine.account_name ?? ""}`.trim()],
                   ["Opening Balance", fmtBHD(Number(selectedLine.opening_balance ?? 0))],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="rounded-lg border p-3">

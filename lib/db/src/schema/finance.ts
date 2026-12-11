@@ -9,6 +9,7 @@ export const accountClassifications = pgTable("account_classifications", {
 export const accounts = pgTable("accounts", {
   id:          text("id").primaryKey(),
   code:        text("code").notNull(),
+  newCode:     text("new_code"),
   name:        text("name").notNull(),
   type:        text("type").notNull(),
   classification: text("classification"),
@@ -19,9 +20,53 @@ export const accounts = pgTable("accounts", {
   createdBy:   text("created_by").notNull().default("Admin"),
   createdDate: text("created_date").notNull(),
   balance:     numeric("balance", { precision: 14, scale: 3 }).notNull().default("0"),
+  hierarchyLevel: integer("hierarchy_level"),
+  displayOrder: integer("display_order").notNull().default(0),
   createdAt:   timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, table => [uniqueIndex("accounts_code_branch_unique").on(table.code, table.branch)]);
+}, table => [
+  uniqueIndex("accounts_code_branch_unique").on(table.code, table.branch),
+  uniqueIndex("accounts_new_code_posting_unique").on(table.newCode)
+    .where(sql`${table.newCode} IS NOT NULL AND ${table.isGroupAccount} = false`),
+  index("accounts_parent_id_idx").on(table.parentId),
+]);
+
+export const accountAuditLog = pgTable("account_audit_log", {
+  id:        serial("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  action:    text("action").notNull(),
+  changes:   jsonb("changes").notNull().default(sql`'{}'::jsonb`),
+  actorId:   text("actor_id"),
+  actorName: text("actor_name"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [index("account_audit_log_account_idx").on(table.accountId, table.createdAt)]);
+
+export const financialDimensions = pgTable("financial_dimensions", {
+  id:           text("id").primaryKey(),
+  code:         text("code").notNull().unique(),
+  name:         text("name").notNull(),
+  status:       text("status").notNull().default("Active"),
+  displayOrder: integer("display_order").notNull().default(0),
+  createdAt:    timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt:    timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const financialDimensionValues = pgTable("financial_dimension_values", {
+  id:          text("id").primaryKey(),
+  dimensionId: text("dimension_id").notNull().references(() => financialDimensions.id),
+  code:        text("code").notNull(),
+  name:        text("name").notNull(),
+  status:      text("status").notNull().default("Active"),
+  createdAt:   timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [unique().on(table.dimensionId, table.code)]);
+
+export const accountDimensionRules = pgTable("account_dimension_rules", {
+  accountId:   text("account_id").notNull(),
+  dimensionId: text("dimension_id").notNull().references(() => financialDimensions.id),
+  requirement: text("requirement").notNull(),
+  updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.accountId, table.dimensionId] })]);
 
 export const journalEntries = pgTable("journal_entries", {
   id:             text("id").primaryKey(),

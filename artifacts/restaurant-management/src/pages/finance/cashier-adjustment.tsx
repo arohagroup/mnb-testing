@@ -13,6 +13,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const SHIFTS = ["Morning (6AM–2PM)", "Afternoon (2PM–10PM)", "Night (10PM–6AM)"];
@@ -50,7 +51,7 @@ export default function CashierAdjustment() {
   const accountLabel = (accountId: string | null | undefined) => {
     if (!accountId) return "—";
     const account = accounts.find(candidate => candidate.id === accountId);
-    return account ? `${account.code} — ${account.name}` : accountId;
+    return account ? `${accountDisplayLabel(account)}` : accountId;
   };
 
   const saveMutation = useMutation({
@@ -367,7 +368,7 @@ export default function CashierAdjustment() {
                 onValueChange={value => setForm(f=>({...f,debitAccountId:value}))}
                 options={[
                   { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…" },
-                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${account.code} — ${account.name}`, searchText: `${account.code} ${account.name}` })),
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${accountDisplayLabel(account)}`, searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
                 ]}
                 placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…"}
                 searchPlaceholder="Search account code or name…"
@@ -387,7 +388,7 @@ export default function CashierAdjustment() {
                 onValueChange={value => setForm(f=>({...f,creditAccountId:value}))}
                 options={[
                   { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…" },
-                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${account.code} — ${account.name}`, searchText: `${account.code} ${account.name}` })),
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${accountDisplayLabel(account)}`, searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
                 ]}
                 placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…"}
                 searchPlaceholder="Search account code or name…"

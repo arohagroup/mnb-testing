@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import * as XLSX from "xlsx";
+import { groupReportRows } from "@/lib/account-hierarchy";
 
 const fmtBHD = (v: number) => v === 0 ? "—" : `${Number(v).toFixed(3)}`;
 const fmtMovement = (value: number) => {
@@ -40,25 +41,17 @@ export default function TrialBalance() {
   const ptdRangeLabel = `1–${selectedMonthEnd} ${selectedMonthName} ${selectedYear}`;
   const ytdRangeLabel = `1 April ${fiscalYearStart}–${selectedMonthEnd} ${selectedMonthName} ${selectedYear}`;
 
-  const groupedByType: Record<string,any[]> = {};
-  for (const r of items) {
-    if (!groupedByType[r.type]) groupedByType[r.type] = [];
-    groupedByType[r.type].push(r);
-  }
-  const filteredByType: Record<string, any[]> = {};
-  for (const type of TYPE_ORDER) {
-    const accounts = groupedByType[type] ?? [];
-    const matches = hasSearch
-      ? accounts.filter((account) =>
-          [account.code, account.name, account.branch, account.type]
-            .filter(Boolean)
-            .some((value) => String(value).toLowerCase().includes(searchQuery)),
-        )
-      : accounts;
-    if (matches.length) filteredByType[type] = matches;
-  }
-  const visibleAccountCount = Object.values(filteredByType).reduce((count, accounts) => count + accounts.length, 0);
-  const exportAccounts = TYPE_ORDER.flatMap((type) => groupedByType[type] ?? []);
+  // Category (level 1) → Classification (level 2) → posting account, from the stored hierarchy.
+  const allGroups = groupReportRows(items, TYPE_ORDER);
+  const visibleRows = hasSearch
+    ? items.filter((account) =>
+        [account.code, account.new_code, account.name, account.branch, account.type, account.category_name, account.classification_group_name]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(searchQuery)))
+    : items;
+  const visibleGroups = groupReportRows(visibleRows, TYPE_ORDER);
+  const visibleAccountCount = visibleRows.length;
+  const exportAccounts = allGroups.flatMap((category) => category.classifications.flatMap((classification) => classification.rows));
 
   const cd = (r: any) => Number(r.closingDebit  ?? r.closing_debit)  || 0;
   const cc = (r: any) => Number(r.closingCredit ?? r.closing_credit) || 0;
@@ -89,7 +82,10 @@ export default function TrialBalance() {
       ["YTD Range", ytdRangeLabel],
       [],
       [
-        "Code",
+        "Category",
+        "Classification",
+        "New Code",
+        "Existing Code",
         "Account Name",
         "Branch",
         "Type",
@@ -103,6 +99,9 @@ export default function TrialBalance() {
         "YTD Net (BHD)",
       ],
       ...exportAccounts.map((row) => [
+        row.category_name ?? row.type ?? "",
+        row.classification_group_name ?? row.classification ?? "",
+        row.new_code ?? "",
         row.code ?? "",
         row.name ?? "",
         row.branch ?? "All Branches",
@@ -121,6 +120,9 @@ export default function TrialBalance() {
         "",
         "",
         "",
+        "",
+        "",
+        "",
         exportOpeningDebit,
         exportOpeningCredit,
         exportPeriodDebit,
@@ -132,10 +134,10 @@ export default function TrialBalance() {
       ],
     ]);
     worksheet["!cols"] = [
-      { wch: 14 }, { wch: 34 }, { wch: 20 }, { wch: 22 },
+      { wch: 22 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 34 }, { wch: 20 }, { wch: 22 },
       ...Array.from({ length: 8 }, () => ({ wch: 20 })),
     ];
-    worksheet["!autofilter"] = { ref: `A6:L${6 + exportAccounts.length}` };
+    worksheet["!autofilter"] = { ref: `A6:O${6 + exportAccounts.length}` };
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Trial Balance");
     XLSX.writeFile(workbook, `trial-balance-${reportMonth}.xlsx`);
@@ -206,7 +208,7 @@ export default function TrialBalance() {
             type="search"
             aria-label="Search accounts"
             data-testid="input-trial-balance-search"
-            placeholder="Search by account code, name, or type..."
+            placeholder="Search by new or existing code, name, category…"
             value={accountSearch}
             onChange={(event) => {
               setAccountSearch(event.target.value);
@@ -214,6 +216,16 @@ export default function TrialBalance() {
             }}
             className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+        </div>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" className="h-8"
+            onClick={() => setExpandedTypes(Object.fromEntries(allGroups.flatMap((category) => [[category.key, true], ...category.classifications.map((item) => [item.key, true])])))}>
+            Expand all
+          </Button>
+          <Button type="button" variant="outline" size="sm" className="h-8"
+            onClick={() => setExpandedTypes(Object.fromEntries(allGroups.flatMap((category) => [[category.key, false], ...category.classifications.map((item) => [item.key, false])])))}>
+            Collapse all
+          </Button>
         </div>
         <p aria-live="polite" className="text-xs text-muted-foreground">
           {hasSearch
@@ -238,7 +250,7 @@ export default function TrialBalance() {
             <table className="w-full text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Code</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">New Code</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Account Name</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Branch</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Type</th>
@@ -253,62 +265,65 @@ export default function TrialBalance() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {TYPE_ORDER.filter((type) => filteredByType[type]).map((type) => {
-                  const isExpanded = expandedTypes[type] ?? hasSearch;
-                  const typeAccounts = filteredByType[type];
-                  const groupTotal = (select: (row: any) => number) =>
-                    typeAccounts.reduce((sum, row) => sum + select(row), 0);
+                {visibleGroups.map((category) => {
+                  const categoryOpen = expandedTypes[category.key] ?? hasSearch;
                   return (
-                  <React.Fragment key={type}>
-                    <tr className="bg-muted/20">
-                      <td colSpan={4} className="px-4 py-2">
-                        <button
-                          type="button"
-                          className="flex w-full items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-                          aria-expanded={isExpanded}
-                          data-testid={`button-trial-balance-group-${type.toLowerCase().replaceAll(" ", "-")}`}
-                          onClick={() => setExpandedTypes((current) => ({ ...current, [type]: !isExpanded }))}
-                        >
-                          {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                          <span>{type}</span>
-                          <span className="font-normal normal-case tracking-normal">
-                            ({filteredByType[type].length} {filteredByType[type].length === 1 ? "account" : "accounts"})
-                          </span>
-                        </button>
-                      </td>
-                      <td className="px-4 py-2 text-right text-xs font-semibold text-blue-700 dark:text-blue-400">{fmtBHD(groupTotal(od))}</td>
-                      <td className="px-4 py-2 text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400">{fmtBHD(groupTotal(oc))}</td>
-                      <td className="px-4 py-2 text-right text-xs font-semibold text-blue-700 dark:text-blue-400">{fmtBHD(groupTotal(pd))}</td>
-                      <td className="px-4 py-2 text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400">{fmtBHD(groupTotal(pc))}</td>
-                      <td className="px-4 py-2 text-right text-xs font-bold">{fmtBHD(groupTotal(cd))}</td>
-                      <td className="px-4 py-2 text-right text-xs font-bold">{fmtBHD(groupTotal(cc))}</td>
-                      <td className="px-4 py-2 text-right text-xs font-semibold whitespace-nowrap">{fmtMovement(groupTotal(ptd))}</td>
-                      <td className="px-4 py-2 text-right text-xs font-semibold whitespace-nowrap">{fmtMovement(groupTotal(ytd))}</td>
-                    </tr>
-                    {isExpanded && typeAccounts.map((r: any) => (
-                      <tr key={r.id} className="hover:bg-muted/10">
-                        <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.code}</td>
-                        <td className="px-4 py-2.5 font-medium">
-                          <a
-                            href={`${basePath}/finance/general-ledger?accountId=${encodeURIComponent(String(r.id))}`}
-                            className="inline-flex items-center gap-1.5 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                            aria-label={`Open general ledger for ${r.code} ${r.name}`}
-                          >
-                            {r.name}<ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        </td>
-                        <td className="px-4 py-2.5 text-muted-foreground text-xs">{r.branch || "All Branches"}</td>
-                        <td className="px-4 py-2.5 text-muted-foreground text-xs">{r.type}</td>
-                        <td className="px-4 py-2.5 text-right text-blue-700 dark:text-blue-400">{fmtBHD(od(r))}</td>
-                        <td className="px-4 py-2.5 text-right text-emerald-700 dark:text-emerald-400">{fmtBHD(oc(r))}</td>
-                        <td className="px-4 py-2.5 text-right text-blue-700 dark:text-blue-400">{fmtBHD(pd(r))}</td>
-                        <td className="px-4 py-2.5 text-right text-emerald-700 dark:text-emerald-400">{fmtBHD(pc(r))}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold">{fmtBHD(cd(r))}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold">{fmtBHD(cc(r))}</td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ptd(r))}</td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ytd(r))}</td>
-                      </tr>
-                    ))}
+                  <React.Fragment key={category.key}>
+                    <SubtotalRow
+                      level={1}
+                      label={category.name}
+                      code={category.code}
+                      count={category.rows.length}
+                      rows={category.rows}
+                      open={categoryOpen}
+                      testId={`button-trial-balance-group-${category.name.toLowerCase().replaceAll(" ", "-")}`}
+                      onToggle={() => setExpandedTypes((current) => ({ ...current, [category.key]: !categoryOpen }))}
+                      totals={{ od, oc, pd, pc, cd, cc, ptd, ytd }}
+                    />
+                    {categoryOpen && category.classifications.map((classification) => {
+                      const classificationOpen = expandedTypes[classification.key] ?? true;
+                      return (
+                        <React.Fragment key={classification.key}>
+                          <SubtotalRow
+                            level={2}
+                            label={classification.name}
+                            code={classification.code}
+                            count={classification.rows.length}
+                            rows={classification.rows}
+                            open={classificationOpen}
+                            onToggle={() => setExpandedTypes((current) => ({ ...current, [classification.key]: !classificationOpen }))}
+                            totals={{ od, oc, pd, pc, cd, cc, ptd, ytd }}
+                          />
+                          {classificationOpen && classification.rows.map((r: any) => (
+                            <tr key={r.id} className="hover:bg-muted/10">
+                              <td className="py-2.5 pl-14 pr-4 font-mono text-xs">
+                                <span className="font-semibold text-foreground">{r.new_code || r.code}</span>
+                                {r.new_code && <span className="block text-[11px] text-muted-foreground">Old {r.code}</span>}
+                              </td>
+                              <td className="px-4 py-2.5 font-medium">
+                                <a
+                                  href={`${basePath}/finance/general-ledger?accountId=${encodeURIComponent(String(r.id))}`}
+                                  className="inline-flex items-center gap-1.5 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                                  aria-label={`Open general ledger for ${r.new_code || r.code} ${r.name}`}
+                                >
+                                  {r.name}<ExternalLink className="h-3.5 w-3.5" />
+                                </a>
+                              </td>
+                              <td className="px-4 py-2.5 text-muted-foreground text-xs">{r.branch || "All Branches"}</td>
+                              <td className="px-4 py-2.5 text-muted-foreground text-xs">{r.type}</td>
+                              <td className="px-4 py-2.5 text-right text-blue-700 dark:text-blue-400">{fmtBHD(od(r))}</td>
+                              <td className="px-4 py-2.5 text-right text-emerald-700 dark:text-emerald-400">{fmtBHD(oc(r))}</td>
+                              <td className="px-4 py-2.5 text-right text-blue-700 dark:text-blue-400">{fmtBHD(pd(r))}</td>
+                              <td className="px-4 py-2.5 text-right text-emerald-700 dark:text-emerald-400">{fmtBHD(pc(r))}</td>
+                              <td className="px-4 py-2.5 text-right font-semibold">{fmtBHD(cd(r))}</td>
+                              <td className="px-4 py-2.5 text-right font-semibold">{fmtBHD(cc(r))}</td>
+                              <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ptd(r))}</td>
+                              <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ytd(r))}</td>
+                            </tr>
+                          ))}
+                        </React.Fragment>
+                      );
+                    })}
                   </React.Fragment>
                 );})}
                 {hasSearch && visibleAccountCount === 0 && (
@@ -336,5 +351,42 @@ export default function TrialBalance() {
         <p role="status" className="text-sm text-amber-700">Could not refresh the trial balance. Showing the last loaded data.</p>
       )}
     </div>
+  );
+}
+
+type Totals = Record<"od" | "oc" | "pd" | "pc" | "cd" | "cc" | "ptd" | "ytd", (row: any) => number>;
+
+function SubtotalRow({ level, label, code, count, rows, open, onToggle, totals, testId }: {
+  level: 1 | 2; label: string; code: string; count: number; rows: any[]; open: boolean;
+  onToggle: () => void; totals: Totals; testId?: string;
+}) {
+  const sum = (select: (row: any) => number) => rows.reduce((total, row) => total + select(row), 0);
+  return (
+    <tr className={level === 1 ? "bg-muted/30" : "bg-muted/10"}>
+      <td colSpan={4} className={`py-2 pr-4 ${level === 1 ? "pl-4" : "pl-9"}`}>
+        <button
+          type="button"
+          className={`flex w-full items-center gap-2 text-left text-xs ${level === 1 ? "font-bold uppercase tracking-wide" : "font-semibold"} text-foreground/80`}
+          aria-expanded={open}
+          data-testid={testId}
+          onClick={onToggle}
+        >
+          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          {code && <span className="font-mono font-normal text-muted-foreground">{code}</span>}
+          <span>{label}</span>
+          <span className="font-normal normal-case tracking-normal text-muted-foreground">
+            ({count} {count === 1 ? "account" : "accounts"})
+          </span>
+        </button>
+      </td>
+      <td className="px-4 py-2 text-right text-xs font-semibold text-blue-700 dark:text-blue-400">{fmtBHD(sum(totals.od))}</td>
+      <td className="px-4 py-2 text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400">{fmtBHD(sum(totals.oc))}</td>
+      <td className="px-4 py-2 text-right text-xs font-semibold text-blue-700 dark:text-blue-400">{fmtBHD(sum(totals.pd))}</td>
+      <td className="px-4 py-2 text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400">{fmtBHD(sum(totals.pc))}</td>
+      <td className="px-4 py-2 text-right text-xs font-bold">{fmtBHD(sum(totals.cd))}</td>
+      <td className="px-4 py-2 text-right text-xs font-bold">{fmtBHD(sum(totals.cc))}</td>
+      <td className="px-4 py-2 text-right text-xs font-semibold whitespace-nowrap">{fmtMovement(sum(totals.ptd))}</td>
+      <td className="px-4 py-2 text-right text-xs font-semibold whitespace-nowrap">{fmtMovement(sum(totals.ytd))}</td>
+    </tr>
   );
 }

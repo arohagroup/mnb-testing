@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 const money = (value: unknown) => `BHD ${Number(value ?? 0).toFixed(3)}`;
 
@@ -49,8 +50,8 @@ export function PostedCashBankLedger() {
           onValueChange={setSelected}
           options={accounts.map((a: any) => ({
             value: String(a.id),
-            label: `${a.code} — ${a.name}`,
-            searchText: `${a.code} ${a.name}`,
+            label: `${accountDisplayLabel(a)}`,
+            searchText: `${a.new_code ?? ""} ${a.code} ${a.name}`,
           }))}
           placeholder="Select payment account"
           searchPlaceholder="Search account code or name…"

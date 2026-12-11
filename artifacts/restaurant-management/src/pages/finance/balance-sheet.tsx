@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import * as XLSX from "xlsx";
+import { HierarchyStatementRows } from "./hierarchy-statement-rows";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
@@ -33,7 +34,7 @@ export default function BalanceSheet() {
   const equity      = items.filter(r => r.type === "Equity");
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const matchesSearch = (row: any) => !normalizedSearch ||
-    `${row.code ?? ""} ${row.name ?? ""} ${row.branch ?? ""}`.toLocaleLowerCase().includes(normalizedSearch);
+    `${row.code ?? ""} ${row.new_code ?? ""} ${row.name ?? ""} ${row.branch ?? ""} ${row.classification_group_name ?? ""}`.toLocaleLowerCase().includes(normalizedSearch);
   const visibleAssets = assets.filter(matchesSearch);
   const visibleLiabilities = liabilities.filter(matchesSearch);
   const visibleEquity = equity.filter(matchesSearch);
@@ -56,27 +57,29 @@ export default function BalanceSheet() {
       ["As of date", asOfDate],
       ["Balance Check", isBalanced ? "Balanced" : "Check figures"],
       [],
-      ["Section", "Account Code", "Account Name", "Branch", "Balance (BHD)"],
+      ["Section", "Classification", "New Code", "Existing Code", "Account Name", "Branch", "Balance (BHD)"],
       ...sections.flatMap((section) => [
         [section.title],
         ...section.rows.map((row) => [
           section.title,
+          row.classification_group_name ?? row.classification ?? "",
+          row.new_code ?? "",
           row.code ?? "",
           row.name ?? "",
           row.branch ?? "All Branches",
           statementBalance(row),
         ]),
-        [`Total ${section.title}`, "", "", "", section.total],
+        [`Total ${section.title}`, "", "", "", "", "", section.total],
         [],
       ]),
-      ["Balance Check", "", "", "", isBalanced ? "Balanced" : "Check figures"],
-      ["Total Assets", "", "", "", totalAssets],
-      ["Total Liabilities", "", "", "", totalLiabilities],
-      ["Total Equity", "", "", "", totalEquity],
-      ["Liabilities + Equity", "", "", "", totalLiabilities + totalEquity],
-      ["Difference", "", "", "", totalAssets - totalLiabilities - totalEquity],
+      ["Balance Check", "", "", "", "", "", isBalanced ? "Balanced" : "Check figures"],
+      ["Total Assets", "", "", "", "", "", totalAssets],
+      ["Total Liabilities", "", "", "", "", "", totalLiabilities],
+      ["Total Equity", "", "", "", "", "", totalEquity],
+      ["Liabilities + Equity", "", "", "", "", "", totalLiabilities + totalEquity],
+      ["Difference", "", "", "", "", "", totalAssets - totalLiabilities - totalEquity],
     ]);
-    worksheet["!cols"] = [{ wch: 22 }, { wch: 18 }, { wch: 48 }, { wch: 22 }, { wch: 22 }];
+    worksheet["!cols"] = [{ wch: 22 }, { wch: 26 }, { wch: 12 }, { wch: 18 }, { wch: 48 }, { wch: 22 }, { wch: 22 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Balance Sheet");
     XLSX.writeFile(workbook, `balance-sheet-as-of-${asOfDate}.xlsx`);
@@ -88,20 +91,12 @@ export default function BalanceSheet() {
         <h2 className="font-semibold">{title}</h2>
       </div>
       <div className="divide-y">
-        {rows.length === 0 && (
-          <p className="px-6 py-5 text-sm text-muted-foreground">
-            {normalizedSearch ? "No matching accounts in this section." : "No accounts in this section."}
-          </p>
-        )}
-        {rows.map((r: any) => (
-          <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
-            <div>
-              <p className="font-medium">{r.name}</p>
-              <p className="text-xs text-muted-foreground">{r.code}{(r.parentId ?? r.parent_id) ? " (sub)" : ""}</p>
-            </div>
-            <p className="font-semibold">{fmtBHD(statementBalance(r))}</p>
-          </div>
-        ))}
+        <HierarchyStatementRows
+          rows={rows}
+          amount={statementBalance}
+          format={fmtBHD}
+          emptyText={normalizedSearch ? "No matching accounts in this section." : "No accounts in this section."}
+        />
         <div className="flex justify-between px-6 py-3 bg-muted/20 font-bold text-sm border-t">
           <span>Total {title}</span>
           <span>{fmtBHD(total)}</span>

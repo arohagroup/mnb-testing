@@ -1,0 +1,1437 @@
+{
+ "source": "Chart_of_Accounts_Tree_with_New_Codes.xlsx (sheet COA Tree)",
+ "approvedOverrides": {
+  "15500": "510060",
+  "16599": "421000"
+ },
+ "accounts": [
+  {
+   "code": "12000",
+   "newCode": "110000",
+   "name": "Cash In Hand",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12010",
+   "newCode": "110010",
+   "name": "Cash Float",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12011",
+   "newCode": "110020",
+   "name": "CREDIMAX CASH ACCOUNT",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12020",
+   "newCode": "110030",
+   "name": "Petty Cash",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12021",
+   "newCode": "110040",
+   "name": "Petty Cash(MAHIELDIN ELBSHIR ELARKI AWADELKARIM)",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "120210",
+   "newCode": "110050",
+   "name": "BANK AL SALAM-HISHAM -128098150000",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12030",
+   "newCode": "110060",
+   "name": "BANK - Alsalam BHD - 109997100100",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12040",
+   "newCode": "110070",
+   "name": "BANK - Alsalam SAR-109997100101",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12045",
+   "newCode": "110080",
+   "name": "BANK - Kuwait Finance House BHD -091010015848",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12046",
+   "newCode": "110090",
+   "name": "BANK- Kuwait Finance House SAR- 091010015856",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12047",
+   "newCode": "110100",
+   "name": "BANK - KFH-BHD",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12048",
+   "newCode": "110110",
+   "name": "BANK - KFH-SAR",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12050",
+   "newCode": "110120",
+   "name": "BANK - BBK BHD",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12060",
+   "newCode": "110130",
+   "name": "BANK - BBK SAR",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12070",
+   "newCode": "110140",
+   "name": "BANK - NBB BHD",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080",
+   "newCode": "110150",
+   "name": "Accounts Receivable",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-A",
+   "newCode": "110160",
+   "name": "Accounts Receivable - Ahlan",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-B",
+   "newCode": "110170",
+   "name": "Accounts Receivable - Bokhari Online",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-C",
+   "newCode": "110180",
+   "name": "Accounts Receivable - Carriage",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-COU",
+   "newCode": "110190",
+   "name": "Accounts Receivable - Coupon",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-F",
+   "newCode": "110200",
+   "name": "Accounts Receivable - Fatafat",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-H",
+   "newCode": "110210",
+   "name": "Accounts Receivable - Hunger Station",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-J",
+   "newCode": "110220",
+   "name": "Accounts Receivable - Jahez",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-K",
+   "newCode": "110230",
+   "name": "Accounts Receivable - Keeta",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-N",
+   "newCode": "110240",
+   "name": "Accounts Receivable - Notlob",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-P",
+   "newCode": "110250",
+   "name": "Accounts Receivable - PARCEL SERVICE",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080-T",
+   "newCode": "110260",
+   "name": "Accounts Receivable Talabat",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12080Y",
+   "newCode": "110270",
+   "name": "Accounts Receivable - You live",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12090",
+   "newCode": "110280",
+   "name": "Prepaid Insurance",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12100",
+   "newCode": "110290",
+   "name": "Prepaid Expenses",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12110",
+   "newCode": "110300",
+   "name": "Prepaid Subscriptions",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12111",
+   "newCode": "110310",
+   "name": "Prepaid Staff Health Insurance",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12120",
+   "newCode": "110320",
+   "name": "Inventory",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12130",
+   "newCode": "110330",
+   "name": "Advance To Staff",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12140",
+   "newCode": "110340",
+   "name": "Advance To Supplier",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12150",
+   "newCode": "110350",
+   "name": "Stock in Transit",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12160",
+   "newCode": "110360",
+   "name": "Cash In Hand Other Currency",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12161",
+   "newCode": "110370",
+   "name": "Preliminery Expense",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12162",
+   "newCode": "110380",
+   "name": "Suspense Account",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12170",
+   "newCode": "110390",
+   "name": "BANK - Alsalam BHD - 109997100102",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12180",
+   "newCode": "110400",
+   "name": "BANK - Alsalam BHD - 118900100100 - HB Trading",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12190",
+   "newCode": "110410",
+   "name": "Prepaid - AMC",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12200",
+   "newCode": "110420",
+   "name": "Visa Prepaids",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12230",
+   "newCode": "110430",
+   "name": "Refundable Deposits",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12231",
+   "newCode": "110440",
+   "name": "Hb Trading Related Party",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12240",
+   "newCode": "110450",
+   "name": "Uninvoiced Pending DN",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "12250",
+   "newCode": "110460",
+   "name": "INPUT VAT",
+   "type": "Assets",
+   "classification": "Current Assets"
+  },
+  {
+   "code": "10000",
+   "newCode": "120000",
+   "name": "Furniture & Fixtures",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10010",
+   "newCode": "120010",
+   "name": "Lease Hold Improvements",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "100100",
+   "newCode": "120020",
+   "name": "Right of use Asset",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10020",
+   "newCode": "120030",
+   "name": "Machineries/Tools/ Equipments",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10030",
+   "newCode": "120040",
+   "name": "Computers & Accessories",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10040",
+   "newCode": "120050",
+   "name": "Softwares",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10050",
+   "newCode": "120060",
+   "name": "Land - Isa Town",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10060",
+   "newCode": "120070",
+   "name": "Land/Building",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10070",
+   "newCode": "120080",
+   "name": "Vehicles",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10071",
+   "newCode": "120090",
+   "name": "Vehicle Loan Jeep",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10080",
+   "newCode": "120100",
+   "name": "Kitchen Equipments",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "10090",
+   "newCode": "120110",
+   "name": "Store -Zuwayed",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11000",
+   "newCode": "120120",
+   "name": "Accumulated Depreciation  -Furniture & Fixtures",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11010",
+   "newCode": "120130",
+   "name": "Accumulated Depreciation  -Lease Hold Improvements",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11020",
+   "newCode": "120140",
+   "name": "Accumulated Depreciation  -Machineries /Tools/ Equipments",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11030",
+   "newCode": "120150",
+   "name": "Accumulated Depreciation  -Computers",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11040",
+   "newCode": "120160",
+   "name": "Accumulated Depreciation  -Softwares",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11050",
+   "newCode": "120170",
+   "name": "Accumulated Depreciation  -Land/Building",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11060",
+   "newCode": "120180",
+   "name": "Accumulated Depreciation  -Vehicles",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "11070",
+   "newCode": "120190",
+   "name": "Accumulated Depreciation  -Kitchen Utensils",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "12212",
+   "newCode": "120200",
+   "name": "CWIP-Zallaq",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "16590",
+   "newCode": "120210",
+   "name": "Acc-Depreciation -ROU",
+   "type": "Assets",
+   "classification": "Fixed Assets"
+  },
+  {
+   "code": "13000",
+   "newCode": "210000",
+   "name": "Salary Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13010",
+   "newCode": "210010",
+   "name": "Gosi Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13020",
+   "newCode": "210020",
+   "name": "Lmra Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13030",
+   "newCode": "210030",
+   "name": "Electricity Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13040",
+   "newCode": "210040",
+   "name": "Accounts Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13050",
+   "newCode": "210050",
+   "name": "Rent Payable - Trafco",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13060",
+   "newCode": "210060",
+   "name": "Leave Salary Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13070",
+   "newCode": "210070",
+   "name": "Air Fare Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13080",
+   "newCode": "210080",
+   "name": "Utilites  Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13090",
+   "newCode": "210090",
+   "name": "Rent payable - Restaurant",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13091",
+   "newCode": "210100",
+   "name": "Rent payable - Staff Accommodation",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13092",
+   "newCode": "210110",
+   "name": "Audit fee-Payable",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13100",
+   "newCode": "210120",
+   "name": "Noora Jaber Ahmed Muhanna - Isa Town Land",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13110",
+   "newCode": "210130",
+   "name": "OUTPUT VAT",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13120",
+   "newCode": "210140",
+   "name": "Accrued",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13121",
+   "newCode": "210150",
+   "name": "Lease Liabilities",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "16591",
+   "newCode": "210160",
+   "name": "Audit Adjustment Entry",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "16601",
+   "newCode": "210170",
+   "name": "Goods Received Not Invoiced (GRNI)",
+   "type": "Liabilities",
+   "classification": "Current Liabilities"
+  },
+  {
+   "code": "13500",
+   "newCode": "220000",
+   "name": "Mortgage Loan",
+   "type": "Liabilities",
+   "classification": "Long Term Liabilities"
+  },
+  {
+   "code": "13510",
+   "newCode": "220010",
+   "name": "Indemnity Payable",
+   "type": "Liabilities",
+   "classification": "Long Term Liabilities"
+  },
+  {
+   "code": "13520",
+   "newCode": "220020",
+   "name": "Auto  Loan Jeep",
+   "type": "Liabilities",
+   "classification": "Long Term Liabilities"
+  },
+  {
+   "code": "13521",
+   "newCode": "220030",
+   "name": "Auto  Loan Renualt",
+   "type": "Liabilities",
+   "classification": "Long Term Liabilities"
+  },
+  {
+   "code": "14000",
+   "newCode": "310000",
+   "name": "Capital",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14010",
+   "newCode": "310010",
+   "name": "Owners Current Account(ESAM BOKHARI)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14011",
+   "newCode": "310020",
+   "name": "Owners Current Account(ABDULLAH BOKHARI)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14012",
+   "newCode": "310030",
+   "name": "Owners Current Account( BOKHARI)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14013",
+   "newCode": "310040",
+   "name": "Owners Current Account(SALAH BOKHARI)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14014",
+   "newCode": "310050",
+   "name": "Owners Current Account(HISHAM BOKHARI)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14015",
+   "newCode": "310060",
+   "name": "Owners Current Account(EMAM BOKHARI)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14016",
+   "newCode": "310070",
+   "name": "Owners Current Account(Sales Cash Handover)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14020",
+   "newCode": "310080",
+   "name": "Retained Earning",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "14021",
+   "newCode": "310090",
+   "name": "Un Closed income/(Loss)",
+   "type": "Equity",
+   "classification": "Equity / Capital"
+  },
+  {
+   "code": "15000",
+   "newCode": "410000",
+   "name": "Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15001",
+   "newCode": "410010",
+   "name": "Talabat Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15002",
+   "newCode": "410020",
+   "name": "HungerStation Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15003",
+   "newCode": "410030",
+   "name": "Carriage Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15004",
+   "newCode": "410040",
+   "name": "Sales Return",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15005",
+   "newCode": "410050",
+   "name": "Notlob Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15006",
+   "newCode": "410060",
+   "name": "Fatafat Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15007",
+   "newCode": "410070",
+   "name": "Jahez Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15008",
+   "newCode": "410080",
+   "name": "You live Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15009",
+   "newCode": "410090",
+   "name": "Ahlan Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15010",
+   "newCode": "410100",
+   "name": "Bokhari Online Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15011",
+   "newCode": "410110",
+   "name": "Keeta Sales",
+   "type": "Revenue",
+   "classification": "Income"
+  },
+  {
+   "code": "15100",
+   "newCode": "420000",
+   "name": "Discount Received",
+   "type": "Revenue",
+   "classification": "Other Income"
+  },
+  {
+   "code": "15101",
+   "newCode": "420010",
+   "name": "Discount Rent",
+   "type": "Revenue",
+   "classification": "Other Income"
+  },
+  {
+   "code": "15200",
+   "newCode": "420020",
+   "name": "Other Income",
+   "type": "Revenue",
+   "classification": "Other Income"
+  },
+  {
+   "code": "16480",
+   "newCode": "420030",
+   "name": "Exchange Gain / Loss",
+   "type": "Revenue",
+   "classification": "Other Income"
+  },
+  {
+   "code": "15500",
+   "newCode": "510000",
+   "name": "Cost of Goods Sold",
+   "type": "Expenses",
+   "classification": "Cost of Sales"
+  },
+  {
+   "code": "15510",
+   "newCode": "510010",
+   "name": "Customs Duty",
+   "type": "Expenses",
+   "classification": "Cost of Sales"
+  },
+  {
+   "code": "15520",
+   "newCode": "510020",
+   "name": "Clearing Charges",
+   "type": "Expenses",
+   "classification": "Cost of Sales"
+  },
+  {
+   "code": "15530",
+   "newCode": "510030",
+   "name": "Freight  Charges",
+   "type": "Expenses",
+   "classification": "Cost of Sales"
+  },
+  {
+   "code": "15540",
+   "newCode": "510040",
+   "name": "Insurance & Import Expenses",
+   "type": "Expenses",
+   "classification": "Cost of Sales"
+  },
+  {
+   "code": "16583",
+   "newCode": "510050",
+   "name": "Wastage & Damage",
+   "type": "Expenses",
+   "classification": "Cost of Sales"
+  },
+  {
+   "code": "1560",
+   "newCode": "610000",
+   "name": "Staff Cost - Other",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16000",
+   "newCode": "610010",
+   "name": "Basic Salary",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16010",
+   "newCode": "610020",
+   "name": "House Rent Allowance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16020",
+   "newCode": "610030",
+   "name": "Transportation Allowance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16030",
+   "newCode": "610040",
+   "name": "Telephone Allowance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16040",
+   "newCode": "610050",
+   "name": "Overtime",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16050",
+   "newCode": "610060",
+   "name": "Gosi Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16051",
+   "newCode": "610070",
+   "name": "Indemnity Expense(SIO)",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16060",
+   "newCode": "610080",
+   "name": "Lmra  Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16070",
+   "newCode": "610090",
+   "name": "Visa Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16080",
+   "newCode": "610100",
+   "name": "Bonus",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16090",
+   "newCode": "610110",
+   "name": "Staff Food Cost",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16100",
+   "newCode": "610120",
+   "name": "Air Fare",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16110",
+   "newCode": "610130",
+   "name": "Leave Salary",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16120",
+   "newCode": "610140",
+   "name": "Indemnity",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16130",
+   "newCode": "610150",
+   "name": "Penalty",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16140",
+   "newCode": "610160",
+   "name": "Staff Medical",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16150",
+   "newCode": "610170",
+   "name": "Advertising Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16160",
+   "newCode": "610180",
+   "name": "Cooking Gas",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16170",
+   "newCode": "610190",
+   "name": "Fuel Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16180",
+   "newCode": "610200",
+   "name": "Vehicle Maintenance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16181",
+   "newCode": "610210",
+   "name": "Ministry of Traffic Expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16190",
+   "newCode": "610220",
+   "name": "Building Maintenance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16191",
+   "newCode": "610230",
+   "name": "Repair and Maintenance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16200",
+   "newCode": "610240",
+   "name": "AC / Chiller / Refrigerator - Maintenance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16210",
+   "newCode": "610250",
+   "name": "Electricity Expense Office",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16220",
+   "newCode": "610260",
+   "name": "Electricity Expense Restaurant",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16230",
+   "newCode": "610270",
+   "name": "Electricity Expense Staff Accommodation",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16240",
+   "newCode": "610280",
+   "name": "Telephone Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16250",
+   "newCode": "610290",
+   "name": "Internet Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16260",
+   "newCode": "610300",
+   "name": "Cleaning Expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16270",
+   "newCode": "610310",
+   "name": "Laundry Expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16280",
+   "newCode": "610320",
+   "name": "Staff Uniform Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16290",
+   "newCode": "610330",
+   "name": "Documentation & Professional Fees",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16300",
+   "newCode": "610340",
+   "name": "Printing & Stationary",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16310",
+   "newCode": "610350",
+   "name": "Postage / Courier Expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16320",
+   "newCode": "610360",
+   "name": "Transportation Expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16330",
+   "newCode": "610370",
+   "name": "Travel Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16340",
+   "newCode": "610380",
+   "name": "Staff Accommodation Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16350",
+   "newCode": "610390",
+   "name": "Staff Flat Rent Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16360",
+   "newCode": "610400",
+   "name": "Restaurant Rent  Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16370",
+   "newCode": "610410",
+   "name": "Warehouse Rent  Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16380",
+   "newCode": "610420",
+   "name": "Storage Charges",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16390",
+   "newCode": "610430",
+   "name": "Discount Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16400",
+   "newCode": "610440",
+   "name": "Wages To Labours",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16410",
+   "newCode": "610450",
+   "name": "Miscellaneous Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16420",
+   "newCode": "610460",
+   "name": "Interest Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16430",
+   "newCode": "610470",
+   "name": "Charity/Donations/Gifts",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16440",
+   "newCode": "610480",
+   "name": "Excess/Shortage",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16450",
+   "newCode": "610490",
+   "name": "Provision for Bad Debts",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16460",
+   "newCode": "610500",
+   "name": "Provision for Damaged/Spoiled Goods",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16470",
+   "newCode": "610510",
+   "name": "Stock Adjustments",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16490",
+   "newCode": "610520",
+   "name": "Staff Training",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16500",
+   "newCode": "610530",
+   "name": "Insurance Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16510",
+   "newCode": "610540",
+   "name": "Entertainment Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16520",
+   "newCode": "610550",
+   "name": "Rent Expense - Hisham Abdulla Accommodation",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16530",
+   "newCode": "610560",
+   "name": "IT Expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16540",
+   "newCode": "610570",
+   "name": "Bank Charges",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16541",
+   "newCode": "610580",
+   "name": "CREDIMAX COMMISSION CHARGES",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16542",
+   "newCode": "610590",
+   "name": "COMMISSION CHARGES",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16550",
+   "newCode": "610600",
+   "name": "Salary - Bahrainisation",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16560",
+   "newCode": "610610",
+   "name": "Depreciation",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16570",
+   "newCode": "610620",
+   "name": "Free food donation expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16580",
+   "newCode": "610630",
+   "name": "Office expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16581",
+   "newCode": "610640",
+   "name": "ROUND OFF",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16582",
+   "newCode": "610650",
+   "name": "Vat Expenses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16584",
+   "newCode": "610660",
+   "name": "Utensils,Crockeries, etc......",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16585",
+   "newCode": "610670",
+   "name": "Loss by theft-fire etc........",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16586",
+   "newCode": "610680",
+   "name": "Generator- Fuel Expense",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16587",
+   "newCode": "610690",
+   "name": "Non-Refundable Booking Fee",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16588",
+   "newCode": "610700",
+   "name": "Finance lease cost",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16589",
+   "newCode": "610710",
+   "name": "Depreciation -ROU",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16592",
+   "newCode": "610720",
+   "name": "Loss on remeasurement of lease liability",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16593",
+   "newCode": "610730",
+   "name": "Impairment losses",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16594",
+   "newCode": "610740",
+   "name": "Staff Medical Insurance",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16595",
+   "newCode": "610750",
+   "name": "Audit Fee",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16596",
+   "newCode": "610760",
+   "name": "Consultancy fees",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16597",
+   "newCode": "610770",
+   "name": "Food Safety Equipment",
+   "type": "Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16598",
+   "newCode": "510000",
+   "name": "Cost of goods sold",
+   "type": "Cost of Goods Sold",
+   "classification": "Cost of Sales"
+  },
+  {
+   "code": "16600",
+   "newCode": "710000",
+   "name": "Other Expenses",
+   "type": "Other Expenses",
+   "classification": "Expenses"
+  },
+  {
+   "code": "16599",
+   "newCode": "420000",
+   "name": "Other Income",
+   "type": "Other Income",
+   "classification": "Other Income"
+  }
+ ]
+}

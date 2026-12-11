@@ -19,6 +19,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import * as XLSX from "xlsx";
 import { buildJournalEntryExportSheets } from "@/lib/journal-entry-export";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 type JournalStatus = "Draft"|"Pending Approval"|"Approved"|"Posted"|"Cancelled"|"Returned"|"Rejected";
 type View = "list"|"create"|"detail";
@@ -456,7 +457,7 @@ export default function JournalEntries() {
                           onValueChange={value=>updateLine(l.id,"accountId",value)}
                           options={[
                             { value: "", label: "Select account…" },
-                            ...accs.filter(a=>a.status==="Active" && !a.is_group_account && !accs.some(child=>(child.parent_id ?? child.parentId)===a.id) && [formBranch,"All Branches"].includes(a.branch)).map(a=>({ value: String(a.id), label: `${a.code} — ${a.name}`, searchText: `${a.code} ${a.name}` })),
+                            ...accs.filter(a=>a.status==="Active" && !a.is_group_account && !accs.some(child=>(child.parent_id ?? child.parentId)===a.id) && [formBranch,"All Branches"].includes(a.branch)).map(a=>({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${a.new_code ?? ""} ${a.code} ${a.name}` })),
                           ]}
                           placeholder="Select account…"
                           searchPlaceholder="Search account code or name…"

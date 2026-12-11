@@ -514,8 +514,8 @@ describe("finance report interactions", () => {
     await user.click(screen.getByRole("button", { name: /Download Excel/ }));
     expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `trial-balance-${reportMonth}.xlsx`);
     const searchExport = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
-    expect(searchExport.some((row) => row[0] === "5000")).toBe(true);
-    expect(searchExport.some((row) => row[0] === "1000")).toBe(true);
+    expect(searchExport.some((row) => row[3] === "5000")).toBe(true);
+    expect(searchExport.some((row) => row[3] === "1000")).toBe(true);
 
     await user.clear(search);
     expect(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ })).toBeTruthy();
@@ -533,8 +533,8 @@ describe("finance report interactions", () => {
 
     expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `trial-balance-${reportMonth}.xlsx`);
     const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
-    expect(rows.some((row) => row[0] === "1000")).toBe(true);
-    expect(rows.some((row) => row[0] === "5000")).toBe(true);
+    expect(rows.some((row) => row[3] === "1000")).toBe(true);
+    expect(rows.some((row) => row[3] === "5000")).toBe(true);
     expect(rows.at(-1)?.[0]).toBe("TOTAL");
   });
 
@@ -546,7 +546,7 @@ describe("finance report interactions", () => {
     expect(await screen.findByRole("columnheader", { name: "PTD" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "YTD" })).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ }));
-    const cashRow = screen.getByRole("row", { name: /1000 Cash Assets/ });
+    const cashRow = screen.getByRole("row", { name: /1000 Cash All Branches Assets/ });
     expect(within(cashRow).getByText("100.000 Dr")).toBeTruthy();
     expect(within(cashRow).getByText("200.000 Dr")).toBeTruthy();
 
@@ -641,11 +641,11 @@ describe("finance report interactions", () => {
     const dateInput = screen.getByLabelText("Balance sheet as-of date") as HTMLInputElement;
     expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `balance-sheet-as-of-${dateInput.value}.xlsx`);
     const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
-    expect(rows.some((row) => row[1] === "12047" && row[2] === "Al Salam Bank" && row[3] === -389721)).toBe(true);
+    expect(rows.some((row) => row[3] === "12047" && row[4] === "Al Salam Bank" && row[6] === -389721)).toBe(true);
     expect(rows.some((row) => row[0] === "As of date" && row[1] === dateInput.value)).toBe(true);
-    expect(rows.some((row) => row[2] === "Unclosed Profit & Loss balance" && row[3] === -382971)).toBe(true);
-    expect(rows.some((row) => row[0] === "Total Assets" && row[3] === -389721)).toBe(true);
-    expect(rows.some((row) => row[0] === "Difference" && row[3] === 0)).toBe(true);
+    expect(rows.some((row) => row[4] === "Unclosed Profit & Loss balance" && row[6] === -382971)).toBe(true);
+    expect(rows.some((row) => row[0] === "Total Assets" && row[6] === -389721)).toBe(true);
+    expect(rows.some((row) => row[0] === "Difference" && row[6] === 0)).toBe(true);
   });
 
   it("opens the selected account's filtered General Ledger from its URL", async () => {

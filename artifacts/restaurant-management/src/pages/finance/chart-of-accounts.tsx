@@ -17,6 +17,9 @@ import { LOCATION_NAMES } from "@/context/location-context";
 import { AccountGoodsReceiptsDialog } from "./account-goods-receipts-dialog";
 import { PosAccountingReadiness } from "./pos-accounting-readiness";
 import { CHART_OF_ACCOUNTS_SECTION_KEYS, isSectionExpanded, setSectionExpanded } from "@/lib/chart-of-accounts-section-state";
+import { accountDisplayLabel, buildAccountTree, filterAccountTree, flattenTree, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
+import { CoaTreeTable } from "./coa-tree-table";
+import { AccountDimensionsDialog, AccountHistoryDialog, CoaImportReportCard, FinancialDimensionsDialog } from "./coa-dialogs";
 
 const ACCOUNT_TYPES = ["Assets","Liabilities","Equity","Revenue","Cost of Goods Sold","Expenses","Other Income","Other Expenses"];
 
@@ -32,7 +35,7 @@ const TYPE_COLORS: Record<string,string> = {
 };
 
 const ACCOUNT_BRANCHES: readonly string[] = ["All Branches", ...LOCATION_NAMES];
-const emptyForm = () => ({ code:"", name:"", type:"Assets", classification:"", isGroupAccount:false, status:"Active", parentId:"", branch:"All Branches" });
+const emptyForm = () => ({ code:"", newCode:"", name:"", type:"Assets", classification:"", isGroupAccount:false, status:"Active", parentId:"", branch:"All Branches" });
 const MAPPING_TYPES: Record<string, string> = {
   accountsReceivable:"Assets", accountsPayable:"Liabilities", cashOnHand:"Assets", pettyCash:"Assets",
   vatControl:"Liabilities", salesRevenue:"Revenue", serviceChargeRevenue:"Revenue", operatingExpense:"Expenses", payrollExpense:"Expenses", payrollPayable:"Liabilities", fixedAssets:"Assets",
@@ -176,6 +179,11 @@ export default function ChartOfAccounts() {
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [filterClassification, setFilterClassification] = useState("");
+  const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
+  const [historyAccount, setHistoryAccount] = useState<any|null>(null);
+  const [dimensionsAccount, setDimensionsAccount] = useState<any|null>(null);
+  const [dimensionsOpen, setDimensionsOpen] = useState(false);
   const [showRetainedAccounts, setShowRetainedAccounts] = useState(false);
   const [typeCardFilter, setTypeCardFilter] = useState<string|null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -365,14 +373,27 @@ export default function ChartOfAccounts() {
     account.branch && !ACCOUNT_BRANCHES.includes(account.branch)), [accounts]);
   const visibleAccounts = useMemo(() => showRetainedAccounts ? accounts : accounts.filter(account =>
     !account.branch || ACCOUNT_BRANCHES.includes(account.branch)), [accounts, showRetainedAccounts]);
-  const filtered = useMemo(() => visibleAccounts.filter(a => {
-    const q = search.toLowerCase();
-    if (q && !(a.code||"").toLowerCase().includes(q) && !(a.name||"").toLowerCase().includes(q)) return false;
-    if (typeCardFilter && a.type !== typeCardFilter) return false;
-    if (filterType   && a.type   !== filterType)   return false;
-    if (filterStatus && a.status !== filterStatus) return false;
-    return true;
-  }).sort((a,b)=>(a.code||"").localeCompare(b.code)), [visibleAccounts, search, typeCardFilter, filterType, filterStatus]);
+  const accountTree = useMemo(() => buildAccountTree(visibleAccounts), [visibleAccounts]);
+  const hasTreeFilter = Boolean(search.trim() || typeCardFilter || filterType || filterStatus || filterClassification);
+  // Filters keep the hierarchy: matching accounts are shown with their category and classification.
+  const filteredTree = useMemo(() => {
+    if (!hasTreeFilter) return accountTree;
+    const q = search.trim().toLowerCase();
+    return filterAccountTree(accountTree, a => {
+      if (q && ![a.code, a.new_code, a.name, a.classification].some(value => String(value ?? "").toLowerCase().includes(q))) return false;
+      if (typeCardFilter && a.type !== typeCardFilter) return false;
+      if (filterType   && a.type   !== filterType)   return false;
+      if (filterStatus && a.status !== filterStatus) return false;
+      if (filterClassification && a.classification !== filterClassification) return false;
+      return true;
+    });
+  }, [accountTree, hasTreeFilter, search, typeCardFilter, filterType, filterStatus, filterClassification]);
+  const filtered = useMemo(() => flattenTree(filteredTree), [filteredTree]);
+  const filteredPostingCount = filtered.filter(account => !isGroupNode(account)).length;
+  const groupIds = useMemo(() => visibleAccounts.filter(isGroupNode).map(account => String(account.id)), [visibleAccounts]);
+  const classificationOptions = useMemo(() => [...new Set(visibleAccounts
+    .filter(account => !filterType || account.type === filterType)
+    .map(account => account.classification).filter(Boolean))].sort() as string[], [visibleAccounts, filterType]);
   const downloadAccountsPdf = async () => {
     setIsExportingPdf(true);
     try {
@@ -382,7 +403,7 @@ export default function ChartOfAccounts() {
           ? accounts.find(candidate => String(candidate.id) === String(parentId))?.name ?? "Parent account unavailable"
           : "—";
         return {
-          code: String(account.code ?? ""),
+          code: newCodeLabel(account) ? `${newCodeLabel(account)}${isGroupNode(account) ? "" : ` (${account.code})`}` : String(account.code ?? ""),
           name: String(account.name ?? ""),
           type: String(account.type ?? ""),
           classification: String(account.classification ?? ""),
@@ -413,24 +434,46 @@ export default function ChartOfAccounts() {
     }
   };
 
+  const postingAccounts = visibleAccounts.filter(a => !isGroupNode(a));
   const stats = {
-    total: visibleAccounts.length,
-    active: visibleAccounts.filter(a=>a.status==="Active").length,
-    assets: visibleAccounts.filter(a=>a.type==="Assets").length,
-    liabilities: visibleAccounts.filter(a=>a.type==="Liabilities").length,
-    revenue: visibleAccounts.filter(a=>a.type==="Revenue").length,
-    expenses: visibleAccounts.filter(a=>a.type==="Expenses").length,
+    total: postingAccounts.length,
+    active: postingAccounts.filter(a=>a.status==="Active").length,
+    assets: postingAccounts.filter(a=>a.type==="Assets").length,
+    liabilities: postingAccounts.filter(a=>a.type==="Liabilities").length,
+    revenue: postingAccounts.filter(a=>a.type==="Revenue").length,
+    expenses: postingAccounts.filter(a=>a.type==="Expenses").length,
   };
 
   const openCreate = () => { setForm(emptyForm()); setCreateOpen(true); };
+  // Adding under a category creates a classification group; under a classification, a posting account.
+  const openCreateChild = (parent:any) => {
+    const parentLevel = Number(parent.hierarchy_level ?? levelFor(getParentId(parent)));
+    setForm({ ...emptyForm(), type: parent.type, parentId: String(parent.id), branch: "All Branches",
+      isGroupAccount: parentLevel === 1, classification: parentLevel === 2 ? parent.classification || "" : "" });
+    setCreateOpen(true);
+  };
   const openEdit   = (acc:any) => {
-    setForm({ code:acc.code, name:acc.name, type:acc.type, classification:acc.classification||"", isGroupAccount:!!acc.is_group_account, status:acc.status, parentId:getParentId(acc)||"", branch:acc.branch });
+    setForm({ code:acc.code, newCode:acc.new_code||"", name:acc.name, type:acc.type, classification:acc.classification||"", isGroupAccount:!!acc.is_group_account, status:acc.status, parentId:getParentId(acc)||"", branch:acc.branch });
     setEditAccount(acc);
   };
 
   const handleSave = () => {
-    if (!form.code.trim() || !form.name.trim() || !form.classification) {
-      toast({ title: "Validation Error", description: "Account Code, Name and Classification are required.", variant: "destructive" }); return;
+    const formParent = accounts.find(a => String(a.id) === String(form.parentId));
+    const formLevel = levelFor(form.parentId || null);
+    if (!form.name.trim()) {
+      toast({ title: "Validation Error", description: "Account name is required.", variant: "destructive" }); return;
+    }
+    if (!form.isGroupAccount && !/^\d{6}$/.test(form.newCode.trim())) {
+      toast({ title: "Validation Error", description: "Posting accounts need a 6-digit New Code.", variant: "destructive" }); return;
+    }
+    if (!form.isGroupAccount && (!formParent || formLevel !== 3)) {
+      toast({ title: "Validation Error", description: "Choose a classification (level 2) group as the parent.", variant: "destructive" }); return;
+    }
+    if (form.isGroupAccount && formLevel === 2 && !form.classification) {
+      toast({ title: "Validation Error", description: "Choose the classification this group represents.", variant: "destructive" }); return;
+    }
+    if (editAccount && !form.code.trim()) {
+      toast({ title: "Validation Error", description: "Existing code is required.", variant: "destructive" }); return;
     }
     if (editAccount) {
       updateMutation.mutate({ id: editAccount.id, data: { ...form, parentId: form.parentId || null } });
@@ -497,14 +540,14 @@ export default function ChartOfAccounts() {
       options.push({
         value,
         label: account
-          ? `${account.code} — ${account.name} (not eligible for this mapping)`
+          ? `${accountDisplayLabel(account)} (not eligible for this mapping)`
           : `Missing account record (${value})`,
       });
     }
     options.push(...eligibleAccounts.map(account => ({
       value: String(account.id),
-      label: `${account.code} — ${account.name}`,
-      searchText: `${account.code} ${account.name}`,
+      label: `${accountDisplayLabel(account)}`,
+      searchText: `${account.new_code ?? ""} ${account.code} ${account.name}`,
     })));
     return options;
   };
@@ -547,6 +590,7 @@ export default function ChartOfAccounts() {
             <Download className="w-4 h-4" aria-hidden="true" />
             {isExportingPdf ? "Preparing PDF…" : "Download PDF"}
           </Button>
+          <Button variant="outline" onClick={() => setDimensionsOpen(true)} className="rounded-xl gap-2">Financial dimensions</Button>
           <Button onClick={openCreate} className="rounded-xl gap-2"><Plus className="w-4 h-4"/>Add Account</Button>
         </div>
       </div>
@@ -567,6 +611,7 @@ export default function ChartOfAccounts() {
             Show retained linked accounts ({retainedAccounts.length})
           </label>
         </div>}
+      <CoaImportReportCard accounts={accounts} />
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {summaryCards.map(c => (
           <Card
@@ -966,8 +1011,8 @@ export default function ChartOfAccounts() {
                   { value: "", label: "Select a posting account…" },
                   ...receiptCorrectionAccounts.map(account => ({
                     value: String(account.id),
-                    label: `${account.code} — ${account.name}`,
-                    searchText: `${account.code} ${account.name}`,
+                    label: `${accountDisplayLabel(account)}`,
+                    searchText: `${account.new_code ?? ""} ${account.code} ${account.name}`,
                   })),
                 ]}
                 placeholder="Select a posting account…"
@@ -1033,7 +1078,7 @@ export default function ChartOfAccounts() {
             </div>
           </div>
 
-          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
               Account type
               <select
@@ -1044,6 +1089,18 @@ export default function ChartOfAccounts() {
               >
                 <option value="">All types</option>
                 {ACCOUNT_TYPES.map(type => <option key={type}>{type}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+              Classification
+              <select
+                aria-label="Filter by classification"
+                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                value={filterClassification}
+                onChange={event => setFilterClassification(event.target.value)}
+              >
+                <option value="">All classifications</option>
+                {classificationOptions.map(option => <option key={option}>{option}</option>)}
               </select>
             </label>
             <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
@@ -1062,7 +1119,7 @@ export default function ChartOfAccounts() {
           </div>
 
           <div className="flex items-center justify-between gap-3 lg:pb-0.5">
-            {(filterType || filterStatus || typeCardFilter) ? (
+            {(filterType || filterStatus || typeCardFilter || filterClassification) ? (
               <Button
                 type="button"
                 variant="outline"
@@ -1070,6 +1127,7 @@ export default function ChartOfAccounts() {
                 onClick={() => {
                   setFilterType("");
                   setFilterStatus("");
+                  setFilterClassification("");
                   setTypeCardFilter(null);
                 }}
                 className="h-9 gap-1.5 bg-background"
@@ -1079,14 +1137,14 @@ export default function ChartOfAccounts() {
               </Button>
             ) : <span />}
             <span className="whitespace-nowrap rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-foreground">
-              {filtered.length} account{filtered.length !== 1 ? "s" : ""}
+              {filteredPostingCount} account{filteredPostingCount !== 1 ? "s" : ""}
             </span>
           </div>
         </div>
 
         <div className="mt-3 flex items-start gap-2 border-t border-border/70 pt-3 text-xs leading-5 text-muted-foreground">
           <CircleHelp className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <p>Select an account name to view its posted balance history and linked GRNs.</p>
+          <p>Select a posting account name to view its posted balance history and linked GRNs. Group balances are the totals of the accounts below them.</p>
         </div>
       </section>
 
@@ -1098,59 +1156,33 @@ export default function ChartOfAccounts() {
         </Card>
       ) : (
         <Card className="rounded-2xl border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["Code","Account Name","Type","Classification","Parent Account","Branch","Balance","Status","Actions"].map(h=>(
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length===0 ? (
-                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No accounts found</td></tr>
-                ) : filtered.map((acc:any) => (
-                  <tr key={acc.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">{acc.code}</td>
-                    <td className="px-4 py-3 font-medium" style={{paddingLeft:16+12*(levelFor(getParentId(acc))-1)}}>
-                      <button
-                        type="button"
-                        aria-label={`View account activity and linked goods receipt notes for ${acc.name}`}
-                        data-testid={`button-account-details-${acc.id}`}
-                        onClick={() => setSelectedAccountForNotes(acc)}
-                        className="text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
-                      >
-                        {acc.name}
-                      </button>
-                      <p className="text-xs text-muted-foreground">{acc.is_group_account ? "Group" : "Posting"} · Level {levelFor(getParentId(acc))} · Created {acc.created_date}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className={`text-xs ${TYPE_COLORS[acc.type]||""}`}>{acc.type}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-xs">{acc.classification || "Needs classification review"}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{getParentName(getParentId(acc))}</td>
-                    <td className="px-4 py-3 text-xs">{acc.branch}</td>
-                    <td className="px-4 py-3 font-semibold">BHD {Number(acc.balance).toFixed(3)}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className={`text-xs ${acc.status==="Active"?"bg-emerald-100 text-emerald-700 border-emerald-200":"bg-slate-100 text-slate-600"}`}>
-                        {acc.status}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1">
-                        <Button size="icon" variant="ghost" onClick={()=>openEdit(acc)} className="h-7 w-7"><Edit2 className="w-3.5 h-3.5"/></Button>
-                        <Button size="icon" variant="ghost" onClick={()=>statusMutation.mutate({id:acc.id,status:acc.status==="Active"?"Inactive":"Active"})} className="h-7 w-7">
-                          <Power className="w-3.5 h-3.5"/>
-                        </Button>
-                        <Button size="icon" variant="ghost" onClick={()=>setDeleteId(acc.id)} className="h-7 w-7 text-destructive hover:text-destructive"><Trash2 className="w-3.5 h-3.5"/></Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
+            <p className="text-xs text-muted-foreground">
+              Category → Classification → Posting account. {hasTreeFilter ? "Filtered results keep their parent groups." : ""}
+            </p>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" className="h-8" data-testid="button-expand-all"
+                disabled={hasTreeFilter}
+                onClick={() => setExpandedNodes(Object.fromEntries(groupIds.map(id => [id, true])))}>Expand all</Button>
+              <Button type="button" variant="outline" size="sm" className="h-8" data-testid="button-collapse-all"
+                disabled={hasTreeFilter}
+                onClick={() => setExpandedNodes({})}>Collapse all</Button>
+            </div>
           </div>
+          <CoaTreeTable
+            nodes={filteredTree}
+            expanded={expandedNodes}
+            forceExpanded={hasTreeFilter}
+            onToggle={(id, open) => setExpandedNodes(current => ({ ...current, [id]: open }))}
+            typeColors={TYPE_COLORS}
+            onOpenDetails={setSelectedAccountForNotes}
+            onEdit={openEdit}
+            onToggleStatus={acc => statusMutation.mutate({ id: acc.id, status: acc.status === "Active" ? "Inactive" : "Active" })}
+            onDeactivate={acc => setDeleteId(acc.id)}
+            onAddChild={openCreateChild}
+            onHistory={setHistoryAccount}
+            onDimensions={setDimensionsAccount}
+          />
         </Card>
       )}
       {accountsError && raw !== undefined && (
@@ -1162,56 +1194,88 @@ export default function ChartOfAccounts() {
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle>{editAccount ? "Edit Account" : "Add Account"}</DialogTitle>
-            <DialogDescription>{editAccount ? `Editing ${editAccount.code} — ${editAccount.name}` : "Create a new account in the chart of accounts."}</DialogDescription>
+            <DialogDescription>{editAccount ? `Editing ${accountDisplayLabel(editAccount)}` : "Create a category, classification or posting account in the chart of accounts."}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">
-              <Label>Account Code *</Label>
-              <Input value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))} placeholder="e.g. 1001" className="rounded-xl"/>
-              <p className="text-xs text-muted-foreground">The same account code can be used at different branches.</p>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Account Name *</Label>
-              <Input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Account name" className="rounded-xl"/>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Type</Label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value,classification:"",parentId:""}))}>
-                {ACCOUNT_TYPES.map(t=><option key={t}>{t}</option>)}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Classification *</Label>
-              <select aria-label="Classification" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.classification} onChange={e=>setForm(f=>({...f,classification:e.target.value}))}>
-                <option value="">Select classification</option>
-                {(classifications[form.type] || []).map(c=><option key={c}>{c}</option>)}
-              </select>
-            </div>
-            <div className="space-y-1.5">
               <Label>Account role *</Label>
-              <select aria-label="Account role" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={String(form.isGroupAccount)} onChange={e=>setForm(f=>({...f,isGroupAccount:e.target.value==="true"}))}>
-                <option value="false">Posting / Leaf account</option><option value="true">Group account</option>
+              <select aria-label="Account role" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={String(form.isGroupAccount)}
+                onChange={e=>setForm(f=>({...f,isGroupAccount:e.target.value==="true",parentId:"",classification:""}))}>
+                <option value="false">Posting account (level 3)</option><option value="true">Group (category or classification)</option>
               </select>
             </div>
             <div className="space-y-1.5">
               <Label>Status</Label>
               <select aria-label="Account status" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Active</option><option>Inactive</option></select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Parent Account</Label>
-              <p className="text-xs text-muted-foreground">Account Level: {levelFor(form.parentId || null)} (from parent)</p>
+            <div className="space-y-1.5 col-span-2">
+              <Label>{form.isGroupAccount ? "Parent category" : "Parent classification *"}</Label>
+              <p className="text-xs text-muted-foreground">
+                Level {levelFor(form.parentId || null)} ·{" "}
+                {form.isGroupAccount
+                  ? "Leave empty to create a category (level 1); choose a category to create a classification (level 2)."
+                  : "Posting accounts sit under a classification group and take its type and classification."}
+                {editAccount ? " Changing the parent moves the account; posted history stays on the same account." : ""}
+              </p>
               <SearchableSelect
                 value={form.parentId}
-                onValueChange={value=>setForm(f=>({...f,parentId:value}))}
+                onValueChange={value=>{
+                  const parent = accounts.find(a => String(a.id) === value);
+                  setForm(f=>({...f,parentId:value,
+                    type: parent ? parent.type : f.type,
+                    classification: parent && !f.isGroupAccount ? parent.classification || "" : f.isGroupAccount ? "" : f.classification }));
+                }}
                 options={[
-                  { value: "", label: "None (top-level)" },
-                  ...accounts.filter(a=>a.id!==editAccount?.id && a.is_group_account && a.status==="Active" && a.type===form.type && [form.branch,"All Branches"].includes(a.branch)).map(a=>({ value: String(a.id), label: `${a.code} — ${a.name}`, searchText: `${a.code} ${a.name}` })),
+                  ...(form.isGroupAccount ? [{ value: "", label: "None — category (level 1)" }] : []),
+                  ...accounts
+                    .filter(a => a.id !== editAccount?.id && isGroupNode(a) && a.status === "Active" &&
+                      Number(a.hierarchy_level ?? levelFor(getParentId(a))) === (form.isGroupAccount ? 1 : 2) &&
+                      (!editAccount || a.type === editAccount.type) &&
+                      [form.branch, "All Branches"].includes(a.branch))
+                    .map(a => {
+                      const category = accounts.find(c => String(c.id) === String(getParentId(a)));
+                      const label = category ? `${category.name} › ${a.name}` : a.name;
+                      return { value: String(a.id), label: `${label}${a.new_code ? ` (${a.new_code})` : ""}`, searchText: `${label} ${a.new_code ?? ""}` };
+                    }),
                 ]}
-                placeholder="None (top-level)"
-                searchPlaceholder="Search parent account…"
+                placeholder={form.isGroupAccount ? "None — category (level 1)" : "Choose a classification"}
+                searchPlaceholder="Search groups…"
                 className="h-10 rounded-lg text-left"
                 aria-label="Parent account"
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Account Name *</Label>
+              <Input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Account name" className="rounded-xl"/>
+            </div>
+            <div className="space-y-1.5">
+              <Label>New Code {form.isGroupAccount ? "(reference)" : "*"}</Label>
+              <Input aria-label="New code" value={form.newCode} inputMode="numeric" onChange={e=>setForm(f=>({...f,newCode:e.target.value}))}
+                placeholder={form.isGroupAccount ? "e.g. 11" : "6 digits, e.g. 110000"} className="rounded-xl font-mono"/>
+              {!form.isGroupAccount && <p className="text-xs text-muted-foreground">Must be unique. 1 Assets · 2 Liabilities · 3 Equity · 4 Revenue · 5 Cost of Sales · 6 Expenses · 7 Other Expenses.</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Existing Code{editAccount ? " *" : ""}</Label>
+              <Input aria-label="Existing code" value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))}
+                placeholder={editAccount ? "" : "Optional — defaults to the new code"} className="rounded-xl font-mono"/>
+              <p className="text-xs text-muted-foreground">Kept for historical references and reconciliation.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Type</Label>
+              <select aria-label="Account type" className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-70" value={form.type}
+                disabled={Boolean(form.parentId)}
+                onChange={e=>setForm(f=>({...f,type:e.target.value,classification:"",parentId:""}))}>
+                {ACCOUNT_TYPES.map(t=><option key={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Classification{form.isGroupAccount && !form.parentId ? "" : " *"}</Label>
+              <select aria-label="Classification" className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-70" value={form.classification}
+                disabled={!form.isGroupAccount || !form.parentId}
+                onChange={e=>setForm(f=>({...f,classification:e.target.value}))}>
+                <option value="">{form.isGroupAccount && !form.parentId ? "Not used for categories" : "Select classification"}</option>
+                {(classifications[form.type] || []).map(c=><option key={c}>{c}</option>)}
+              </select>
             </div>
             <div className="space-y-1.5 col-span-2">
               <Label>Branch</Label>
@@ -1248,6 +1312,9 @@ export default function ChartOfAccounts() {
       </Dialog>
 
       <AccountGoodsReceiptsDialog account={selectedAccountForNotes} onClose={() => setSelectedAccountForNotes(null)} />
+      <AccountHistoryDialog account={historyAccount} accounts={accounts} onClose={() => setHistoryAccount(null)} />
+      <AccountDimensionsDialog account={dimensionsAccount} onClose={() => setDimensionsAccount(null)} />
+      <FinancialDimensionsDialog open={dimensionsOpen} onClose={() => setDimensionsOpen(false)} />
     </div>
   );
 }

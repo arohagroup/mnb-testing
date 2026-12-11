@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { api } from "@/lib/api";
 import { Search } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { HierarchyStatementRows } from "./hierarchy-statement-rows";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 
@@ -84,7 +86,7 @@ export default function PnL() {
   const expenses = items.filter(r => EXPENSE_TYPES.includes(r.type));
   const searchTerm = accountSearch.trim().toLocaleLowerCase();
   const matchesAccountSearch = (row: any) =>
-    !searchTerm || [row.name, row.code, row.type].some(value => String(value ?? "").toLocaleLowerCase().includes(searchTerm));
+    !searchTerm || [row.name, row.code, row.new_code, row.type, row.classification_group_name].some(value => String(value ?? "").toLocaleLowerCase().includes(searchTerm));
   const visibleIncome = income.filter(matchesAccountSearch);
   const visibleExpenses = expenses.filter(matchesAccountSearch);
 
@@ -232,7 +234,7 @@ export default function PnL() {
                 }}
                 options={[
                   { value: "", label: "Select an equity account…" },
-                  ...equityAccounts.map((account: any) => ({ value: String(account.id), label: `${account.code} — ${account.name}`, searchText: `${account.code} ${account.name}` })),
+                  ...equityAccounts.map((account: any) => ({ value: String(account.id), label: `${accountDisplayLabel(account)}`, searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
                 ]}
                 placeholder="Select an equity account…"
                 searchPlaceholder="Search account code or name…"
@@ -327,20 +329,12 @@ export default function PnL() {
               <h2 className="font-semibold text-emerald-700 dark:text-emerald-400">Income</h2>
             </div>
             <div className="divide-y">
-              {visibleIncome.map((r:any) => (
-                <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
-                  <div>
-                    <p className="font-medium">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">{r.code} · {r.type}</p>
-                  </div>
-                  <p className="font-semibold text-emerald-700">{fmtBHD(amt(r))}</p>
-                </div>
-              ))}
-              {!visibleIncome.length && (
-                <p className="px-6 py-4 text-sm text-muted-foreground">
-                  {searchTerm ? "No matching income accounts." : "No income accounts for this period."}
-                </p>
-              )}
+              <HierarchyStatementRows
+                rows={visibleIncome}
+                amount={amt}
+                format={fmtBHD}
+                emptyText={searchTerm ? "No matching income accounts." : "No income accounts for this period."}
+              />
               <div className="flex justify-between px-6 py-3 bg-emerald-50/50 font-bold text-sm">
                 <span>Total Income</span>
                 <span className="text-emerald-700">{fmtBHD(totalRevenue + totalOtherInc)}</span>
@@ -354,20 +348,12 @@ export default function PnL() {
               <h2 className="font-semibold text-red-700 dark:text-red-400">Expenses</h2>
             </div>
             <div className="divide-y">
-              {visibleExpenses.map((r:any) => (
-                <div key={r.id} className="flex justify-between px-6 py-3 text-sm hover:bg-muted/20">
-                  <div>
-                    <p className="font-medium">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">{r.code} · {r.type}</p>
-                  </div>
-                  <p className="font-semibold text-red-700">{fmtBHD(amt(r))}</p>
-                </div>
-              ))}
-              {!visibleExpenses.length && (
-                <p className="px-6 py-4 text-sm text-muted-foreground">
-                  {searchTerm ? "No matching expense accounts." : "No expense accounts for this period."}
-                </p>
-              )}
+              <HierarchyStatementRows
+                rows={visibleExpenses}
+                amount={amt}
+                format={fmtBHD}
+                emptyText={searchTerm ? "No matching expense accounts." : "No expense accounts for this period."}
+              />
               <div className="flex justify-between px-6 py-3 bg-red-50/50 font-bold text-sm">
                 <span>Total Expenses</span>
                 <span className="text-red-700">{fmtBHD(totalCOGS + totalOpex + totalOtherExp)}</span>

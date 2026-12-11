@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 import {
   ALL_BRANCHES, MAX_OPENING_LINES, OPENING_KIND_LABELS, accountsForBranch, controlTypeFor, draftTotals,
   emptyLine, fmtBHD, glEntityOptions, validateDraft, type DraftHeader, type DraftLine,
@@ -94,7 +95,7 @@ export function BatchEditor({
               onValueChange={value => setDraft(d => ({ ...d, controlAccountId: value }))}
               options={[
                 { value: "", label: branch ? "Select control account" : "Select branch first" },
-                ...controlAccounts.map(a => ({ value: String(a.id), label: `${a.code} - ${a.name}`, searchText: `${a.code} ${a.name}` })),
+                ...controlAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? ""} ${a.code} ${a.name}` })),
               ]}
               placeholder={branch ? "Select control account" : "Select branch first"}
               searchPlaceholder="Search account code or name…"
@@ -111,7 +112,7 @@ export function BatchEditor({
             onValueChange={setOffset}
             options={[
               { value: "", label: branch ? "Select equity account" : "Select branch first" },
-              ...equityAccounts.map(a => ({ value: String(a.id), label: `${a.code} - ${a.name}`, searchText: `${a.code} ${a.name}` })),
+              ...equityAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? ""} ${a.code} ${a.name}` })),
             ]}
             placeholder={branch ? "Select equity account" : "Select branch first"}
             searchPlaceholder="Search account code or name…"
@@ -195,7 +196,7 @@ export function BatchEditor({
         <p>
           {totals.net === 0
             ? "Rows are balanced against each other. Any rows you enter post to their own accounts; the equity offset absorbs only the net difference."
-            : <>The rows net to a {totals.net > 0 ? "debit" : "credit"} of <strong>{fmtBHD(Math.abs(totals.net))}</strong>. On approval, one balancing {netSide} of that amount posts to <strong>{offsetAccount ? `${offsetAccount.code} - ${offsetAccount.name}` : "the selected equity offset account"}</strong> in one journal.</>}
+            : <>The rows net to a {totals.net > 0 ? "debit" : "credit"} of <strong>{fmtBHD(Math.abs(totals.net))}</strong>. On approval, one balancing {netSide} of that amount posts to <strong>{offsetAccount ? `${accountDisplayLabel(offsetAccount)}` : "the selected equity offset account"}</strong> in one journal.</>}
           {kind !== "gl" && " Vendor and customer rows post to the chosen control account, tagged to each party so they remain separately settleable."}
         </p>
       </div>
