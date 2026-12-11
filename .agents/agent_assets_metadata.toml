@@ -331,3 +331,17 @@ mtime_ms = 1796224229424
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/1fbce06a-5fdb-48cf-b5e9-ede1cac1bdb1/e8c8f7c7-695a-4394-b3f9-6ba89df6ab3e"
 storage_version_token = "1796224293051324"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "Dv-jp7A3o533MidWWZK2k"
+uri = "file://exports/Chart_of_Accounts_Tree.xlsx"
+type = "table"
+title = "Chart of Accounts – Tree Structure"
+description = "All 204 accounts grouped by type and classification, plus a summary showing that no stored parent accounts are currently assigned."
+logical_id = "6b867eef-c4ca-4059-9f24-c520ac53b0d4"
+content_hash = "sha256:bfba40e50d706b8b75fd6fbf4691bdbeedb039d399347fff8198bb0bb6ed4eb7"
+size = 126162
+mtime_ms = 1796975296848
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/6b867eef-c4ca-4059-9f24-c520ac53b0d4/81d95824-27af-4b7e-acec-cc2d8e62fbd6"
+storage_version_token = "1796975305800819"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
