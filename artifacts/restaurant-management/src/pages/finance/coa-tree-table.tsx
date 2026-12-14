@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, Edit2, FolderTree, History, Plus, Power, Sli
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { financeDarkTheme, financeLightTheme, useIsDarkMode } from "@/components/ui/data-table";
-import { type AccountNode, LEVEL_NAMES, existingCodeLabel, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
+import { type AccountNode, LEVEL_NAMES, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
 
 type Props = {
   nodes: AccountNode[];
@@ -135,19 +135,11 @@ export function CoaTreeTable(props: Props) {
       ) : null,
     },
     {
-      headerName: "Code",
+      headerName: "Account Code",
       colId: "newCode",
       width: 104,
       valueGetter: params => params.data ? newCodeLabel(params.data.account) : "",
       cellClass: params => `font-mono ${params.data?.group ? "text-muted-foreground" : "font-semibold text-primary"}`,
-    },
-    {
-      headerName: "Client Current Code",
-      colId: "clientCode",
-      width: 150,
-      valueGetter: params => params.data ? existingCodeLabel(params.data.account) : "",
-      valueFormatter: params => params.value || "—",
-      cellClass: "font-mono text-muted-foreground",
     },
     {
       headerName: "Type",

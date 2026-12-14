@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { newCodeLabel } from "@/lib/account-hierarchy";
 
 const FIELD_LABELS: Record<string, string> = {
-  code: "Client current code", newCode: "New code", name: "Name", type: "Type", classification: "Classification",
+  code: "Client current code", newCode: "Account code", name: "Name", type: "Type", classification: "Classification",
   parentId: "Parent", branch: "Branch", status: "Status", isGroupAccount: "Group account",
   hierarchyLevel: "Level", displayOrder: "Display order", dimensionRules: "Dimension rules",
 };
@@ -96,7 +96,7 @@ export function AccountDimensionsDialog({ account, onClose }: { account: any | n
   });
   return (
     <Dialog open={Boolean(account)} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="max-w-lg rounded-2xl">
+      <DialogContent className="max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Financial dimensions</DialogTitle>
           <DialogDescription>
@@ -170,7 +170,7 @@ export function FinancialDimensionsDialog({ open, onClose }: { open: boolean; on
   });
   return (
     <Dialog open={open} onOpenChange={value => !value && onClose()}>
-      <DialogContent className="max-w-3xl rounded-2xl">
+      <DialogContent className="max-w-3xl rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Financial dimensions</DialogTitle>
           <DialogDescription>Department, Cost Center, Business Unit and Purpose values are maintained here, separately from main account codes.</DialogDescription>

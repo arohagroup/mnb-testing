@@ -324,7 +324,7 @@ describe("Chart of Accounts GRN links", () => {
     }));
   });
 
-  it("shows the four-level hierarchy with new and client codes and expands level by level", async () => {
+  it("shows the four-level hierarchy with account codes and expands level by level", async () => {
     const user = userEvent.setup();
     const group = (id: string, name: string, level: number, code: string, parent?: string) => ({
       id, code: `G-${code}`, new_code: code, name, type: "Assets", status: "Active", branch: "All Branches",
@@ -356,7 +356,8 @@ describe("Chart of Accounts GRN links", () => {
       expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.getByText("120101")).toBeTruthy();
-    expect(screen.getByText("12000")).toBeTruthy();
+    expect(screen.queryByText("12000")).toBeNull();
+    expect(screen.queryByText("Client Current Code")).toBeNull();
     // Group balances roll up the posting accounts below them.
     expect(screen.getAllByText("BHD 25.000").length).toBe(4);
   });

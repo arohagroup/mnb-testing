@@ -473,9 +473,6 @@ export default function ChartOfAccounts() {
     if (!form.isGroupAccount && !form.classification) {
       toast({ title: "Validation Error", description: "Choose a classification for the posting account.", variant: "destructive" }); return;
     }
-    if (editAccount && !form.code.trim()) {
-      toast({ title: "Validation Error", description: "Client current code is required.", variant: "destructive" }); return;
-    }
     if (editAccount) {
       updateMutation.mutate({ id: editAccount.id, data: { ...form, parentId: form.parentId || null } });
     } else {
@@ -991,7 +988,7 @@ export default function ChartOfAccounts() {
           setCorrectionReason("");
         }}
       >
-        <DialogContent className="rounded-2xl sm:max-w-[560px]">
+        <DialogContent className="rounded-2xl sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Correct GRN finance account</DialogTitle>
             <DialogDescription>
@@ -1195,7 +1192,7 @@ export default function ChartOfAccounts() {
 
       {/* Create / Edit dialog */}
       <Dialog open={createOpen || !!editAccount} onOpenChange={o => { if(!o){setCreateOpen(false);setEditAccount(null);} }}>
-        <DialogContent className="max-w-lg rounded-2xl">
+        <DialogContent className="max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editAccount ? "Edit Account" : "Add Account"}</DialogTitle>
             <DialogDescription>{editAccount ? `Editing ${accountDisplayLabel(editAccount)}` : "Create a class, group, account head or posting account in the chart of accounts."}</DialogDescription>
@@ -1259,16 +1256,10 @@ export default function ChartOfAccounts() {
               <Input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Account name" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
-              <Label>New Code *</Label>
-              <Input aria-label="New code" value={form.newCode} inputMode="numeric" onChange={e=>setForm(f=>({...f,newCode:e.target.value}))}
+              <Label>Account Code *</Label>
+              <Input aria-label="Account code" value={form.newCode} inputMode="numeric" onChange={e=>setForm(f=>({...f,newCode:e.target.value}))}
                 placeholder="6 digits, e.g. 120101" className="rounded-xl font-mono"/>
               <p className="text-xs text-muted-foreground">Unique 6 digits that start with the parent's code: class 100000 · group 120000 · head 120100 · posting 120101.</p>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Client Current Code{editAccount ? " *" : ""}</Label>
-              <Input aria-label="Client current code" value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))}
-                placeholder={editAccount ? "" : "Optional — defaults to the new code"} className="rounded-xl font-mono"/>
-              <p className="text-xs text-muted-foreground">The client's existing code, kept so reports and references keyed on it still work.</p>
             </div>
             <div className="space-y-1.5">
               <Label>Type</Label>
