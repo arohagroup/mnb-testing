@@ -1,6 +1,7 @@
-import { ChevronDown, MapPin, RefreshCw } from "lucide-react";
+import { MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { DashboardDateRange } from "@/lib/dashboard-date-ranges";
 
 const PRESETS = [["today", "Today"], ["7d", "Last 7 days"], ["30d", "Last 30 days"]] as const;
@@ -22,14 +23,21 @@ export function DashboardFilters(p: Props) {
   return <section className="exec-filters rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-3.5" aria-label="Dashboard filters">
     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 lg:flex-1">
-        <label className="mr-2 flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs shadow-sm">
-          <MapPin className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
-          <select aria-label="Filter by location" data-testid="select-dashboard-location" value={p.location} onChange={e => p.onLocation(e.target.value)} className="max-w-[170px] bg-transparent pr-1 font-semibold text-slate-700 outline-none">
-            <option value="all">All locations</option>
-            {p.branches.map(b => <option key={b} value={b}>{b}</option>)}
-            {!p.branches.includes(p.location) && p.location !== "all" && <option value={p.location}>{p.location}</option>}
-          </select><ChevronDown className="h-3 w-3 text-slate-400" aria-hidden="true" />
-        </label>
+        <Select value={p.location} onValueChange={p.onLocation}>
+          <SelectTrigger
+            aria-label="Filter by location"
+            data-testid="select-dashboard-location"
+            className="mr-2 h-9 w-[176px] rounded-lg border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-sm focus:ring-indigo-500"
+          >
+            <MapPin className="mr-1.5 h-3.5 w-3.5 shrink-0 text-indigo-500" aria-hidden="true" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start" className="max-h-72 min-w-[176px] rounded-xl border-slate-200 p-1 shadow-lg">
+            <SelectItem value="all" className="rounded-lg text-xs focus:bg-indigo-50 focus:text-indigo-700">All locations</SelectItem>
+            {p.branches.map(b => <SelectItem key={b} value={b} className="rounded-lg text-xs focus:bg-indigo-50 focus:text-indigo-700">{b}</SelectItem>)}
+            {!p.branches.includes(p.location) && p.location !== "all" && <SelectItem value={p.location} className="rounded-lg text-xs focus:bg-indigo-50 focus:text-indigo-700">{p.location}</SelectItem>}
+          </SelectContent>
+        </Select>
         {PRESETS.map(([id, label]) => <button type="button" key={id} onClick={() => p.onPreset(id)} data-testid={`button-period-${id}`} className={btn(p.preset === id)}>{label}</button>)}
         <label className="flex items-center gap-1.5 pl-1 text-xs font-medium text-slate-500">
           From

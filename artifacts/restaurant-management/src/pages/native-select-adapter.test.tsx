@@ -57,4 +57,27 @@ describe("NativeSelect adapter", () => {
     );
     expect((container.querySelector('select[name="inventory"]') as HTMLSelectElement).value).toBe(choices[11]);
   });
+
+  it("associates a wrapping label with the styled combobox rather than the hidden native select", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <label>
+        <span>Outlet</span>
+        <NativeSelect name="outlet" aria-label="Outlet" defaultValue="Hoora">
+          <option value="Hoora">Hoora</option>
+          <option value="Muharraq">Muharraq</option>
+        </NativeSelect>
+      </label>,
+    );
+
+    const hiddenSelect = container.querySelector('select[name="outlet"]') as HTMLSelectElement;
+    expect(hiddenSelect.hidden).toBe(true);
+
+    const label = container.querySelector("label") as HTMLLabelElement;
+    const combobox = screen.getByRole("combobox", { name: "Outlet" });
+    expect(label.control).toBe(combobox);
+
+    await user.click(screen.getByText("Outlet"));
+    expect(screen.getByRole("option", { name: "Muharraq" })).toBeTruthy();
+  });
 });

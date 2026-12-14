@@ -59,21 +59,6 @@ export function SearchableSelect({
 
   return (
     <>
-      {name && (
-        <select
-          aria-hidden="true"
-          className="pointer-events-none absolute h-px w-px opacity-0"
-          disabled={disabled}
-          name={name}
-          required={required}
-          tabIndex={-1}
-          value={selectedValue}
-          onChange={() => undefined}
-        >
-          <option value="" />
-          {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
-        </select>
-      )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -124,6 +109,21 @@ export function SearchableSelect({
           </Command>
         </PopoverContent>
       </Popover>
+      {name && (
+        <select
+          aria-hidden="true"
+          hidden
+          className="hidden"
+          disabled={disabled}
+          name={name}
+          tabIndex={-1}
+          value={selectedValue}
+          onChange={() => undefined}
+        >
+          <option value="" />
+          {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
+        </select>
+      )}
     </>
   )
 }

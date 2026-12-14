@@ -142,19 +142,6 @@ export function NativeSelect({
 
   return (
     <>
-      <select
-        ref={hiddenSelectRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute h-px w-px opacity-0"
-        disabled={disabled}
-        name={name}
-        required={required}
-        tabIndex={-1}
-        value={hiddenValue}
-        onChange={() => undefined}
-      >
-        {children}
-      </select>
       {options.length >= 10 ? (
         <SearchableSelect
           id={id}
@@ -233,6 +220,19 @@ export function NativeSelect({
           </SelectContent>
         </Select>
       )}
+      <select
+        ref={hiddenSelectRef}
+        aria-hidden="true"
+        hidden
+        className="hidden"
+        disabled={disabled}
+        name={name}
+        tabIndex={-1}
+        value={hiddenValue}
+        onChange={() => undefined}
+      >
+        {children}
+      </select>
     </>
   );
 }

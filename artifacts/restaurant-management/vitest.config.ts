@@ -15,6 +15,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: [
+      "src/components/**/*.test.tsx",
       "src/pages/**/*.test.tsx",
       "src/lib/**/*.test.ts",
       "../api-server/tests/sales-report-cutoff.test.ts",

@@ -1,8 +1,21 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { periodRange, type DashboardDateRange } from "@/lib/dashboard-date-ranges";
 import { DashboardFilters } from "./filters";
+
+beforeAll(() => {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as typeof ResizeObserver;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  HTMLElement.prototype.setPointerCapture = vi.fn();
+  HTMLElement.prototype.releasePointerCapture = vi.fn();
+});
 
 type Preset = "today" | "7d" | "30d" | "custom";
 
@@ -55,5 +68,31 @@ describe("executive dashboard date filters", () => {
     fireEvent.click(screen.getByRole("button", { name: "Last 30 days" }));
     expect((screen.getByLabelText("From date") as HTMLInputElement).value).toBe("2026-10-06");
     expect((screen.getByLabelText("To date") as HTMLInputElement).value).toBe("2026-11-04");
+  });
+
+  it("renders a single styled location dropdown without a backing native select", async () => {
+    const user = userEvent.setup();
+    const onLocation = vi.fn();
+    const { container } = render(
+      <DashboardFilters
+        location="all"
+        branches={["Hoora", "Muharraq"]}
+        onLocation={onLocation}
+        preset="7d"
+        range={{ from: "2026-10-29", to: "2026-11-04" }}
+        onPreset={() => undefined}
+        onRangeChange={() => undefined}
+        fetching={false}
+        onRefresh={() => undefined}
+      />,
+    );
+
+    expect(container.querySelector("select")).toBeNull();
+    const trigger = screen.getByRole("combobox", { name: "Filter by location" });
+    expect(trigger.closest("label")).toBeNull();
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("option", { name: "Hoora" }));
+    expect(onLocation).toHaveBeenCalledWith("Hoora");
   });
 });
