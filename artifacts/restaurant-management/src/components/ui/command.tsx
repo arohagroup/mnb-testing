@@ -57,10 +57,14 @@ CommandInput.displayName = CommandPrimitive.Input.displayName
 const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, ...props }, ref) => (
+>(({ className, style, ...props }, ref) => (
   <CommandPrimitive.List
     ref={ref}
-    className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden", className)}
+    className={cn(
+      "min-h-0 max-h-[min(45vh,280px)] overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y",
+      className,
+    )}
+    style={{ ...style, maxHeight: "min(45dvh, 280px)" }}
     {...props}
   />
 ))

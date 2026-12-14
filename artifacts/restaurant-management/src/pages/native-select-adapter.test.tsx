@@ -50,6 +50,10 @@ describe("NativeSelect adapter", () => {
 
     await user.click(screen.getByRole("combobox", { name: "Inventory item" }));
     expect(screen.getByPlaceholderText("Search options…")).toBeTruthy();
+    const optionList = screen.getByRole("listbox");
+    expect(optionList.style.maxHeight).toBe("min(45dvh, 280px)");
+    expect(optionList.className).toContain("overflow-y-auto");
+    expect(optionList.className).toContain("overscroll-y-contain");
     await user.click(screen.getByRole("option", { name: choices[11] }));
 
     expect(onChange).toHaveBeenCalledWith(
