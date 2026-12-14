@@ -131,7 +131,7 @@ describe("E-Invoices", () => {
     renderPage();
 
     fireEvent.click(await screen.findByText("POS-ORD-00042"));
-    expect(screen.getByText("Paid at POS")).toBeTruthy();
+    expect(await screen.findByText("Paid at POS")).toBeTruthy();
     expect(screen.getAllByText("POS").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Issue invoice" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Record receipt" })).toBeNull();

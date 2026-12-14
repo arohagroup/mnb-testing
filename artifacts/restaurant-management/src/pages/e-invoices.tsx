@@ -676,24 +676,25 @@ export default function EInvoices() {
       </div>
       {dateRangeError && <p role="alert" className="text-sm text-destructive">The start date must be on or before the end date.</p>}
 
-      <Card className="overflow-hidden rounded-2xl p-4">
+      <div className="w-full min-w-0">
         <DataTable
+          className="min-w-0"
           data={filtered}
           loading={invoicesQuery.isLoading}
           columns={[
-            { colId: "invoiceNo", headerName: "Invoice", filterable: true, minWidth: 130, valueGetter: ({ data }) => data?.invoiceNo ?? data?.no ?? "", cellClass: "font-mono font-semibold text-primary" },
-            { colId: "source", headerName: "Source", filterable: true, minWidth: 110, valueGetter: ({ data }) => (data ? invoiceSourceLabel(data) : ""), cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline">{value}</Badge> },
-            { colId: "customer", headerName: "Customer", filterable: true, minWidth: 160, flex: 1.5, valueGetter: ({ data }) => data?.customerName ?? data?.customer ?? "", cellClass: "font-medium" },
-            { field: "branch", headerName: "Branch", filterable: true, minWidth: 120, cellClass: "text-muted-foreground" },
-            { field: "issueDate", headerName: "Issued", dataType: "date", filterable: true, minWidth: 115 },
-            { field: "vat", headerName: "VAT", dataType: "currency", minWidth: 110 },
-            { field: "total", headerName: "Total", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
-            { field: "amountDue", headerName: "Due", dataType: "currency", filterable: true, minWidth: 115 },
+            { colId: "invoiceNo", headerName: "Invoice", filterable: true, minWidth: 112, valueGetter: ({ data }) => data?.invoiceNo ?? data?.no ?? "", cellClass: "font-mono font-semibold text-primary" },
+            { colId: "source", headerName: "Source", filterable: true, minWidth: 95, valueGetter: ({ data }) => (data ? invoiceSourceLabel(data) : ""), cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline">{value}</Badge> },
+            { colId: "customer", headerName: "Customer", filterable: true, minWidth: 140, flex: 1.5, valueGetter: ({ data }) => data?.customerName ?? data?.customer ?? "", cellClass: "font-medium" },
+            { field: "branch", headerName: "Branch", filterable: true, minWidth: 95, cellClass: "text-muted-foreground" },
+            { field: "issueDate", headerName: "Issued", dataType: "date", filterable: true, minWidth: 105 },
+            { field: "vat", headerName: "VAT", dataType: "currency", minWidth: 95 },
+            { field: "total", headerName: "Total", dataType: "currency", filterable: true, minWidth: 100, cellClass: "font-semibold" },
+            { field: "amountDue", headerName: "Due", dataType: "currency", filterable: true, minWidth: 95 },
             {
               colId: "status",
               headerName: "Status",
               filterable: true,
-              minWidth: 115,
+              minWidth: 95,
               valueGetter: ({ data }) => (data ? invoiceStatus(data) : ""),
               cellRenderer: ({ value }: { value?: string }) => (
                 <Badge variant="outline" className={statusClasses[value ?? ""] ?? ""}>{value}</Badge>
@@ -706,7 +707,7 @@ export default function EInvoices() {
           onRowClicked={(invoice) => setSelectedInvoice(invoice)}
           getRowId={(row) => String(row.id)}
         />
-      </Card>
+      </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-x-hidden overflow-y-auto rounded-2xl p-4 sm:max-w-[760px] sm:p-6">
