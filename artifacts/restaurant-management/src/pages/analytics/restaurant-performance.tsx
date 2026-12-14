@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, TrendingUp, Users, Table2, Target } from "lucide-react";
 import {
@@ -6,6 +7,7 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import {
   AnalyticsReportError,
   AnalyticsReportFilters,
@@ -46,6 +48,37 @@ export default function RestaurantPerformance() {
     queryKey: ["analytics-performance", filters.queryString],
     queryFn: () => fetchAnalyticsReport("/api/analytics/performance", filters.queryString),
   });
+
+  const scorecardColumns = useMemo<DataTableColumn<any>[]>(() => [
+    {
+      field: "location",
+      headerName: "Location",
+      filterable: true,
+      minWidth: 150,
+      flex: 1.4,
+      cellRenderer: ({ data: l, node }: { data?: any; node?: any }) =>
+        l ? (
+          <span className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: COLORS[(node?.rowIndex ?? 0) % COLORS.length] }} />
+            <span className="font-medium">{l.location}</span>
+          </span>
+        ) : null,
+    },
+    { field: "revenue", headerName: "Revenue", dataType: "currency", filterable: true, minWidth: 125, cellClass: "text-indigo-600 font-semibold" },
+    { field: "orders", headerName: "Orders", dataType: "number", filterable: true, minWidth: 90 },
+    { field: "avg_order_value", headerName: "Avg POS Order", dataType: "currency", minWidth: 120, cellClass: "text-emerald-600" },
+    { colId: "totalTables", headerName: "Tables", dataType: "number", minWidth: 80, valueGetter: ({ data: l }) => l?.tables?.total_tables ?? null, cellClass: "text-muted-foreground" },
+    { colId: "occupied", headerName: "Occupied", minWidth: 95, valueGetter: ({ data: l }) => (l?.tables ? `${l.tables.occupied}/${l.tables.total_tables}` : "—"), cellClass: "text-muted-foreground" },
+    {
+      field: "occupancy_pct",
+      headerName: "Occupancy",
+      dataType: "percent",
+      filterable: true,
+      minWidth: 105,
+      cellRenderer: ({ value }: { value?: number }) => <OccBadge pct={Number(value ?? 0)} />,
+    },
+    { colId: "topItem", headerName: "Top Item", minWidth: 130, valueGetter: ({ data: l }) => l?.topItem?.top_item ?? "—", cellClass: "text-xs text-muted-foreground" },
+  ], []);
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-64">
@@ -143,36 +176,13 @@ export default function RestaurantPerformance() {
       {/* Per-location table */}
       <Card className="p-5">
         <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Location Scorecard</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border/50">
-                {["Location","Revenue","Orders","Avg POS Order","Tables","Occupied","Occupancy","Top Item"].map(h => (
-                  <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-2 pr-4 whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {locations.map((l: any, i: number) => (
-                <tr key={l.location} className="border-b border-border/30 hover:bg-muted/20">
-                  <td className="py-3 pr-4">
-                    <span className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full" style={{ background: COLORS[i % COLORS.length]}}/>
-                      <span className="font-medium">{l.location}</span>
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 text-indigo-600 font-semibold">{fmt(l.revenue)}</td>
-                  <td className="py-3 pr-4">{l.orders.toLocaleString()}</td>
-                  <td className="py-3 pr-4 text-emerald-600">{fmt(l.avg_order_value)}</td>
-                  <td className="py-3 pr-4 text-muted-foreground">{l.tables?.total_tables ?? "—"}</td>
-                  <td className="py-3 pr-4 text-muted-foreground">{l.tables ? `${l.tables.occupied}/${l.tables.total_tables}` : "—"}</td>
-                  <td className="py-3 pr-4"><OccBadge pct={l.occupancy_pct ?? 0}/></td>
-                  <td className="py-3 pr-4 text-xs text-muted-foreground max-w-[120px] truncate">{l.topItem?.top_item ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={locations}
+          columns={scorecardColumns}
+          exportFilename="location_scorecard"
+          ariaLabel="Location scorecard"
+          getRowId={(row) => String(row.location)}
+        />
       </Card>
 
       {/* Occupancy bars */}

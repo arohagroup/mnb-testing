@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -247,58 +248,68 @@ export default function ReceiptVoucher() {
         ) : receiptsQuery.isError ? (
           <div role="alert" className="p-8 text-center text-sm text-destructive">Could not load receipt vouchers. Please retry.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr>{["Receipt ID", "Date", "Branch", "Invoice / Customer", "Pay Type / Reference", "Amount", "Status", "Finance Entry"].map(label => <th key={label} className="whitespace-nowrap px-3 py-3 font-medium">{label}</th>)}</tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length === 0 ? (
-                  <tr><td colSpan={8} className="p-10 text-center text-muted-foreground">No receipt vouchers match these filters.</td></tr>
-                ) : filtered.map(receipt => (
-                  <tr key={receipt.id} className="hover:bg-muted/20">
-                    <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">RV-{String(receipt.id).slice(0, 8).toUpperCase()}</td>
-                    <td className="whitespace-nowrap px-3 py-3">{receipt.date || "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-3">{receipt.branch || "—"}</td>
-                    <td className="px-3 py-3">
-                      <div className="font-medium">{receipt.invoiceNo}</div>
-                      <div className="text-xs text-muted-foreground">{receipt.customerName || "—"} · {receipt.invoiceSource === "back_office" ? "Back-office" : "Legacy"}</div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <div>{receipt.paymentMethodName || "—"}</div>
-                      {receipt.reference && <div className="max-w-40 truncate text-xs text-muted-foreground" title={receipt.reference}>{receipt.reference}</div>}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 font-semibold">{fmtBHD(Number(receipt.amount))}</td>
-                    <td className="px-3 py-3">
-                      <Badge variant="outline" className={receipt.status === "Posted" ? "border-emerald-300 text-emerald-700" : "border-amber-300 text-amber-700"}>
-                        {receipt.status === "NeedsReview" ? "Needs Review" : receipt.status}
-                      </Badge>
-                      {receipt.reason && <p className="mt-1 max-w-48 text-[11px] text-amber-700" title={receipt.reason}>{receipt.reason}</p>}
-                      {receipt.status === "NeedsReview" && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="mt-2 h-7 px-2 text-xs"
-                          disabled={retryMutation.isPending}
-                          onClick={() => retryMutation.mutate(receipt.postingEventId)}
-                        >
-                          <RotateCcw className="mr-1 h-3 w-3" /> Retry posting
-                        </Button>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {receipt.journalId ? (
-                        <Link href="/finance/journal-entries" className="inline-flex items-center gap-1 text-primary hover:underline">
-                          Journal linked <ExternalLink className="h-3 w-3" />
-                        </Link>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3" /> Not posted</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="p-4">
+            <DataTable
+              data={filtered.map(receipt => ({
+                ...receipt,
+                receiptCode: `RV-${String(receipt.id).slice(0, 8).toUpperCase()}`,
+                invoiceCustomerDisplay: `${receipt.invoiceNo} · ${receipt.customerName || "—"}`,
+                payRefDisplay: [receipt.paymentMethodName || "—", receipt.reference].filter(Boolean).join(" · "),
+                amountNum: Number(receipt.amount ?? 0),
+                statusDisplay: receipt.status === "NeedsReview" ? "Needs Review" : receipt.status,
+              }))}
+              columns={[
+                { field: "receiptCode", headerName: "Receipt ID", filterable: true, minWidth: 120, cellClass: "font-mono text-xs" },
+                { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
+                { field: "invoiceCustomerDisplay", headerName: "Invoice / Customer", filterable: true, minWidth: 185, flex: 1.5, cellClass: "font-medium" },
+                { field: "payRefDisplay", headerName: "Pay Type / Reference", minWidth: 155, flex: 1.2 },
+                { field: "amountNum", headerName: "Amount", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+                {
+                  field: "statusDisplay",
+                  headerName: "Status",
+                  filterable: true,
+                  minWidth: 145,
+                  cellRenderer: ({ data: receipt }: { data?: any }) =>
+                    receipt ? (
+                      <div className="flex items-center gap-1.5 h-full">
+                        <Badge variant="outline" className={receipt.status === "Posted" ? "border-emerald-300 text-emerald-700" : "border-amber-300 text-amber-700"}>
+                          {receipt.statusDisplay}
+                        </Badge>
+                        {receipt.status === "NeedsReview" && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-6 px-2 text-xs"
+                            disabled={retryMutation.isPending}
+                            onClick={() => retryMutation.mutate(receipt.postingEventId)}
+                          >
+                            <RotateCcw className="mr-1 h-3 w-3" /> Retry
+                          </Button>
+                        )}
+                      </div>
+                    ) : null,
+                },
+                {
+                  colId: "financeEntry",
+                  headerName: "Finance Entry",
+                  minWidth: 125,
+                  excludeFromExport: true,
+                  cellRenderer: ({ data: receipt }: { data?: any }) =>
+                    receipt?.journalId ? (
+                      <Link href="/finance/journal-entries" className="inline-flex items-center gap-1 text-primary hover:underline text-xs">
+                        Journal linked <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3" /> Not posted</span>
+                    ),
+                },
+              ]}
+              exportFilename="receipt_vouchers"
+              emptyMessage="No receipt vouchers match these filters."
+              ariaLabel="Receipt vouchers"
+              getRowId={(row) => String(row.id)}
+            />
           </div>
         )}
       </Card>

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -515,112 +516,121 @@ export default function PettyCashBulk() {
           Unable to load petty-cash vouchers. Please try again.
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
-              <thead className="border-b bg-muted/40">
-                <tr>
-                  {["Voucher No.", "Date", "Branch / Outlet", "Reference / Description", "Lines", "VAT", "Total (BHD)", "Status", "Actions"].map((heading) => (
-                    <th key={heading} className="px-4 py-3 text-left font-medium text-muted-foreground">{heading}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length === 0 ? (
-                  <tr><td colSpan={9} className="py-10 text-center text-muted-foreground">No vouchers found.</td></tr>
-                ) : filtered.map((voucher: any) => (
-                  <tr key={voucher.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{voucher.no}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{voucher.date}</td>
-                    <td className="px-4 py-3">{voucher.branch}</td>
-                    <td className="max-w-[320px] px-4 py-3">
-                      <div className="truncate font-medium">{voucher.reference || voucher.description || "—"}</div>
-                      {voucher.reference && voucher.description && (
-                        <div className="truncate text-xs text-muted-foreground">{voucher.description}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">{Number(voucher.line_count ?? 0) || "—"}</td>
-                    <td className="px-4 py-3">{fmtBHD(Number(voucher.vat_amount ?? 0))}</td>
-                    <td className="px-4 py-3 font-semibold">{fmtBHD(Number(voucher.amount))}</td>
-                    <td className="px-4 py-3">
-                      <Badge
-                        variant="outline"
-                        className={
-                          voucher.status === "Draft" ? "bg-slate-100 text-slate-700" :
-                          voucher.status === "NeedsReview" ? "bg-amber-100 text-amber-800" :
-                          voucher.status === "Pending Approval" ? "bg-blue-100 text-blue-800" :
-                          voucher.status === "Approved" ? "bg-violet-100 text-violet-800" :
-                          voucher.status === "Rejected" ? "bg-red-100 text-red-700" :
-                          voucher.status === "Returned" ? "bg-sky-100 text-sky-800" :
-                          "bg-emerald-100 text-emerald-700"
-                        }
-                      >
-                        {voucher.status === "NeedsReview" ? "Needs Review" : voucher.status}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      {String(voucher.status ?? "").trim().toLowerCase() === "draft" ? (
-                        <div className="flex flex-wrap gap-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            aria-label={`Edit draft ${voucher.no}`}
-                            onClick={() => openEditVoucher(voucher)}
-                            disabled={saveMutation.isPending || submitDraftMutation.isPending || deleteDraftMutation.isPending}
-                          >
-                            <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => submitDraftMutation.mutate(voucher.id)}
-                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending || saveMutation.isPending}
-                          >
-                            Submit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              if (window.confirm(`Delete unposted draft ${voucher.no}?`)) {
-                                deleteDraftMutation.mutate(voucher.id);
-                              }
-                            }}
-                            disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending || saveMutation.isPending}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      ) : voucher.status === "Approved" ? (
+        <Card className="overflow-hidden p-4">
+          <DataTable
+            data={filtered.map((voucher: any) => ({
+              ...voucher,
+              refDesc: [voucher.reference, voucher.description].filter(Boolean).join(" · ") || "—",
+              lineCountNum: Number(voucher.line_count ?? 0),
+              vatNum: Number(voucher.vat_amount ?? 0),
+              amountNum: Number(voucher.amount ?? 0),
+              statusDisplay: voucher.status === "NeedsReview" ? "Needs Review" : voucher.status,
+            }))}
+            columns={[
+              { field: "no", headerName: "Voucher No.", filterable: true, minWidth: 120, cellClass: "font-mono text-xs font-medium text-primary" },
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+              { field: "branch", headerName: "Branch / Outlet", filterable: true, minWidth: 125 },
+              { field: "refDesc", headerName: "Reference / Description", filterable: true, minWidth: 185, flex: 1.5 },
+              { field: "lineCountNum", headerName: "Lines", dataType: "number", minWidth: 75, valueFormatter: ({ value }) => (Number(value) > 0 ? String(value) : "—") },
+              { field: "vatNum", headerName: "VAT", dataType: "currency", minWidth: 110 },
+              { field: "amountNum", headerName: "Total (BHD)", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+              {
+                field: "statusDisplay",
+                headerName: "Status",
+                filterable: true,
+                minWidth: 130,
+                cellRenderer: ({ data: voucher }: { data?: any }) =>
+                  voucher ? (
+                    <Badge
+                      variant="outline"
+                      className={
+                        voucher.status === "Draft" ? "bg-slate-100 text-slate-700" :
+                        voucher.status === "NeedsReview" ? "bg-amber-100 text-amber-800" :
+                        voucher.status === "Pending Approval" ? "bg-blue-100 text-blue-800" :
+                        voucher.status === "Approved" ? "bg-violet-100 text-violet-800" :
+                        voucher.status === "Rejected" ? "bg-red-100 text-red-700" :
+                        voucher.status === "Returned" ? "bg-sky-100 text-sky-800" :
+                        "bg-emerald-100 text-emerald-700"
+                      }
+                    >
+                      {voucher.statusDisplay}
+                    </Badge>
+                  ) : null,
+              },
+              {
+                colId: "actions",
+                headerName: "Actions",
+                sortable: false,
+                excludeFromExport: true,
+                minWidth: 195,
+                cellRenderer: ({ data: voucher }: { data?: any }) => {
+                  if (!voucher) return null;
+                  if (String(voucher.status ?? "").trim().toLowerCase() === "draft") {
+                    return (
+                      <div className="flex items-center gap-1 h-full">
                         <Button
                           size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-xs"
+                          aria-label={`Edit draft ${voucher.no}`}
+                          onClick={() => openEditVoucher(voucher)}
+                          disabled={saveMutation.isPending || submitDraftMutation.isPending || deleteDraftMutation.isPending}
+                        >
+                          <Pencil className="mr-1 h-3 w-3" /> Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => submitDraftMutation.mutate(voucher.id)}
+                          disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending || saveMutation.isPending}
+                        >
+                          Submit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-xs"
                           onClick={() => {
-                            if (window.confirm(`Post approved voucher ${voucher.no} for ${fmtBHD(Number(voucher.amount))} to the ${voucher.branch} ledger?`)) {
-                              postApprovedMutation.mutate(voucher.id);
+                            if (window.confirm(`Delete unposted draft ${voucher.no}?`)) {
+                              deleteDraftMutation.mutate(voucher.id);
                             }
                           }}
-                          disabled={postApprovedMutation.isPending}
+                          disabled={submitDraftMutation.isPending || deleteDraftMutation.isPending || saveMutation.isPending}
                         >
-                          Post
+                          Delete
                         </Button>
-                      ) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              {filtered.length > 0 && (
-                <tfoot className="border-t bg-muted/20">
-                  <tr>
-                    <td colSpan={6} className="px-4 py-3 text-right font-semibold">Visible total</td>
-                    <td className="px-4 py-3 font-bold">
-                      {fmtBHD(filtered.reduce((sum, voucher) => sum + Number(voucher.amount || 0), 0))}
-                    </td>
-                    <td />
-                    <td />
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+                      </div>
+                    );
+                  }
+                  if (voucher.status === "Approved") {
+                    return (
+                      <Button
+                        size="sm"
+                        className="h-6 px-2 text-xs"
+                        onClick={() => {
+                          if (window.confirm(`Post approved voucher ${voucher.no} for ${fmtBHD(Number(voucher.amount))} to the ${voucher.branch} ledger?`)) {
+                            postApprovedMutation.mutate(voucher.id);
+                          }
+                        }}
+                        disabled={postApprovedMutation.isPending}
+                      >
+                        Post
+                      </Button>
+                    );
+                  }
+                  return <span className="text-muted-foreground">—</span>;
+                },
+              },
+            ]}
+            pinnedBottomRowData={filtered.length > 0 ? [{
+              refDesc: "Visible total",
+              amountNum: filtered.reduce((sum, voucher) => sum + Number(voucher.amount || 0), 0),
+            }] : undefined}
+            exportFilename="petty_cash_vouchers"
+            emptyMessage="No vouchers found."
+            ariaLabel="Petty cash vouchers"
+            getRowId={(row) => String(row.id)}
+          />
         </Card>
       )}
       {isError && rawVouchers !== undefined && (

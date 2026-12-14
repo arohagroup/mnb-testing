@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,58 @@ export default function MembershipPlans() {
   const plansList: any[] = plans ?? [];
 
   const filtered = memberships.filter(m => filterStatus === "all" || m.status === filterStatus);
+
+  const subscriberColumns = useMemo<DataTableColumn<any>[]>(() => [
+    {
+      field: "customerName",
+      headerName: "Customer",
+      filterable: true,
+      minWidth: 165,
+      flex: 1.4,
+      cellRenderer: ({ data: m }: { data?: any }) =>
+        m ? (
+          <div className="truncate">
+            <span className="font-medium text-gray-800">{m.customerName}</span>
+            {m.phone && <span className="ml-1.5 text-xs text-gray-400">{m.phone}</span>}
+          </div>
+        ) : null,
+    },
+    { field: "planName", headerName: "Plan", filterable: true, minWidth: 130, cellClass: "font-medium text-gray-700" },
+    { field: "billingCycle", headerName: "Billing", minWidth: 95, cellClass: "text-gray-500" },
+    { field: "startDate", headerName: "Start", dataType: "date", filterable: true, minWidth: 115 },
+    { field: "endDate", headerName: "Expires", dataType: "date", filterable: true, minWidth: 115 },
+    { field: "amountPaid", headerName: "Paid", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold" },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 100,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLOR[value ?? ""] ?? "bg-gray-100 text-gray-600"}`}>{value}</span>
+      ),
+    },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      sortable: false,
+      excludeFromExport: true,
+      minWidth: 100,
+      headerClass: "ag-right-aligned-header",
+      cellRenderer: ({ data: m }: { data?: any }) =>
+        m ? (
+          <div className="flex justify-end items-center h-full">
+            {m.status === "Active" && (
+              <Button size="sm" variant="outline" className="h-6 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                onClick={() => updateStatus.mutate({ id: m.id, status: "Cancelled" })}>Cancel</Button>
+            )}
+            {(m.status === "Expired" || m.status === "Cancelled") && (
+              <Button size="sm" variant="outline" className="h-6 px-2 text-xs border-green-200 text-green-600 hover:bg-green-50"
+                onClick={() => updateStatus.mutate({ id: m.id, status: "Active" })}>Renew</Button>
+            )}
+          </div>
+        ) : null,
+    },
+  ], []);
 
   const handleCreate = () => {
     const plan = plansList.find(p => p.id === form.planId);
@@ -155,53 +208,15 @@ export default function MembershipPlans() {
             </Select>
           </div>
           <Card className="border-0 shadow-sm">
-            <CardContent className="p-0">
-              {isLoading ? (
-                <div className="flex justify-center py-12"><div className="animate-spin h-7 w-7 border-4 border-blue-500 border-t-transparent rounded-full" /></div>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-xs text-gray-400 border-b bg-gray-50">
-                      <th className="text-left px-4 py-3 font-medium">Customer</th>
-                      <th className="text-left px-4 py-3 font-medium">Plan</th>
-                      <th className="text-left px-4 py-3 font-medium">Billing</th>
-                      <th className="text-left px-4 py-3 font-medium">Start</th>
-                      <th className="text-left px-4 py-3 font-medium">Expires</th>
-                      <th className="text-right px-4 py-3 font-medium">Paid</th>
-                      <th className="text-left px-4 py-3 font-medium">Status</th>
-                      <th className="text-right px-4 py-3 font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((m: any) => (
-                      <tr key={m.id} className="border-b border-gray-50 hover:bg-gray-50">
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-gray-800">{m.customerName}</p>
-                          <p className="text-xs text-gray-400">{m.phone}</p>
-                        </td>
-                        <td className="px-4 py-3 font-medium text-gray-700">{m.planName}</td>
-                        <td className="px-4 py-3 text-gray-500">{m.billingCycle}</td>
-                        <td className="px-4 py-3 text-gray-500 text-xs">{new Date(m.startDate).toLocaleDateString("en-BH",{day:"numeric",month:"short",year:"numeric"})}</td>
-                        <td className="px-4 py-3 text-gray-500 text-xs">{new Date(m.endDate).toLocaleDateString("en-BH",{day:"numeric",month:"short",year:"numeric"})}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-gray-800">BD {m.amountPaid.toFixed(2)}</td>
-                        <td className="px-4 py-3">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLOR[m.status] ?? "bg-gray-100 text-gray-600"}`}>{m.status}</span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          {m.status === "Active" && (
-                            <Button size="sm" variant="outline" className="h-6 text-xs border-red-200 text-red-600 hover:bg-red-50"
-                              onClick={() => updateStatus.mutate({ id: m.id, status: "Cancelled" })}>Cancel</Button>
-                          )}
-                          {(m.status === "Expired" || m.status === "Cancelled") && (
-                            <Button size="sm" variant="outline" className="h-6 text-xs border-green-200 text-green-600 hover:bg-green-50"
-                              onClick={() => updateStatus.mutate({ id: m.id, status: "Active" })}>Renew</Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+            <CardContent className="p-4">
+              <DataTable
+                data={filtered}
+                columns={subscriberColumns}
+                loading={isLoading}
+                exportFilename="membership_subscribers"
+                ariaLabel="Membership subscribers"
+                getRowId={(row) => String(row.id)}
+              />
             </CardContent>
           </Card>
         </>

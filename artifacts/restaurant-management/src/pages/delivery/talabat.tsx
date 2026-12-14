@@ -1,7 +1,9 @@
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { useToast } from "@/hooks/use-toast";
 import { RefreshCw, TrendingUp, ShoppingBag, Star, XCircle, CheckCircle2, Clock } from "lucide-react";
 
@@ -38,6 +40,38 @@ export default function TalabatIntegration() {
 
   const orders = ordersData?.orders ?? [];
   const recent = orders.slice(0, 8);
+
+  const orderColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "orderNumber", headerName: "Order #", filterable: true, minWidth: 115, cellClass: "font-mono text-orange-600 font-medium" },
+    { field: "customerName", headerName: "Customer", filterable: true, minWidth: 140, cellClass: "text-gray-700" },
+    {
+      colId: "items",
+      headerName: "Items",
+      minWidth: 180,
+      flex: 1.5,
+      valueGetter: ({ data: o }) => (o?.items ?? []).map((i: any) => `${i.name} ×${i.qty}`).join(", "),
+      cellClass: "text-gray-500",
+    },
+    { field: "total", headerName: "Total", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold" },
+    { field: "driverName", headerName: "Driver", minWidth: 115, valueFormatter: ({ value }) => value || "—", cellClass: "text-gray-500" },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 120,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLOR[value ?? ""] ?? "bg-gray-100 text-gray-600"}`}>{value}</span>
+      ),
+    },
+    {
+      field: "createdAt",
+      headerName: "Time",
+      dataType: "date",
+      minWidth: 105,
+      valueFormatter: ({ value }) => (value ? new Date(value).toLocaleTimeString("en-BH", { hour: "2-digit", minute: "2-digit" }) : "—"),
+      cellClass: "text-gray-400 text-xs",
+    },
+  ], []);
 
   if (loadingStats) return (
     <div className="p-8 flex items-center justify-center">
@@ -156,43 +190,15 @@ export default function TalabatIntegration() {
           <CardTitle className="text-base">Recent Orders</CardTitle>
           <span className="text-xs text-gray-400">{orders.length} total</span>
         </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-xs text-gray-400 border-b">
-                  <th className="text-left px-4 py-2 font-medium">Order #</th>
-                  <th className="text-left px-4 py-2 font-medium">Customer</th>
-                  <th className="text-left px-4 py-2 font-medium">Items</th>
-                  <th className="text-left px-4 py-2 font-medium">Total</th>
-                  <th className="text-left px-4 py-2 font-medium">Driver</th>
-                  <th className="text-left px-4 py-2 font-medium">Status</th>
-                  <th className="text-left px-4 py-2 font-medium">Time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((order: any) => (
-                  <tr key={order.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="px-4 py-2 font-mono text-orange-600 font-medium">{order.orderNumber}</td>
-                    <td className="px-4 py-2 text-gray-700">{order.customerName}</td>
-                    <td className="px-4 py-2 text-gray-500 max-w-[180px] truncate">
-                      {order.items.map((i: any) => `${i.name} ×${i.qty}`).join(", ")}
-                    </td>
-                    <td className="px-4 py-2 font-semibold text-gray-800">BD {order.total.toFixed(2)}</td>
-                    <td className="px-4 py-2 text-gray-500">{order.driverName || "—"}</td>
-                    <td className="px-4 py-2">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLOR[order.status] ?? "bg-gray-100 text-gray-600"}`}>{order.status}</span>
-                    </td>
-                    <td className="px-4 py-2 text-gray-400 text-xs">
-                      <Clock className="inline h-3 w-3 mr-1" />
-                      {new Date(order.createdAt).toLocaleTimeString("en-BH",{hour:"2-digit",minute:"2-digit"})}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {recent.length === 0 && <p className="text-center text-gray-400 py-8">No orders yet</p>}
-          </div>
+        <CardContent className="p-4 pt-2">
+          <DataTable
+            data={recent}
+            columns={orderColumns}
+            exportFilename="talabat_recent_orders"
+            emptyMessage="No orders yet"
+            ariaLabel="Talabat recent orders"
+            getRowId={(row) => String(row.id)}
+          />
         </CardContent>
       </Card>
     </div>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -266,79 +267,100 @@ export default function Expenses() {
           Unable to load expenses. Please try again.
         </Card>
       ) : (
-        <Card className="rounded-2xl border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["Expense No","Category","Description","Supplier","Branch","Date","Method","Amount","Payment Status","Approval","Actions"].map(h => (
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length === 0 ? (
-                  <tr><td colSpan={11} className="text-center py-8 text-muted-foreground">No expenses found</td></tr>
-                ) : filtered.map((e: any) => (
-                  <tr key={e.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{e.no}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className={`text-xs ${CAT_COLORS[e.category] || ""}`}>{e.category}</Badge>
-                    </td>
-                    <td className="px-4 py-3 max-w-xs truncate">{e.description}</td>
-                    <td className="px-4 py-3">{e.supplier}</td>
-                    <td className="px-4 py-3">{e.branch}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{e.date}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{e.paymentStatus === "Paid" ? e.method || "Recorded" : "—"}</td>
-                    <td className="px-4 py-3 font-semibold">{fmtBHD(Number(e.amount))}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className={`text-xs ${PAYMENT_COLORS[e.paymentStatus ?? ""] ?? ""}`}>
-                        {e.paymentStatus ?? "Not recorded"}
-                      </Badge>
-                      {e.paymentStatus === "Paid" && (
-                        <div className="mt-1 max-w-40 text-[11px] text-muted-foreground">
-                          {e.paidBy ? `Recorded by ${e.paidBy}` : ""}
-                          {e.paymentReference ? ` · Ref ${e.paymentReference}` : ""}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${APPROVAL_COLORS[e.approvalStatus] ?? ""}`}>{e.approvalStatus ?? "Approved"}</Badge></td>
-                    <td className="px-4 py-3">
-                      {EDITABLE_STATUSES.has(e.approvalStatus) ? (
-                        <div className="flex items-center gap-1">
-                          <Button type="button" variant="ghost" size="sm" onClick={() => openEditExpense(e)} aria-label={`Edit expense ${e.no}`}>
-                            <Pencil className="mr-1 h-3.5 w-3.5" />Edit
-                          </Button>
-                          <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setExpenseToDelete(e)} aria-label={`Delete expense ${e.no}`}>
-                            <Trash2 className="mr-1 h-3.5 w-3.5" />Delete
-                          </Button>
-                        </div>
-                      ) : e.approvalStatus === "Approved" && e.paymentStatus === "Unpaid" ? (
-                        <Button type="button" variant="outline" size="sm" onClick={() => openRecordPayment(e)} aria-label={`Record payment for expense ${e.no}`}>
-                          <CreditCard className="mr-1 h-3.5 w-3.5" />Record Payment
+        <Card className="rounded-2xl border overflow-hidden p-4">
+          <DataTable
+            data={filtered.map((e: any) => ({
+              ...e,
+              amountNum: Number(e.amount ?? 0),
+              methodDisplay: e.paymentStatus === "Paid" ? e.method || "Recorded" : "—",
+              approvalDisplay: e.approvalStatus ?? "Approved",
+              paymentDisplay: e.paymentStatus ?? "Not recorded",
+            }))}
+            columns={[
+              { field: "no", headerName: "Expense No", filterable: true, minWidth: 115, cellClass: "font-mono text-xs font-medium text-primary" },
+              {
+                field: "category",
+                headerName: "Category",
+                filterable: true,
+                minWidth: 130,
+                cellRenderer: ({ value }: { value?: string }) =>
+                  value ? <Badge variant="outline" className={`text-xs ${CAT_COLORS[value] || ""}`}>{value}</Badge> : null,
+              },
+              { field: "description", headerName: "Description", filterable: true, minWidth: 170, flex: 1.5 },
+              { field: "supplier", headerName: "Supplier", filterable: true, minWidth: 135 },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+              { field: "methodDisplay", headerName: "Method", minWidth: 110, cellClass: "text-muted-foreground" },
+              { field: "amountNum", headerName: "Amount", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+              {
+                field: "paymentDisplay",
+                headerName: "Payment Status",
+                filterable: true,
+                minWidth: 130,
+                cellRenderer: ({ data: e }: { data?: any }) =>
+                  e ? (
+                    <Badge variant="outline" className={`text-xs ${PAYMENT_COLORS[e.paymentStatus ?? ""] ?? ""}`}>
+                      {e.paymentDisplay}
+                    </Badge>
+                  ) : null,
+              },
+              {
+                field: "approvalDisplay",
+                headerName: "Approval",
+                filterable: true,
+                minWidth: 115,
+                cellRenderer: ({ data: e }: { data?: any }) =>
+                  e ? <Badge variant="outline" className={`text-xs ${APPROVAL_COLORS[e.approvalStatus] ?? ""}`}>{e.approvalDisplay}</Badge> : null,
+              },
+              {
+                colId: "actions",
+                headerName: "Actions",
+                sortable: false,
+                excludeFromExport: true,
+                minWidth: 165,
+                cellRenderer: ({ data: e }: { data?: any }) => {
+                  if (!e) return null;
+                  if (EDITABLE_STATUSES.has(e.approvalStatus)) {
+                    return (
+                      <div className="flex items-center gap-1 h-full">
+                        <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => openEditExpense(e)} aria-label={`Edit expense ${e.no}`}>
+                          <Pencil className="mr-1 h-3 w-3" />Edit
                         </Button>
-                      ) : e.approvalStatus === "Approved" && !e.paymentStatus ? (
-                        <span className="text-xs text-muted-foreground" title="Verify existing journals and payments before updating legacy expenses">Payment status not recorded</span>
-                      ) : e.approvalStatus === "Cancelled" ? (
-                        <span className="text-xs text-muted-foreground">Cancelled · kept for audit</span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground" title="Approved expenses are locked to preserve accounting history">Locked after approval</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              {filtered.length > 0 && (
-                <tfoot className="bg-muted/20 border-t">
-                  <tr>
-                    <td colSpan={7} className="px-4 py-3 font-semibold text-right">Active total</td>
-                    <td className="px-4 py-3 font-bold">{fmtBHD(activeFiltered.reduce((s:number,e:any)=>s+Number(e.amount),0))}</td>
-                    <td colSpan={3} />
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs text-destructive hover:text-destructive" onClick={() => setExpenseToDelete(e)} aria-label={`Delete expense ${e.no}`}>
+                          <Trash2 className="mr-1 h-3 w-3" />Delete
+                        </Button>
+                      </div>
+                    );
+                  }
+                  if (e.approvalStatus === "Approved" && e.paymentStatus === "Unpaid") {
+                    return (
+                      <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => openRecordPayment(e)} aria-label={`Record payment for expense ${e.no}`}>
+                        <CreditCard className="mr-1 h-3 w-3" />Record Payment
+                      </Button>
+                    );
+                  }
+                  if (e.approvalStatus === "Approved" && !e.paymentStatus) {
+                    return <span className="text-xs text-muted-foreground" title="Verify existing journals and payments before updating legacy expenses">Payment status not recorded</span>;
+                  }
+                  if (e.approvalStatus === "Cancelled") {
+                    return <span className="text-xs text-muted-foreground">Cancelled · kept for audit</span>;
+                  }
+                  return <span className="text-xs text-muted-foreground" title="Approved expenses are locked to preserve accounting history">Locked after approval</span>;
+                },
+              },
+            ]}
+            groupBy={!catFilter ? "category" : undefined}
+            groupByLabel="Category"
+            groupAggregations={!catFilter ? { amountNum: "sum" } : undefined}
+            pinnedBottomRowData={filtered.length > 0 ? [{
+              description: "Active total",
+              amountNum: activeFiltered.reduce((s: number, e: any) => s + Number(e.amount), 0),
+            }] : undefined}
+            exportFilename="expenses"
+            emptyMessage="No expenses found"
+            ariaLabel="Expenses"
+            getRowId={(row) => String(row.id)}
+          />
         </Card>
       )}
       {isError && expenses !== undefined && (

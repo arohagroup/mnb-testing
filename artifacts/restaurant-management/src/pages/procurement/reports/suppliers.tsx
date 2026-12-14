@@ -1,7 +1,8 @@
 import { ctx } from "@/lib/procurement-utils";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
+import { DataTable } from "@/components/ui/data-table";
+import { DatePresets, Field, ReportShell, Stat, selectCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
 import { day, downloadCsv, fmtBHD, fmtDate } from "@/lib/procurement-utils";
 
@@ -52,27 +53,25 @@ export default function SuppliersReport() {
         <Stat label="Missing CR number" value={String(rows.filter(s => !s.crNumber).length)} />
       </div>}
     >
-      <table className="w-full min-w-[1000px] text-sm">
-        <caption className="sr-only">Suppliers</caption>
-        <thead className="bg-muted/40 text-left"><tr>
-          {["Supplier", "Category", "Status", "Contact", "Terms", "VAT / CR", "Created"].map(h => <th key={h} scope="col" className={thCls}>{h}</th>)}
-          <th scope="col" className={`${thCls} text-right`}>Credit limit</th>
-        </tr></thead>
-        <tbody>
-          {rows.map(s => (
-            <tr key={s.id} className="border-t align-top">
-              <td className="px-3 py-2.5 font-medium">{s.name}<div className="text-xs font-normal text-muted-foreground">{s.address}</div></td>
-              <td className="px-3 py-2.5">{s.category || "-"}</td>
-              <td className="px-3 py-2.5">{s.status}</td>
-              <td className="px-3 py-2.5">{s.contactPerson}<div className="text-xs text-muted-foreground">{s.phone} {s.email}</div></td>
-              <td className="px-3 py-2.5">{s.paymentTerms || "-"}</td>
-              <td className="px-3 py-2.5 text-xs">VAT {s.vatNumber || "-"}<br />CR {s.crNumber || "-"}</td>
-              <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(s.createdAt)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtBHD(s.creditLimit)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="p-3">
+        <DataTable
+          data={rows}
+          columns={[
+            { field: "name", headerName: "Supplier", filterable: true, minWidth: 165, flex: 1.4, cellClass: "font-medium" },
+            { field: "category", headerName: "Category", filterable: true, minWidth: 120, valueFormatter: ({ value }) => value || "-" },
+            { field: "status", headerName: "Status", filterable: true, minWidth: 100 },
+            { field: "contactPerson", headerName: "Contact", minWidth: 135 },
+            { field: "phone", headerName: "Phone", minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+            { field: "paymentTerms", headerName: "Terms", filterable: true, minWidth: 105, valueFormatter: ({ value }) => value || "-" },
+            { colId: "vatCr", headerName: "VAT / CR", minWidth: 135, valueGetter: ({ data: s }) => (s ? `VAT ${s.vatNumber || "-"} · CR ${s.crNumber || "-"}` : ""), cellClass: "text-xs" },
+            { field: "createdAt", headerName: "Created", dataType: "date", filterable: true, minWidth: 110 },
+            { field: "creditLimit", headerName: "Credit limit", dataType: "currency", filterable: true, minWidth: 120 },
+          ]}
+          exportFilename="supplier_list_report"
+          ariaLabel="Suppliers"
+          getRowId={(row) => String(row.id)}
+        />
+      </div>
     </ReportShell>
   );
 }

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
 import { TrendingUp, ShoppingBag, CheckCircle2, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
@@ -54,6 +55,14 @@ export default function SalesReports() {
   const topItems  = data?.topItems  ?? [];
   const byBranch  = data?.byBranch  ?? [];
   const byStatus  = data?.byStatus  ?? [];
+
+  const dailyColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "day", headerName: "Date", dataType: "date", filterable: true, minWidth: 130, cellClass: "font-medium text-gray-700" },
+    { field: "orders", headerName: "Orders", dataType: "number", filterable: true, minWidth: 95 },
+    { field: "completed", headerName: "Completed", dataType: "number", minWidth: 100, cellClass: "text-green-600" },
+    { field: "revenue", headerName: "Revenue", dataType: "currency", filterable: true, minWidth: 125, cellClass: "font-semibold" },
+    { field: "avgValue", headerName: "Avg Value", dataType: "currency", minWidth: 120, cellClass: "text-gray-500" },
+  ], []);
 
   return (
     <div className="p-6 space-y-6">
@@ -247,28 +256,15 @@ export default function SalesReports() {
           {/* Daily Table */}
           <Card className="border-0 shadow-sm">
             <CardHeader className="pb-2"><CardTitle className="text-base">Daily Breakdown</CardTitle></CardHeader>
-            <CardContent className="p-0">
-              <table className="w-full text-sm">
-                <thead><tr className="text-xs text-gray-400 border-b bg-gray-50">
-                  <th className="text-left px-4 py-2 font-medium">Date</th>
-                  <th className="text-right px-4 py-2 font-medium">Orders</th>
-                  <th className="text-right px-4 py-2 font-medium">Completed</th>
-                  <th className="text-right px-4 py-2 font-medium">Revenue</th>
-                  <th className="text-right px-4 py-2 font-medium">Avg Value</th>
-                </tr></thead>
-                <tbody>
-                  {daily.map((d: any) => (
-                    <tr key={d.day} className="border-b border-gray-50 hover:bg-gray-50">
-                      <td className="px-4 py-2 font-medium text-gray-700">{new Date(d.day).toLocaleDateString("en-BH",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</td>
-                      <td className="px-4 py-2 text-right text-gray-600">{d.orders}</td>
-                      <td className="px-4 py-2 text-right text-green-600">{d.completed}</td>
-                      <td className="px-4 py-2 text-right font-semibold text-gray-800">BD {Number(d.revenue).toFixed(2)}</td>
-                      <td className="px-4 py-2 text-right text-gray-500">BD {Number(d.avgValue).toFixed(2)}</td>
-                    </tr>
-                  ))}
-                  {daily.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400">No data for selected range</td></tr>}
-                </tbody>
-              </table>
+            <CardContent className="p-4 pt-2">
+              <DataTable
+                data={daily}
+                columns={dailyColumns}
+                exportFilename="daily_sales_breakdown"
+                emptyMessage="No data for selected range"
+                ariaLabel="Daily sales breakdown"
+                getRowId={(row) => String(row.day)}
+              />
             </CardContent>
           </Card>
         </>

@@ -164,12 +164,13 @@ describe("All Customer finance submodule", () => {
   it("shows customer receivables and detailed posted activity without guessing opening-balance ownership", async () => {
     renderPage();
 
-    expect(await screen.findByTestId("row-customer-customer-events")).toBeTruthy();
-    expect(screen.getByTestId("text-customer-balance-customer-events").textContent).toBe("BHD 195.000");
-    expect(screen.getByTestId("text-customer-balance-customer-account-name").textContent).toBe("BHD 0.000");
+    const eventsRow = (await screen.findByText("Blue Events Catering")).closest('[role="row"]');
+    expect(eventsRow?.textContent).toContain("BHD 195.000");
+    const arRow = screen.getByText("Accounts Receivable").closest('[role="row"]');
+    expect(arRow?.textContent).toContain("BHD 0.000");
 
     fireEvent.click(screen.getByRole("button", { name: "View Blue Events Catering account activity" }));
-    const activity = screen.getByRole("table", { name: "Blue Events Catering account activity" });
+    const activity = await screen.findByRole("grid", { name: "Blue Events Catering account activity" });
     const printStatement = screen.getByTestId("customer-print-only");
     expect(within(printStatement).getByText("MOHAMMED NOOR BUKHARI RESTAURANT W.L.L.")).toBeTruthy();
     expect(within(printStatement).getByText("Customer Account Activity Statement")).toBeTruthy();
@@ -182,9 +183,9 @@ describe("All Customer finance submodule", () => {
     expect(within(activity).getByText("Opening settlement")).toBeTruthy();
     expect(within(activity).getByText("Receipt")).toBeTruthy();
     expect(within(activity).getByText("Invoice")).toBeTruthy();
-    expect(within(activity).getAllByText("OB-CUST-001")).toHaveLength(2);
-    expect(within(activity).getByText("SETTLE-001")).toBeTruthy();
-    expect(within(activity).getByTestId("row-customer-activity-invoice-back_office-invoice-1")).toBeTruthy();
+    expect(within(activity).getAllByText(/OB-CUST-001/)).toHaveLength(2);
+    expect(within(activity).getByText(/SETTLE-001/)).toBeTruthy();
+    expect(within(activity).getAllByText(/BOI-001/).length).toBeGreaterThan(0);
     expect(within(activity).queryByText("BOI-DRAFT")).toBeNull();
     expect(within(activity).queryByText("NeedsReview")).toBeNull();
 

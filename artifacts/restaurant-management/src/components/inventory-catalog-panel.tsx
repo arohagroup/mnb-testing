@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, BookOpen, Edit, Info, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -123,6 +124,51 @@ export function InventoryCatalogPanel({ categoryOptions, unitOptions, createOpen
   const withCurrent = (options: string[], value: string) =>
     value && !options.some(option => option.toLowerCase() === value.toLowerCase()) ? [value, ...options] : options;
 
+  const catalogColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "item", headerName: "Item", filterable: true, minWidth: 165, flex: 1.5, cellClass: "font-medium" },
+    { field: "category", headerName: "Category", filterable: true, minWidth: 120, cellClass: "text-xs text-muted-foreground" },
+    { field: "unit", headerName: "Unit", minWidth: 85, cellClass: "text-xs" },
+    {
+      field: "stockCount",
+      headerName: "Outlets with stock",
+      dataType: "number",
+      minWidth: 135,
+      valueFormatter: ({ value }) => (Number(value) === 0 ? "Unused" : `${value} branch${Number(value) === 1 ? "" : "es"}`),
+      cellRenderer: ({ value }: { value?: number }) => {
+        const unused = Number(value) === 0;
+        return <Badge variant="outline" className="text-[10px]">{unused ? "Unused" : `${value} branch${Number(value) === 1 ? "" : "es"}`}</Badge>;
+      },
+    },
+    {
+      colId: "actions",
+      headerName: "",
+      sortable: false,
+      excludeFromExport: true,
+      maxWidth: 95,
+      headerClass: "ag-right-aligned-header",
+      cellRenderer: ({ data: item }: { data?: any }) => {
+        if (!item) return null;
+        const unused = Number(item.stockCount) === 0;
+        return (
+          <div className="flex justify-end items-center gap-0.5 h-full">
+            <Button size="icon" variant="ghost" className="h-6 w-6" disabled={!unused}
+              title={unused ? "Edit catalog item" : "Allocated to branch stock; edit branch stock instead"}
+              onClick={() => { setFormError(null); setEditing({ id: item.id, item: item.item, category: item.category, unit: item.unit }); }}
+              data-testid={`button-edit-catalog-${item.id}`}>
+              <Edit className="h-3.5 w-3.5" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-6 w-6 text-red-600" disabled={!unused}
+              title={unused ? "Archive catalog item" : "Allocated items cannot be archived"}
+              onClick={() => setArchiveTarget({ id: item.id, item: item.item })}
+              data-testid={`button-archive-catalog-${item.id}`}>
+              <Archive className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ], []);
+
   return (
     <Card className="p-4 space-y-3" data-testid="card-inventory-catalog">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -153,46 +199,14 @@ export function InventoryCatalogPanel({ categoryOptions, unitOptions, createOpen
           {items.length ? "No catalog items match your search." : "The catalog is empty. Use Add Item to create the first shared item."}
         </p>
       ) : (
-        <div className="max-h-72 overflow-y-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-muted/60">
-              <tr>
-                {["Item", "Category", "Unit", "Outlets with stock", ""].map(h => (
-                  <th key={h} className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map(item => {
-                const unused = Number(item.stockCount) === 0;
-                return (
-                  <tr key={item.id} className="border-t" data-testid={`row-catalog-${item.id}`}>
-                    <td className="px-3 py-2 font-medium">{item.item}</td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">{item.category}</td>
-                    <td className="px-3 py-2 text-xs">{item.unit}</td>
-                    <td className="px-3 py-2">
-                      <Badge variant="outline" className="text-[10px]">{unused ? "Unused" : `${item.stockCount} branch${item.stockCount === 1 ? "" : "es"}`}</Badge>
-                    </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <Button size="icon" variant="ghost" className="h-7 w-7" disabled={!unused}
-                        title={unused ? "Edit catalog item" : "Allocated to branch stock; edit branch stock instead"}
-                        onClick={() => { setFormError(null); setEditing({ id: item.id, item: item.item, category: item.category, unit: item.unit }); }}
-                        data-testid={`button-edit-catalog-${item.id}`}>
-                        <Edit className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button size="icon" variant="ghost" className="h-7 w-7 text-red-600" disabled={!unused}
-                        title={unused ? "Archive catalog item" : "Allocated items cannot be archived"}
-                        onClick={() => setArchiveTarget({ id: item.id, item: item.item })}
-                        data-testid={`button-archive-catalog-${item.id}`}>
-                        <Archive className="h-3.5 w-3.5" />
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={visible}
+          columns={catalogColumns}
+          maxHeight={300}
+          exportFilename="inventory_catalog"
+          ariaLabel="Shared item catalog"
+          getRowId={(row) => String(row.id)}
+        />
       )}
 
       {needsReview.length > 0 && (

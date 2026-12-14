@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -59,6 +59,108 @@ export default function LoyaltyProgram() {
     if (search && !m.customerName.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
+
+  const memberColumns = useMemo<DataTableColumn<any>[]>(() => [
+    {
+      field: "customerName",
+      headerName: "Member",
+      filterable: true,
+      minWidth: 170,
+      flex: 1.4,
+      cellRenderer: ({ data: m }: { data?: any }) =>
+        m ? (
+          <div className="truncate">
+            <span className="font-medium text-gray-800">{m.customerName}</span>
+            {m.phone && <span className="ml-1.5 text-xs text-gray-400">{m.phone}</span>}
+          </div>
+        ) : null,
+    },
+    {
+      field: "tier",
+      headerName: "Tier",
+      filterable: true,
+      minWidth: 110,
+      cellRenderer: ({ value }: { value?: string }) => {
+        const cfg = TIER_CONFIG[value ?? "Bronze"] ?? TIER_CONFIG.Bronze;
+        return (
+          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${cfg.bg} ${cfg.color}`}>
+            {cfg.badge} {value}
+          </span>
+        );
+      },
+    },
+    { field: "pointsBalance", headerName: "Balance", dataType: "number", filterable: true, minWidth: 95, cellClass: "font-bold text-gray-800" },
+    { field: "pointsEarned", headerName: "Earned", dataType: "number", minWidth: 90, cellClass: "text-green-600" },
+    { field: "pointsRedeemed", headerName: "Redeemed", dataType: "number", minWidth: 95, cellClass: "text-red-500" },
+    { field: "totalSpend", headerName: "Total Spend", dataType: "currency", filterable: true, minWidth: 120 },
+    {
+      colId: "progress",
+      headerName: "Progress",
+      minWidth: 150,
+      sortable: false,
+      excludeFromExport: true,
+      cellRenderer: ({ data: m }: { data?: any }) => {
+        if (!m) return null;
+        const next = NEXT_TIER[m.tier];
+        const max = TIER_MAX[m.tier] || 10000;
+        const pct = next ? Math.min(100, (m.pointsBalance / max) * 100) : 100;
+        return (
+          <div className="flex items-center gap-1.5 h-full">
+            <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div className="h-2 rounded-full bg-gradient-to-r from-yellow-400 to-yellow-600" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="text-[11px] text-gray-500 whitespace-nowrap">{next ? `${max - m.pointsBalance} to ${next}` : "Max"}</span>
+          </div>
+        );
+      },
+    },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      sortable: false,
+      excludeFromExport: true,
+      minWidth: 100,
+      headerClass: "ag-right-aligned-header",
+      cellRenderer: ({ data: m }: { data?: any }) =>
+        m ? (
+          <div className="flex justify-end items-center h-full">
+            <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => { setSelectedMember(m); setAdjustOpen(true); }}>
+              <Plus className="h-3 w-3 mr-1" /> Points
+            </Button>
+          </div>
+        ) : null,
+    },
+  ], []);
+
+  const txnColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "customerName", headerName: "Member", filterable: true, minWidth: 150, cellClass: "font-medium text-gray-800" },
+    {
+      field: "type",
+      headerName: "Type",
+      filterable: true,
+      minWidth: 110,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+          value === "Earned" ? "bg-green-100 text-green-700" :
+          value === "Redeemed" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"
+        }`}>{value}</span>
+      ),
+    },
+    {
+      field: "points",
+      headerName: "Points",
+      dataType: "number",
+      filterable: true,
+      minWidth: 100,
+      valueFormatter: ({ value }) => {
+        const n = Number(value ?? 0);
+        return `${n > 0 ? "+" : ""}${n.toLocaleString()}`;
+      },
+      cellClass: ({ value }) => (Number(value ?? 0) > 0 ? "font-semibold text-green-600" : "font-semibold text-red-500"),
+    },
+    { field: "description", headerName: "Description", minWidth: 200, flex: 1.6, cellClass: "text-gray-500" },
+    { field: "createdAt", headerName: "Date", dataType: "date", filterable: true, minWidth: 120 },
+  ], []);
 
   return (
     <div className="p-6 space-y-6">
@@ -129,65 +231,15 @@ export default function LoyaltyProgram() {
           </div>
 
           <Card className="border-0 shadow-sm">
-            <CardContent className="p-0">
-              {isLoading ? (
-                <div className="flex justify-center py-12"><div className="animate-spin h-7 w-7 border-4 border-blue-500 border-t-transparent rounded-full" /></div>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-xs text-gray-400 border-b bg-gray-50">
-                      <th className="text-left px-4 py-3 font-medium">Member</th>
-                      <th className="text-left px-4 py-3 font-medium">Tier</th>
-                      <th className="text-right px-4 py-3 font-medium">Balance</th>
-                      <th className="text-right px-4 py-3 font-medium">Earned</th>
-                      <th className="text-right px-4 py-3 font-medium">Redeemed</th>
-                      <th className="text-right px-4 py-3 font-medium">Total Spend</th>
-                      <th className="text-left px-4 py-3 font-medium">Progress</th>
-                      <th className="text-right px-4 py-3 font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((m: any) => {
-                      const cfg = TIER_CONFIG[m.tier];
-                      const next = NEXT_TIER[m.tier];
-                      const max = TIER_MAX[m.tier];
-                      const pct = next ? Math.min(100, (m.pointsBalance / max) * 100) : 100;
-                      return (
-                        <tr key={m.id} className="border-b border-gray-50 hover:bg-gray-50">
-                          <td className="px-4 py-3">
-                            <p className="font-medium text-gray-800">{m.customerName}</p>
-                            <p className="text-xs text-gray-400">{m.phone}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${cfg.bg} ${cfg.color}`}>
-                              {cfg.badge} {m.tier}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right font-bold text-gray-800">{m.pointsBalance.toLocaleString()}</td>
-                          <td className="px-4 py-3 text-right text-green-600">{m.pointsEarned.toLocaleString()}</td>
-                          <td className="px-4 py-3 text-right text-red-500">{m.pointsRedeemed.toLocaleString()}</td>
-                          <td className="px-4 py-3 text-right text-gray-600">BD {m.totalSpend.toFixed(2)}</td>
-                          <td className="px-4 py-3 w-36">
-                            <div className="flex items-center gap-1">
-                              <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                                <div className="h-2 rounded-full bg-gradient-to-r from-yellow-400 to-yellow-600" style={{ width: `${pct}%` }} />
-                              </div>
-                              {next && <span className="text-xs text-gray-400 whitespace-nowrap">{max - m.pointsBalance} to {next}</span>}
-                              {!next && <span className="text-xs text-purple-500">Max</span>}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <Button size="sm" variant="outline" className="h-7 text-xs"
-                              onClick={() => { setSelectedMember(m); setAdjustOpen(true); }}>
-                              <Plus className="h-3 w-3 mr-1" /> Points
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
+            <CardContent className="p-4">
+              <DataTable
+                data={filtered}
+                columns={memberColumns}
+                loading={isLoading}
+                exportFilename="loyalty_members"
+                ariaLabel="Loyalty members"
+                getRowId={(row) => String(row.id)}
+              />
             </CardContent>
           </Card>
         </>
@@ -195,36 +247,14 @@ export default function LoyaltyProgram() {
 
       {tab === "transactions" && (
         <Card className="border-0 shadow-sm">
-          <CardContent className="p-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-xs text-gray-400 border-b bg-gray-50">
-                  <th className="text-left px-4 py-3 font-medium">Member</th>
-                  <th className="text-left px-4 py-3 font-medium">Type</th>
-                  <th className="text-right px-4 py-3 font-medium">Points</th>
-                  <th className="text-left px-4 py-3 font-medium">Description</th>
-                  <th className="text-left px-4 py-3 font-medium">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(txns ?? []).map((t: any) => (
-                  <tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="px-4 py-2.5 font-medium text-gray-800">{t.customerName}</td>
-                    <td className="px-4 py-2.5">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                        t.type === "Earned" ? "bg-green-100 text-green-700" :
-                        t.type === "Redeemed" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"
-                      }`}>{t.type}</span>
-                    </td>
-                    <td className={`px-4 py-2.5 text-right font-semibold ${t.points > 0 ? "text-green-600" : "text-red-500"}`}>
-                      {t.points > 0 ? "+" : ""}{t.points}
-                    </td>
-                    <td className="px-4 py-2.5 text-gray-500">{t.description}</td>
-                    <td className="px-4 py-2.5 text-gray-400 text-xs">{new Date(t.createdAt).toLocaleDateString("en-BH",{day:"numeric",month:"short",year:"numeric"})}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <CardContent className="p-4">
+            <DataTable
+              data={txns ?? []}
+              columns={txnColumns}
+              exportFilename="loyalty_transactions"
+              ariaLabel="Loyalty point transactions"
+              getRowId={(row) => String(row.id)}
+            />
           </CardContent>
         </Card>
       )}

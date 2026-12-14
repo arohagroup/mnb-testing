@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -711,77 +712,137 @@ export default function InventoryManagement() {
         )}
       </div>
       {/* Table */}
-      <Card>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/30">
-                {["Item","Category","Location","Stock","Min","Unit","Unit Cost","Value","Status",""].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {isLoading ? (
-                [...Array(6)].map((_, i) => (
-                  <tr key={i}><td colSpan={10} className="px-4 py-3">
-                    <div className="h-4 bg-muted animate-pulse rounded w-full" />
-                  </td></tr>
-                ))
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={10} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                  No items found
-                </td></tr>
-              ) : filtered.map(item => {
+      <Card className="p-4">
+        <DataTable
+          data={filtered}
+          loading={isLoading}
+          columns={[
+            { field: "item", headerName: "Item", filterable: true, minWidth: 165, flex: 1.5, cellClass: "font-medium" },
+            { field: "category", headerName: "Category", filterable: true, minWidth: 120, cellClass: "text-muted-foreground" },
+            { field: "location", headerName: "Location", filterable: true, minWidth: 125, cellClass: "text-xs text-muted-foreground" },
+            {
+              field: "current_stock",
+              headerName: "Stock",
+              dataType: "number",
+              decimals: 3,
+              filterable: true,
+              minWidth: 95,
+              valueGetter: ({ data: item }) => {
+                const n = parseFloat(String(item?.current_stock ?? ""));
+                return Number.isFinite(n) ? n : null;
+              },
+              cellRenderer: ({ data: item }: { data?: any }) => {
+                if (!item) return null;
+                const stock = parseFloat(item.current_stock);
+                return Number.isFinite(stock)
+                  ? <span className="font-semibold">{item.current_stock}</span>
+                  : <span className="text-amber-700" title="Stock quantity needs data review">Review</span>;
+              },
+            },
+            {
+              field: "min_stock",
+              headerName: "Min",
+              dataType: "number",
+              decimals: 3,
+              minWidth: 85,
+              valueGetter: ({ data: item }) => {
+                const n = parseFloat(String(item?.min_stock ?? ""));
+                return Number.isFinite(n) ? n : null;
+              },
+              cellRenderer: ({ data: item }: { data?: any }) => {
+                if (!item) return null;
+                const minStock = parseFloat(item.min_stock);
+                return Number.isFinite(minStock)
+                  ? <span className="text-muted-foreground">{item.min_stock}</span>
+                  : <span className="text-amber-700" title="Minimum stock needs data review">Review</span>;
+              },
+            },
+            { field: "unit", headerName: "Unit", minWidth: 75, cellClass: "text-muted-foreground" },
+            {
+              field: "unit_cost",
+              headerName: "Unit Cost",
+              dataType: "currency",
+              minWidth: 115,
+              valueGetter: ({ data: item }) => {
+                const n = parseFloat(item?.unit_cost ?? "0");
+                return Number.isFinite(n) ? n : null;
+              },
+              cellRenderer: ({ data: item }: { data?: any }) => {
+                if (!item) return null;
+                const unitCost = parseFloat(item.unit_cost ?? "0");
+                return Number.isFinite(unitCost)
+                  ? `BHD ${unitCost.toFixed(3)}`
+                  : <span className="text-amber-700" title="Unit cost needs data review">Review</span>;
+              },
+            },
+            {
+              colId: "value",
+              headerName: "Value",
+              dataType: "currency",
+              filterable: true,
+              minWidth: 120,
+              valueGetter: ({ data: item }) => (item ? getInventoryValue(item) : null),
+              cellRenderer: ({ data: item }: { data?: any }) => {
+                if (!item) return null;
+                const val = getInventoryValue(item);
+                return val === null
+                  ? <span className="text-amber-700" title="Stock value needs data review">Review</span>
+                  : `BHD ${val.toFixed(3)}`;
+              },
+            },
+            {
+              field: "status",
+              headerName: "Status",
+              filterable: true,
+              minWidth: 115,
+              cellRenderer: ({ data: item }: { data?: any }) => {
+                if (!item) return null;
                 const cfg = STATUS_CFG[item.status] ?? STATUS_CFG.OK;
                 const Icon = cfg.icon;
-                const stock = parseFloat(item.current_stock);
-                const minStock = parseFloat(item.min_stock);
-                const unitCost = parseFloat(item.unit_cost ?? "0");
-                const val = getInventoryValue(item);
                 return (
-                  <tr key={item.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-4 py-3 font-medium">{item.item}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{item.category}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{item.location}</td>
-                    <td className="px-4 py-3 font-semibold">{Number.isFinite(stock) ? item.current_stock : <span className="text-amber-700" title="Stock quantity needs data review">Review</span>}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{Number.isFinite(minStock) ? item.min_stock : <span className="text-amber-700" title="Minimum stock needs data review">Review</span>}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{item.unit}</td>
-                    <td className="px-4 py-3">{Number.isFinite(unitCost) ? `BHD ${unitCost.toFixed(3)}` : <span className="text-amber-700" title="Unit cost needs data review">Review</span>}</td>
-                    <td className="px-4 py-3 text-xs">{val === null ? <span className="text-amber-700" title="Stock value needs data review">Review</span> : `BHD ${val.toFixed(3)}`}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className={`text-[10px] gap-1 ${cfg.color}`}>
-                        <Icon className="h-3 w-3" /> {cfg.label}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 w-7 p-0"
-                          aria-label={`View stock history for ${item.item}`}
-                          title="View stock history"
-                          onClick={() => setHistoryItem(item)}
-                        >
-                          <History className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => openEdit(item)}>
-                          <Edit className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
+                  <Badge variant="outline" className={`text-[10px] gap-1 ${cfg.color}`}>
+                    <Icon className="h-3 w-3" /> {cfg.label}
+                  </Badge>
                 );
-              })}
-            </tbody>
-          </table>
-          {filtered.length > 0 && (
-            <div className="px-4 py-2 text-xs text-muted-foreground border-t">
-              Showing {filtered.length} of {items.length} items
-            </div>
-          )}
-        </div>
+              },
+            },
+            {
+              colId: "actions",
+              headerName: "",
+              sortable: false,
+              excludeFromExport: true,
+              maxWidth: 95,
+              headerClass: "ag-right-aligned-header",
+              cellRenderer: ({ data: item }: { data?: any }) =>
+                item ? (
+                  <div className="flex items-center justify-end gap-1 h-full">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      aria-label={`View stock history for ${item.item}`}
+                      title="View stock history"
+                      onClick={() => setHistoryItem(item)}
+                    >
+                      <History className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => openEdit(item)}>
+                      <Edit className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ) : null,
+            },
+          ]}
+          toolbarLeft={
+            filtered.length > 0 ? (
+              <span className="text-xs text-muted-foreground">Showing {filtered.length} of {items.length} items</span>
+            ) : undefined
+          }
+          exportFilename="inventory_stock"
+          emptyMessage="No items found"
+          ariaLabel="Inventory stock"
+          getRowId={(row) => String(row.id)}
+        />
       </Card>
       {/* Add / Edit Dialog */}
       {!!editItem && (
@@ -1207,79 +1268,69 @@ export default function InventoryManagement() {
                   </Button>
                 </div>
               ) : itemHistory?.movements.length ? (
-                <div className="overflow-x-auto rounded-lg border">
-                  <table className="w-full min-w-[860px] text-sm">
-                    <thead className="bg-muted/40">
-                      <tr className="border-b text-left text-xs text-muted-foreground">
-                        <th className="px-3 py-2.5 font-medium">Posted</th>
-                        <th className="px-3 py-2.5 font-medium">Change</th>
-                        <th className="px-3 py-2.5 font-medium">Quantity</th>
-                        <th className="px-3 py-2.5 font-medium">Source</th>
-                        <th className="px-3 py-2.5 font-medium">Reference details</th>
-                        <th className="px-3 py-2.5 font-medium">Unit cost</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {itemHistory.movements.map(movement => {
-                        const quantity = Number(movement.quantity);
-                        const added = quantity > 0;
-                        return (
-                          <tr key={movement.id} className="align-top">
-                            <td className="whitespace-nowrap px-3 py-3">
-                              <div>{formatHistoryDate(movement.created_at, true)}</div>
-                              {movement.source_date && (
-                                <div className="mt-0.5 text-xs text-muted-foreground">
-                                  Document date: {formatHistoryDate(movement.source_date)}
-                                </div>
-                              )}
-                              {movement.created_by && (
-                                <div className="mt-0.5 text-xs text-muted-foreground">
-                                  By {movement.created_by}
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-3 py-3">
-                              <Badge variant="outline" className={added
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : "border-rose-200 bg-rose-50 text-rose-700"}>
-                                {added ? "Added" : "Reduced"}
-                              </Badge>
-                            </td>
-                            <td className={`whitespace-nowrap px-3 py-3 font-semibold ${added ? "text-emerald-700" : "text-rose-700"}`}>
-                              {added ? "+" : "−"}{Math.abs(quantity).toFixed(3)} {movement.unit ?? historyItem.unit}
-                            </td>
-                            <td className="px-3 py-3">
-                              <div className="font-medium">
-                                {STOCK_HISTORY_SOURCE_LABELS[movement.source_type] ?? movement.source_type}
-                                {movement.event_type ? ` · ${movement.event_type}` : ""}
-                              </div>
-                              <div className="mt-0.5 text-xs text-muted-foreground">
-                                Ref: {movement.source_reference || movement.source_id}
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                ID: {movement.source_id} · Line {Number(movement.line_no) + 1}
-                              </div>
-                            </td>
-                            <td className="max-w-[320px] px-3 py-3">
-                              <div>{movement.reference_details || movement.reason || "—"}</div>
-                              {movement.reason && movement.reference_details && (
-                                <div className="mt-0.5 text-xs text-muted-foreground">
-                                  Note: {movement.reason}
-                                </div>
-                              )}
-                              <div className="mt-0.5 text-xs text-muted-foreground">{movement.branch}</div>
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-3">
-                              {movement.unit_cost === null || movement.unit_cost === ""
-                                ? "—"
-                                : `BHD ${Number(movement.unit_cost).toFixed(3)} / ${movement.unit ?? historyItem.unit}`}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  data={itemHistory.movements}
+                  columns={[
+                    { field: "created_at", headerName: "Posted", dataType: "date", filterable: true, minWidth: 145, valueFormatter: ({ value }) => formatHistoryDate(value, true) },
+                    {
+                      colId: "change",
+                      headerName: "Change",
+                      filterable: true,
+                      minWidth: 100,
+                      valueGetter: ({ data }) => (Number(data?.quantity ?? 0) > 0 ? "Added" : "Reduced"),
+                      cellRenderer: ({ value }: { value?: string }) => (
+                        <Badge variant="outline" className={value === "Added"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-rose-200 bg-rose-50 text-rose-700"}>
+                          {value}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      field: "quantity",
+                      headerName: "Quantity",
+                      dataType: "number",
+                      decimals: 3,
+                      filterable: true,
+                      minWidth: 120,
+                      valueFormatter: ({ data, value }) => {
+                        const q = Number(value ?? 0);
+                        return `${q > 0 ? "+" : "−"}${Math.abs(q).toFixed(3)} ${data?.unit ?? historyItem.unit}`;
+                      },
+                      cellClass: ({ value }) => (Number(value ?? 0) > 0 ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"),
+                    },
+                    {
+                      colId: "source",
+                      headerName: "Source",
+                      filterable: true,
+                      minWidth: 165,
+                      flex: 1.2,
+                      valueGetter: ({ data: m }) =>
+                        m ? `${STOCK_HISTORY_SOURCE_LABELS[m.source_type] ?? m.source_type}${m.event_type ? ` · ${m.event_type}` : ""} (${m.source_reference || m.source_id})` : "",
+                    },
+                    {
+                      colId: "referenceDetails",
+                      headerName: "Reference details",
+                      minWidth: 190,
+                      flex: 1.4,
+                      valueGetter: ({ data: m }) =>
+                        m ? [m.reference_details || m.reason || "—", m.branch].filter(Boolean).join(" · ") : "",
+                    },
+                    {
+                      field: "unit_cost",
+                      headerName: "Unit cost",
+                      dataType: "currency",
+                      minWidth: 125,
+                      valueGetter: ({ data: m }) => (m?.unit_cost === null || m?.unit_cost === "" ? null : Number(m?.unit_cost)),
+                      valueFormatter: ({ data: m, value }) =>
+                        value === null || value === undefined ? "—" : `BHD ${Number(value).toFixed(3)} / ${m?.unit ?? historyItem.unit}`,
+                    },
+                  ]}
+                  maxHeight={360}
+                  exportFilename={`stock_history_${historyItem.item}`}
+                  ariaLabel="Item stock history"
+                  getRowId={(row) => String(row.id)}
+                />
               ) : (
                 <div className="rounded-lg border border-dashed px-4 py-10 text-center">
                   <History className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />

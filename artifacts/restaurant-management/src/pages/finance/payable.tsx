@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { api } from "@/lib/api";
 import { OpeningBalanceSummary } from "@/components/finance/opening-balance-summary";
 
@@ -159,39 +160,39 @@ export default function Payable() {
             <h2 className="font-semibold">Vendor Balances</h2>
             <p className="text-xs text-muted-foreground mt-1">Invoice and opening-balance position by vendor and branch. Completed payments and confirmed credits reduce the linked invoice balance.</p>
           </div>
-          <div className="overflow-x-auto">
-            <table aria-label="Vendor balances" className="w-full min-w-[960px] text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["Vendor","Branch","Invoices","Invoice total","Paid","Credits","Opening balance","Net position"].map(h=>(
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {vendorRows.length === 0 ? (
-                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No vendor balances match this search.</td></tr>
-                ) : vendorRows.map(row => {
-                  const position = row.opening + row.invoicePosition;
-                  return (
-                    <tr key={`${row.vendor}|${row.branch}`} className="hover:bg-muted/20">
-                      <td className="px-4 py-3 font-medium">{row.vendor}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{row.branch}</td>
-                      <td className="px-4 py-3">{row.invoiceCount}</td>
-                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.invoiced)}</td>
-                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.paid)}</td>
-                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.credits)}</td>
-                      <td className="px-4 py-3 tabular-nums">{fmtBHD(row.opening)}</td>
-                      <td className="px-4 py-3 tabular-nums font-semibold">
-                        {position < 0
-                          ? <span className="text-emerald-700">Supplier credit {fmtBHD(Math.abs(position))}</span>
-                          : fmtBHD(position)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="p-4">
+            <DataTable
+              data={vendorRows.map(row => ({
+                ...row,
+                rowKey: `${row.vendor}|${row.branch}`,
+                netPosition: row.opening + row.invoicePosition,
+              }))}
+              columns={[
+                { field: "vendor", headerName: "Vendor", filterable: true, minWidth: 160, flex: 1.5, cellClass: "font-medium" },
+                { field: "branch", headerName: "Branch", filterable: true, minWidth: 120, cellClass: "text-muted-foreground" },
+                { field: "invoiceCount", headerName: "Invoices", dataType: "number", minWidth: 90 },
+                { field: "invoiced", headerName: "Invoice total", dataType: "currency", filterable: true, minWidth: 120 },
+                { field: "paid", headerName: "Paid", dataType: "currency", minWidth: 115 },
+                { field: "credits", headerName: "Credits", dataType: "currency", minWidth: 115 },
+                { field: "opening", headerName: "Opening balance", dataType: "currency", minWidth: 130 },
+                {
+                  field: "netPosition",
+                  headerName: "Net position",
+                  dataType: "currency",
+                  filterable: true,
+                  minWidth: 150,
+                  cellClass: ({ value }) => (Number(value ?? 0) < 0 ? "font-semibold text-emerald-700" : "font-semibold"),
+                  valueFormatter: ({ value }) => {
+                    const n = Number(value ?? 0);
+                    return n < 0 ? `Supplier credit ${fmtBHD(Math.abs(n))}` : fmtBHD(n);
+                  },
+                },
+              ]}
+              exportFilename="vendor_balances"
+              emptyMessage="No vendor balances match this search."
+              ariaLabel="Vendor balances"
+              getRowId={(row) => String(row.rowKey)}
+            />
           </div>
         </Card>
 
@@ -200,54 +201,56 @@ export default function Payable() {
             <h2 className="font-semibold">Supplier Invoice Details</h2>
             <p className="text-xs text-muted-foreground mt-1">Invoice references are linked to their source PO and GRN when recorded.</p>
           </div>
-          <div className="overflow-x-auto">
-            <table aria-label="Supplier invoice details" className="w-full min-w-[1280px] text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                   {["Invoice No","Vendor","Date","Branch","PO Ref","GRN Ref","Invoice Total","Paid","Credits","Remaining","Accounting","Age"].map(h=>(
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length===0 ? (
-                   <tr><td colSpan={12} className="text-center py-8 text-muted-foreground">No supplier invoices match this search.</td></tr>
-                ) : filtered.map((p:any)=>{
-                   const age = ageLabel(p.date ?? p.issueDate);
-                   const outstanding = Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0);
-                   const paid = Number(p.paid_amount ?? p.paidAmount ?? 0);
-                  return (
-                    <tr key={p.id} className="hover:bg-muted/20">
-                       <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{p.no || p.invoiceNo || p.invoice_no || "—"}</td>
-                      <td className="px-4 py-3 font-medium">{p.vendor||"—"}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{p.date}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{p.branch||"Unassigned"}</td>
-                       <td className="px-4 py-3 font-mono text-xs">{p.purchaseOrderNo || p.poRef || "—"}</td>
-                       <td className="px-4 py-3 font-mono text-xs">{p.goodsReceiptNo || p.goods_receipt_no || "—"}</td>
-                       <td className="px-4 py-3">{fmtBHD(Number(p.total ?? 0))}</td>
-                       <td className="px-4 py-3">{fmtBHD(paid)}</td>
-                       <td className="px-4 py-3">{fmtBHD(Number(p.credit_amount ?? p.creditAmount ?? 0))}</td>
-                       <td className="px-4 py-3 font-semibold">{fmtBHD(outstanding)}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className="text-xs">{p.postingStatus === "Posted" ? "Posted" : "Needs review"}</Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className={`text-xs ${age.color}`}>{age.label}</Badge>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              {filtered.length > 0 && (
-                <tfoot className="bg-muted/20 border-t font-bold">
-                  <tr>
-                     <td colSpan={9} className="px-4 py-3 text-right">Outstanding invoice total</td>
-                     <td className="px-4 py-3">{fmtBHD(filtered.reduce((sum, invoice) => sum + Number(invoice.outstanding_amount ?? invoice.outstandingAmount ?? invoice.total ?? 0), 0))}</td>
-                      <td colSpan={2}/>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
+          <div className="p-4">
+            <DataTable
+              data={filtered.map((p: any) => {
+                const age = ageLabel(p.date ?? p.issueDate);
+                return {
+                  ...p,
+                  invoiceNo: p.no || p.invoiceNo || p.invoice_no || "—",
+                  vendorDisplay: p.vendor || "—",
+                  branchDisplay: p.branch || "Unassigned",
+                  poRefDisplay: p.purchaseOrderNo || p.poRef || "—",
+                  grnRefDisplay: p.goodsReceiptNo || p.goods_receipt_no || "—",
+                  totalNum: Number(p.total ?? 0),
+                  paidNum: Number(p.paid_amount ?? p.paidAmount ?? 0),
+                  creditNum: Number(p.credit_amount ?? p.creditAmount ?? 0),
+                  outstandingNum: Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0),
+                  accountingDisplay: p.postingStatus === "Posted" ? "Posted" : "Needs review",
+                  ageLabelText: age.label,
+                  ageColor: age.color,
+                };
+              })}
+              columns={[
+                { field: "invoiceNo", headerName: "Invoice No", filterable: true, minWidth: 120, cellClass: "font-mono text-xs font-medium text-primary" },
+                { field: "vendorDisplay", headerName: "Vendor", filterable: true, minWidth: 155, flex: 1.4, cellClass: "font-medium" },
+                { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                { field: "branchDisplay", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-muted-foreground" },
+                { field: "poRefDisplay", headerName: "PO Ref", minWidth: 110, cellClass: "font-mono text-xs" },
+                { field: "grnRefDisplay", headerName: "GRN Ref", minWidth: 110, cellClass: "font-mono text-xs" },
+                { field: "totalNum", headerName: "Invoice Total", dataType: "currency", filterable: true, minWidth: 120 },
+                { field: "paidNum", headerName: "Paid", dataType: "currency", minWidth: 110 },
+                { field: "creditNum", headerName: "Credits", dataType: "currency", minWidth: 110 },
+                { field: "outstandingNum", headerName: "Remaining", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+                { field: "accountingDisplay", headerName: "Accounting", filterable: true, minWidth: 115, cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge> },
+                {
+                  field: "ageLabelText",
+                  headerName: "Age",
+                  filterable: true,
+                  minWidth: 105,
+                  cellRenderer: ({ data }: { data?: any }) => data ? <Badge variant="outline" className={`text-xs ${data.ageColor}`}>{data.ageLabelText}</Badge> : null,
+                },
+              ]}
+              pinnedBottomRowData={filtered.length > 0 ? [{
+                creditNum: undefined,
+                grnRefDisplay: "Outstanding invoice total",
+                outstandingNum: filtered.reduce((sum, invoice) => sum + Number(invoice.outstanding_amount ?? invoice.outstandingAmount ?? invoice.total ?? 0), 0),
+              }] : undefined}
+              exportFilename="supplier_invoice_details"
+              emptyMessage="No supplier invoices match this search."
+              ariaLabel="Supplier invoice details"
+              getRowId={(row) => String(row.id)}
+            />
           </div>
         </Card>
       {!isLoading && data !== undefined && <OpeningBalanceSummary party="vendor" search={search} lines={(data as any)?.openingBalances ?? (data as any)?.opening_balances} />}
@@ -270,38 +273,42 @@ export default function Payable() {
             </h2>
             <p className="text-xs text-muted-foreground mt-1">Pending or processed payments are visible for tracking but do not reduce the payable until completed and linked to an invoice.</p>
           </div>
-          <div className="overflow-x-auto">
-            <table aria-label="Vendor payment details" className="w-full min-w-[1200px] text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["Payment No","Vendor","Invoice","PO / GRN Ref","Branch","Date","Method / Bank","Payment Reference","Amount","Status"].map(h=>(
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filteredPayments.map((p:any)=>{
-                  const invoice = invoiceById.get(String(p.purchaseInvoiceId ?? p.purchase_invoice_id ?? ""));
-                  const invoiceNo = invoice?.no || invoice?.invoiceNo || invoice?.invoice_no;
-                  const poRef = p.poRef || p.po_ref || invoice?.purchaseOrderNo || invoice?.poRef;
-                  const grnRef = invoice?.goodsReceiptNo || invoice?.goods_receipt_no;
-                  return (
-                    <tr key={p.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3 font-mono text-xs text-primary">{p.no||p.paymentNo||p.payment_no||"—"}</td>
-                      <td className="px-4 py-3">{p.vendorName||p.vendor_name||p.vendor||"—"}</td>
-                      <td className="px-4 py-3 font-mono text-xs">{invoiceNo || "Unallocated"}</td>
-                      <td className="px-4 py-3 font-mono text-xs">{[poRef, grnRef].filter(Boolean).join(" · ") || "—"}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{invoice?.branch || p.branch || "—"}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{p.date||p.paymentDate||p.payment_date||"—"}</td>
-                      <td className="px-4 py-3">{[p.method, p.bankName || p.bank_name || p.bank].filter(Boolean).join(" · ") || "—"}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{p.reference||"—"}</td>
-                      <td className="px-4 py-3 font-semibold">{fmtBHD(Number(p.amount))}</td>
-                      <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{p.status}</Badge></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="p-4">
+            <DataTable
+              data={filteredPayments.map((p: any) => {
+                const invoice = invoiceById.get(String(p.purchaseInvoiceId ?? p.purchase_invoice_id ?? ""));
+                const invoiceNo = invoice?.no || invoice?.invoiceNo || invoice?.invoice_no;
+                const poRef = p.poRef || p.po_ref || invoice?.purchaseOrderNo || invoice?.poRef;
+                const grnRef = invoice?.goodsReceiptNo || invoice?.goods_receipt_no;
+                return {
+                  ...p,
+                  paymentNo: p.no || p.paymentNo || p.payment_no || "—",
+                  vendorDisplay: p.vendorName || p.vendor_name || p.vendor || "—",
+                  invoiceDisplay: invoiceNo || "Unallocated",
+                  poGrnDisplay: [poRef, grnRef].filter(Boolean).join(" · ") || "—",
+                  branchDisplay: invoice?.branch || p.branch || "—",
+                  dateDisplay: p.date || p.paymentDate || p.payment_date || "",
+                  methodBankDisplay: [p.method, p.bankName || p.bank_name || p.bank].filter(Boolean).join(" · ") || "—",
+                  refDisplay: p.reference || "—",
+                  amountNum: Number(p.amount ?? 0),
+                };
+              })}
+              columns={[
+                { field: "paymentNo", headerName: "Payment No", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-primary" },
+                { field: "vendorDisplay", headerName: "Vendor", filterable: true, minWidth: 150, flex: 1.3 },
+                { field: "invoiceDisplay", headerName: "Invoice", filterable: true, minWidth: 120, cellClass: "font-mono text-xs" },
+                { field: "poGrnDisplay", headerName: "PO / GRN Ref", minWidth: 130, cellClass: "font-mono text-xs" },
+                { field: "branchDisplay", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-muted-foreground" },
+                { field: "dateDisplay", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                { field: "methodBankDisplay", headerName: "Method / Bank", minWidth: 140 },
+                { field: "refDisplay", headerName: "Payment Reference", minWidth: 130, cellClass: "text-xs text-muted-foreground" },
+                { field: "amountNum", headerName: "Amount", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+                { field: "status", headerName: "Status", filterable: true, minWidth: 110, cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge> },
+              ]}
+              exportFilename="vendor_payment_details"
+              ariaLabel="Vendor payment details"
+              getRowId={(row) => String(row.id)}
+            />
           </div>
         </Card>
       )}

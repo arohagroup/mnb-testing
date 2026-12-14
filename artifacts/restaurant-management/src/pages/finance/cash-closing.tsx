@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -193,43 +194,59 @@ export default function CashClosing() {
               Unable to load daily cash closings. Please try again.
             </Card>
           ) : (
-            <Card className="rounded-2xl border overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/40 border-b">
-                    <tr>
-                      {["No","Date","Branch","Cashier","Shift","Total Sales","Tender Totals","Expected Cash","Closing Cash","Difference","Status"].map(h=>(
-                        <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {tabFiltered.length===0 ? (
-                      <tr><td colSpan={11} className="text-center py-8 text-muted-foreground">No closings found</td></tr>
-                    ) : tabFiltered.map((c:any)=>(
-                      <tr key={c.id} className="hover:bg-muted/20">
-                        <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{c.no}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{c.date}</td>
-                        <td className="px-4 py-3">{c.branch}</td>
-                        <td className="px-4 py-3">{c.cashier}</td>
-                        <td className="px-4 py-3 text-xs">{c.shift}</td>
-                        <td className="px-4 py-3 font-medium">{fmtBHD(Number(c.totalSales??c.total_sales)||0)}</td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground min-w-48">{closingPaymentSummary(c)}</td>
-                        <td className="px-4 py-3">{fmtBHD(Number(c.expectedCash??c.expected_cash)||0)}</td>
-                        <td className="px-4 py-3">{fmtBHD(Number(c.closingCash??c.closing_cash)||0)}</td>
-                        <td className={`px-4 py-3 font-semibold ${Number(c.difference)<0?"text-red-600":Number(c.difference)>0?"text-amber-600":"text-emerald-600"}`}>
-                          {Number(c.difference)>=0?"+":""}{fmtBHD(Number(c.difference))}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant="outline" className={`text-xs ${STATUS_COLORS[c.status]||""}`}>
-                            {c.status==="Balanced"?<CheckCircle2 className="w-3 h-3 mr-1 inline"/>:<AlertTriangle className="w-3 h-3 mr-1 inline"/>}{c.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <Card className="rounded-2xl border overflow-hidden p-4">
+              <DataTable
+                data={tabFiltered.map((c: any) => ({
+                  ...c,
+                  totalSalesNum: Number(c.totalSales ?? c.total_sales) || 0,
+                  tenderSummary: closingPaymentSummary(c),
+                  expectedCashNum: Number(c.expectedCash ?? c.expected_cash) || 0,
+                  closingCashNum: Number(c.closingCash ?? c.closing_cash) || 0,
+                  differenceNum: Number(c.difference ?? 0),
+                }))}
+                columns={[
+                  { field: "no", headerName: "No", filterable: true, minWidth: 110, cellClass: "font-mono text-xs font-medium text-primary" },
+                  { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+                  { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
+                  { field: "cashier", headerName: "Cashier", filterable: true, minWidth: 120 },
+                  { field: "shift", headerName: "Shift", minWidth: 95, cellClass: "text-xs" },
+                  { field: "totalSalesNum", headerName: "Total Sales", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-medium" },
+                  { field: "tenderSummary", headerName: "Tender Totals", minWidth: 185, flex: 1.4, cellClass: "text-xs text-muted-foreground" },
+                  { field: "expectedCashNum", headerName: "Expected Cash", dataType: "currency", minWidth: 120 },
+                  { field: "closingCashNum", headerName: "Closing Cash", dataType: "currency", minWidth: 120 },
+                  {
+                    field: "differenceNum",
+                    headerName: "Difference",
+                    dataType: "currency",
+                    filterable: true,
+                    minWidth: 115,
+                    valueFormatter: ({ value }) => {
+                      const n = Number(value ?? 0);
+                      return `${n >= 0 ? "+" : ""}${fmtBHD(n)}`;
+                    },
+                    cellClass: ({ value }) => {
+                      const n = Number(value ?? 0);
+                      return n < 0 ? "font-semibold text-red-600" : n > 0 ? "font-semibold text-amber-600" : "font-semibold text-emerald-600";
+                    },
+                  },
+                  {
+                    field: "status",
+                    headerName: "Status",
+                    filterable: true,
+                    minWidth: 115,
+                    cellRenderer: ({ value }: { value?: string }) =>
+                      value ? (
+                        <Badge variant="outline" className={`text-xs ${STATUS_COLORS[value] || ""}`}>
+                          {value === "Balanced" ? <CheckCircle2 className="w-3 h-3 mr-1 inline" /> : <AlertTriangle className="w-3 h-3 mr-1 inline" />}{value}
+                        </Badge>
+                      ) : null,
+                  },
+                ]}
+                exportFilename="daily_cash_closing"
+                emptyMessage="No closings found"
+                ariaLabel="Daily cash closings"
+                getRowId={(row) => String(row.id)}
+              />
             </Card>
           )}
           {isError && raw !== undefined && (

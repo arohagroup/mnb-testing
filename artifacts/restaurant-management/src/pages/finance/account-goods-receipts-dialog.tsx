@@ -5,6 +5,7 @@ import { ArrowDownLeft, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, Clipb
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -364,73 +365,65 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                         <p className="mt-1 text-xs text-muted-foreground">{hasFilters ? "Adjust or clear the filters to see more account activity." : "When a journal is posted to this account or a child account, its voucher trail will appear here."}</p>
                       </div>
                     ) : (
-                      <div className="overflow-x-auto rounded-xl border">
-                        <table className="w-full min-w-[1500px] text-left text-xs" aria-label="Posted movements and account lines">
-                          <thead className="sticky top-0 bg-muted text-[10px] uppercase tracking-wide text-muted-foreground">
-                            <tr>
-                              {["Voucher", "Type", "Date", "Source", "Reference", "Transaction description", "Account / journal line", "Division / cost centre", "Branch", "Debit", "Credit", "Running balance"].map(label => (
-                                <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
-                              ))}
-                            </tr>
-                          </thead>
-                          {Array.from(activityTransactions.entries()).map(([transactionKey, lines]) => {
-                            const transaction = lines[0];
-                            const voucher = readableIdentifier(transaction.voucher);
-                            const sourceLabel = readableText(financeSourceLabel(transaction.sourceType, transaction.sourceEventType));
-                            const reference = readableIdentifier(transaction.referenceNo);
-                            const journalDescription = readableText(transaction.journalDescription);
-                            const linkedSource = sourceHref(transaction);
-                            return (
-                              <tbody key={transactionKey} data-testid={`activity-transaction-${transaction.voucher}`} className="divide-y border-t">
-                                {lines.map((line, index) => {
-                                  const lineAccount = [readableIdentifier(line.accountCode), readableText(line.accountName)].filter(value => value !== "—").join(" · ");
-                                  return (
-                                    <tr key={line.id} data-testid={`activity-line-${line.id}`} className="align-top hover:bg-muted/10">
-                                      {index === 0 && (
-                                        <>
-                                          <th scope="rowgroup" rowSpan={lines.length} className="whitespace-nowrap px-3 py-3 font-semibold">
-                                            <a
-                                              href={journalHref(transaction.journalId)}
-                                              className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                              data-testid={`activity-voucher-${transaction.id}`}
-                                              title="Open the posted journal entry"
-                                            >
-                                              {voucher === "—" ? "Voucher not assigned" : voucher}
-                                            </a>
-                                            {lines.length > 1 && (
-                                              <span className="mt-1 block text-[10px] font-normal text-muted-foreground">{lines.length} lines in this transaction</span>
-                                            )}
-                                          </th>
-                                          <td rowSpan={lines.length} className="whitespace-nowrap px-3 py-3">{readableText(voucherTypeLabel(transaction.voucherType))}</td>
-                                          <td rowSpan={lines.length} className="whitespace-nowrap px-3 py-3 tabular-nums">{formatDate(transaction.date)}</td>
-                                          <td rowSpan={lines.length} className="px-3 py-3">{sourceLabel}</td>
-                                          <td rowSpan={lines.length} className="px-3 py-3 font-medium">
-                                            {reference === "—" ? "—" : linkedSource
-                                              ? <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={linkedSource}>{reference}</a>
-                                              : reference}
-                                          </td>
-                                          <td rowSpan={lines.length} className="max-w-[220px] whitespace-normal px-3 py-3">{journalDescription}</td>
-                                        </>
-                                      )}
-                                      <td className="max-w-[280px] px-3 py-3">
-                                        <p className="font-medium">{hasDisplayValue(lineAccount) ? lineAccount : "Account not specified"}</p>
-                                        <p className="mt-1 whitespace-normal text-foreground">{readableText(line.description)}</p>
-                                      </td>
-                                      <td className="px-3 py-3 text-muted-foreground">
-                                        {[readableText(line.division), readableText(line.costCenter)].filter(value => value !== "—").join(" · ") || "—"}
-                                      </td>
-                                      <td className="px-3 py-3">{readableText(line.branch)}</td>
-                                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-debit-${line.id}`}>{formatBhd(line.debit)}</td>
-                                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums" data-testid={`activity-credit-${line.id}`}>{formatBhd(line.credit)}</td>
-                                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold tabular-nums" data-testid={`activity-balance-${line.id}`}>{formatBhd(line.balance)}</td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            );
-                          })}
-                        </table>
-                      </div>
+                      <DataTable
+                        data={activity.lines.map(line => {
+                          const lineAccount = [readableIdentifier(line.accountCode), readableText(line.accountName)].filter(value => value !== "—").join(" · ");
+                          return {
+                            ...line,
+                            voucherLabel: readableIdentifier(line.voucher) === "—" ? "Voucher not assigned" : readableIdentifier(line.voucher),
+                            typeLabel: readableText(voucherTypeLabel(line.voucherType)),
+                            sourceLabel: readableText(financeSourceLabel(line.sourceType, line.sourceEventType)),
+                            refLabel: readableIdentifier(line.referenceNo),
+                            journalDescLabel: readableText(line.journalDescription),
+                            accountLineLabel: [hasDisplayValue(lineAccount) ? lineAccount : "Account not specified", readableText(line.description)].filter(v => v && v !== "—").join(" — "),
+                            divCostLabel: [readableText(line.division), readableText(line.costCenter)].filter(value => value !== "—").join(" · ") || "—",
+                            branchLabel: readableText(line.branch),
+                            debitNum: Number(line.debit ?? 0),
+                            creditNum: Number(line.credit ?? 0),
+                            balanceNum: Number(line.balance ?? 0),
+                          };
+                        })}
+                        columns={[
+                          {
+                            field: "voucherLabel",
+                            headerName: "Voucher",
+                            filterable: true,
+                            minWidth: 115,
+                            cellRenderer: ({ data: line }: { data?: any }) =>
+                              line ? (
+                                <a href={journalHref(line.journalId)} className="font-semibold text-primary hover:underline" data-testid={`activity-voucher-${line.id}`}>
+                                  {line.voucherLabel}
+                                </a>
+                              ) : null,
+                          },
+                          { field: "typeLabel", headerName: "Type", filterable: true, minWidth: 100 },
+                          { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                          { field: "sourceLabel", headerName: "Source", filterable: true, minWidth: 115 },
+                          {
+                            field: "refLabel",
+                            headerName: "Reference",
+                            filterable: true,
+                            minWidth: 115,
+                            cellRenderer: ({ data: line }: { data?: any }) => {
+                              if (!line) return null;
+                              const linkedSource = sourceHref(line);
+                              return line.refLabel !== "—" && linkedSource
+                                ? <a className="text-primary underline-offset-2 hover:underline font-medium" href={linkedSource}>{line.refLabel}</a>
+                                : <span>{line.refLabel}</span>;
+                            },
+                          },
+                          { field: "journalDescLabel", headerName: "Transaction description", minWidth: 160, flex: 1.2 },
+                          { field: "accountLineLabel", headerName: "Account / journal line", filterable: true, minWidth: 185, flex: 1.5 },
+                          { field: "divCostLabel", headerName: "Division / cost centre", minWidth: 120, cellClass: "text-muted-foreground" },
+                          { field: "branchLabel", headerName: "Branch", filterable: true, minWidth: 105 },
+                          { field: "debitNum", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 110 },
+                          { field: "creditNum", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 110 },
+                          { field: "balanceNum", headerName: "Running balance", dataType: "currency", minWidth: 120, cellClass: "font-semibold" },
+                        ]}
+                        exportFilename={`account_${account?.code ?? "activity"}_movements`}
+                        ariaLabel="Posted movements and account lines"
+                        getRowId={(row) => String(row.id)}
+                      />
                     )}
                   </section>
                 </>
@@ -476,36 +469,29 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                           <p><span className="text-muted-foreground">PO Ref: </span>{readableIdentifier(note.poRef)}</p>
                         </div>
                         {lines.length > 0 ? (
-                          <div className="overflow-x-auto rounded-lg border">
-                            <table className="w-full min-w-[560px] text-sm" aria-label={`Items received on ${receiptLabel}`}>
-                              <thead className="bg-muted/30 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
-                                <tr>
-                                  {["Item", "Received quantity", "Unit cost", "Line total"].map(label => (
-                                    <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y">
-                                {lines.map((line, index) => {
-                                  const values = lineValues(line);
-                                  return (
-                                    <tr key={`${note.id}-line-${index}`} className="hover:bg-muted/10">
-                                      <td className="px-3 py-2.5 font-medium">{readableText(line.item) === "—" ? "Item" : readableText(line.item)}</td>
-                                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{values.received} {readableText(line.unit) === "—" ? "" : readableText(line.unit)}</td>
-                                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{formatBhd(values.unitCost)}</td>
-                                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{formatBhd(values.total)}</td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                              <tfoot className="border-t bg-muted/20">
-                                <tr>
-                                  <th scope="row" colSpan={3} className="px-3 py-2.5 text-right font-semibold">Total received for this GRN</th>
-                                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">{formatBhd(lines.reduce((total, line) => total + lineValues(line).total, 0))}</td>
-                                </tr>
-                              </tfoot>
-                            </table>
-                          </div>
+                          <DataTable
+                            data={lines.map((line, index) => {
+                              const values = lineValues(line);
+                              return {
+                                id: `${note.id}-line-${index}`,
+                                item: readableText(line.item) === "—" ? "Item" : readableText(line.item),
+                                receivedDisplay: `${values.received} ${readableText(line.unit) === "—" ? "" : readableText(line.unit)}`.trim(),
+                                unitCost: values.unitCost,
+                                total: values.total,
+                              };
+                            })}
+                            columns={[
+                              { field: "item", headerName: "Item", filterable: true, minWidth: 160, flex: 1.5, cellClass: "font-medium" },
+                              { field: "receivedDisplay", headerName: "Received quantity", minWidth: 130, headerClass: "ag-right-aligned-header", cellClass: "text-right font-mono tabular-nums" },
+                              { field: "unitCost", headerName: "Unit cost", dataType: "currency", minWidth: 115 },
+                              { field: "total", headerName: "Line total", dataType: "currency", minWidth: 120, cellClass: "font-medium" },
+                            ]}
+                            pinnedBottomRowData={[{ item: "Total received for this GRN", total: lines.reduce((total, line) => total + lineValues(line).total, 0) }]}
+                            enableExport={false}
+                            showToolbar={false}
+                            ariaLabel={`Items received on ${receiptLabel}`}
+                            getRowId={(row) => String(row.id)}
+                          />
                         ) : <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">No receipt line details were provided for this GRN.</p>}
                         {hasDisplayValue(note.remarks) && <p className="text-sm text-muted-foreground">Remarks: {readableText(note.remarks)}</p>}
                       </Card>

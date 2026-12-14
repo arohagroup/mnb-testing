@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { fmtBHD } from "@/lib/opening-balance-validation";
 
 export type OpeningBalanceSummaryLine = {
@@ -30,32 +31,46 @@ export function OpeningBalanceSummary({ lines, party, search = "" }: { lines: Op
       {rows.length === 0 ? (
         <p className="px-6 py-6 text-sm text-muted-foreground" data-testid="status-opening-empty">No posted {party} opening balances{q ? " match this search" : ""}.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 border-b"><tr>{["Batch", "Date", "Branch", "Div.", "Code", "Name", "Trans#", "Ref", "Debit", "Credit", "Settled", "Outstanding", "Position"].map(h => <th key={h} className="px-3 py-2.5 text-left font-medium text-muted-foreground text-xs">{h}</th>)}</tr></thead>
-            <tbody className="divide-y">
-              {rows.map(l => {
-                const net = Number(l.netBalance);
-                return (
-                  <tr key={l.id} className="hover:bg-muted/20" data-testid={`row-opening-${l.id}`}>
-                    <td className="px-3 py-2"><Link href={`/finance/opening-balances?batch=${encodeURIComponent(l.batchId)}`} className="font-mono text-xs text-primary hover:underline">{l.batchNo}</Link></td>
-                    <td className="px-3 py-2 text-muted-foreground">{l.date}</td>
-                    <td className="px-3 py-2">{l.branch}</td>
-                    <td className="px-3 py-2">{l.division}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{l.code}</td>
-                    <td className="px-3 py-2 font-medium">{l.name}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{l.transactionNo}</td>
-                    <td className="px-3 py-2 text-xs">{l.reference || "-"}</td>
-                    <td className="px-3 py-2 tabular-nums">{l.debit ? fmtBHD(l.debit) : ""}</td>
-                    <td className="px-3 py-2 tabular-nums">{l.credit ? fmtBHD(l.credit) : ""}</td>
-                    <td className="px-3 py-2 tabular-nums">{fmtBHD(l.settledAmount)}</td>
-                    <td className="px-3 py-2 tabular-nums font-semibold">{fmtBHD(l.outstandingAmount)}</td>
-                    <td className="px-3 py-2 text-xs">{net > 0 ? <span className="text-amber-700">Debt {fmtBHD(net)}</span> : net < 0 ? <span className="text-emerald-700">Credit {fmtBHD(Math.abs(net))}</span> : "Settled"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="p-4">
+          <DataTable
+            data={rows}
+            columns={[
+              {
+                field: "batchNo",
+                headerName: "Batch",
+                filterable: true,
+                minWidth: 110,
+                cellRenderer: ({ data: l }: { data?: OpeningBalanceSummaryLine }) =>
+                  l ? <Link href={`/finance/opening-balances?batch=${encodeURIComponent(l.batchId)}`} className="font-mono text-xs text-primary hover:underline">{l.batchNo}</Link> : null,
+              },
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
+              { field: "division", headerName: "Div.", minWidth: 75 },
+              { field: "code", headerName: "Code", filterable: true, minWidth: 95, cellClass: "font-mono text-xs" },
+              { field: "name", headerName: "Name", filterable: true, minWidth: 155, flex: 1.4, cellClass: "font-medium" },
+              { field: "transactionNo", headerName: "Trans#", filterable: true, minWidth: 105, cellClass: "font-mono text-xs" },
+              { field: "reference", headerName: "Ref", minWidth: 95, valueFormatter: ({ value }) => value || "-" },
+              { field: "debit", headerName: "Debit", dataType: "currency", minWidth: 110 },
+              { field: "credit", headerName: "Credit", dataType: "currency", minWidth: 110 },
+              { field: "settledAmount", headerName: "Settled", dataType: "currency", minWidth: 110 },
+              { field: "outstandingAmount", headerName: "Outstanding", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+              {
+                field: "netBalance",
+                headerName: "Position",
+                dataType: "currency",
+                minWidth: 130,
+                cellRenderer: ({ value }: { value?: number }) => {
+                  const net = Number(value ?? 0);
+                  if (net > 0) return <span className="text-amber-700 text-xs">Debt {fmtBHD(net)}</span>;
+                  if (net < 0) return <span className="text-emerald-700 text-xs">Credit {fmtBHD(Math.abs(net))}</span>;
+                  return <span className="text-xs">Settled</span>;
+                },
+              },
+            ]}
+            exportFilename={`opening_balance_${party}`}
+            ariaLabel={`Posted ${party} opening balances`}
+            getRowId={(row) => String(row.id)}
+          />
         </div>
       )}
     </Card>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
@@ -62,21 +63,24 @@ export function PostedCashBankLedger() {
         <p className="text-sm text-muted-foreground">Book balance — debit positive / credit negative</p>
         <p className="text-xl font-bold">{money(active?.closingBalance ?? active?.closing_balance)}</p>
       </Card>
-      <Card className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr>{["Date", "Journal", "Source reference", "Branch", "Description", "Debit", "Credit", "Running balance"]
-            .map(title => <th key={title} className="p-3 text-left whitespace-nowrap">{title}</th>)}</tr></thead>
-          <tbody>{lines.map((line: any) => <tr key={line.id} className="border-t">
-            <td className="p-3 whitespace-nowrap">{String(line.date ?? "").slice(0, 10)}</td>
-            <td className="p-3">{line.voucher}</td>
-            <td className="p-3">{line.referenceNo ?? line.reference_no}</td>
-            <td className="p-3">{line.branch}</td><td className="p-3">{line.description}</td>
-            <td className="p-3 whitespace-nowrap">{money(line.debit)}</td>
-            <td className="p-3 whitespace-nowrap">{money(line.credit)}</td>
-            <td className="p-3 whitespace-nowrap">{money(line.balance)}</td>
-          </tr>)}</tbody>
-        </table>
-        {!lines.length && <p className="p-6 text-muted-foreground">No posted entries for this account.</p>}
+      <Card className="p-4">
+        <DataTable
+          data={lines as any[]}
+          columns={[
+            { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+            { field: "voucher", headerName: "Journal", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-primary" },
+            { colId: "referenceNo", headerName: "Source reference", filterable: true, minWidth: 130, valueGetter: ({ data }) => data?.referenceNo ?? data?.reference_no ?? "" },
+            { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
+            { field: "description", headerName: "Description", filterable: true, minWidth: 180, flex: 1.5 },
+            { field: "debit", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115 },
+            { field: "credit", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115 },
+            { field: "balance", headerName: "Running balance", dataType: "currency", minWidth: 130, cellClass: "font-semibold" },
+          ]}
+          exportFilename={`posted_cash_bank_ledger_${active?.code ?? "account"}`}
+          emptyMessage="No posted entries for this account."
+          ariaLabel="Posted cash and bank ledger"
+          getRowId={(row) => String(row.id)}
+        />
       </Card>
     </>}
   </section>;

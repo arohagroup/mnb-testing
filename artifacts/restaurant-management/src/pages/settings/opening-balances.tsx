@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Label } from "@/components/ui/label";
@@ -178,31 +179,53 @@ export default function OpeningBalances() {
             <p className="text-xs text-muted-foreground">Start a draft, choose the branch and accounts explicitly, then enter each brought-forward row.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b"><tr>{["Batch", "Branch", kind === "gl" ? "Rows" : "Control account", "Equity offset", "Debit", "Credit", "Created by", "Status", ""].map(h => <th key={h} className="px-4 py-2.5 text-left font-medium text-muted-foreground text-xs">{h}</th>)}</tr></thead>
-              <tbody className="divide-y">
-                {batches.map(b => (
-                  <tr key={b.id} className={`hover:bg-muted/20 cursor-pointer ${selectedId === b.id ? "bg-primary/5" : ""}`} onClick={() => setSelectedId(b.id)} data-testid={`row-batch-${b.id}`}>
-                    <td className="px-4 py-2.5 font-mono text-xs font-semibold text-primary">{b.no}</td>
-                    <td className="px-4 py-2.5">{b.branch}</td>
-                    <td className="px-4 py-2.5 text-xs">{kind === "gl" ? `${b.lines?.length ?? 0} rows` : accountLabel(b.controlAccountId)}</td>
-                    <td className="px-4 py-2.5 text-xs">{accountLabel(b.offsetAccountId)}</td>
-                    <td className="px-4 py-2.5 tabular-nums">{fmtBHD(sum(linesOf(b), "debit"))}</td>
-                    <td className="px-4 py-2.5 tabular-nums">{fmtBHD(sum(linesOf(b), "credit"))}</td>
-                    <td className="px-4 py-2.5 text-xs">{b.createdBy}</td>
-                    <td className="px-4 py-2.5"><Badge variant="outline" className={`text-xs ${STATUS_STYLE[b.status]}`} data-testid={`status-batch-${b.id}`}>{b.status}</Badge></td>
-                    <td className="px-4 py-2.5" onClick={e => e.stopPropagation()}>
-                      <div className="flex gap-1 justify-end">
-                        {b.createdById === ws.staffId && canEditBatch(b.status) && <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setSelectedId(b.id); setEditing({ batch: b, draft: batchToDraft(b) }); }} data-testid={`button-edit-${b.id}`}><Pencil className="w-3.5 h-3.5" /></Button>}
-                        {b.createdById === ws.staffId && canEditBatch(b.status) && <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={submitM.isPending} onClick={() => submitM.mutate(b.id)} data-testid={`button-submit-${b.id}`}><Send className="w-3.5 h-3.5 mr-1" />Submit</Button>}
-                        {b.createdById === ws.staffId && canDeleteBatch(b.status) && <Button size="sm" variant="ghost" className="h-7 px-2 text-red-600" onClick={() => setDeleteTarget(b)} data-testid={`button-delete-${b.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>}
+          <div className="p-4">
+            <DataTable
+              data={batches}
+              columns={[
+                { field: "no", headerName: "Batch", filterable: true, minWidth: 115, cellClass: "font-mono text-xs font-semibold text-primary" },
+                { field: "branch", headerName: "Branch", filterable: true, minWidth: 120 },
+                {
+                  colId: "control",
+                  headerName: kind === "gl" ? "Rows" : "Control account",
+                  minWidth: 140,
+                  valueGetter: ({ data: b }) => (b ? (kind === "gl" ? `${b.lines?.length ?? 0} rows` : accountLabel(b.controlAccountId)) : ""),
+                  cellClass: "text-xs",
+                },
+                { colId: "offset", headerName: "Equity offset", minWidth: 140, valueGetter: ({ data: b }) => (b ? accountLabel(b.offsetAccountId) : ""), cellClass: "text-xs" },
+                { colId: "debit", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115, valueGetter: ({ data: b }) => (b ? sum(linesOf(b), "debit") : 0) },
+                { colId: "credit", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115, valueGetter: ({ data: b }) => (b ? sum(linesOf(b), "credit") : 0) },
+                { field: "createdBy", headerName: "Created by", minWidth: 110, cellClass: "text-xs" },
+                {
+                  field: "status",
+                  headerName: "Status",
+                  filterable: true,
+                  minWidth: 105,
+                  cellRenderer: ({ data: b }: { data?: OpeningBalanceBatch }) =>
+                    b ? <Badge variant="outline" className={`text-xs ${STATUS_STYLE[b.status]}`} data-testid={`status-batch-${b.id}`}>{b.status}</Badge> : null,
+                },
+                {
+                  colId: "actions",
+                  headerName: "",
+                  sortable: false,
+                  excludeFromExport: true,
+                  minWidth: 155,
+                  headerClass: "ag-right-aligned-header",
+                  cellRenderer: ({ data: b }: { data?: OpeningBalanceBatch }) =>
+                    b ? (
+                      <div className="flex gap-1 justify-end items-center h-full" onClick={e => e.stopPropagation()}>
+                        {b.createdById === ws.staffId && canEditBatch(b.status) && <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => { setSelectedId(b.id); setEditing({ batch: b, draft: batchToDraft(b) }); }} data-testid={`button-edit-${b.id}`}><Pencil className="w-3.5 h-3.5" /></Button>}
+                        {b.createdById === ws.staffId && canEditBatch(b.status) && <Button size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={submitM.isPending} onClick={() => submitM.mutate(b.id)} data-testid={`button-submit-${b.id}`}><Send className="w-3.5 h-3.5 mr-1" />Submit</Button>}
+                        {b.createdById === ws.staffId && canDeleteBatch(b.status) && <Button size="sm" variant="ghost" className="h-6 px-2 text-red-600" onClick={() => setDeleteTarget(b)} data-testid={`button-delete-${b.id}`}><Trash2 className="w-3.5 h-3.5" /></Button>}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    ) : null,
+                },
+              ]}
+              exportFilename={`opening_balances_${kind}`}
+              ariaLabel="Opening balance batches"
+              onRowClicked={(b) => setSelectedId(b.id)}
+              getRowId={(row) => String(row.id)}
+            />
           </div>
         )}
       </Card>
@@ -280,57 +303,117 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
           </div>
         ) : <p className="text-xs text-muted-foreground max-w-xs text-right">{ws.canApprove ? "You prepared this batch, so another approver must decide it." : "Awaiting a finance approver."}</p>)}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs min-w-[1200px]">
-          <thead className="bg-muted/40 border-b"><tr>{["Date", "Div.", "A/C Code", "Account Name", "Trans#", "Ref", "Description", "Forward Debit", "Forward Credit", ...(batch.status === "Posted" ? ["Settled", "Outstanding", "Journal"] : []), ...(settleable ? [""] : [])].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-muted-foreground">{h}</th>)}</tr></thead>
-          <tbody className="divide-y">
-            {lines.map(l => (
-              <tr key={l.id} data-testid={`row-detail-line-${l.id}`}>
-                <td className="px-3 py-2 tabular-nums">{l.date}</td>
-                <td className="px-3 py-2">{l.division}</td>
-                <td className="px-3 py-2 font-mono">{l.accountCode}</td>
-                <td className="px-3 py-2 font-medium">{l.accountName}</td>
-                <td className="px-3 py-2 font-mono">{l.transactionNo}</td>
-                <td className="px-3 py-2">{l.reference || "-"}</td>
-                <td className="px-3 py-2 max-w-[240px] truncate" title={l.description}>{l.description || "-"}</td>
-                <td className="px-3 py-2 tabular-nums text-right">{l.debit ? fmtBHD(l.debit) : ""}</td>
-                <td className="px-3 py-2 tabular-nums text-right">{l.credit ? fmtBHD(l.credit) : ""}</td>
-                {batch.status === "Posted" && <>
-                  <td className="px-3 py-2 tabular-nums">{fmtBHD(l.settledAmount)}</td>
-                  <td className="px-3 py-2 tabular-nums font-semibold">{fmtBHD(l.outstandingAmount)}</td>
-                  <td className="px-3 py-2">{l.journalId ? <Link href={journalHref(l.journalId)} className="text-primary hover:underline">View journal</Link> : "-"}</td>
-                </>}
-                {settleable && <td className="px-3 py-2">{l.outstandingAmount > 0 && <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => onSettle(l)} data-testid={`button-settle-${l.id}`}><Wallet className="w-3.5 h-3.5 mr-1" />{settlementLabel(batch.kind, l)}</Button>}</td>}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="bg-muted/30 border-t font-semibold"><tr><td colSpan={7} className="px-3 py-2 text-right">Totals · net {debit - credit >= 0 ? "debit" : "credit"} {fmtBHD(Math.abs(debit - credit))} offset to equity</td><td className="px-3 py-2 text-right tabular-nums">{fmtBHD(debit)}</td><td className="px-3 py-2 text-right tabular-nums">{fmtBHD(credit)}</td>{batch.status === "Posted" && <td colSpan={3} />}{settleable && <td />}</tr></tfoot>
-        </table>
+      <div className="p-4">
+        <DataTable
+          data={lines}
+          columns={[
+            { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+            { field: "division", headerName: "Div.", minWidth: 80 },
+            { field: "accountCode", headerName: "A/C Code", filterable: true, minWidth: 105, cellClass: "font-mono" },
+            { field: "accountName", headerName: "Account Name", filterable: true, minWidth: 165, flex: 1.4, cellClass: "font-medium" },
+            { field: "transactionNo", headerName: "Trans#", filterable: true, minWidth: 105, cellClass: "font-mono" },
+            { field: "reference", headerName: "Ref", minWidth: 100, valueFormatter: ({ value }) => value || "-" },
+            { field: "description", headerName: "Description", minWidth: 160, flex: 1.3, valueFormatter: ({ value }) => value || "-" },
+            { field: "debit", headerName: "Forward Debit", dataType: "currency", filterable: true, minWidth: 120 },
+            { field: "credit", headerName: "Forward Credit", dataType: "currency", filterable: true, minWidth: 120 },
+            ...(batch.status === "Posted" ? [
+              { field: "settledAmount" as const, headerName: "Settled", dataType: "currency" as const, minWidth: 110 },
+              { field: "outstandingAmount" as const, headerName: "Outstanding", dataType: "currency" as const, minWidth: 115, cellClass: "font-semibold" },
+              {
+                colId: "journal",
+                headerName: "Journal",
+                minWidth: 105,
+                excludeFromExport: true,
+                cellRenderer: ({ data: l }: { data?: OpeningBalanceLine }) =>
+                  l?.journalId ? <Link href={journalHref(l.journalId)} className="text-primary hover:underline">View journal</Link> : <span>-</span>,
+              },
+            ] : []),
+            ...(settleable ? [{
+              colId: "actions",
+              headerName: "",
+              sortable: false,
+              excludeFromExport: true,
+              minWidth: 115,
+              cellRenderer: ({ data: l }: { data?: OpeningBalanceLine }) =>
+                l && l.outstandingAmount > 0 ? (
+                  <Button size="sm" variant="outline" className="h-6 text-xs rounded-lg" onClick={() => onSettle(l)} data-testid={`button-settle-${l.id}`}>
+                    <Wallet className="w-3 h-3 mr-1" />{settlementLabel(batch.kind, l)}
+                  </Button>
+                ) : null,
+            }] : []),
+          ]}
+          pinnedBottomRowData={[{
+            description: `Totals · net ${debit - credit >= 0 ? "debit" : "credit"} ${fmtBHD(Math.abs(debit - credit))} offset to equity`,
+            debit,
+            credit,
+          }]}
+          exportFilename={`opening_balance_${batch.no}_lines`}
+          ariaLabel="Opening balance lines"
+          getRowId={(row) => String(row.id)}
+        />
       </div>
       {batch.kind !== "gl" && (
         <div className="border-t">
           <div className="px-5 py-3 text-sm font-semibold">Settlements against opening rows</div>
           {batch.settlements.length === 0 ? <p className="px-5 pb-4 text-xs text-muted-foreground">No payments, receipts, or refunds recorded against these opening rows.</p> : (
-            <div className="overflow-x-auto"><table className="w-full text-xs">
-              <thead className="bg-muted/40 border-y"><tr>{["Date", "Opening row", "Type", "Cash / bank", "Reference", "Amount", "By", "Status", "Journal", ""].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-muted-foreground">{h}</th>)}</tr></thead>
-              <tbody className="divide-y">{batch.settlements.map(s => { const l = lineById.get(s.lineId); return (
-                <tr key={s.id} data-testid={`row-settlement-${s.id}`}>
-                  <td className="px-3 py-2">{s.date}</td>
-                  <td className="px-3 py-2">{l ? `${l.transactionNo} · ${l.accountCode} - ${l.accountName}` : s.lineId}</td>
-                  <td className="px-3 py-2">{l ? settlementLabel(batch.kind, l) : "-"}</td>
-                  <td className="px-3 py-2">{accountLabel(s.cashAccountId)}</td>
-                  <td className="px-3 py-2">{s.reference}</td>
-                  <td className="px-3 py-2 tabular-nums font-semibold">{fmtBHD(s.amount)}</td>
-                  <td className="px-3 py-2">{s.createdBy}</td>
-                  <td className="px-3 py-2"><Badge variant="outline" className={`text-[10px] ${STATUS_STYLE[s.status]}`}>{s.status}</Badge>{s.comment && <span className="block text-muted-foreground mt-0.5">{s.comment}</span>}</td>
-                  <td className="px-3 py-2">{s.journalId ? <Link href={journalHref(s.journalId)} className="text-primary hover:underline">View journal</Link> : "-"}</td>
-                  <td className="px-3 py-2">{s.status === "Pending" && mayDecide(s.createdById) && <div className="flex gap-1">
-                    <Button size="sm" className="h-6 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => onDecideSettlement(s, "Approved")} data-testid={`button-approve-settlement-${s.id}`}>Approve</Button>
-                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => onDecideSettlement(s, "Returned")}>Return</Button>
-                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] text-red-600" onClick={() => onDecideSettlement(s, "Rejected")}>Reject</Button>
-                  </div>}</td>
-                </tr>); })}</tbody>
-            </table></div>
+            <div className="px-4 pb-4">
+              <DataTable
+                data={batch.settlements}
+                columns={[
+                  { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+                  {
+                    colId: "openingRow",
+                    headerName: "Opening row",
+                    filterable: true,
+                    minWidth: 180,
+                    flex: 1.5,
+                    valueGetter: ({ data: s }) => {
+                      const l = s ? lineById.get(s.lineId) : undefined;
+                      return l ? `${l.transactionNo} · ${l.accountCode} - ${l.accountName}` : s?.lineId ?? "";
+                    },
+                  },
+                  { colId: "type", headerName: "Type", minWidth: 95, valueGetter: ({ data: s }) => { const l = s ? lineById.get(s.lineId) : undefined; return l ? settlementLabel(batch.kind, l) : "-"; } },
+                  { colId: "cashAccount", headerName: "Cash / bank", minWidth: 140, valueGetter: ({ data: s }) => (s ? accountLabel(s.cashAccountId) : "") },
+                  { field: "reference", headerName: "Reference", filterable: true, minWidth: 110 },
+                  { field: "amount", headerName: "Amount", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold" },
+                  { field: "createdBy", headerName: "By", minWidth: 100 },
+                  {
+                    field: "status",
+                    headerName: "Status",
+                    filterable: true,
+                    minWidth: 110,
+                    cellRenderer: ({ data: s }: { data?: OpeningBalanceSettlement }) =>
+                      s ? <Badge variant="outline" className={`text-[10px] ${STATUS_STYLE[s.status]}`}>{s.status}</Badge> : null,
+                  },
+                  {
+                    colId: "journal",
+                    headerName: "Journal",
+                    minWidth: 100,
+                    excludeFromExport: true,
+                    cellRenderer: ({ data: s }: { data?: OpeningBalanceSettlement }) =>
+                      s?.journalId ? <Link href={journalHref(s.journalId)} className="text-primary hover:underline">View journal</Link> : <span>-</span>,
+                  },
+                  {
+                    colId: "actions",
+                    headerName: "",
+                    sortable: false,
+                    excludeFromExport: true,
+                    minWidth: 195,
+                    cellRenderer: ({ data: s }: { data?: OpeningBalanceSettlement }) =>
+                      s && s.status === "Pending" && mayDecide(s.createdById) ? (
+                        <div className="flex gap-1 items-center h-full">
+                          <Button size="sm" className="h-6 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => onDecideSettlement(s, "Approved")} data-testid={`button-approve-settlement-${s.id}`}>Approve</Button>
+                          <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => onDecideSettlement(s, "Returned")}>Return</Button>
+                          <Button size="sm" variant="outline" className="h-6 px-2 text-[11px] text-red-600" onClick={() => onDecideSettlement(s, "Rejected")}>Reject</Button>
+                        </div>
+                      ) : null,
+                  },
+                ]}
+                exportFilename={`opening_balance_${batch.no}_settlements`}
+                ariaLabel="Opening balance settlements"
+                getRowId={(row) => String(row.id)}
+              />
+            </div>
           )}
         </div>
       )}

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -180,27 +181,25 @@ export default function Receivable() {
                   <p className="mt-1 text-xs text-muted-foreground">A delivered order does not confirm a partner payout.</p>
                 </Card>
               </div>
-              <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/40"><tr>
-                    {["Delivery partner", "Branch", "Delivered orders", "Order sales"].map(label => (
-                      <th key={label} className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">{label}</th>
-                    ))}
-                  </tr></thead>
-                  <tbody className="divide-y">
-                    {(deliverySalesData?.deliveredSales ?? []).length === 0 ? (
-                      <tr><td colSpan={4} className="py-6 text-center text-muted-foreground">No delivered partner orders found for these filters.</td></tr>
-                    ) : (deliverySalesData.deliveredSales as any[]).map((sale, index) => (
-                      <tr key={`${sale.platform}-${sale.branch}-${index}`}>
-                        <td className="px-3 py-2.5 font-medium">{sale.platformName}</td>
-                        <td className="px-3 py-2.5">{sale.branch}</td>
-                        <td className="px-3 py-2.5">{sale.orderCount}</td>
-                        <td className="px-3 py-2.5 font-semibold">{fmtBHD(Number(sale.grossSales))}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                data={(deliverySalesData?.deliveredSales ?? []).map((sale: any, index: number) => ({
+                  id: `${sale.platform}-${sale.branch}-${index}`,
+                  platformName: sale.platformName,
+                  branch: sale.branch,
+                  orderCount: Number(sale.orderCount ?? 0),
+                  grossSales: Number(sale.grossSales ?? 0),
+                })) as any[]}
+                columns={[
+                  { field: "platformName", headerName: "Delivery partner", filterable: true, minWidth: 150, flex: 1.3, cellClass: "font-medium" },
+                  { field: "branch", headerName: "Branch", filterable: true, minWidth: 120 },
+                  { field: "orderCount", headerName: "Delivered orders", dataType: "number", filterable: true, minWidth: 130 },
+                  { field: "grossSales", headerName: "Order sales", dataType: "currency", filterable: true, minWidth: 130, cellClass: "font-semibold" },
+                ]}
+                exportFilename="delivery_partner_sales"
+                emptyMessage="No delivered partner orders found for these filters."
+                ariaLabel="Delivered partner order sales"
+                getRowId={(row) => String(row.id)}
+              />
             </>
           )}
         </div>
@@ -237,46 +236,60 @@ export default function Receivable() {
           <div className="px-6 py-4 border-b bg-muted/20">
             <h2 className="font-semibold">{source === "back_office" ? "Back-office Open Invoices" : "Legacy Open Invoices"}</h2>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["Invoice No","Customer","Date","Due Date","Amount Due","Paid","Status","Age",""].map(h=>(
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length===0 ? (
-                   <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No open invoices in this source</td></tr>
-                ) : filtered.map((inv:any)=>{
-                  const age = ageLabel(agingDate(inv));
-                  const amt = amountDue(inv);
-                  return (
-                    <tr key={inv.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{inv.no||inv.invoice_number}</td>
-                      <td className="px-4 py-3 font-medium">{inv.customer_name||inv.customer_name_full||"—"}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{inv.date||inv.invoice_date}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{inv.due_date||"—"}</td>
-                      <td className="px-4 py-3 font-semibold">{fmtBHD(amt)}</td>
-                       <td className="px-4 py-3">{fmtBHD(Number(inv.paid_amount ?? inv.paidAmount ?? 0))}</td>
-                      <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{inv.status}</Badge></td>
-                      <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${age.color}`}>{age.label}</Badge></td>
-                       <td className="px-4 py-3"><Button size="sm" variant="outline" className="rounded-lg" data-testid={`button-record-receipt-${inv.id}`} onClick={() => openReceipt(inv)}><Receipt className="w-3.5 h-3.5 mr-1" />Receipt</Button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              {filtered.length > 0 && (
-                <tfoot className="bg-muted/20 border-t font-bold">
-                  <tr>
-                    <td colSpan={4} className="px-4 py-3 text-right">Filtered Open Amount</td>
-                    <td className="px-4 py-3">{fmtBHD(filteredOutstanding)}</td>
-                     <td colSpan={3}/>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
+          <div className="p-4">
+            <DataTable
+              data={filtered.map((inv: any) => {
+                const age = ageLabel(agingDate(inv));
+                return {
+                  ...inv,
+                  invoiceNo: inv.no || inv.invoice_number || "",
+                  customerDisplay: inv.customer_name || inv.customer_name_full || "—",
+                  dateDisplay: inv.date || inv.invoice_date || "",
+                  dueDateDisplay: inv.due_date || "",
+                  amountDueNum: amountDue(inv),
+                  paidAmountNum: Number(inv.paid_amount ?? inv.paidAmount ?? 0),
+                  ageLabelText: age.label,
+                  ageColor: age.color,
+                };
+              })}
+              columns={[
+                { field: "invoiceNo", headerName: "Invoice No", filterable: true, minWidth: 120, cellClass: "font-mono text-xs font-medium text-primary" },
+                { field: "customerDisplay", headerName: "Customer", filterable: true, minWidth: 160, flex: 1.5, cellClass: "font-medium" },
+                { field: "dateDisplay", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+                { field: "dueDateDisplay", headerName: "Due Date", dataType: "date", minWidth: 110 },
+                { field: "amountDueNum", headerName: "Amount Due", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+                { field: "paidAmountNum", headerName: "Paid", dataType: "currency", minWidth: 115 },
+                { field: "status", headerName: "Status", filterable: true, minWidth: 105, cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge> },
+                {
+                  field: "ageLabelText",
+                  headerName: "Age",
+                  filterable: true,
+                  minWidth: 105,
+                  cellRenderer: ({ data: inv }: { data?: any }) =>
+                    inv ? <Badge variant="outline" className={`text-xs ${inv.ageColor}`}>{inv.ageLabelText}</Badge> : null,
+                },
+                {
+                  colId: "actions",
+                  headerName: "",
+                  sortable: false,
+                  excludeFromExport: true,
+                  minWidth: 110,
+                  cellRenderer: ({ data: inv }: { data?: any }) =>
+                    inv ? (
+                      <div className="flex items-center h-full">
+                        <Button size="sm" variant="outline" className="h-6 rounded-lg text-xs" data-testid={`button-record-receipt-${inv.id}`} onClick={() => openReceipt(inv)}>
+                          <Receipt className="w-3 h-3 mr-1" />Receipt
+                        </Button>
+                      </div>
+                    ) : null,
+                },
+              ]}
+              pinnedBottomRowData={filtered.length > 0 ? [{ dueDateDisplay: "Filtered Open Amount", amountDueNum: filteredOutstanding }] : undefined}
+              exportFilename={`accounts_receivable_${source}`}
+              emptyMessage="No open invoices in this source"
+              ariaLabel="Accounts receivable open invoices"
+              getRowId={(row) => String(row.id)}
+            />
           </div>
         </Card>
       )}

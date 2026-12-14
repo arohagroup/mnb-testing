@@ -36,8 +36,8 @@ describe("Supplier invoice payable flow", () => {
   it("shows invoice-based balances and the actual ledger reconciliation", async () => {
     wrap(<Payable />);
     expect(await screen.findByText("PUR-1")).toBeTruthy();
-    expect(within(screen.getByRole("table", { name: "Vendor balances" })).getByText("ABC Spices")).toBeTruthy();
-    expect(within(screen.getByRole("table", { name: "Supplier invoice details" })).getByText("ABC Spices")).toBeTruthy();
+    expect(within(screen.getByRole("grid", { name: "Vendor balances" })).getByText("ABC Spices")).toBeTruthy();
+    expect(within(screen.getByRole("grid", { name: "Supplier invoice details" })).getByText("ABC Spices")).toBeTruthy();
     expect(screen.getByText("Ledger Reconciliation — Reconciled")).toBeTruthy();
     expect(screen.queryByText("Open Purchase Orders")).toBeNull();
   });
@@ -58,18 +58,18 @@ describe("Supplier invoice payable flow", () => {
     } as any);
     wrap(<Payable />);
 
-    const balances = await screen.findByRole("table", { name: "Vendor balances" });
-    const vendorRow = within(balances).getByText("ABC Spices").closest("tr");
+    const balances = await screen.findByRole("grid", { name: "Vendor balances" });
+    const vendorRow = within(balances).getByText("ABC Spices").closest('[role="row"]');
     expect(vendorRow?.textContent).toContain("BHD 55.000");
     expect(vendorRow?.textContent).toContain("BHD 20.000");
     expect(vendorRow?.textContent).toContain("BHD 35.000");
 
-    const invoices = screen.getByRole("table", { name: "Supplier invoice details" });
+    const invoices = screen.getByRole("grid", { name: "Supplier invoice details" });
     expect(within(invoices).getByText("PO-2026-003")).toBeTruthy();
     expect(within(invoices).getByText("GRN-2026-004")).toBeTruthy();
 
-    const paymentTable = screen.getByRole("table", { name: "Vendor payment details" });
-    const paymentRow = within(paymentTable).getByText("VP-2026-003").closest("tr");
+    const paymentTable = screen.getByRole("grid", { name: "Vendor payment details" });
+    const paymentRow = within(paymentTable).getByText("VP-2026-003").closest('[role="row"]');
     expect(paymentRow?.textContent).toContain("PUR-1");
     expect(paymentRow?.textContent).toContain("PO-2026-003");
     expect(paymentRow?.textContent).toContain("GRN-2026-004");

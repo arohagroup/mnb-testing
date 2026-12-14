@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -222,70 +223,85 @@ export default function CashierAdjustment() {
           Unable to load cashier adjustments. Please try again.
         </Card>
       ) : (
-        <Card className="rounded-2xl border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["No","Date","Branch","Cashier","Shift","Expected","Actual","Variance","Type","Status","Approved By","Action"].map(h => (
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length === 0 ? (
-                  <tr><td colSpan={12} className="text-center py-8 text-muted-foreground">No adjustments found</td></tr>
-                ) : filtered.map((a: any) => {
-                  const variance = Math.abs(act(a) - exp(a));
-                  return (
-                    <tr key={a.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{a.no}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{a.date}</td>
-                      <td className="px-4 py-3">{a.branch}</td>
-                      <td className="px-4 py-3">{a.cashier}</td>
-                      <td className="px-4 py-3 text-xs">{a.shift}</td>
-                      <td className="px-4 py-3">{fmtBHD(exp(a))}</td>
-                      <td className="px-4 py-3">{fmtBHD(act(a))}</td>
-                      <td className="px-4 py-3 font-semibold">{fmtBHD(variance)}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className={a.type==="Short" ? "bg-red-100 text-red-700 border-red-200" : "bg-emerald-100 text-emerald-700 border-emerald-200"}>
-                          {a.type === "Short" ? <TrendingDown className="w-3 h-3 mr-1 inline"/> : <TrendingUp className="w-3 h-3 mr-1 inline"/>}{a.type}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <Badge variant="outline" className={statusStyle[a.status ?? "Legacy"] ?? statusStyle.Legacy}>
-                          {a.status ?? "Legacy"}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">{a.approvedBy ?? a.approved_by}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          <Button size="icon" variant="ghost" aria-label={`View ${a.no}`} onClick={() => setViewAdj(a)} className="h-7 w-7"><Eye className="w-3.5 h-3.5"/></Button>
-                          {["Draft", "Returned"].includes(a.status) && (
-                            <>
-                              <Button size="icon" variant="ghost" aria-label={`Edit ${a.no}`} onClick={() => openEdit(a)} className="h-7 w-7"><Edit2 className="w-3.5 h-3.5"/></Button>
-                              <Button size="sm" variant="outline" onClick={() => setSubmitTarget(a)} className="h-7 rounded-lg px-2 text-xs"><Send className="mr-1 h-3 w-3"/>Review</Button>
-                            </>
-                          )}
-                          {a.status === "Approved" && (
-                            <Button size="sm" onClick={() => setPostTarget(a)} className="h-7 rounded-lg px-2 text-xs">Post</Button>
-                          )}
-                          {a.status === "Posted" && (
-                            <Button size="sm" variant="outline" onClick={() => { setReverseTarget(a); setReversalReason(""); }} className="h-7 rounded-lg px-2 text-xs"><RotateCcw className="mr-1 h-3 w-3"/>Revert</Button>
-                          )}
-                          {a.status === "Reversal Draft" && a.reversal_journal_id && (
-                            <a href="/finance/journal-entries" className="text-xs text-primary underline-offset-2 hover:underline">
-                              {a.reversal_journal_no ?? "Open reversal draft"}
-                            </a>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        <Card className="rounded-2xl border overflow-hidden p-4">
+          <DataTable
+            data={filtered.map((a: any) => ({
+              ...a,
+              expectedNum: exp(a),
+              actualNum: act(a),
+              varianceNum: Math.abs(act(a) - exp(a)),
+              statusDisplay: a.status ?? "Legacy",
+              approverDisplay: a.approvedBy ?? a.approved_by ?? "",
+            }))}
+            columns={[
+              { field: "no", headerName: "No", filterable: true, minWidth: 110, cellClass: "font-mono text-xs font-medium text-primary" },
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
+              { field: "cashier", headerName: "Cashier", filterable: true, minWidth: 120 },
+              { field: "shift", headerName: "Shift", minWidth: 105, cellClass: "text-xs" },
+              { field: "expectedNum", headerName: "Expected", dataType: "currency", minWidth: 115 },
+              { field: "actualNum", headerName: "Actual", dataType: "currency", minWidth: 115 },
+              { field: "varianceNum", headerName: "Variance", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold" },
+              {
+                field: "type",
+                headerName: "Type",
+                filterable: true,
+                minWidth: 105,
+                cellRenderer: ({ value }: { value?: string }) =>
+                  value ? (
+                    <Badge variant="outline" className={value === "Short" ? "bg-red-100 text-red-700 border-red-200" : "bg-emerald-100 text-emerald-700 border-emerald-200"}>
+                      {value === "Short" ? <TrendingDown className="w-3 h-3 mr-1 inline" /> : <TrendingUp className="w-3 h-3 mr-1 inline" />}{value}
+                    </Badge>
+                  ) : null,
+              },
+              {
+                field: "statusDisplay",
+                headerName: "Status",
+                filterable: true,
+                minWidth: 115,
+                cellRenderer: ({ value }: { value?: string }) => (
+                  <Badge variant="outline" className={statusStyle[value ?? "Legacy"] ?? statusStyle.Legacy}>
+                    {value}
+                  </Badge>
+                ),
+              },
+              { field: "approverDisplay", headerName: "Approved By", minWidth: 115, cellClass: "text-muted-foreground" },
+              {
+                colId: "actions",
+                headerName: "Action",
+                sortable: false,
+                excludeFromExport: true,
+                minWidth: 165,
+                cellRenderer: ({ data: a }: { data?: any }) =>
+                  a ? (
+                    <div className="flex items-center gap-1 h-full">
+                      <Button size="icon" variant="ghost" aria-label={`View ${a.no}`} onClick={() => setViewAdj(a)} className="h-6 w-6"><Eye className="w-3.5 h-3.5" /></Button>
+                      {["Draft", "Returned"].includes(a.status) && (
+                        <>
+                          <Button size="icon" variant="ghost" aria-label={`Edit ${a.no}`} onClick={() => openEdit(a)} className="h-6 w-6"><Edit2 className="w-3.5 h-3.5" /></Button>
+                          <Button size="sm" variant="outline" onClick={() => setSubmitTarget(a)} className="h-6 rounded-lg px-2 text-xs"><Send className="mr-1 h-3 w-3" />Review</Button>
+                        </>
+                      )}
+                      {a.status === "Approved" && (
+                        <Button size="sm" onClick={() => setPostTarget(a)} className="h-6 rounded-lg px-2 text-xs">Post</Button>
+                      )}
+                      {a.status === "Posted" && (
+                        <Button size="sm" variant="outline" onClick={() => { setReverseTarget(a); setReversalReason(""); }} className="h-6 rounded-lg px-2 text-xs"><RotateCcw className="mr-1 h-3 w-3" />Revert</Button>
+                      )}
+                      {a.status === "Reversal Draft" && a.reversal_journal_id && (
+                        <a href="/finance/journal-entries" className="text-xs text-primary underline-offset-2 hover:underline">
+                          {a.reversal_journal_no ?? "Open reversal draft"}
+                        </a>
+                      )}
+                    </div>
+                  ) : null,
+              },
+            ]}
+            exportFilename="cashier_adjustments"
+            emptyMessage="No adjustments found"
+            ariaLabel="Cashier adjustments"
+            getRowId={(row) => String(row.id)}
+          />
         </Card>
       )}
       {isError && rawAdjs !== undefined && (

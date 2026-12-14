@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, TrendingUp, ShoppingCart, MapPin, Star } from "lucide-react";
 import {
@@ -6,6 +7,7 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import {
   AnalyticsReportError,
   AnalyticsReportFilters,
@@ -40,6 +42,14 @@ export default function SalesReports() {
     queryKey: ["analytics-sales", filters.queryString],
     queryFn: () => fetchAnalyticsReport("/api/analytics/sales", filters.queryString),
   });
+
+  const topItemColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { colId: "rank", headerName: "#", valueGetter: ({ node }) => (node?.rowIndex ?? 0) + 1, maxWidth: 60, sortable: false, cellClass: "text-muted-foreground text-xs" },
+    { field: "item_name", headerName: "Item", filterable: true, minWidth: 170, flex: 1.8, cellClass: "font-medium" },
+    { field: "total_qty", headerName: "Total Qty", dataType: "number", filterable: true, minWidth: 105, valueFormatter: ({ value }) => `${Number(value ?? 0).toLocaleString()} pcs` },
+    { field: "total_revenue", headerName: "Revenue", dataType: "currency", filterable: true, minWidth: 125, cellClass: "text-indigo-600 font-medium" },
+    { field: "order_count", headerName: "Avg Order Freq", dataType: "number", minWidth: 120, valueFormatter: ({ value }) => `${Number(value ?? 0).toLocaleString()} orders`, cellClass: "text-muted-foreground" },
+  ], []);
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-64">
@@ -188,28 +198,13 @@ export default function SalesReports() {
       {/* Top Selling Items */}
       <Card className="p-5">
         <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Top Selling Items</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border/50">
-                {["#","Item","Total Qty","Revenue","Avg Order Freq"].map(h => (
-                  <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-2 pr-4">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {(topItems ?? []).map((item: any, i: number) => (
-                <tr key={item.item_name} className="border-b border-border/30 hover:bg-muted/20">
-                  <td className="py-2 pr-4 text-muted-foreground text-xs">{i + 1}</td>
-                  <td className="py-2 pr-4 font-medium">{item.item_name}</td>
-                  <td className="py-2 pr-4">{item.total_qty.toLocaleString()} pcs</td>
-                  <td className="py-2 pr-4 text-indigo-600 font-medium">{fmt(item.total_revenue)}</td>
-                  <td className="py-2 pr-4 text-muted-foreground">{item.order_count} orders</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={topItems ?? []}
+          columns={topItemColumns}
+          exportFilename="top_selling_items"
+          ariaLabel="Top selling items"
+          getRowId={(row) => String(row.item_name)}
+        />
       </Card>
     </div>
   );

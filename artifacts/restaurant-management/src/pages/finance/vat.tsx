@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/ui/data-table";
 import { api } from "@/lib/api";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
@@ -89,36 +90,29 @@ export default function VatReports() {
             <div className="px-6 py-4 border-b bg-blue-50 dark:bg-blue-900/20">
               <h2 className="font-semibold text-blue-700 dark:text-blue-400">Output VAT — Sales ({outputLines.length} transactions)</h2>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/30 border-b">
-                  <tr>
-                    {["Date","Reference","Party","Net Amount","VAT"].map(h=>(
-                      <th key={h} className="px-4 py-2.5 text-left font-medium text-muted-foreground text-xs">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y max-h-64 overflow-y-auto">
-                  {outputLines.length===0?(
-                    <tr><td colSpan={5} className="text-center py-6 text-muted-foreground text-xs">No output VAT transactions</td></tr>
-                  ):outputLines.slice(0,20).map((l:any,i:number)=>(
-                    <tr key={i} className="hover:bg-muted/20">
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{l.date}</td>
-                      <td className="px-4 py-2 font-mono text-xs text-primary">{l.reference}</td>
-                      <td className="px-4 py-2 text-xs truncate max-w-[120px]">{l.party}</td>
-                      <td className="px-4 py-2 text-xs">{fmtBHD(nm(l))}</td>
-                      <td className="px-4 py-2 text-xs font-semibold text-blue-700">{fmtBHD(va(l))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="border-t bg-blue-50/50 font-bold">
-                  <tr>
-                    <td colSpan={3} className="px-4 py-2.5 text-sm text-right">Total Output VAT</td>
-                    <td className="px-4 py-2.5 text-sm">{fmtBHD(totalNetOutput)}</td>
-                    <td className="px-4 py-2.5 text-sm text-blue-700">{fmtBHD(totalOutput)}</td>
-                  </tr>
-                </tfoot>
-              </table>
+            <div className="p-4">
+              <DataTable
+                data={outputLines.map((l: any, i: number) => ({
+                  id: `${l.reference ?? i}-${i}`,
+                  date: l.date,
+                  reference: l.reference,
+                  party: l.party,
+                  netAmount: nm(l),
+                  vatAmount: va(l),
+                }))}
+                columns={[
+                  { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                  { field: "reference", headerName: "Reference", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-primary" },
+                  { field: "party", headerName: "Party", filterable: true, minWidth: 130, flex: 1.3 },
+                  { field: "netAmount", headerName: "Net Amount", dataType: "currency", filterable: true, minWidth: 115 },
+                  { field: "vatAmount", headerName: "VAT", dataType: "currency", filterable: true, minWidth: 110, cellClass: "font-semibold text-blue-700" },
+                ]}
+                pinnedBottomRowData={[{ party: "Total Output VAT", netAmount: totalNetOutput, vatAmount: totalOutput }]}
+                exportFilename="output_vat_sales"
+                emptyMessage="No output VAT transactions"
+                ariaLabel="Output VAT transactions"
+                getRowId={(row) => String(row.id)}
+              />
             </div>
           </Card>
 
@@ -127,36 +121,29 @@ export default function VatReports() {
             <div className="px-6 py-4 border-b bg-emerald-50 dark:bg-emerald-900/20">
               <h2 className="font-semibold text-emerald-700 dark:text-emerald-400">Input VAT — Purchases ({inputLines.length} transactions)</h2>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/30 border-b">
-                  <tr>
-                    {["Date","Reference","Party","Net Amount","VAT"].map(h=>(
-                      <th key={h} className="px-4 py-2.5 text-left font-medium text-muted-foreground text-xs">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {inputLines.length===0?(
-                    <tr><td colSpan={5} className="text-center py-6 text-muted-foreground text-xs">No input VAT transactions</td></tr>
-                  ):inputLines.slice(0,20).map((l:any,i:number)=>(
-                    <tr key={i} className="hover:bg-muted/20">
-                      <td className="px-4 py-2 text-xs text-muted-foreground">{l.date}</td>
-                      <td className="px-4 py-2 font-mono text-xs text-primary">{l.reference}</td>
-                      <td className="px-4 py-2 text-xs truncate max-w-[120px]">{l.party}</td>
-                      <td className="px-4 py-2 text-xs">{fmtBHD(nm(l))}</td>
-                      <td className="px-4 py-2 text-xs font-semibold text-emerald-700">{fmtBHD(va(l))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="border-t bg-emerald-50/50 font-bold">
-                  <tr>
-                    <td colSpan={3} className="px-4 py-2.5 text-sm text-right">Total Input VAT</td>
-                    <td className="px-4 py-2.5 text-sm">{fmtBHD(totalNetInput)}</td>
-                    <td className="px-4 py-2.5 text-sm text-emerald-700">{fmtBHD(totalInput)}</td>
-                  </tr>
-                </tfoot>
-              </table>
+            <div className="p-4">
+              <DataTable
+                data={inputLines.map((l: any, i: number) => ({
+                  id: `${l.reference ?? i}-${i}`,
+                  date: l.date,
+                  reference: l.reference,
+                  party: l.party,
+                  netAmount: nm(l),
+                  vatAmount: va(l),
+                }))}
+                columns={[
+                  { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                  { field: "reference", headerName: "Reference", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-primary" },
+                  { field: "party", headerName: "Party", filterable: true, minWidth: 130, flex: 1.3 },
+                  { field: "netAmount", headerName: "Net Amount", dataType: "currency", filterable: true, minWidth: 115 },
+                  { field: "vatAmount", headerName: "VAT", dataType: "currency", filterable: true, minWidth: 110, cellClass: "font-semibold text-emerald-700" },
+                ]}
+                pinnedBottomRowData={[{ party: "Total Input VAT", netAmount: totalNetInput, vatAmount: totalInput }]}
+                exportFilename="input_vat_purchases"
+                emptyMessage="No input VAT transactions"
+                ariaLabel="Input VAT transactions"
+                getRowId={(row) => String(row.id)}
+              />
             </div>
           </Card>
         </div>

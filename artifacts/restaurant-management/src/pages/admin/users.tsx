@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -224,6 +225,76 @@ export default function UserManagement() {
     }));
   };
 
+  const userColumns = useMemo<DataTableColumn<any>[]>(() => [
+    {
+      field: "role",
+      headerName: "User",
+      filterable: true,
+      minWidth: 190,
+      flex: 1.4,
+      valueGetter: ({ data: u }) => (u ? `${u.role || "User"} ${u.username ? `@${u.username}` : ""}`.trim() : ""),
+      cellRenderer: ({ data: u }: { data?: any }) =>
+        u ? (
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-gray-800">{u.role || "User"}</span>
+            <span data-testid={`text-username-${u.id}`} className="text-xs text-gray-400">
+              {u.username ? `@${u.username}` : "No username"}
+            </span>
+          </div>
+        ) : null,
+    },
+    {
+      colId: "outletAccess",
+      headerName: "Outlet Access",
+      filterable: true,
+      minWidth: 180,
+      flex: 1.3,
+      valueGetter: ({ data: u }) => (u ? outletLabel(u) : ""),
+      cellClass: "text-gray-600 text-xs",
+    },
+    {
+      field: "lastLogin",
+      headerName: "Last Login",
+      dataType: "date",
+      minWidth: 130,
+      valueFormatter: ({ value }) =>
+        value ? new Date(value).toLocaleString("en-BH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never",
+      cellClass: "text-gray-400 text-xs",
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 100,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${value === "Active" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-500"}`}>{value}</span>
+      ),
+    },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      sortable: false,
+      excludeFromExport: true,
+      minWidth: 185,
+      headerClass: "ag-right-aligned-header",
+      cellRenderer: ({ data: u }: { data?: any }) =>
+        u ? (
+          <div className="flex justify-end gap-1.5 items-center h-full">
+            <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => openEdit(u)}><Edit2 className="h-3 w-3 mr-1" />Edit</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className={`h-6 px-2 text-xs ${u.status === "Active" ? "border-red-200 text-red-600 hover:bg-red-50" : "border-green-200 text-green-600 hover:bg-green-50"}`}
+              onClick={() => toggleStatus.mutate({ id: u.id, status: u.status === "Active" ? "Inactive" : "Active" })}
+            >
+              {u.status === "Active" ? <ToggleRight className="h-3.5 w-3.5 mr-1" /> : <ToggleLeft className="h-3.5 w-3.5 mr-1" />}
+              {u.status === "Active" ? "Deactivate" : "Activate"}
+            </Button>
+          </div>
+        ) : null,
+    },
+  ], [rolesList]);
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -267,54 +338,15 @@ export default function UserManagement() {
 
       {/* Table */}
       <Card className="border-0 shadow-sm">
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex justify-center py-12"><div className="animate-spin h-7 w-7 border-4 border-blue-500 border-t-transparent rounded-full" /></div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead><tr className="text-xs text-gray-400 border-b bg-gray-50">
-                <th className="text-left px-4 py-3 font-medium">User</th>
-                 <th className="text-left px-4 py-3 font-medium">Outlet Access</th>
-                <th className="text-left px-4 py-3 font-medium">Last Login</th>
-                <th className="text-left px-4 py-3 font-medium">Status</th>
-                <th className="text-right px-4 py-3 font-medium">Actions</th>
-              </tr></thead>
-              <tbody>
-                {filtered.map((u: any) => (
-                  <tr key={u.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                          {(u.role || "User").split(" ").map((n: string) => n[0]).join("").substring(0,2).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="font-medium text-gray-800">{u.role || "User"}</p>
-                           <p data-testid={`text-username-${u.id}`} className="text-xs text-gray-400">{u.username ? `@${u.username}` : "No username set"}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 max-w-[220px]"><span className="text-xs leading-5">{outletLabel(u)}</span></td>
-                    <td className="px-4 py-3 text-gray-400 text-xs">
-                      {u.lastLogin ? new Date(u.lastLogin).toLocaleString("en-BH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "Never"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${u.status === "Active" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-500"}`}>{u.status}</span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openEdit(u)}><Edit2 className="h-3 w-3 mr-1" />Edit</Button>
-                        <Button size="sm" variant="outline" className={`h-7 text-xs ${u.status === "Active" ? "border-red-200 text-red-600 hover:bg-red-50" : "border-green-200 text-green-600 hover:bg-green-50"}`}
-                          onClick={() => toggleStatus.mutate({ id: u.id, status: u.status === "Active" ? "Inactive" : "Active" })}>
-                          {u.status === "Active" ? <ToggleRight className="h-3.5 w-3.5 mr-1" /> : <ToggleLeft className="h-3.5 w-3.5 mr-1" />}
-                          {u.status === "Active" ? "Deactivate" : "Activate"}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+        <CardContent className="p-4">
+          <DataTable
+            data={filtered}
+            columns={userColumns}
+            loading={isLoading}
+            exportFilename="system_users"
+            ariaLabel="System users"
+            getRowId={(row) => String(row.id)}
+          />
         </CardContent>
       </Card>
 

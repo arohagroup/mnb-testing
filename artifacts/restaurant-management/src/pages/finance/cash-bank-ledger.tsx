@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/ui/data-table";
 import { api } from "@/lib/api";
 import { PostedCashBankLedger } from "./posted-cash-bank-ledger";
 
@@ -81,38 +82,34 @@ export default function CashBankLedger() {
             <h2 className="font-semibold">{activeAcc ? `Transactions — ${activeAcc.name}` : "All Transactions"}</h2>
             <span className="text-sm text-muted-foreground">{displayTxns.length} entries</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["Date","Reference","Description","Type","Debit","Credit","Balance","Reconciled"].map(h => (
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {displayTxns.length === 0 ? (
-                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No transactions found</td></tr>
-                ) : displayTxns.map((t: any) => (
-                  <tr key={t.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-3 text-muted-foreground">{t.date}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-primary">{t.reference||"—"}</td>
-                    <td className="px-4 py-3 max-w-xs truncate">{t.description}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className="text-xs">{t.type}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-red-600 font-medium">{Number(t.debit) > 0 ? fmtBHD(Number(t.debit)) : "—"}</td>
-                    <td className="px-4 py-3 text-emerald-600 font-medium">{Number(t.credit) > 0 ? fmtBHD(Number(t.credit)) : "—"}</td>
-                    <td className="px-4 py-3 font-semibold">{fmtBHD(Number(t.balance))}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="outline" className={`text-xs ${t.reconciled==="Yes" ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600"}`}>
-                        {t.reconciled}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="p-4">
+            <DataTable
+              data={displayTxns}
+              columns={[
+                { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+                { field: "reference", headerName: "Reference", filterable: true, minWidth: 120, valueFormatter: ({ value }) => value || "—", cellClass: "font-mono text-xs text-primary" },
+                { field: "description", headerName: "Description", filterable: true, minWidth: 180, flex: 1.5 },
+                { field: "type", headerName: "Type", filterable: true, minWidth: 105, cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge> },
+                { field: "debit", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "text-red-600 font-medium", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+                { field: "credit", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "text-emerald-600 font-medium", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+                { field: "balance", headerName: "Balance", dataType: "currency", minWidth: 120, cellClass: "font-semibold" },
+                {
+                  field: "reconciled",
+                  headerName: "Reconciled",
+                  filterable: true,
+                  minWidth: 110,
+                  cellRenderer: ({ value }: { value?: string }) => (
+                    <Badge variant="outline" className={`text-xs ${value === "Yes" ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600"}`}>
+                      {value}
+                    </Badge>
+                  ),
+                },
+              ]}
+              exportFilename="bank_statement_history"
+              emptyMessage="No transactions found"
+              ariaLabel="Bank statement transactions"
+              getRowId={(row) => String(row.id)}
+            />
           </div>
         </Card>
       )}

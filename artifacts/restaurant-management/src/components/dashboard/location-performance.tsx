@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Bar, BarChart, Cell, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ExecutiveOverview, ExecutiveOverviewLocation } from "@workspace/api-client-react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { LOCATION_NAMES } from "@/context/location-context";
 import { change, count, money, signedMoney } from "@/lib/dashboard-metrics";
 import { ChangeChip, EmptyState, Panel, Segmented, compactNumber, tooltipStyle } from "./shared";
@@ -27,6 +28,52 @@ export function LocationPerformance({ rows, compareLabel }: { rows: ExecutiveOve
   const sel = selected ? sorted.find(r => r.name === selected) ?? null : null;
   const high = sorted[0], low = sorted[sorted.length - 1];
   const allZero = sorted.every(r => r.revenue === 0 && r.orders === 0 && r.profit === 0 && r.grossProfit === 0);
+
+  const columns = useMemo<DataTableColumn<ExecutiveOverviewLocation>[]>(() => [
+    {
+      field: "name",
+      headerName: "Location",
+      filterable: true,
+      minWidth: 150,
+      flex: 1.3,
+      cellRenderer: ({ data }: { data?: ExecutiveOverviewLocation }) => {
+        if (!data) return null;
+        return (
+          <span className="font-semibold text-slate-700">
+            {data.name}
+            {data.name === high?.name && sorted.length > 1 && !allZero && (
+              <span className="ml-1.5 rounded bg-slate-100 px-1 text-[9px] font-bold text-slate-500">Highest</span>
+            )}
+            {data.name === low?.name && sorted.length > 1 && !allZero && (
+              <span className="ml-1.5 rounded bg-slate-100 px-1 text-[9px] font-bold text-slate-500">Lowest</span>
+            )}
+          </span>
+        );
+      },
+    },
+    { field: "revenue", headerName: "Revenue", dataType: "currency", filterable: true, minWidth: 115 },
+    { field: "orders", headerName: "Orders", dataType: "number", filterable: true, minWidth: 90 },
+    { field: "grossProfit", headerName: "Gross profit", dataType: "currency", minWidth: 115 },
+    { field: "profit", headerName: "Net profit", dataType: "currency", filterable: true, minWidth: 115 },
+    {
+      colId: "share",
+      headerName: "Share",
+      dataType: "percent",
+      minWidth: 85,
+      valueGetter: ({ data }) => (data && !hasNegative && total > 0 ? (data[metric] / total) * 100 : null),
+      valueFormatter: ({ value }) => (value === null || value === undefined ? "n/a" : `${Number(value).toFixed(1)}%`),
+    },
+    {
+      colId: "change",
+      headerName: `${label} change`,
+      minWidth: 110,
+      headerClass: "ag-right-aligned-header",
+      cellClass: "text-right",
+      valueGetter: ({ data }) => (data ? change(data[metric], data[prevKey[metric]]).delta : 0),
+      cellRenderer: ({ data }: { data?: ExecutiveOverviewLocation }) =>
+        data ? <ChangeChip current={data[metric]} previous={data[prevKey[metric]]} /> : null,
+    },
+  ], [allZero, hasNegative, high?.name, label, low?.name, metric, sorted.length, total]);
 
   return <Panel title="Location Performance" subtitle="Eight restaurant branches · selected period vs comparison"
     action={<RankingSwitch label="Location metric" value={metric} onChange={setMetric} testId="button-location-metric" options={KEYS} />}>
@@ -63,14 +110,16 @@ export function LocationPerformance({ rows, compareLabel }: { rows: ExecutiveOve
           </div>}
         </div>
       </div>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-xs" data-testid="table-location-performance">
-          <thead><tr className="border-b border-slate-100 text-[10px] uppercase tracking-wider text-slate-500"><th className="py-2 pr-2">Location</th><th className="px-2 text-right">Revenue</th><th className="px-2 text-right">Orders</th><th className="px-2 text-right">Gross profit</th><th className="px-2 text-right">Net profit</th><th className="px-2 text-right">Share</th><th className="pl-2 text-right">{label} change</th></tr></thead>
-          <tbody>{sorted.map((r, i) => <tr key={r.name} onClick={() => setSelected(r.name)} data-testid={`row-location-performance-${i}`} className={`cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40 ${r.name === selected ? "bg-indigo-50" : ""}`}>
-            <td className="py-2 pr-2 font-semibold text-slate-700">{r.name}{r.name === high.name && sorted.length > 1 && !allZero && <span className="ml-1.5 rounded bg-slate-100 px-1 text-[9px] font-bold text-slate-500">Highest</span>}{r.name === low.name && sorted.length > 1 && !allZero && <span className="ml-1.5 rounded bg-slate-100 px-1 text-[9px] font-bold text-slate-500">Lowest</span>}</td>
-            <td className="px-2 text-right tabular-nums">{money(r.revenue)}</td><td className="px-2 text-right tabular-nums">{count(r.orders)}</td><td className="px-2 text-right tabular-nums">{money(r.grossProfit)}</td><td className="px-2 text-right tabular-nums">{money(r.profit)}</td>
-            <td className="px-2 text-right tabular-nums">{share(r) ?? "n/a"}</td><td className="pl-2 text-right"><ChangeChip current={r[metric]} previous={r[prevKey[metric]]} /></td></tr>)}</tbody>
-        </table>
+      <div className="mt-4">
+        <DataTable
+          data={sorted}
+          columns={columns}
+          exportFilename="location_performance"
+          ariaLabel="Location performance"
+          data-testid="table-location-performance"
+          onRowClicked={(row) => setSelected(row.name)}
+          getRowId={(row) => row.name}
+        />
       </div>
     </>}
     {otherRows.length > 0 && <p role="note" className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">

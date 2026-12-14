@@ -4,6 +4,7 @@ import { FileCheck, Package, Plus, RotateCcw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -300,42 +301,40 @@ export default function GoodsReceiptNoteReturn() {
                   </Button>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[880px] text-sm">
-                    <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-2 text-left">Item</th>
-                        <th className="px-3 py-2 text-right">Ordered</th>
-                        <th className="px-3 py-2 text-right">Received</th>
-                        <th className="px-3 py-2 text-right">Returned</th>
-                        <th className="px-3 py-2 text-right">Returnable</th>
-                        <th className="px-3 py-2 text-left">Unit</th>
-                        <th className="px-3 py-2 text-right">Unit Cost</th>
-                        <th className="px-4 py-2 text-right">Received Value</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lines.length ? lines.map((line, index) => {
-                        const previouslyReturned = returnedByLine.get(returnLineKey(grn.id, index)) ?? 0;
-                        const received = numeric(line.receivedQty);
-                        const returnable = Math.max(0, received - previouslyReturned);
-                        return (
-                          <tr key={`${grn.id}-${index}`} className="border-t border-border/50">
-                            <td className="px-4 py-2.5 font-medium">{line.item || "—"}</td>
-                            <td className="px-3 py-2.5 text-right">{fmtQty(numeric(line.orderedQty))}</td>
-                            <td className="px-3 py-2.5 text-right font-semibold">{fmtQty(received)}</td>
-                            <td className="px-3 py-2.5 text-right">{fmtQty(previouslyReturned)}</td>
-                            <td className="px-3 py-2.5 text-right font-semibold text-emerald-700">{fmtQty(returnable)}</td>
-                            <td className="px-3 py-2.5">{line.unit || "—"}</td>
-                            <td className="px-3 py-2.5 text-right">{fmtBHD(numeric(line.unitCost))}</td>
-                            <td className="px-4 py-2.5 text-right font-medium">{fmtBHD(received * numeric(line.unitCost))}</td>
-                          </tr>
-                        );
-                      }) : (
-                        <tr><td colSpan={8} className="px-4 py-5 text-center text-muted-foreground">This receipt has no item lines.</td></tr>
-                      )}
-                    </tbody>
-                  </table>
+                <div className="p-3">
+                  <DataTable
+                    data={lines.map((line, index) => {
+                      const previouslyReturned = returnedByLine.get(returnLineKey(grn.id, index)) ?? 0;
+                      const received = numeric(line.receivedQty);
+                      const returnable = Math.max(0, received - previouslyReturned);
+                      return {
+                        id: `${grn.id}-${index}`,
+                        item: line.item || "—",
+                        orderedQty: numeric(line.orderedQty),
+                        receivedQty: received,
+                        previouslyReturned,
+                        returnable,
+                        unit: line.unit || "—",
+                        unitCost: numeric(line.unitCost),
+                        receivedValue: received * numeric(line.unitCost),
+                      };
+                    })}
+                    columns={[
+                      { field: "item", headerName: "Item", filterable: true, minWidth: 155, flex: 1.4, cellClass: "font-medium" },
+                      { field: "orderedQty", headerName: "Ordered", dataType: "number", decimals: 3, minWidth: 90 },
+                      { field: "receivedQty", headerName: "Received", dataType: "number", decimals: 3, minWidth: 90, cellClass: "font-semibold" },
+                      { field: "previouslyReturned", headerName: "Returned", dataType: "number", decimals: 3, minWidth: 90 },
+                      { field: "returnable", headerName: "Returnable", dataType: "number", decimals: 3, minWidth: 95, cellClass: "font-semibold text-emerald-700" },
+                      { field: "unit", headerName: "Unit", minWidth: 70 },
+                      { field: "unitCost", headerName: "Unit Cost", dataType: "currency", minWidth: 110 },
+                      { field: "receivedValue", headerName: "Received Value", dataType: "currency", minWidth: 120, cellClass: "font-medium" },
+                    ]}
+                    enableExport={false}
+                    showToolbar={false}
+                    emptyMessage="This receipt has no item lines."
+                    ariaLabel={`Lines for ${grn.no}`}
+                    getRowId={(row) => String(row.id)}
+                  />
                 </div>
                 <div className="flex flex-wrap justify-between gap-2 border-t border-border/50 bg-muted/20 px-4 py-2 text-xs text-muted-foreground">
                   <span>{grn.poRef ? `PO: ${grn.poRef}` : "No purchase order reference"}</span>
@@ -356,42 +355,35 @@ export default function GoodsReceiptNoteReturn() {
         ) : returns.length === 0 ? (
           <Card className="p-6 text-center text-sm text-muted-foreground">No supplier returns have been recorded yet.</Card>
         ) : (
-          <Card className="overflow-x-auto">
-            <table className="w-full min-w-[780px] text-sm">
-              <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 text-left">Return Note</th>
-                  <th className="px-3 py-3 text-left">Source GRN</th>
-                  <th className="px-3 py-3 text-left">Supplier / Branch</th>
-                  <th className="px-3 py-3 text-left">Date</th>
-                  <th className="px-3 py-3 text-left">Reason / Items</th>
-                  <th className="px-4 py-3 text-right">Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {returns.map(note => (
-                  <tr key={note.id} className="border-t border-border/50 align-top">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold">{note.no}</div>
-                      <Badge variant="outline" className="mt-1 border-blue-200 bg-blue-50 text-blue-700">{note.status}</Badge>
-                    </td>
-                    <td className="px-3 py-3 font-medium text-primary">{note.sourceGrnNo}</td>
-                    <td className="px-3 py-3">
-                      <div>{note.vendor}</div>
-                      <div className="text-xs text-muted-foreground">{note.branch}</div>
-                    </td>
-                    <td className="px-3 py-3">{fmtDate(note.date)}</td>
-                    <td className="px-3 py-3">
-                      <div>{note.reason}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {(note.lines ?? []).map(line => `${line.item} × ${fmtQty(numeric(line.returnedQty))} ${line.unit}`).join(", ")}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right font-semibold">{fmtBHD(numeric(note.totalValue))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <Card className="p-4">
+            <DataTable
+              data={returns.map(note => ({
+                ...note,
+                itemsSummary: (note.lines ?? []).map(line => `${line.item} × ${fmtQty(numeric(line.returnedQty))} ${line.unit}`).join(", "),
+                totalValueNum: numeric(note.totalValue),
+              }))}
+              columns={[
+                { field: "no", headerName: "Return Note", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+                {
+                  field: "status",
+                  headerName: "Status",
+                  filterable: true,
+                  minWidth: 100,
+                  cellRenderer: ({ value }: { value?: string }) =>
+                    value ? <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">{value}</Badge> : null,
+                },
+                { field: "sourceGrnNo", headerName: "Source GRN", filterable: true, minWidth: 120, cellClass: "font-medium text-primary" },
+                { field: "vendor", headerName: "Supplier", filterable: true, minWidth: 145, flex: 1.2 },
+                { field: "branch", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+                { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+                { field: "reason", headerName: "Reason", minWidth: 140 },
+                { field: "itemsSummary", headerName: "Items", minWidth: 170, flex: 1.4, cellClass: "text-xs text-muted-foreground" },
+                { field: "totalValueNum", headerName: "Value", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+              ]}
+              exportFilename="grn_return_notes"
+              ariaLabel="Recorded return notes"
+              getRowId={(row) => String(row.id)}
+            />
           </Card>
         )}
       </div>

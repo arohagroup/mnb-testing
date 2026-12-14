@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Package, TrendingUp, Clock, CheckCircle2 } from "lucide-react";
 
@@ -26,6 +27,37 @@ export default function ProcurementReports() {
   const summary  = data?.summary  ?? {};
   const byVendor = data?.byVendor ?? [];
   const entries  = data?.entries  ?? [];
+
+  const vendorColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "vendor", headerName: "Vendor", filterable: true, minWidth: 140, flex: 1.5, cellClass: "font-medium text-gray-800" },
+    { field: "poCount", headerName: "POs", dataType: "number", filterable: true, minWidth: 75 },
+    { field: "totalSpend", headerName: "Spend", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+    {
+      field: "pending",
+      headerName: "Pending",
+      dataType: "number",
+      minWidth: 85,
+      cellRenderer: ({ value }: { value?: number }) =>
+        Number(value ?? 0) > 0 ? <span className="px-1.5 py-0.5 rounded text-xs bg-yellow-100 text-yellow-700">{value}</span> : <span className="text-gray-300">—</span>,
+    },
+  ], []);
+
+  const entryColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "poNumber", headerName: "PO Number", filterable: true, minWidth: 120, cellClass: "font-mono text-blue-600 font-medium" },
+    { field: "vendor", headerName: "Vendor", filterable: true, minWidth: 150, flex: 1.4, cellClass: "text-gray-700" },
+    { field: "category", headerName: "Category", filterable: true, minWidth: 120, cellClass: "text-gray-500" },
+    { field: "amount", headerName: "Amount", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+    { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 115 },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 105,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLOR[value ?? ""] ?? "bg-gray-100 text-gray-600"}`}>{value}</span>
+      ),
+    },
+  ], []);
 
   return (
     <div className="p-6 space-y-6">
@@ -102,29 +134,15 @@ export default function ProcurementReports() {
             {/* Vendor Table */}
             <Card className="border-0 shadow-sm">
               <CardHeader className="pb-2"><CardTitle className="text-base">Vendor Summary</CardTitle></CardHeader>
-              <CardContent className="p-0">
-                <table className="w-full text-sm">
-                  <thead><tr className="text-xs text-gray-400 border-b bg-gray-50">
-                    <th className="text-left px-4 py-2 font-medium">Vendor</th>
-                    <th className="text-right px-4 py-2 font-medium">POs</th>
-                    <th className="text-right px-4 py-2 font-medium">Spend</th>
-                    <th className="text-right px-4 py-2 font-medium">Pending</th>
-                  </tr></thead>
-                  <tbody>
-                    {byVendor.map((v: any) => (
-                      <tr key={v.vendor} className="border-b border-gray-50 hover:bg-gray-50">
-                        <td className="px-4 py-2 font-medium text-gray-800 truncate max-w-[140px]">{v.vendor}</td>
-                        <td className="px-4 py-2 text-right text-gray-600">{v.poCount}</td>
-                        <td className="px-4 py-2 text-right font-semibold text-gray-800">BD {Number(v.totalSpend).toFixed(2)}</td>
-                        <td className="px-4 py-2 text-right">
-                          {v.pending > 0 && <span className="px-1.5 py-0.5 rounded text-xs bg-yellow-100 text-yellow-700">{v.pending}</span>}
-                          {v.pending === 0 && <span className="text-gray-300">—</span>}
-                        </td>
-                      </tr>
-                    ))}
-                    {byVendor.length === 0 && <tr><td colSpan={4} className="px-4 py-6 text-center text-gray-400">No data</td></tr>}
-                  </tbody>
-                </table>
+              <CardContent className="p-4 pt-2">
+                <DataTable
+                  data={byVendor}
+                  columns={vendorColumns}
+                  exportFilename="procurement_vendor_summary"
+                  emptyMessage="No data"
+                  ariaLabel="Vendor summary"
+                  getRowId={(row) => String(row.vendor)}
+                />
               </CardContent>
             </Card>
           </div>
@@ -135,34 +153,15 @@ export default function ProcurementReports() {
               <CardTitle className="text-base">Purchase Orders</CardTitle>
               <span className="text-xs text-gray-400">{entries.length} records</span>
             </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead><tr className="text-xs text-gray-400 border-b bg-gray-50">
-                    <th className="text-left px-4 py-2 font-medium">PO Number</th>
-                    <th className="text-left px-4 py-2 font-medium">Vendor</th>
-                    <th className="text-left px-4 py-2 font-medium">Category</th>
-                    <th className="text-right px-4 py-2 font-medium">Amount</th>
-                    <th className="text-left px-4 py-2 font-medium">Date</th>
-                    <th className="text-left px-4 py-2 font-medium">Status</th>
-                  </tr></thead>
-                  <tbody>
-                    {entries.map((e: any) => (
-                      <tr key={e.id} className="border-b border-gray-50 hover:bg-gray-50">
-                        <td className="px-4 py-2 font-mono text-blue-600 font-medium">{e.poNumber}</td>
-                        <td className="px-4 py-2 text-gray-700 truncate max-w-[160px]">{e.vendor}</td>
-                        <td className="px-4 py-2 text-gray-500">{e.category}</td>
-                        <td className="px-4 py-2 text-right font-semibold text-gray-800">BD {Number(e.amount).toFixed(2)}</td>
-                        <td className="px-4 py-2 text-gray-400 text-xs">{new Date(e.date).toLocaleDateString("en-BH",{day:"numeric",month:"short",year:"numeric"})}</td>
-                        <td className="px-4 py-2">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLOR[e.status] ?? "bg-gray-100 text-gray-600"}`}>{e.status}</span>
-                        </td>
-                      </tr>
-                    ))}
-                    {entries.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">No purchase orders in selected range</td></tr>}
-                  </tbody>
-                </table>
-              </div>
+            <CardContent className="p-4 pt-2">
+              <DataTable
+                data={entries}
+                columns={entryColumns}
+                exportFilename="procurement_purchase_orders"
+                emptyMessage="No purchase orders in selected range"
+                ariaLabel="Purchase orders"
+                getRowId={(row) => String(row.id)}
+              />
             </CardContent>
           </Card>
         </>

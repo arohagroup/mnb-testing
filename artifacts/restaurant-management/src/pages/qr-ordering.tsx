@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useMemo, useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import QrRequestQueue from "@/components/qr-request-queue";
@@ -6,6 +6,7 @@ import { useLocationContext } from "@/context/location-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   QrCode, Download, Printer, RefreshCw, TableProperties,
@@ -74,6 +75,30 @@ export default function QROrdering() {
     reserved: tables.filter((t) => t.status === "Reserved").length,
     todayOrders: orders.length,
   };
+
+  const qrOrderColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { colId: "orderId", headerName: "Order ID", filterable: true, minWidth: 130, valueGetter: ({ data: o }) => o?.id ?? o?.orderNo ?? "", cellClass: "font-mono font-medium text-primary" },
+    { colId: "table", headerName: "Table", filterable: true, minWidth: 100, valueGetter: ({ data: o }) => o?.table ?? o?.tableNo ?? "", cellClass: "text-muted-foreground" },
+    { field: "amount", headerName: "Amount", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 110,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <Badge
+          variant="outline"
+          className={`text-[10px] px-1.5 border ${
+            value === "Served" ? "text-emerald-500 border-emerald-500/30 bg-emerald-500/10" :
+            value === "Ready"  ? "text-blue-500 border-blue-500/30 bg-blue-500/10" :
+            "text-amber-500 border-amber-500/30 bg-amber-500/10"
+          }`}
+        >
+          {value}
+        </Badge>
+      ),
+    },
+  ], []);
 
   return (
     <div className="p-6 space-y-6 min-h-screen bg-background">
@@ -275,38 +300,13 @@ export default function QROrdering() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-border/50">
-                    {["Order ID", "Table", "Amount", "Status"].map((h) => (
-                      <th key={h} className="text-left py-2 px-3 text-muted-foreground font-medium">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.slice(0, 15).map((o: any) => (
-                    <tr key={o.id ?? o.orderNo} className="border-b border-border/30 hover:bg-muted/30 transition-colors">
-                      <td className="py-2 px-3 font-mono font-medium text-primary">{o.id ?? o.orderNo}</td>
-                      <td className="py-2 px-3 text-muted-foreground">{o.table ?? o.tableNo}</td>
-                      <td className="py-2 px-3 font-semibold">BHD {Number(o.amount ?? 0).toFixed(3)}</td>
-                      <td className="py-2 px-3">
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] px-1.5 border ${
-                            o.status === "Served" ? "text-emerald-500 border-emerald-500/30 bg-emerald-500/10" :
-                            o.status === "Ready"  ? "text-blue-500 border-blue-500/30 bg-blue-500/10" :
-                            "text-amber-500 border-amber-500/30 bg-amber-500/10"
-                          }`}
-                        >
-                          {o.status}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              data={orders.slice(0, 15)}
+              columns={qrOrderColumns}
+              exportFilename={`qr_orders_${filterLoc}`}
+              ariaLabel="Today's QR orders"
+              getRowId={(row) => String(row.id ?? row.orderNo)}
+            />
           </CardContent>
         </Card>
       )}

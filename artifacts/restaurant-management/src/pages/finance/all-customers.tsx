@@ -16,6 +16,7 @@ import type { InvoiceReceiptRecord } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -440,74 +441,105 @@ export default function AllCustomers() {
             <p className="mx-4 mt-2 text-xs text-[#8a5b25]">Finance balances are incomplete until invoice and receipt data is available. Customer master records remain visible.</p>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] border-collapse text-left text-sm" aria-label="All customer receivable balances">
-              <thead>
-                <tr className="bg-[#f2f5f2] text-[10px] font-bold uppercase tracking-[0.12em] text-[#71817b]">
-                  <th scope="col" className="w-[90px] px-4 py-3">Customer ID</th>
-                  <th scope="col" className="px-4 py-3">Customer</th>
-                  <th scope="col" className="w-[130px] px-4 py-3">Type / status</th>
-                  <th scope="col" className="w-[140px] px-4 py-3 text-right">Period debit</th>
-                  <th scope="col" className="w-[140px] px-4 py-3 text-right">Period credit</th>
-                  <th scope="col" className="w-[160px] px-4 py-3 text-right">Outstanding</th>
-                  <th scope="col" className="w-[84px] px-4 py-3 text-right">View</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e7ece8]">
-                {isLoading && Array.from({ length: 5 }, (_, index) => (
-                  <tr key={index} aria-hidden="true">
-                    {[90, 210, 130, 140, 140, 160, 96].map((width, i) => <td key={i} className="px-4 py-4"><div className="h-3 animate-pulse rounded bg-[#e8eeea]" style={{ width: `${Math.min(width - 24, 130)}px` }} /></td>)}
-                  </tr>
-                ))}
-                {!isLoading && canShowRows && filteredLedgers.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-14 text-center" data-testid="empty-customers">
-                    <div className="mx-auto flex max-w-sm flex-col items-center">
-                      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-[#dce5df] bg-[#f0f5f1] text-[#56766a]"><Building2 className="h-5 w-5" /></div>
-                      <p className="text-sm font-semibold text-[#344a43]">{customers.length ? "No customers match these filters" : "No customer accounts yet"}</p>
-                      <p className="mt-1 text-xs leading-5 text-[#76847f]">{customers.length ? "Try a broader search, branch, or date range." : "Add an individual or corporate customer to begin."}</p>
-                      {customers.length ? <Button variant="ghost" size="sm" onClick={resetFilters} className="mt-2 text-[#245e50]" data-testid="button-clear-customer-filters">Clear filters</Button> : <Button size="sm" onClick={openCreate} className="mt-3 bg-[#245e50] hover:bg-[#194b40]" data-testid="button-add-first-customer"><Plus className="mr-1 h-4 w-4" />Add customer</Button>}
-                    </div>
-                  </td></tr>
-                )}
-                {!isLoading && filteredLedgers.map(({ customer, inRange, debit, credit, balance }) => (
-                  <tr key={customer.id} className="group transition-colors hover:bg-[#f7faf7]" data-testid={`row-customer-${customer.id}`}>
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-[#7b8983]" data-testid={`text-customer-id-${customer.id}`}>{customer.id || "—"}</td>
-                    <td className="px-4 py-3.5">
-                      <button type="button" onClick={() => { setSelectedId(customer.id); setDetailFilters({ from: filters.from, to: filters.to, branch: filters.branch, activity: "", reference: "" }); }} className="flex min-w-0 items-center gap-3 text-left" data-testid={`button-view-customer-${customer.id}`} aria-label={`View ${customer.name} account activity`}>
-                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${customer.type === "Corporate" ? "bg-[#e7eee9] text-[#426957]" : "bg-[#edf0e7] text-[#6b7350]"}`}><CustomerIcon type={customer.type} /></span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold text-[#2b403a] hover:text-[#245e50]">{customer.name}</span>
-                          <span className="mt-0.5 block truncate text-[11px] text-[#7e8b85]">{customer.contactPerson || customer.email || customer.phone || "No contact details"}</span>
-                        </span>
-                      </button>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className="block text-xs text-[#566a63]">{customer.type}</span>
-                      <Badge variant="outline" className={`mt-1 h-5 rounded-sm px-1.5 text-[9px] font-semibold uppercase tracking-[0.08em] ${customer.status === "Active" ? "border-[#bfd6c8] bg-[#edf6ef] text-[#3b704e]" : "border-[#d7dcd8] bg-[#f3f4f2] text-[#7c8580]"}`} data-testid={`status-customer-${customer.id}`}>{customer.status}</Badge>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-[#40554d]">{displayMoney(debit)}</td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums text-[#866e48]">{displayMoney(credit)}</td>
-                    <td className={`px-4 py-3.5 text-right font-mono text-xs font-semibold tabular-nums ${balance > 0 ? "text-[#245e50]" : balance < 0 ? "text-[#8a6447]" : "text-[#7a8982]"}`} data-testid={`text-customer-balance-${customer.id}`}>{displayMoney(balance)}</td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex justify-end gap-1">
-                        <Button type="button" variant="ghost" size="icon" onClick={() => { setSelectedId(customer.id); setDetailFilters({ from: filters.from, to: filters.to, branch: filters.branch, activity: "", reference: "" }); }} className="h-8 w-8 text-[#61736c] hover:bg-[#eaf1ec] hover:text-[#245e50]" aria-label={`View ${customer.name}`} data-testid={`button-customer-details-${customer.id}`}><Eye className="h-4 w-4" /></Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              {!isLoading && filteredLedgers.length > 0 && (
-                <tfoot>
-                  <tr className="border-t border-[#dce4df] bg-[#f5f7f5] text-xs font-semibold text-[#52645d]" data-testid="row-customer-total">
-                    <td colSpan={3} className="px-4 py-3">Visible total · {filteredLedgers.length} accounts</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">{displayMoney(periodDebit)}</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">{displayMoney(periodCredit)}</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">{displayMoney(totalBalance)}</td>
-                    <td />
-                  </tr>
-                </tfoot>
-              )}
-            </table>
+          <div className="p-4">
+            {!isLoading && canShowRows && filteredLedgers.length === 0 ? (
+              <div className="px-4 py-14 text-center" data-testid="empty-customers">
+                <div className="mx-auto flex max-w-sm flex-col items-center">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-[#dce5df] bg-[#f0f5f1] text-[#56766a]"><Building2 className="h-5 w-5" /></div>
+                  <p className="text-sm font-semibold text-[#344a43]">{customers.length ? "No customers match these filters" : "No customer accounts yet"}</p>
+                  <p className="mt-1 text-xs leading-5 text-[#76847f]">{customers.length ? "Try a broader search, branch, or date range." : "Add an individual or corporate customer to begin."}</p>
+                  {customers.length ? <Button variant="ghost" size="sm" onClick={resetFilters} className="mt-2 text-[#245e50]" data-testid="button-clear-customer-filters">Clear filters</Button> : <Button size="sm" onClick={openCreate} className="mt-3 bg-[#245e50] hover:bg-[#194b40]" data-testid="button-add-first-customer"><Plus className="mr-1 h-4 w-4" />Add customer</Button>}
+                </div>
+              </div>
+            ) : (
+              <DataTable
+                data={filteredLedgers.map(({ customer, debit, credit, balance }) => ({
+                  id: customer.id,
+                  customer,
+                  name: customer.name,
+                  type: customer.type,
+                  status: customer.status,
+                  debit,
+                  credit,
+                  balance,
+                }))}
+                loading={isLoading}
+                columns={[
+                  { field: "id", headerName: "Customer ID", filterable: true, minWidth: 105, cellClass: "font-mono text-[11px] text-[#7b8983]" },
+                  {
+                    field: "name",
+                    headerName: "Customer",
+                    filterable: true,
+                    minWidth: 190,
+                    flex: 1.6,
+                    cellRenderer: ({ data }: { data?: any }) =>
+                      data?.customer ? (
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedId(data.customer.id); setDetailFilters({ from: filters.from, to: filters.to, branch: filters.branch, activity: "", reference: "" }); }}
+                          className="font-semibold text-[#2b403a] hover:text-[#245e50] hover:underline text-left"
+                          data-testid={`button-view-customer-${data.customer.id}`}
+                          aria-label={`View ${data.customer.name} account activity`}
+                        >
+                          {data.customer.name}
+                        </button>
+                      ) : (
+                        <span className="font-semibold">{data?.name}</span>
+                      ),
+                  },
+                  {
+                    field: "status",
+                    headerName: "Type / status",
+                    filterable: true,
+                    minWidth: 140,
+                    cellRenderer: ({ data }: { data?: any }) =>
+                      data?.customer ? (
+                        <div className="flex items-center gap-1.5 h-full">
+                          <span className="text-xs text-[#566a63]">{data.customer.type}</span>
+                          <Badge variant="outline" className={`h-5 rounded-sm px-1.5 text-[9px] font-semibold uppercase tracking-[0.08em] ${data.customer.status === "Active" ? "border-[#bfd6c8] bg-[#edf6ef] text-[#3b704e]" : "border-[#d7dcd8] bg-[#f3f4f2] text-[#7c8580]"}`} data-testid={`status-customer-${data.customer.id}`}>{data.customer.status}</Badge>
+                        </div>
+                      ) : null,
+                  },
+                  { field: "debit", headerName: "Period debit", dataType: "currency", filterable: true, minWidth: 130, valueFormatter: ({ value }) => displayMoney(Number(value ?? 0)) },
+                  { field: "credit", headerName: "Period credit", dataType: "currency", filterable: true, minWidth: 130, valueFormatter: ({ value }) => displayMoney(Number(value ?? 0)) },
+                  {
+                    field: "balance",
+                    headerName: "Outstanding",
+                    dataType: "currency",
+                    filterable: true,
+                    minWidth: 145,
+                    valueFormatter: ({ value }) => displayMoney(Number(value ?? 0)),
+                    cellClass: ({ value }) => {
+                      const b = Number(value ?? 0);
+                      return b > 0 ? "font-semibold text-[#245e50]" : b < 0 ? "font-semibold text-[#8a6447]" : "font-semibold text-[#7a8982]";
+                    },
+                  },
+                  {
+                    colId: "actions",
+                    headerName: "View",
+                    sortable: false,
+                    excludeFromExport: true,
+                    maxWidth: 75,
+                    headerClass: "ag-right-aligned-header",
+                    cellRenderer: ({ data }: { data?: any }) =>
+                      data?.customer ? (
+                        <div className="flex justify-end items-center h-full">
+                          <Button type="button" variant="ghost" size="icon" onClick={() => { setSelectedId(data.customer.id); setDetailFilters({ from: filters.from, to: filters.to, branch: filters.branch, activity: "", reference: "" }); }} className="h-6 w-6 text-[#61736c] hover:bg-[#eaf1ec] hover:text-[#245e50]" aria-label={`View ${data.customer.name}`} data-testid={`button-customer-details-${data.customer.id}`}><Eye className="h-3.5 w-3.5" /></Button>
+                        </div>
+                      ) : null,
+                  },
+                ]}
+                pinnedBottomRowData={!isLoading && filteredLedgers.length > 0 ? [{
+                  name: `Visible total · ${filteredLedgers.length} accounts`,
+                  debit: periodDebit,
+                  credit: periodCredit,
+                  balance: totalBalance,
+                }] : undefined}
+                exportFilename="all_customers_receivable"
+                ariaLabel="All customer receivable balances"
+                getRowId={(row) => String(row.id)}
+              />
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e4eae6] px-4 py-3 text-[11px] text-[#788680]">
             <span>Outstanding is debit-positive. Lifetime spend and order totals are intentionally excluded from accounting balances.</span>
@@ -589,33 +621,44 @@ export default function AllCustomers() {
                 </div>
                 {financeDataError ? (
                   <p role="alert" className="rounded-md border border-[#e7c6a2] bg-[#fff8ef] px-3 py-3 text-xs text-[#8a5b25]">Financial activity could not be loaded completely. Retry the page before using or printing this statement.</p>
-                ) : <div className="overflow-x-auto rounded-md border border-[#dce4df]">
-                  <table className="w-full min-w-[900px] border-collapse text-left text-xs" aria-label={`${selectedLedger.customer.name} account activity`}>
-                    <thead><tr className="bg-[#f1f5f2] text-[9px] font-bold uppercase tracking-[0.1em] text-[#71817b]">
-                      {["Date", "Branch", "Activity", "Reference", "Description", "Status", "Debit", "Credit", "Running balance"].map((label, index) => <th key={label} scope="col" className={`px-3 py-2.5 ${index > 5 ? "text-right" : ""}`}>{label}</th>)}
-                    </tr></thead>
-                    <tbody className="divide-y divide-[#e9eeea]">
-                      <tr className="bg-[#fafbf9] font-semibold text-[#52655c]"><td colSpan={6} className="px-3 py-2">Opening balance before selected period</td><td className="px-3 py-2 text-right font-mono">{money(detailOpening)}</td><td className="px-3 py-2 text-right font-mono">—</td><td className="px-3 py-2 text-right font-mono">{money(detailOpening)}</td></tr>
-                      {detailRows.length === 0
-                        ? <tr><td colSpan={9} className="px-4 py-12 text-center text-[#7c8983]" data-testid="empty-customer-activity">No posted customer activity matches this filter.</td></tr>
-                        : detailRows.map(row => {
-                          const rowIndex = detailStatementRows.findIndex(movement => movement.key === row.key);
-                          const running = detailOpening + detailStatementRows.slice(0, rowIndex + 1).reduce((sum, movement) => sum + movement.debit - movement.credit, 0);
-                          return <tr key={row.key} className="align-top hover:bg-[#fafcf9]" data-testid={`row-customer-activity-${row.key.replaceAll(":", "-")}`}>
-                            <td className="whitespace-nowrap px-3 py-2.5 text-[#64756d]">{dateLabel(row.date)}</td>
-                            <td className="px-3 py-2.5">{row.branch || "—"}</td>
-                            <td className="px-3 py-2.5"><span className="font-medium text-[#3c574d]">{row.kind}</span>{row.source && <span className="mt-0.5 block text-[9px] text-[#839089]">{row.source}</span>}</td>
-                            <td className="max-w-[150px] break-all px-3 py-2.5 font-mono text-[10px] text-[#49665b]">{row.reference}</td>
-                            <td className="max-w-[230px] whitespace-normal px-3 py-2.5 text-[#718079]">{row.description || "—"}</td>
-                            <td className="px-3 py-2.5"><Badge variant="outline" className="h-5 rounded-sm border-[#d4e1d8] bg-[#f3f8f4] px-1.5 text-[9px] font-medium text-[#4d705b]">{row.status}</Badge></td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">{row.debit ? money(row.debit) : "—"}</td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">{row.credit ? money(row.credit) : "—"}</td>
-                            <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-[#31574a]">{money(running)}</td>
-                          </tr>;
-                        })}
-                      <tr className="border-t border-[#dce4df] bg-[#f3f6f3] font-semibold text-[#334c42]"><td colSpan={6} className="px-3 py-2.5">Closing balance</td><td className="px-3 py-2.5 text-right font-mono">{money(detailDebit)}</td><td className="px-3 py-2.5 text-right font-mono">{money(detailCredit)}</td><td className="px-3 py-2.5 text-right font-mono">{money(detailClosing)}</td></tr>
-                    </tbody>
-                  </table>
+                ) : <div className="space-y-2">
+                  <div className="flex items-center justify-between rounded-md bg-[#fafbf9] border border-[#dce4df] px-3 py-2 text-xs font-semibold text-[#52655c]">
+                    <span>Opening balance before selected period</span>
+                    <span className="font-mono">{money(detailOpening)}</span>
+                  </div>
+                  <DataTable
+                    data={detailRows.map(row => {
+                      const rowIndex = detailStatementRows.findIndex(movement => movement.key === row.key);
+                      const running = detailOpening + detailStatementRows.slice(0, rowIndex + 1).reduce((sum, movement) => sum + movement.debit - movement.credit, 0);
+                      return { ...row, running };
+                    })}
+                    columns={[
+                      { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                      { field: "branch", headerName: "Branch", filterable: true, minWidth: 110, valueFormatter: ({ value }) => value || "—" },
+                      { field: "kind", headerName: "Activity", filterable: true, minWidth: 120, cellClass: "font-medium text-[#3c574d]" },
+                      {
+                        field: "reference",
+                        headerName: "Reference",
+                        filterable: true,
+                        minWidth: 145,
+                        cellClass: "font-mono text-[10px] text-[#49665b]",
+                        valueGetter: ({ data }) =>
+                          data?.source && data.source !== data.reference
+                            ? `${data.reference} · ${data.source}`
+                            : data?.reference || data?.source || "—",
+                      },
+                      { field: "description", headerName: "Description", minWidth: 165, flex: 1.4, valueFormatter: ({ value }) => value || "—" },
+                      { field: "status", headerName: "Status", filterable: true, minWidth: 100, cellRenderer: ({ value }: { value?: string }) => value ? <Badge variant="outline" className="h-5 rounded-sm border-[#d4e1d8] bg-[#f3f8f4] px-1.5 text-[9px] font-medium text-[#4d705b]">{value}</Badge> : null },
+                      { field: "debit", headerName: "Debit", dataType: "currency", minWidth: 110, valueFormatter: ({ value }) => (Number(value) ? money(Number(value)) : "—") },
+                      { field: "credit", headerName: "Credit", dataType: "currency", minWidth: 110, valueFormatter: ({ value }) => (Number(value) ? money(Number(value)) : "—") },
+                      { field: "running", headerName: "Running balance", dataType: "currency", minWidth: 125, cellClass: "font-semibold text-[#31574a]" },
+                    ]}
+                    pinnedBottomRowData={[{ description: "Closing balance", debit: detailDebit, credit: detailCredit, running: detailClosing }]}
+                    exportFilename={`customer_${selectedLedger.customer.id}_activity`}
+                    emptyMessage="No posted customer activity matches this filter."
+                    ariaLabel={`${selectedLedger.customer.name} account activity`}
+                    getRowId={(row) => String(row.key)}
+                  />
                 </div>}
                 <p className="mt-2 text-[10px] text-[#7d8983]">Invoices and posted opening settlements are separate rows. Only Posted receipts and settlements affect balances; running and closing balances include all posted activity in the selected date and branch scope.</p>
               </div>

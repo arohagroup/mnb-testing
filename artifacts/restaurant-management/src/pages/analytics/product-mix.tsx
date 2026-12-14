@@ -14,6 +14,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { formatBHD } from "@/data/finance-data";
@@ -312,25 +313,24 @@ function DrillDown({ row, allRows, allRawData, onClose }: { row: EnrichedRow; al
                 </BarChart>
               </ResponsiveContainer>
 
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-border/50">
-                    {["Branch","Qty Sold","Revenue","Share"].map(h => (
-                      <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-2 pr-4">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {branchData.map(r => (
-                    <tr key={r.branch} className="border-b border-border/30 hover:bg-muted/20">
-                      <td className="py-2 pr-4 font-medium">{r.branch}</td>
-                      <td className="py-2 pr-4">{r.qty.toLocaleString()}</td>
-                      <td className="py-2 pr-4 text-indigo-600 font-medium">{formatBHD(r.rev)}</td>
-                      <td className="py-2 pr-4 text-muted-foreground">{totals.rev > 0 ? pct(r.rev / totals.rev * 100) : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                data={branchData}
+                columns={[
+                  { field: "branch", headerName: "Branch", filterable: true, minWidth: 110, cellClass: "font-medium" },
+                  { field: "qty", headerName: "Qty Sold", dataType: "number", filterable: true, minWidth: 95 },
+                  { field: "rev", headerName: "Revenue", dataType: "currency", filterable: true, minWidth: 120, cellClass: "text-indigo-600 font-medium" },
+                  {
+                    colId: "share",
+                    headerName: "Share",
+                    dataType: "percent",
+                    minWidth: 90,
+                    valueGetter: ({ data }) => (data && totals.rev > 0 ? (data.rev / totals.rev) * 100 : null),
+                  },
+                ]}
+                exportFilename={`${row.name}_by_branch`}
+                ariaLabel="Product revenue by branch"
+                getRowId={(r) => String(r.branch)}
+              />
             </>
           )}
 
@@ -392,33 +392,22 @@ function DrillDown({ row, allRows, allRawData, onClose }: { row: EnrichedRow; al
 
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Ingredient List</p>
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-border/50">
-                      {["Ingredient","Unit","Qty","Cost (BHD)","% of Recipe"].map(h => (
-                        <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-2 pr-4">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ingredients.map((ing, i) => (
-                      <tr key={i} className="border-b border-border/30 hover:bg-muted/20">
-                        <td className="py-2 pr-4 font-medium">{ing.name}</td>
-                        <td className="py-2 pr-4 text-muted-foreground">{ing.unit}</td>
-                        <td className="py-2 pr-4">{ing.qty}</td>
-                        <td className="py-2 pr-4 text-rose-600 font-medium">{ing.costBHD.toFixed(3)}</td>
-                        <td className="py-2 pr-4 text-muted-foreground">
-                          {row.recipeCost > 0 ? pct(ing.costBHD / row.recipeCost * 100) : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                    <tr className="bg-muted/30 font-bold">
-                      <td className="py-2 pr-4" colSpan={3}>Total Recipe Cost</td>
-                      <td className="py-2 pr-4 text-rose-600">{formatBHD(row.recipeCost)}</td>
-                      <td className="py-2 pr-4">100%</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <DataTable
+                  data={ingredients.map((ing) => ({
+                    ...ing,
+                    pctOfRecipe: row.recipeCost > 0 ? (ing.costBHD / row.recipeCost) * 100 : 0,
+                  }))}
+                  columns={[
+                    { field: "name", headerName: "Ingredient", filterable: true, minWidth: 150, flex: 1.5, cellClass: "font-medium" },
+                    { field: "unit", headerName: "Unit", minWidth: 75, cellClass: "text-muted-foreground" },
+                    { field: "qty", headerName: "Qty", dataType: "number", minWidth: 85 },
+                    { field: "costBHD", headerName: "Cost (BHD)", dataType: "currency", minWidth: 120, cellClass: "text-rose-600 font-medium" },
+                    { field: "pctOfRecipe", headerName: "% of Recipe", dataType: "percent", minWidth: 105 },
+                  ]}
+                  pinnedBottomRowData={[{ name: "Total Recipe Cost", unit: "", qty: null, costBHD: row.recipeCost, pctOfRecipe: 100 }]}
+                  exportFilename={`${row.name}_recipe`}
+                  ariaLabel="Recipe ingredient list"
+                />
               </div>
 
               {/* Visual cost breakdown */}
@@ -464,9 +453,59 @@ export default function ProductMixAnalysis() {
 
   // Table state
   const [search,  setSearch]  = useState("");
+  const [groupByCategory, setGroupByCategory] = useState(false);
   const [sortCol, setSortCol] = useState("revenue");
   const [sortDir, setSortDir] = useState<"asc"|"desc">("desc");
   const [page,    setPage]    = useState(1);
+
+  const productMixColumns = useMemo<DataTableColumn<EnrichedRow>[]>(() => [
+    { field: "name", headerName: "Product", filterable: true, minWidth: 165, flex: 1.5, cellClass: "font-semibold text-foreground" },
+    {
+      field: "category",
+      headerName: "Category",
+      filterable: true,
+      minWidth: 120,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-medium">{value}</span>
+      ),
+    },
+    { field: "branch", headerName: "Branch", filterable: true, minWidth: 110, valueFormatter: ({ value }) => String(value ?? "").replace("Restaurant ", "R"), cellClass: "text-muted-foreground" },
+    { field: "qtySold", headerName: "Qty", dataType: "number", filterable: true, minWidth: 85, cellClass: "font-medium" },
+    { field: "sellingPrice", headerName: "Price", dataType: "currency", minWidth: 105 },
+    { field: "revenue", headerName: "Revenue", dataType: "currency", filterable: true, minWidth: 120, cellClass: "text-indigo-600 font-semibold" },
+    { field: "recipeCost", headerName: "Recipe Cost", dataType: "currency", minWidth: 115, cellClass: "text-rose-600" },
+    {
+      field: "foodCostPct",
+      headerName: "FC%",
+      dataType: "percent",
+      minWidth: 85,
+      cellClass: ({ value }) => {
+        const n = Number(value ?? 0);
+        return n > 40 ? "font-medium text-rose-600" : n > 30 ? "font-medium text-amber-600" : "font-medium text-emerald-600";
+      },
+    },
+    { field: "cm", headerName: "CM", dataType: "currency", minWidth: 105, cellClass: "text-emerald-600 font-medium" },
+    { field: "totalCM", headerName: "Total CM", dataType: "currency", filterable: true, minWidth: 120, cellClass: "text-emerald-700 font-semibold" },
+    { field: "salesMixPct", headerName: "Mix%", dataType: "percent", minWidth: 85, cellClass: "text-muted-foreground" },
+    {
+      field: "grossMarginPct",
+      headerName: "GM%",
+      dataType: "percent",
+      filterable: true,
+      minWidth: 85,
+      cellClass: ({ value }) => {
+        const n = Number(value ?? 0);
+        return n >= 60 ? "font-semibold text-emerald-600" : n >= 45 ? "font-semibold text-amber-600" : "font-semibold text-rose-500";
+      },
+    },
+    {
+      field: "meClass",
+      headerName: "ME",
+      filterable: true,
+      minWidth: 110,
+      cellRenderer: ({ value }: { value?: MEClass }) => (value ? <MEBadge cls={value} /> : null),
+    },
+  ], []);
 
   // Drill-down
   const [drillRow, setDrillRow] = useState<EnrichedRow | null>(null);
@@ -886,116 +925,43 @@ export default function ProductMixAnalysis() {
 
       {/* ── Product Mix Table ── */}
       <Card className="rounded-2xl border-border/50 overflow-hidden">
-        {/* Table Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-border/50">
           <div>
             <p className="text-sm font-bold">Product Mix Table</p>
             <p className="text-xs text-muted-foreground">{tableData.length} items · Click a row to drill down</p>
           </div>
-          <div className="relative w-60">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground"/>
-            <input
-              value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
-              placeholder="Search product, category, branch…"
-              className="w-full rounded-xl border border-input bg-background pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring"/>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant={groupByCategory ? "default" : "outline"}
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => setGroupByCategory((v) => !v)}
+            >
+              {groupByCategory ? "Grouped by Category" : "Group by Category"}
+            </Button>
+            <div className="relative w-60">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground"/>
+              <input
+                value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Search product, category, branch…"
+                className="w-full rounded-xl border border-input bg-background pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"/>
+            </div>
           </div>
         </div>
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-muted/60 backdrop-blur-sm z-10">
-              <tr>
-                <th className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-4 py-3 whitespace-nowrap">
-                  # 
-                </th>
-                {SORT_COLS.map(col => (
-                  <th key={col.key}
-                    className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-3 py-3 whitespace-nowrap cursor-pointer hover:text-foreground select-none"
-                    onClick={() => toggleSort(col.key)}>
-                    <span className="inline-flex items-center gap-0.5">
-                      {col.label}
-                      <SortBtn col={col.key} sortCol={sortCol} sortDir={sortDir} onClick={() => toggleSort(col.key)}/>
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {pageData.length === 0 && (
-                <tr>
-                  <td colSpan={14} className="text-center py-12 text-muted-foreground text-sm">
-                    No products match the current filters.
-                  </td>
-                </tr>
-              )}
-              {pageData.map((row, i) => (
-                <tr key={row.id}
-                  className="border-b border-border/30 hover:bg-muted/30 cursor-pointer transition-colors"
-                  onClick={() => setDrillRow(row)}>
-                  <td className="px-4 py-3 text-muted-foreground">{(page - 1) * PAGE_SIZE + i + 1}</td>
-                  <td className="px-3 py-3 font-semibold text-foreground whitespace-nowrap">{row.name}</td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-medium">{row.category}</span>
-                  </td>
-                  <td className="px-3 py-3 text-muted-foreground whitespace-nowrap">{row.branch.replace("Restaurant ", "R")}</td>
-                  <td className="px-3 py-3 font-medium text-right">{row.qtySold.toLocaleString()}</td>
-                  <td className="px-3 py-3 text-right">{formatBHD(row.sellingPrice)}</td>
-                  <td className="px-3 py-3 text-indigo-600 font-semibold text-right whitespace-nowrap">{formatBHD(row.revenue)}</td>
-                  <td className="px-3 py-3 text-rose-600 text-right whitespace-nowrap">{formatBHD(row.recipeCost)}</td>
-                  <td className="px-3 py-3 text-right">
-                    <span className={`font-medium ${row.foodCostPct > 40 ? "text-rose-600" : row.foodCostPct > 30 ? "text-amber-600" : "text-emerald-600"}`}>
-                      {pct(row.foodCostPct)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 text-emerald-600 font-medium text-right whitespace-nowrap">{formatBHD(row.cm)}</td>
-                  <td className="px-3 py-3 text-emerald-700 font-semibold text-right whitespace-nowrap">{formatBHD(row.totalCM)}</td>
-                  <td className="px-3 py-3 text-right text-muted-foreground">{pct(row.salesMixPct)}</td>
-                  <td className="px-3 py-3 text-right">
-                    <span className={`font-semibold ${row.grossMarginPct >= 60 ? "text-emerald-600" : row.grossMarginPct >= 45 ? "text-amber-600" : "text-rose-500"}`}>
-                      {pct(row.grossMarginPct)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 whitespace-nowrap"><MEBadge cls={row.meClass}/></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-border/50">
-          <p className="text-xs text-muted-foreground">
-            Showing {Math.min((page - 1) * PAGE_SIZE + 1, tableData.length)}–{Math.min(page * PAGE_SIZE, tableData.length)} of {tableData.length}
-          </p>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
-              className="h-7 w-7 p-0 rounded-lg">
-              <ChevronLeft className="w-3.5 h-3.5"/>
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(n => n === 1 || n === totalPages || Math.abs(n - page) <= 1)
-              .reduce<(number | "…")[]>((acc, n, idx, arr) => {
-                if (idx > 0 && typeof arr[idx - 1] === "number" && (n as number) - (arr[idx - 1] as number) > 1) acc.push("…");
-                acc.push(n);
-                return acc;
-              }, [])
-              .map((n, i) =>
-                n === "…" ? (
-                  <span key={`e${i}`} className="text-xs text-muted-foreground px-1">…</span>
-                ) : (
-                  <Button key={n} variant={page === n ? "default" : "outline"} size="sm"
-                    onClick={() => setPage(n as number)}
-                    className="h-7 w-7 p-0 rounded-lg text-xs">
-                    {n}
-                  </Button>
-                )
-              )}
-            <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-              className="h-7 w-7 p-0 rounded-lg">
-              <ChevronRight className="w-3.5 h-3.5"/>
-            </Button>
-          </div>
+        <div className="p-4">
+          <DataTable
+            data={tableData}
+            columns={productMixColumns}
+            groupBy={groupByCategory ? "category" : undefined}
+            groupByLabel="Category"
+            groupAggregations={{ qtySold: "sum", revenue: "sum", totalCM: "sum", grossMarginPct: "avg" }}
+            exportFilename="product_mix_analysis"
+            emptyMessage="No products match the current filters."
+            ariaLabel="Product mix table"
+            onRowClicked={(row) => setDrillRow(row)}
+            getRowId={(row) => String(row.id)}
+          />
         </div>
       </Card>
 

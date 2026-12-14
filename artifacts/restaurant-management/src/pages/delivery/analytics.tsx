@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 import { TrendingUp, ShoppingBag, CheckCircle2, XCircle } from "lucide-react";
 
@@ -14,6 +16,36 @@ const PIE_COLORS = ["#f97316","#ef4444","#3b82f6","#22c55e","#9ca3af"];
 
 export default function DeliveryAnalytics() {
   const { data, isLoading } = useQuery({ queryKey: ["delivery-analytics"], queryFn: fetchAnalytics });
+
+  const platformColumns = useMemo<DataTableColumn<any>[]>(() => [
+    {
+      field: "platform",
+      headerName: "Platform",
+      filterable: true,
+      minWidth: 130,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <div className="flex items-center gap-2">
+          <div className={`w-5 h-5 rounded ${value === "talabat" ? "bg-orange-500" : "bg-red-500"} flex items-center justify-center text-white text-[10px] font-bold`}>
+            {value === "talabat" ? "T" : "J"}
+          </div>
+          <span className="font-medium capitalize text-gray-800">{value}</span>
+        </div>
+      ),
+    },
+    { field: "totalOrders", headerName: "Total Orders", dataType: "number", filterable: true, minWidth: 105 },
+    { field: "delivered", headerName: "Delivered", dataType: "number", minWidth: 95, cellClass: "text-green-600 font-medium" },
+    { field: "cancelled", headerName: "Cancelled", dataType: "number", minWidth: 95, cellClass: "text-red-500" },
+    { field: "revenue", headerName: "Revenue", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+    { field: "avgOrder", headerName: "Avg Order", dataType: "currency", minWidth: 115 },
+    {
+      colId: "completionPct",
+      headerName: "Completion %",
+      dataType: "percent",
+      minWidth: 115,
+      valueGetter: ({ data: p }) => (p?.totalOrders ? (p.delivered / p.totalOrders) * 100 : null),
+      cellClass: ({ value }) => (value != null ? (Number(value) > 70 ? "font-semibold text-green-600" : "font-semibold text-yellow-600") : "text-gray-400"),
+    },
+  ], []);
 
   if (isLoading) return (
     <div className="p-8 flex justify-center">
@@ -119,44 +151,14 @@ export default function DeliveryAnalytics() {
       {/* Platform Stats Table */}
       <Card className="border-0 shadow-sm">
         <CardHeader className="pb-2"><CardTitle className="text-base">Platform Comparison</CardTitle></CardHeader>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-xs text-gray-400 border-b bg-gray-50">
-                <th className="text-left px-4 py-3 font-medium">Platform</th>
-                <th className="text-right px-4 py-3 font-medium">Total Orders</th>
-                <th className="text-right px-4 py-3 font-medium">Delivered</th>
-                <th className="text-right px-4 py-3 font-medium">Cancelled</th>
-                <th className="text-right px-4 py-3 font-medium">Revenue</th>
-                <th className="text-right px-4 py-3 font-medium">Avg Order</th>
-                <th className="text-right px-4 py-3 font-medium">Completion %</th>
-              </tr>
-            </thead>
-            <tbody>
-              {byPlatform.map((p) => (
-                <tr key={p.platform} className="border-b border-gray-50 hover:bg-gray-50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-6 h-6 rounded ${p.platform === "talabat" ? "bg-orange-500" : "bg-red-500"} flex items-center justify-center text-white text-xs font-bold`}>
-                        {p.platform === "talabat" ? "T" : "J"}
-                      </div>
-                      <span className="font-medium capitalize text-gray-800">{p.platform}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-right text-gray-700">{p.totalOrders}</td>
-                  <td className="px-4 py-3 text-right text-green-600 font-medium">{p.delivered}</td>
-                  <td className="px-4 py-3 text-right text-red-500">{p.cancelled}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-gray-800">BD {p.revenue.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right text-gray-600">BD {p.avgOrder.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <span className={`font-semibold ${p.totalOrders ? (p.delivered/p.totalOrders > 0.7 ? "text-green-600" : "text-yellow-600") : "text-gray-400"}`}>
-                      {p.totalOrders ? `${((p.delivered/p.totalOrders)*100).toFixed(1)}%` : "—"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <CardContent className="p-4 pt-2">
+          <DataTable
+            data={byPlatform}
+            columns={platformColumns}
+            exportFilename="delivery_platform_comparison"
+            ariaLabel="Delivery platform comparison"
+            getRowId={(row) => String(row.platform)}
+          />
         </CardContent>
       </Card>
 

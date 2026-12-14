@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { ExternalLink, Eye, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -422,25 +423,22 @@ export default function AllVendors() {
           </Field>
         </>}
       >
-        <div className="print-hide overflow-x-auto">
-          <table className="w-full text-sm" aria-label="Vendor overview">
-            <caption className="sr-only">Vendor balances and total debit and credit activity. Select a vendor to open its activity.</caption>
-            <thead className="bg-muted/40 text-left">
-              <tr>
-                <th scope="col" className={thCls}>Vendor ID</th>
-                <th scope="col" className={thCls}>Vendor</th>
-                <th scope="col" className={`${thCls} text-right`}>Total debit</th>
-                <th scope="col" className={`${thCls} text-right`}>Total credit</th>
-                <th scope="col" className={`${thCls} text-right`}>Outstanding balance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {vendorLedgers.map(ledger => (
-                <tr key={ledger.key} className="border-t hover:bg-muted/20" data-testid={`row-vendor-${ledger.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`}>
-                  <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
-                    {ledger.key.startsWith("id:") ? readable(ledger.key.slice(3)) : "—"}
-                  </td>
-                  <td className="px-3 py-3">
+        <div className="print-hide p-3">
+          <DataTable
+            data={vendorLedgers.map(ledger => ({
+              ...ledger,
+              vendorCode: ledger.key.startsWith("id:") ? readable(ledger.key.slice(3)) : "—",
+            }))}
+            columns={[
+              { field: "vendorCode", headerName: "Vendor ID", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-muted-foreground" },
+              {
+                field: "vendorName",
+                headerName: "Vendor",
+                filterable: true,
+                minWidth: 180,
+                flex: 1.6,
+                cellRenderer: ({ data: ledger }: { data?: any }) =>
+                  ledger ? (
                     <button
                       type="button"
                       className="w-full text-left font-semibold text-primary hover:underline"
@@ -449,22 +447,23 @@ export default function AllVendors() {
                     >
                       {ledger.vendorName}
                     </button>
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(ledger.debitTotal)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(ledger.creditTotal)}</td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{fmtBHD(ledger.closing)}</td>
-                </tr>
-              ))}
-              {!dataEmpty && (
-                <tr className="border-t bg-muted/20 font-semibold" data-testid="row-vendor-overall-total">
-                  <td className="px-3 py-3" colSpan={2}>Overall total</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.debit)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.credit)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmtBHD(vendorTotals.balance)}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                  ) : null,
+              },
+              { field: "debitTotal", headerName: "Total debit", dataType: "currency", filterable: true, minWidth: 130 },
+              { field: "creditTotal", headerName: "Total credit", dataType: "currency", filterable: true, minWidth: 130 },
+              { field: "closing", headerName: "Outstanding balance", dataType: "currency", filterable: true, minWidth: 150, cellClass: "font-semibold" },
+            ]}
+            pinnedBottomRowData={!dataEmpty ? [{
+              vendorCode: "",
+              vendorName: "Overall total",
+              debitTotal: vendorTotals.debit,
+              creditTotal: vendorTotals.credit,
+              closing: vendorTotals.balance,
+            }] : undefined}
+            exportFilename="all_vendors_overview"
+            ariaLabel="Vendor overview"
+            getRowId={(row) => String(row.key)}
+          />
           <p className="mt-2 text-xs text-muted-foreground">
             Totals include all available dates and follow the selected branch. Debit reduces the payable; credit increases it.
           </p>
@@ -593,73 +592,106 @@ export default function AllVendors() {
                             </p>
                           </div>
                         </header>
-                        <div className="overflow-x-auto">
-                          <table className="w-full min-w-[1500px] text-left text-xs" aria-label={`${flow.label} transactions`}>
-                            <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-muted-foreground">
-                              <tr>
-                                {["Step", "Date", "Reference / description", "Status / posting", "Amount", "Journal debit", "Journal credit", "PO open", "GRNI balance", "AP balance", "Cash / bank paid", "Journal", "Actions"].map(label => (
-                                  <th key={label} scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                          {flow.rows.map((row, index) => {
-                            const payment = paymentByActivityId.get(row.id);
-                            const linked = linkedReferences(row);
-                            const position = p2pPositions.get(row.id);
-                            const posted = row.postingStatus === "Posted";
-                            return (
-                              <tr key={row.id} className="align-top hover:bg-muted/10" data-testid={`row-vendor-transaction-${row.id}`}>
-                                <td className="whitespace-nowrap px-3 py-3 font-medium">Step {index + 1}<span className="mt-1 block text-[10px] font-normal text-muted-foreground">{ACTIVITY_LABELS[row.kind] ?? row.kind}</span></td>
-                                <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{fmtDate(row.date)}</td>
-                                <td className="max-w-[290px] px-3 py-3">
-                                  <button
-                                    type="button"
-                                    className="break-all text-left font-semibold text-primary hover:underline"
-                                    onClick={() => setSelected(row)}
-                                    data-testid={`button-transaction-details-${row.id}`}
-                                  >
-                                    {readable(row.reference)}
-                                  </button>
-                                  <p className="mt-1 whitespace-normal text-foreground">{row.description || "—"}</p>
-                                  {linked !== "—" && <p className="mt-1 whitespace-normal text-[10px] text-muted-foreground">Linked: {linked}</p>}
-                                  {payment && <p className="mt-1 text-[10px] text-muted-foreground">Payment: {[payment.method, row.bankName, payment.reference].filter(Boolean).join(" · ") || "—"}</p>}
-                                </td>
-                                <td className="px-3 py-3">
-                                  <Badge variant="outline" className={statusClass(row.displayStatus || row.status)}>{row.displayStatus || row.status}</Badge>
-                                  <p className="mt-1 text-[10px] text-muted-foreground">{row.postingStatus || "Posting not verified"}</p>
-                                  {row.postingReason && <p className="mt-1 max-w-48 text-destructive">{row.postingReason}</p>}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{row.currency && row.currency !== "BHD" ? `${row.currency} ${row.amount.toFixed(3)}` : fmtBHD(row.amount)}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{posted ? fmtBHD(row.journalDebit ?? 0) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{posted ? fmtBHD(row.journalCredit ?? 0) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{position?.commitment != null ? fmtBHD(position.commitment) : "Review"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{position ? fmtBHD(position.grni) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{position ? fmtBHD(position.ap) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{position ? fmtBHD(position.paid) : "—"}</td>
-                                <td className="whitespace-nowrap px-3 py-3">
-                                  {row.journalId && row.journalNo
-                                    ? <a href={`/finance/journal-entries?journal=${encodeURIComponent(row.journalId)}&from=all-vendors`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{readable(row.journalNo)}</a>
-                                    : <span className="text-muted-foreground">{row.kind === "PurchaseOrder" ? "No GL entry" : "—"}</span>}
-                                  {row.postedBy && <p className="mt-1 text-[10px] text-muted-foreground">{row.postedBy}</p>}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-3">
-                                  <div className="flex items-center gap-1">
-                                    <Button type="button" size="sm" variant="outline" className="h-7 px-2" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
-                                      <Eye className="h-3.5 w-3.5" /><span className="sr-only">Details</span>
-                                    </Button>
-                                    {row.sourcePath && (
-                                      <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex h-7 items-center rounded-md px-2 text-primary hover:bg-primary/5 hover:underline">
-                                        <ExternalLink className="h-3.5 w-3.5" />
-                                      </a>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                            </tbody>
-                          </table>
+                        <div className="p-3">
+                          <DataTable
+                            data={flow.rows.map((row, index) => {
+                              const position = p2pPositions.get(row.id);
+                              const posted = row.postingStatus === "Posted";
+                              return {
+                                ...row,
+                                stepLabel: `Step ${index + 1} · ${ACTIVITY_LABELS[row.kind] ?? row.kind}`,
+                                refDisplay: readable(row.reference),
+                                statusDisplay: row.displayStatus || row.status,
+                                journalDebitVal: posted ? (row.journalDebit ?? 0) : null,
+                                journalCreditVal: posted ? (row.journalCredit ?? 0) : null,
+                                poOpen: position?.commitment ?? null,
+                                grniVal: position ? position.grni : null,
+                                apVal: position ? position.ap : null,
+                                paidVal: position ? position.paid : null,
+                              };
+                            })}
+                            columns={[
+                              { field: "stepLabel", headerName: "Step", minWidth: 150, cellClass: "font-medium" },
+                              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+                              {
+                                field: "refDisplay",
+                                headerName: "Reference / description",
+                                filterable: true,
+                                minWidth: 200,
+                                flex: 1.5,
+                                cellRenderer: ({ data: row }: { data?: any }) =>
+                                  row ? (
+                                    <button
+                                      type="button"
+                                      className="text-left font-semibold text-primary hover:underline"
+                                      onClick={() => setSelected(row)}
+                                      data-testid={`button-transaction-details-${row.id}`}
+                                    >
+                                      {row.refDisplay}
+                                    </button>
+                                  ) : null,
+                              },
+                              {
+                                field: "statusDisplay",
+                                headerName: "Status / posting",
+                                filterable: true,
+                                minWidth: 120,
+                                cellRenderer: ({ data: row }: { data?: any }) =>
+                                  row ? <Badge variant="outline" className={statusClass(row.statusDisplay)}>{row.statusDisplay}</Badge> : null,
+                              },
+                              {
+                                field: "amount",
+                                headerName: "Amount",
+                                dataType: "currency",
+                                minWidth: 115,
+                                valueFormatter: ({ data: row, value }) =>
+                                  row?.currency && row.currency !== "BHD" ? `${row.currency} ${Number(value ?? 0).toFixed(3)}` : fmtBHD(Number(value ?? 0)),
+                              },
+                              { field: "journalDebitVal", headerName: "Journal debit", dataType: "currency", minWidth: 115, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
+                              { field: "journalCreditVal", headerName: "Journal credit", dataType: "currency", minWidth: 115, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
+                              { field: "poOpen", headerName: "PO open", dataType: "currency", minWidth: 110, valueFormatter: ({ value }) => (value == null ? "Review" : fmtBHD(Number(value))) },
+                              { field: "grniVal", headerName: "GRNI balance", dataType: "currency", minWidth: 115, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
+                              { field: "apVal", headerName: "AP balance", dataType: "currency", minWidth: 115, cellClass: "font-semibold", valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
+                              { field: "paidVal", headerName: "Cash / bank paid", dataType: "currency", minWidth: 120, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
+                              {
+                                colId: "journal",
+                                headerName: "Journal",
+                                minWidth: 110,
+                                excludeFromExport: true,
+                                cellRenderer: ({ data: row }: { data?: any }) =>
+                                  row?.journalId && row?.journalNo ? (
+                                    <a href={`/finance/journal-entries?journal=${encodeURIComponent(row.journalId)}&from=all-vendors`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                      {readable(row.journalNo)}
+                                    </a>
+                                  ) : (
+                                    <span className="text-muted-foreground">{row?.kind === "PurchaseOrder" ? "No GL entry" : "—"}</span>
+                                  ),
+                              },
+                              {
+                                colId: "actions",
+                                headerName: "Actions",
+                                sortable: false,
+                                excludeFromExport: true,
+                                maxWidth: 95,
+                                cellRenderer: ({ data: row }: { data?: any }) =>
+                                  row ? (
+                                    <div className="flex items-center gap-1 h-full">
+                                      <Button type="button" size="sm" variant="outline" className="h-6 px-2" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
+                                        <Eye className="h-3.5 w-3.5" /><span className="sr-only">Details</span>
+                                      </Button>
+                                      {row.sourcePath && (
+                                        <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex h-6 items-center rounded-md px-1.5 text-primary hover:bg-primary/5 hover:underline">
+                                          <ExternalLink className="h-3.5 w-3.5" />
+                                        </a>
+                                      )}
+                                    </div>
+                                  ) : null,
+                              },
+                            ]}
+                            exportFilename={`vendor_flow_${flow.label.replace(/[^a-zA-Z0-9_-]/g, "_")}`}
+                            ariaLabel={`${flow.label} transactions`}
+                            getRowId={(row) => String(row.id)}
+                          />
                         </div>
                       </section>
                     );
@@ -800,25 +832,32 @@ export default function AllVendors() {
                   <div className="border-b bg-muted/20 px-4 py-3 sm:px-5">
                     <h3 id="line-items-heading" className={sectionTitle + " mb-0"}>Line items</h3>
                   </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[520px] text-sm" aria-label="Transaction line items">
-                      <thead className="bg-muted/30 text-left text-xs text-muted-foreground"><tr>
-                        <th className="px-4 py-3 font-medium">Item</th><th className="px-4 py-3 font-medium">Quantity</th>
-                        <th className="px-4 py-3 text-right font-medium">Unit price / cost</th><th className="px-4 py-3 text-right font-medium">Line total</th>
-                      </tr></thead>
-                      <tbody>
-                        {itemRows.map((line, index) => <tr key={`${line.item}-${index}`} className="border-t">
-                          <td className="px-4 py-3 font-medium">{line.item}</td><td className="px-4 py-3">{line.quantity}</td>
-                          <td className="px-4 py-3 text-right tabular-nums">{line.unitPrice}</td><td className="px-4 py-3 text-right tabular-nums">{line.total}</td>
-                        </tr>)}
-                        {(invoice || credit) && !order && itemRows.length === 0 && <tr className="border-t">
-                          <td className="px-4 py-3 font-medium">{credit?.item || invoice?.item}</td>
-                          <td className="px-4 py-3">{credit?.quantity ?? invoice?.quantity}</td>
-                          <td className="px-4 py-3 text-right tabular-nums">{money(credit?.unitPrice ?? invoice?.unitPrice ?? 0)}</td>
-                          <td className="px-4 py-3 text-right tabular-nums">{money(credit?.total ?? invoice?.total ?? 0)}</td>
-                        </tr>}
-                      </tbody>
-                    </table>
+                  <div className="p-3">
+                    <DataTable
+                      data={
+                        itemRows.length > 0
+                          ? itemRows.map((line, index) => ({ id: `${line.item}-${index}`, ...line }))
+                          : (invoice || credit) && !order
+                            ? [{
+                              id: "single",
+                              item: credit?.item || invoice?.item || "",
+                              quantity: String(credit?.quantity ?? invoice?.quantity ?? ""),
+                              unitPrice: money(credit?.unitPrice ?? invoice?.unitPrice ?? 0),
+                              total: money(credit?.total ?? invoice?.total ?? 0),
+                            }]
+                            : []
+                      }
+                      columns={[
+                        { field: "item", headerName: "Item", filterable: true, minWidth: 160, flex: 1.5, cellClass: "font-medium" },
+                        { field: "quantity", headerName: "Quantity", minWidth: 100 },
+                        { field: "unitPrice", headerName: "Unit price / cost", minWidth: 125, headerClass: "ag-right-aligned-header", cellClass: "text-right font-mono tabular-nums" },
+                        { field: "total", headerName: "Line total", minWidth: 125, headerClass: "ag-right-aligned-header", cellClass: "text-right font-mono tabular-nums font-semibold" },
+                      ]}
+                      enableExport={false}
+                      showToolbar={false}
+                      ariaLabel="Transaction line items"
+                      getRowId={(row) => String(row.id)}
+                    />
                   </div>
                 </section>}
 

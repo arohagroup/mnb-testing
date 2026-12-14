@@ -1,8 +1,9 @@
 import { ctx } from "@/lib/procurement-utils";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { DataTable } from "@/components/ui/data-table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
+import { DatePresets, Field, ReportShell, Stat, selectCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
 import { day, downloadCsv, fmtBHD, fmtDate, norm, round3, supplierKey } from "@/lib/procurement-utils";
 
@@ -100,28 +101,43 @@ export default function PayableReport() {
         <Stat label="Net position" value={fmtBHD(totals.net)} />
       </div>}
     >
-      <table className="w-full min-w-[900px] text-sm">
-        <caption className="sr-only">Payable activity by supplier and branch</caption>
-        <thead className="bg-muted/40 text-left"><tr>
-          <th scope="col" className={thCls}>Supplier</th><th scope="col" className={thCls}>Branch</th>
-          {["Opening", "Purchases", "Payments", "Credits", "Closing"].map(h => <th key={h} scope="col" className={`${thCls} text-right`}>{h}</th>)}
-        </tr></thead>
-        <tbody>
-          {rows.map(r => (
-            <tr key={`${r.name}|${r.branch}`} className="border-t">
-              <td className="px-3 py-2.5 font-medium">{r.name}</td><td className="px-3 py-2.5">{r.branch}</td>
-              {[r.opening, r.purchases, r.payments, r.credits].map((v, i) => <td key={i} className="px-3 py-2.5 text-right tabular-nums">{fmtBHD(v)}</td>)}
-              <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${r.closing < 0 ? "text-emerald-700" : ""}`}>
-                {fmtBHD(r.closing)}{r.closing < 0 && <span className="ml-1 text-[10px] font-normal">(credit)</span>}
-              </td>
-            </tr>
-          ))}
-          <tr className="border-t bg-muted/20 font-semibold">
-            <td className="px-3 py-2" colSpan={2}>Total</td>
-            {(["opening", "purchases", "payments", "credits", "closing"] as const).map(k => <td key={k} className="px-3 py-2 text-right tabular-nums">{fmtBHD(sum(k))}</td>)}
-          </tr>
-        </tbody>
-      </table>
+      <div className="p-3">
+        <DataTable
+          data={rows}
+          columns={[
+            { field: "name", headerName: "Supplier", filterable: true, minWidth: 165, flex: 1.4, cellClass: "font-medium" },
+            { field: "branch", headerName: "Branch", filterable: true, minWidth: 125 },
+            { field: "opening", headerName: "Opening", dataType: "currency", minWidth: 115 },
+            { field: "purchases", headerName: "Purchases", dataType: "currency", filterable: true, minWidth: 115 },
+            { field: "payments", headerName: "Payments", dataType: "currency", minWidth: 115 },
+            { field: "credits", headerName: "Credits", dataType: "currency", minWidth: 115 },
+            {
+              field: "closing",
+              headerName: "Closing",
+              dataType: "currency",
+              filterable: true,
+              minWidth: 135,
+              cellClass: ({ value }) => (Number(value ?? 0) < 0 ? "font-semibold text-emerald-700" : "font-semibold"),
+              valueFormatter: ({ value }) => {
+                const n = Number(value ?? 0);
+                return n < 0 ? `${fmtBHD(n)} (credit)` : fmtBHD(n);
+              },
+            },
+          ]}
+          pinnedBottomRowData={[{
+            name: "Total",
+            branch: "",
+            opening: sum("opening"),
+            purchases: sum("purchases"),
+            payments: sum("payments"),
+            credits: sum("credits"),
+            closing: sum("closing"),
+          }]}
+          exportFilename="payable_activity_summary"
+          ariaLabel="Payable activity by supplier and branch"
+          getRowId={(row) => `${row.name}|${row.branch}`}
+        />
+      </div>
       {unalloc.length > 0 && (
         <div className="border-t p-4">
           <h2 className="text-sm font-semibold">Unallocated or non-BHD payments - zero balance impact</h2>

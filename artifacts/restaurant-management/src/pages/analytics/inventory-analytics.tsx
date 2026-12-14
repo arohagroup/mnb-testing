@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Package, AlertTriangle, DollarSign, CheckCircle } from "lucide-react";
 import {
@@ -6,6 +7,7 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import {
   AnalyticsReportError,
   AnalyticsReportFilters,
@@ -58,6 +60,41 @@ export default function InventoryAnalytics() {
     queryKey: ["analytics-inventory", filters.queryString],
     queryFn: () => fetchAnalyticsReport("/api/analytics/inventory", filters.queryString),
   });
+
+  const alertColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "item", headerName: "Item", filterable: true, minWidth: 160, flex: 1.5, cellClass: "font-medium" },
+    { field: "category", headerName: "Category", filterable: true, minWidth: 120, cellClass: "text-muted-foreground" },
+    { field: "location", headerName: "Location", filterable: true, minWidth: 130, cellClass: "text-muted-foreground" },
+    { field: "current_stock", headerName: "Current Stock", dataType: "number", decimals: 2, filterable: true, minWidth: 110, cellClass: "font-semibold text-rose-600" },
+    { field: "min_stock", headerName: "Min Stock", dataType: "number", decimals: 2, minWidth: 95, cellClass: "text-muted-foreground" },
+    { field: "unit", headerName: "Unit", minWidth: 75, cellClass: "text-muted-foreground" },
+    { field: "unit_cost", headerName: "Unit Cost", dataType: "currency", minWidth: 110 },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 115,
+      cellRenderer: ({ value }: { value?: string }) => <StatusBadge status={value ?? "OK"} />,
+    },
+  ], []);
+
+  const movementColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 115 },
+    { field: "item_name", headerName: "Item", filterable: true, minWidth: 160, flex: 1.5, cellClass: "font-medium" },
+    { field: "branch", headerName: "Location", filterable: true, minWidth: 130, cellClass: "text-muted-foreground" },
+    { field: "event_type", headerName: "Movement", filterable: true, minWidth: 120 },
+    {
+      field: "quantity",
+      headerName: "Quantity",
+      dataType: "number",
+      decimals: 3,
+      filterable: true,
+      minWidth: 115,
+      valueFormatter: ({ data: m, value }) => `${Number(value ?? 0).toFixed(3)}${m?.unit ? ` ${m.unit}` : ""}`,
+      cellClass: "font-medium",
+    },
+    { field: "source_type", headerName: "Source", minWidth: 120, cellClass: "text-muted-foreground" },
+  ], []);
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-64">
@@ -185,31 +222,13 @@ export default function InventoryAnalytics() {
             </span>
           )}
         </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border/50">
-                {["Item","Category","Location","Current Stock","Min Stock","Unit","Unit Cost","Status"].map(h => (
-                  <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-2 pr-4 whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {(alerts ?? []).map((item: any) => (
-                <tr key={item.id} className="border-b border-border/30 hover:bg-muted/20">
-                  <td className="py-2.5 pr-4 font-medium">{item.item}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">{item.category}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">{item.location}</td>
-                  <td className="py-2.5 pr-4 font-semibold text-rose-600">{item.current_stock}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">{item.min_stock}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">{item.unit}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">{fmt(item.unit_cost)}</td>
-                  <td className="py-2.5 pr-4"><StatusBadge status={item.status}/></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={alerts ?? []}
+          columns={alertColumns}
+          exportFilename="inventory_attention_items"
+          ariaLabel="Inventory items requiring attention"
+          getRowId={(row) => String(row.id)}
+        />
       </Card>
 
       <Card className="p-5">
@@ -217,39 +236,13 @@ export default function InventoryAnalytics() {
           Posted Stock Movements in Selected Period
         </h3>
         <p className="mb-4 text-xs text-muted-foreground">Showing up to 100 movements matching the location and date filters.</p>
-        {(stockActivity ?? []).length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            No posted stock movements in this date range.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border/50">
-                  {["Date", "Item", "Location", "Movement", "Quantity", "Source"].map(heading => (
-                    <th key={heading} className="whitespace-nowrap py-2 pr-4 text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(stockActivity ?? []).map((movement: any, index: number) => (
-                  <tr key={`${movement.source_type}-${movement.event_type}-${movement.item_name}-${index}`} className="border-b border-border/30">
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-muted-foreground">{movement.date}</td>
-                    <td className="py-2.5 pr-4 font-medium">{movement.item_name}</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">{movement.branch}</td>
-                    <td className="py-2.5 pr-4">{movement.event_type}</td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 font-medium">
-                      {Number(movement.quantity).toFixed(3)} {movement.unit ?? ""}
-                    </td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">{movement.source_type}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataTable
+          data={stockActivity ?? []}
+          columns={movementColumns}
+          exportFilename="posted_stock_movements"
+          emptyMessage="No posted stock movements in this date range."
+          ariaLabel="Posted stock movements"
+        />
       </Card>
     </div>
   );

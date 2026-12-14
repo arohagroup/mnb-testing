@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -513,25 +514,22 @@ export default function Employees() {
               ))}
             </div>
             {viewEmp.hrDetails?.documents?.length ? (
-              <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2 text-left">Document</th><th className="px-3 py-2 text-left">Cut-off No.</th><th className="px-3 py-2 text-left">Cut-off Issue</th><th className="px-3 py-2 text-left">Cut-off Expiry</th><th className="px-3 py-2 text-left">Current No.</th><th className="px-3 py-2 text-left">Current Issue</th><th className="px-3 py-2 text-left">Current Expiry</th><th className="px-3 py-2 text-left">Held By</th></tr></thead>
-                  <tbody className="divide-y">
-                    {viewEmp.hrDetails.documents.map(document => (
-                      <tr key={document.id}>
-                        <td className="px-3 py-2">{document.documentType}</td>
-                        <td className="px-3 py-2 font-mono">{document.cutoffNumber || "—"}</td>
-                        <td className="px-3 py-2">{document.cutoffIssueDate || "—"}</td>
-                        <td className="px-3 py-2">{document.cutoffExpiryDate || "—"}</td>
-                        <td className="px-3 py-2 font-mono">{document.currentNumber || "—"}</td>
-                        <td className="px-3 py-2">{document.currentIssueDate || "—"}</td>
-                        <td className="px-3 py-2">{document.currentExpiryDate || "—"}</td>
-                        <td className="px-3 py-2">{document.heldBy || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                data={viewEmp.hrDetails.documents}
+                columns={[
+                  { field: "documentType", headerName: "Document", filterable: true, minWidth: 130 },
+                  { field: "cutoffNumber", headerName: "Cut-off No.", minWidth: 105, valueFormatter: ({ value }) => value || "—", cellClass: "font-mono" },
+                  { field: "cutoffIssueDate", headerName: "Cut-off Issue", dataType: "date", minWidth: 110 },
+                  { field: "cutoffExpiryDate", headerName: "Cut-off Expiry", dataType: "date", minWidth: 110 },
+                  { field: "currentNumber", headerName: "Current No.", minWidth: 105, valueFormatter: ({ value }) => value || "—", cellClass: "font-mono" },
+                  { field: "currentIssueDate", headerName: "Current Issue", dataType: "date", minWidth: 110 },
+                  { field: "currentExpiryDate", headerName: "Current Expiry", dataType: "date", minWidth: 110 },
+                  { field: "heldBy", headerName: "Held By", minWidth: 100, valueFormatter: ({ value }) => value || "—" },
+                ]}
+                exportFilename={`employee_${viewEmp.employeeId}_documents`}
+                ariaLabel="Employee documents"
+                getRowId={(row) => String(row.id)}
+              />
             ) : null}
             {hasSavedHrDetails && <div className="space-y-2 border-t pt-3">
               <div className="flex flex-wrap justify-between gap-2 text-sm">
@@ -543,23 +541,33 @@ export default function Employees() {
                 <div className="rounded-xl bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">Internal Cost</p><p className="font-semibold">{fmtBHD(Number(viewEmp.hrDetails?.internalCost ?? 0))}</p></div>
               </div>
               {viewSalaryComponents.length > 0 && (
-                <div className="overflow-x-auto rounded-xl border">
-                  <table className="w-full text-xs">
-                    <thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2 text-left">Component</th><th className="px-3 py-2 text-left">Type / Unit</th><th className="px-3 py-2 text-right">Opening</th><th className="px-3 py-2 text-right">Current</th></tr></thead>
-                    <tbody className="divide-y">
-                      {viewSalaryComponents.map(component => (
-                        <tr key={component.id}>
-                          <td className="px-3 py-2">{component.name}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{component.type} · {component.unit}</td>
-                          <td className="px-3 py-2 text-right">{component.unit === "Percentage" ? `${component.openingAmount}%` : fmtBHD(component.openingAmount)}</td>
-                          <td className="px-3 py-2 text-right">{component.unit === "Percentage"
-                            ? `${component.id === "basic-salary" ? viewEmp.basicSalary : component.currentAmount}%`
-                            : fmtBHD(component.id === "basic-salary" ? viewEmp.basicSalary : component.currentAmount)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  data={viewSalaryComponents}
+                  columns={[
+                    { field: "name", headerName: "Component", filterable: true, minWidth: 150, flex: 1.4 },
+                    { colId: "typeUnit", headerName: "Type / Unit", minWidth: 130, valueGetter: ({ data: c }) => (c ? `${c.type} · ${c.unit}` : ""), cellClass: "text-muted-foreground" },
+                    {
+                      field: "openingAmount",
+                      headerName: "Opening",
+                      dataType: "number",
+                      decimals: 3,
+                      minWidth: 115,
+                      valueFormatter: ({ data: c, value }) => (c?.unit === "Percentage" ? `${value}%` : fmtBHD(Number(value ?? 0))),
+                    },
+                    {
+                      colId: "current",
+                      headerName: "Current",
+                      dataType: "number",
+                      decimals: 3,
+                      minWidth: 115,
+                      valueGetter: ({ data: c }) => (c?.id === "basic-salary" ? viewEmp.basicSalary : c?.currentAmount ?? 0),
+                      valueFormatter: ({ data: c, value }) => (c?.unit === "Percentage" ? `${value}%` : fmtBHD(Number(value ?? 0))),
+                    },
+                  ]}
+                  exportFilename={`employee_${viewEmp.employeeId}_salary`}
+                  ariaLabel="Employee salary components"
+                  getRowId={(row) => String(row.id)}
+                />
               )}
               <p className="text-xs text-muted-foreground">Only Basic Salary is used by current payroll calculations.</p>
             </div>}
@@ -588,26 +596,23 @@ export default function Employees() {
           </DialogHeader>
           {reviewRequest && (
             <div className="space-y-4">
-              <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full min-w-[560px] text-sm">
-                  <thead className="bg-muted/40 text-xs text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2 text-left">Field</th>
-                      <th className="px-3 py-2 text-left">Current</th>
-                      <th className="px-3 py-2 text-left">Proposed</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {EMPLOYEE_REVIEW_FIELDS.map(([label, key]) => (
-                      <tr key={key}>
-                        <td className="px-3 py-2 font-medium">{label}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{reviewValue(reviewRequest.currentData?.[key], key)}</td>
-                        <td className="px-3 py-2 font-medium">{reviewValue(reviewRequest.proposedData?.[key], key)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                data={EMPLOYEE_REVIEW_FIELDS.map(([label, key]) => ({
+                  key,
+                  label,
+                  current: reviewValue(reviewRequest.currentData?.[key], key),
+                  proposed: reviewValue(reviewRequest.proposedData?.[key], key),
+                }))}
+                columns={[
+                  { field: "label", headerName: "Field", filterable: true, minWidth: 150, cellClass: "font-medium" },
+                  { field: "current", headerName: "Current", minWidth: 160, flex: 1, cellClass: "text-muted-foreground" },
+                  { field: "proposed", headerName: "Proposed", minWidth: 160, flex: 1, cellClass: "font-medium" },
+                ]}
+                enableExport={false}
+                showToolbar={false}
+                ariaLabel="Employee change review"
+                getRowId={(row) => String(row.key)}
+              />
               <details className="rounded-xl border p-3">
                 <summary className="cursor-pointer text-sm font-medium">HR, bank, salary component, and document details</summary>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">

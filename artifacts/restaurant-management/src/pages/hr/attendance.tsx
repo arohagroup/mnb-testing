@@ -4,6 +4,7 @@ import { Loader2, UserCheck, UserX, Clock, CalendarDays, ChevronLeft, ChevronRig
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/lib/api";
@@ -185,83 +186,70 @@ export default function AttendanceManagement() {
             </Card>
           )}
 
-          {dailyLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground"/></div>
-          ) : (
-            <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/30">
-                    <tr>
-                      {["Employee","Department","Branch","Check In","Check Out","Hours","Status"].map(h => (
-                        <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-4 py-3">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {daily.length === 0 ? (
-                      <tr><td colSpan={7} className="text-center py-10 text-muted-foreground text-sm">No records for this date</td></tr>
-                    ) : daily.map((r: any) => (
-                      <tr key={r.id} className="border-t border-border/30 hover:bg-muted/20">
-                        <td className="px-4 py-3 font-medium">{r.employee}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{r.department}</td>
-                        <td className="px-4 py-3 text-muted-foreground text-xs">{r.branch}</td>
-                        <td className="px-4 py-3 font-mono text-sm">{r.checkIn ?? "—"}</td>
-                        <td className="px-4 py-3 font-mono text-sm">{r.checkOut ?? "—"}</td>
-                        <td className="px-4 py-3">{r.totalHours > 0 ? `${r.totalHours}h` : "—"}</td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLE[r.status] ?? ""}`}>{r.status}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+          <Card className="overflow-hidden p-4">
+            <DataTable
+              data={daily as any[]}
+              loading={dailyLoading}
+              columns={[
+                { field: "employee", headerName: "Employee", filterable: true, minWidth: 155, flex: 1.4, cellClass: "font-medium" },
+                { field: "department", headerName: "Department", filterable: true, minWidth: 120, cellClass: "text-muted-foreground" },
+                { field: "branch", headerName: "Branch", filterable: true, minWidth: 120, cellClass: "text-muted-foreground text-xs" },
+                { field: "checkIn", headerName: "Check In", minWidth: 95, valueFormatter: ({ value }) => value ?? "—", cellClass: "font-mono text-xs" },
+                { field: "checkOut", headerName: "Check Out", minWidth: 95, valueFormatter: ({ value }) => value ?? "—", cellClass: "font-mono text-xs" },
+                { field: "totalHours", headerName: "Hours", dataType: "number", decimals: 1, minWidth: 85, valueFormatter: ({ value }) => (Number(value) > 0 ? `${value}h` : "—") },
+                {
+                  field: "status",
+                  headerName: "Status",
+                  filterable: true,
+                  minWidth: 105,
+                  cellRenderer: ({ value }: { value?: string }) => (
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLE[value ?? ""] ?? ""}`}>{value}</span>
+                  ),
+                },
+              ]}
+              exportFilename={`attendance_${selectedDate}`}
+              emptyMessage="No records for this date"
+              ariaLabel="Daily attendance"
+              getRowId={(row) => String(row.id)}
+            />
+          </Card>
         </>
       )}
 
       {activeTab === "summary" && (
-        <>
-          {empLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground"/></div>
-          ) : (
-            <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/30">
-                    <tr>
-                      {["Employee","Department","Branch","Present","Late","Absent","Avg Hours","Rate"].map(h => (
-                        <th key={h} className="text-left text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-4 py-3">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {byEmployee.map((r: any) => {
-                      const rate = r.total_days > 0 ? Math.round((r.present + r.late) / r.total_days * 100) : 0;
-                      const rateColor = rate >= 90 ? "text-emerald-600" : rate >= 75 ? "text-amber-600" : "text-red-600";
-                      return (
-                    <tr key={`${r.employee}-${r.branch}`} className="border-t border-border/30 hover:bg-muted/20">
-                          <td className="px-4 py-3 font-medium">{r.employee}</td>
-                          <td className="px-4 py-3 text-muted-foreground">{r.department}</td>
-                          <td className="px-4 py-3 text-muted-foreground text-xs">{r.branch}</td>
-                          <td className="px-4 py-3"><span className="text-emerald-600 font-semibold">{r.present}</span></td>
-                          <td className="px-4 py-3"><span className="text-amber-600 font-semibold">{r.late}</span></td>
-                          <td className="px-4 py-3"><span className="text-red-600 font-semibold">{r.absent}</span></td>
-                          <td className="px-4 py-3 text-muted-foreground">{r.avg_hours ? `${r.avg_hours}h` : "—"}</td>
-                          <td className="px-4 py-3 font-bold">
-                            <span className={rateColor}>{rate}%</span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
-        </>
+        <Card className="overflow-hidden p-4">
+          <DataTable
+            data={byEmployee.map((r: any) => ({
+              ...r,
+              rate: r.total_days > 0 ? Math.round(((r.present + r.late) / r.total_days) * 100) : 0,
+            }))}
+            loading={empLoading}
+            columns={[
+              { field: "employee", headerName: "Employee", filterable: true, minWidth: 155, flex: 1.4, cellClass: "font-medium" },
+              { field: "department", headerName: "Department", filterable: true, minWidth: 120, cellClass: "text-muted-foreground" },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 120, cellClass: "text-muted-foreground text-xs" },
+              { field: "present", headerName: "Present", dataType: "number", filterable: true, minWidth: 85, cellClass: "text-emerald-600 font-semibold" },
+              { field: "late", headerName: "Late", dataType: "number", minWidth: 75, cellClass: "text-amber-600 font-semibold" },
+              { field: "absent", headerName: "Absent", dataType: "number", minWidth: 85, cellClass: "text-red-600 font-semibold" },
+              { field: "avg_hours", headerName: "Avg Hours", dataType: "number", decimals: 1, minWidth: 95, valueFormatter: ({ value }) => (value ? `${value}h` : "—") },
+              {
+                field: "rate",
+                headerName: "Rate",
+                dataType: "percent",
+                decimals: 0,
+                filterable: true,
+                minWidth: 85,
+                cellClass: ({ value }) => {
+                  const n = Number(value ?? 0);
+                  return n >= 90 ? "font-bold text-emerald-600" : n >= 75 ? "font-bold text-amber-600" : "font-bold text-red-600";
+                },
+              },
+            ]}
+            exportFilename="attendance_summary"
+            ariaLabel="Employee attendance summary"
+            getRowId={(row) => `${row.employee}-${row.branch}`}
+          />
+        </Card>
       )}
 
       {/* Mark Attendance Modal */}

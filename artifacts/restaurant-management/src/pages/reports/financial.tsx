@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { TrendingUp, TrendingDown, DollarSign, FileText, Receipt, CreditCard } from "lucide-react";
 import { bahrainToday } from "@/lib/dashboard-date-ranges";
@@ -58,6 +59,25 @@ export default function FinancialReports() {
     { name:"Total Spend",  value: Number(pnl.totalSpend ?? 0), fill:"#ef4444" },
     { name:"Gross Profit", value: Number(pnl.grossProfit ?? 0), fill:"#3b82f6" },
   ];
+
+  const journalColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "no", headerName: "Entry #", filterable: true, minWidth: 115, cellClass: "font-mono text-blue-600 font-medium" },
+    { field: "description", headerName: "Description", filterable: true, minWidth: 180, flex: 1.5, cellClass: "text-gray-700" },
+    { field: "branch", headerName: "Branch", filterable: true, minWidth: 120, cellClass: "text-gray-500" },
+    { field: "accountSummary", headerName: "Account(s)", minWidth: 190, flex: 1.5, cellClass: "text-gray-500" },
+    { field: "debit", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold text-blue-700" },
+    { field: "credit", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold text-emerald-700" },
+    {
+      field: "status",
+      headerName: "Type",
+      filterable: true,
+      minWidth: 100,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${value === "Posted" ? "bg-green-100 text-green-700" : value === "Approved" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-500"}`}>{value}</span>
+      ),
+    },
+    { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 115 },
+  ], []);
 
   return (
     <div className="p-6 space-y-6">
@@ -199,36 +219,15 @@ export default function FinancialReports() {
               <CardTitle className="text-base">Recent Journal Entries</CardTitle>
               <span className="text-xs text-gray-400">{recentJournals.length} entries shown</span>
             </CardHeader>
-            <CardContent className="p-0">
-              <table className="w-full text-sm">
-                <thead><tr className="text-xs text-gray-400 border-b bg-gray-50">
-                  <th className="text-left px-4 py-2 font-medium">Entry #</th>
-                  <th className="text-left px-4 py-2 font-medium">Description</th>
-                  <th className="text-left px-4 py-2 font-medium">Branch</th>
-                  <th className="text-left px-4 py-2 font-medium">Account(s)</th>
-                  <th className="text-right px-4 py-2 font-medium">Debit</th>
-                  <th className="text-right px-4 py-2 font-medium">Credit</th>
-                  <th className="text-left px-4 py-2 font-medium">Type</th>
-                  <th className="text-left px-4 py-2 font-medium">Date</th>
-                </tr></thead>
-                <tbody>
-                  {recentJournals.map((j: any) => (
-                    <tr key={j.id} className="border-b border-gray-50 hover:bg-gray-50">
-                      <td className="px-4 py-2 font-mono text-blue-600 font-medium">{j.no}</td>
-                      <td className="px-4 py-2 text-gray-700 truncate max-w-[200px]">{j.description}</td>
-                      <td className="px-4 py-2 text-gray-500">{j.branch}</td>
-                      <td className="px-4 py-2 text-gray-500 max-w-[240px] truncate" title={j.accountSummary}>{j.accountSummary}</td>
-                      <td className="px-4 py-2 text-right font-semibold text-blue-700">BD {Number(j.debit ?? 0).toFixed(3)}</td>
-                      <td className="px-4 py-2 text-right font-semibold text-emerald-700">BD {Number(j.credit ?? 0).toFixed(3)}</td>
-                      <td className="px-4 py-2">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${j.status === "Posted" ? "bg-green-100 text-green-700" : j.status === "Approved" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-500"}`}>{j.status}</span>
-                      </td>
-                      <td className="px-4 py-2 text-gray-400 text-xs">{j.date}</td>
-                    </tr>
-                  ))}
-                  {recentJournals.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No journal entries in this date and location range</td></tr>}
-                </tbody>
-              </table>
+            <CardContent className="p-4 pt-2">
+              <DataTable
+                data={recentJournals}
+                columns={journalColumns}
+                exportFilename="financial_report_journals"
+                emptyMessage="No journal entries in this date and location range"
+                ariaLabel="Recent journal entries"
+                getRowId={(row) => String(row.id)}
+              />
             </CardContent>
           </Card>
         </>

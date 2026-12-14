@@ -1,9 +1,19 @@
 import { Link } from "wouter";
 import type { ExecutiveOverview } from "@workspace/api-client-react";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { dateLabel } from "@/lib/dashboard-metrics";
 import { Panel } from "./shared";
 
 type Workforce = ExecutiveOverview["workforce"];
+type WorkforceBranch = Workforce["branches"][number];
+
+const WORKFORCE_COLUMNS: DataTableColumn<WorkforceBranch>[] = [
+  { field: "name", headerName: "Location", filterable: true, minWidth: 140, flex: 1.4, cellClass: "font-medium text-slate-700" },
+  { field: "totalStaff", headerName: "Total", dataType: "number", filterable: true, minWidth: 80, cellClass: "font-semibold" },
+  { field: "storeStaff", headerName: "Store", dataType: "number", minWidth: 80 },
+  { field: "warehouseStaff", headerName: "Warehouse", dataType: "number", minWidth: 95 },
+  { field: "officeStaff", headerName: "Office", dataType: "number", minWidth: 80 },
+];
 
 export function WorkforcePanel({ data, location }: { data: Workforce; location: string }) {
   const cards = [
@@ -30,20 +40,15 @@ export function WorkforcePanel({ data, location }: { data: Workforce; location: 
     <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)]">
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Staff by location and work area</h3>
-        {data.branches.length ? <div className="overflow-x-auto rounded-lg border border-slate-100">
-          <table className="w-full min-w-[570px] text-left text-xs">
-            <thead><tr className="border-b border-slate-100 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2">Location</th><th className="px-2 py-2 text-right">Total</th><th className="px-2 py-2 text-right">Store</th><th className="px-2 py-2 text-right">Warehouse</th><th className="px-3 py-2 text-right">Office</th>
-            </tr></thead>
-            <tbody>{data.branches.map(branch => <tr key={branch.name} className="border-b border-slate-50 last:border-0">
-              <td className="px-3 py-2 font-medium text-slate-700">{branch.name}</td>
-              <td className="px-2 py-2 text-right font-semibold tabular-nums">{branch.totalStaff}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{branch.storeStaff}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{branch.warehouseStaff}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{branch.officeStaff}</td>
-            </tr>)}</tbody>
-          </table>
-        </div> : <p className="rounded-lg bg-slate-50 px-3 py-4 text-xs text-slate-500">No employee records for this location.</p>}
+        {data.branches.length ? (
+          <DataTable
+            data={data.branches}
+            columns={WORKFORCE_COLUMNS}
+            exportFilename="workforce_by_location"
+            ariaLabel="Staff by location and work area"
+            getRowId={(row) => row.name}
+          />
+        ) : <p className="rounded-lg bg-slate-50 px-3 py-4 text-xs text-slate-500">No employee records for this location.</p>}
       </div>
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Nationality breakdown</h3>

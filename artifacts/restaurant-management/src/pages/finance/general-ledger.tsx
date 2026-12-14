@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatFinanceCreator } from "@/lib/finance-display";
@@ -195,91 +196,77 @@ export default function GeneralLedger() {
           No posted journal entries yet. Post journal entries to populate the general ledger.
         </Card>
       ) : (
-        <Card className="rounded-2xl border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["Date","Voucher","Type","Source","Related record","Reference","Account","Description","Branch","Cost center","Debit","Credit","Balance"].map(h => (
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length === 0 ? (
-                  <tr><td colSpan={13} className="text-center py-8 text-muted-foreground">No entries match your filters</td></tr>
-                ) : filtered.map((l: any) => (
-                  <tr key={l.id ?? `${l.voucher}:${l.account_id}:${l.date}`} className="hover:bg-muted/20">
-                    <td className="px-4 py-2.5 text-muted-foreground">{l.date}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs text-primary">
-                      <button type="button" className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm" onClick={() => setSelectedLine(l)}>
-                        {l.voucher}
-                      </button>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <Badge variant="outline" className="text-xs">
-                        {voucherTypeLabel(String(l.voucherType ?? l.voucher_type ?? ""))}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                      {financeSourceLabel(String(l.source_type ?? ""), String(l.source_event_type ?? "")) || "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs">
-                      {l.source_type === "expense" && (l.source_reference || l.source_id) ? (
-                        <a
-                          className="font-mono text-primary hover:underline"
-                          href={`${basePath}/finance/expenses?search=${encodeURIComponent(String(l.source_reference || l.source_id))}`}
-                          title={l.source_id ? `Expense record ID: ${l.source_id}` : undefined}
-                        >
-                          {l.source_reference || l.source_id}
-                        </a>
-                      ) : l.source_reference || l.source_id ? (
-                        <span className="font-mono" title={l.source_id ? `Source record ID: ${l.source_id}` : undefined}>
-                          {l.source_reference || l.source_id}
-                        </span>
-                      ) : "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs">
-                      {l.source_type === "expense" && l.source_related_reference ? (
-                        <a
-                          className="font-mono text-primary hover:underline"
-                          href={`${basePath}/finance/expenses?search=${encodeURIComponent(String(l.source_related_reference))}`}
-                        >
-                          {l.source_related_reference}
-                        </a>
-                      ) : l.source_related_reference || l.reference_no || "—"}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <p className="font-medium text-xs">{l.accountName ?? l.account_name}</p>
-                      <p className="text-xs text-muted-foreground font-mono">
-                        {l.account_new_code ? <><span className="font-semibold text-foreground/80">{l.account_new_code}</span> · old {l.accountCode ?? l.account_code}</> : (l.accountCode ?? l.account_code)}
-                      </p>
-                      {(() => {
-                        const account = accounts.find((a: any) => String(a.id) === String(l.account_id ?? l.accountId));
-                        return account?.classification_group_name ? (
-                          <p className="text-[11px] text-muted-foreground">{account.category_name} › {account.classification_group_name}</p>
-                        ) : null;
-                      })()}
-                    </td>
-                    <td className="px-4 py-2.5 max-w-xs truncate text-xs">{l.description}</td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{l.branch}</td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{l.cost_center || l.costCenter || "Not specified"}</td>
-                    <td className="px-4 py-2.5 text-blue-700 font-medium">{Number(l.debit) > 0 ? fmtBHD(Number(l.debit)) : "—"}</td>
-                    <td className="px-4 py-2.5 text-emerald-700 font-medium">{Number(l.credit) > 0 ? fmtBHD(Number(l.credit)) : "—"}</td>
-                    <td className="px-4 py-2.5 font-semibold">{fmtBHD(Number(l.balance))}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-muted/20 border-t font-bold">
-                <tr>
-                  <td colSpan={10} className="px-4 py-3 text-right">Totals</td>
-                  <td className="px-4 py-3 text-blue-700">{fmtBHD(totalDebit)}</td>
-                  <td className="px-4 py-3 text-emerald-700">{fmtBHD(totalCredit)}</td>
-                  <td/>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+        <Card className="rounded-2xl border overflow-hidden p-4">
+          <DataTable
+            data={filtered.map((l: any) => ({
+              ...l,
+              rowKey: l.id ?? `${l.voucher}:${l.account_id}:${l.date}`,
+              typeDisplay: voucherTypeLabel(String(l.voucherType ?? l.voucher_type ?? "")),
+              sourceDisplay: financeSourceLabel(String(l.source_type ?? ""), String(l.source_event_type ?? "")) || "—",
+              relatedDisplay: l.source_reference || l.source_id || "—",
+              refDisplay: l.source_related_reference || l.reference_no || "—",
+              accountDisplay: `${l.accountName ?? l.account_name ?? ""} (${l.account_new_code ?? l.accountCode ?? l.account_code ?? ""})`,
+              costCenterDisplay: l.cost_center || l.costCenter || "Not specified",
+              debitNum: Number(l.debit ?? 0),
+              creditNum: Number(l.credit ?? 0),
+              balanceNum: Number(l.balance ?? 0),
+            }))}
+            columns={[
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+              {
+                field: "voucher",
+                headerName: "Voucher",
+                filterable: true,
+                minWidth: 115,
+                cellRenderer: ({ data: l }: { data?: any }) =>
+                  l ? (
+                    <button type="button" className="font-mono text-xs text-primary hover:underline" onClick={() => setSelectedLine(l)}>
+                      {l.voucher}
+                    </button>
+                  ) : null,
+              },
+              {
+                field: "typeDisplay",
+                headerName: "Type",
+                filterable: true,
+                minWidth: 105,
+                cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge>,
+              },
+              { field: "sourceDisplay", headerName: "Source", filterable: true, minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+              {
+                field: "relatedDisplay",
+                headerName: "Related record",
+                minWidth: 120,
+                cellRenderer: ({ data: l }: { data?: any }) => {
+                  if (!l) return null;
+                  if (l.source_type === "expense" && (l.source_reference || l.source_id)) {
+                    return (
+                      <a
+                        className="font-mono text-xs text-primary hover:underline"
+                        href={`${basePath}/finance/expenses?search=${encodeURIComponent(String(l.source_reference || l.source_id))}`}
+                      >
+                        {l.source_reference || l.source_id}
+                      </a>
+                    );
+                  }
+                  return <span className="font-mono text-xs">{l.relatedDisplay}</span>;
+                },
+              },
+              { field: "refDisplay", headerName: "Reference", minWidth: 115, cellClass: "text-xs" },
+              { field: "accountDisplay", headerName: "Account", filterable: true, minWidth: 185, flex: 1.5, cellClass: "text-xs font-medium" },
+              { field: "description", headerName: "Description", filterable: true, minWidth: 165, flex: 1.4, cellClass: "text-xs" },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 110, cellClass: "text-xs text-muted-foreground" },
+              { field: "costCenterDisplay", headerName: "Cost center", minWidth: 110, cellClass: "text-xs text-muted-foreground" },
+              { field: "debitNum", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "text-blue-700 font-medium", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+              { field: "creditNum", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "text-emerald-700 font-medium", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+              { field: "balanceNum", headerName: "Balance", dataType: "currency", minWidth: 120, cellClass: "font-semibold" },
+            ]}
+            pinnedBottomRowData={[{ costCenterDisplay: "Totals", debitNum: totalDebit, creditNum: totalCredit }]}
+            exportFilename="general_ledger"
+            emptyMessage="No entries match your filters"
+            ariaLabel="General ledger"
+            getRowId={(row) => String(row.rowKey)}
+          />
         </Card>
       )}
       {!isLoading && data !== undefined && (
@@ -364,37 +351,30 @@ export default function GeneralLedger() {
               </div>
               <div>
                 <h3 className="text-sm font-semibold mb-2">All accounts in this voucher</h3>
-                <div className="overflow-x-auto rounded-lg border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted/40">
-                      <tr>
-                        <th className="px-3 py-2 text-left">Account</th>
-                        <th className="px-3 py-2 text-left">Line description</th>
-                        <th className="px-3 py-2 text-left">Branch</th>
-                        <th className="px-3 py-2 text-left">Cost center</th>
-                        <th className="px-3 py-2 text-right">Debit</th>
-                        <th className="px-3 py-2 text-right">Credit</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {journalLines.length === 0 ? (
-                        <tr><td colSpan={6} className="px-3 py-5 text-center text-muted-foreground">No journal line details are available.</td></tr>
-                      ) : journalLines.map((line, index) => (
-                        <tr key={`${line.accountId}:${index}`} className={line.accountId === selectedLine.account_id ? "bg-primary/5" : ""}>
-                          <td className="px-3 py-2">
-                            <div className="font-medium">{line.accountName}</div>
-                            <div className="font-mono text-xs text-muted-foreground">{line.accountCode}</div>
-                          </td>
-                          <td className="px-3 py-2 text-muted-foreground">{line.description || selectedLine.source_description || "Not specified"}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{line.branch || selectedLine.branch || "Not specified"}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{line.costCenter || line.cost_center || "Not specified"}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{Number(line.debit) > 0 ? fmtBHD(Number(line.debit)) : "—"}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{Number(line.credit) > 0 ? fmtBHD(Number(line.credit)) : "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  data={journalLines.map((line, index) => ({
+                    id: `${line.accountId}:${index}`,
+                    account: `${line.accountName} (${line.accountCode})`,
+                    description: line.description || selectedLine.source_description || "Not specified",
+                    branch: line.branch || selectedLine.branch || "Not specified",
+                    costCenter: line.costCenter || line.cost_center || "Not specified",
+                    debit: Number(line.debit ?? 0),
+                    credit: Number(line.credit ?? 0),
+                  }))}
+                  columns={[
+                    { field: "account", headerName: "Account", filterable: true, minWidth: 170, flex: 1.4, cellClass: "font-medium" },
+                    { field: "description", headerName: "Line description", minWidth: 160, flex: 1.4, cellClass: "text-muted-foreground" },
+                    { field: "branch", headerName: "Branch", minWidth: 110, cellClass: "text-muted-foreground" },
+                    { field: "costCenter", headerName: "Cost center", minWidth: 110, cellClass: "text-muted-foreground" },
+                    { field: "debit", headerName: "Debit", dataType: "currency", minWidth: 110, valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+                    { field: "credit", headerName: "Credit", dataType: "currency", minWidth: 110, valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+                  ]}
+                  enableExport={false}
+                  showToolbar={false}
+                  emptyMessage="No journal line details are available."
+                  ariaLabel="Voucher accounts"
+                  getRowId={(row) => String(row.id)}
+                />
               </div>
               {approvalHistory.length > 0 && (
                 <div>

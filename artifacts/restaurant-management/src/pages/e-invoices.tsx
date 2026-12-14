@@ -5,6 +5,7 @@ import * as XLSX from "xlsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -675,48 +676,36 @@ export default function EInvoices() {
       </div>
       {dateRangeError && <p role="alert" className="text-sm text-destructive">The start date must be on or before the end date.</p>}
 
-      <Card className="overflow-hidden rounded-2xl">
-        {invoicesQuery.isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" />Loading E-Invoices…</div>
-        ) : filtered.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            {search || statusFilter || issueDateFrom || issueDateTo || effectiveLocationFilter !== "all"
-              ? "No matching E-Invoices."
-              : "No E-Invoices yet. Create a draft to get started."}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[950px] text-sm">
-              <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-5 py-3">Invoice</th><th className="px-5 py-3">Source</th>
-                  <th className="px-5 py-3">Customer</th>
-                  <th className="px-5 py-3">Branch</th><th className="px-5 py-3">Issued</th>
-                  <th className="px-5 py-3 text-right">VAT</th><th className="px-5 py-3 text-right">Total</th>
-                  <th className="px-5 py-3 text-right">Due</th><th className="px-5 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.map((invoice: any) => {
-                  const status = invoiceStatus(invoice);
-                  return (
-                    <tr key={invoice.id} className="cursor-pointer hover:bg-muted/20" onClick={() => setSelectedInvoice(invoice)}>
-                      <td className="px-5 py-4 font-mono font-semibold text-primary">{invoice.invoiceNo ?? invoice.no}</td>
-                      <td className="px-5 py-4"><Badge variant="outline">{invoiceSourceLabel(invoice)}</Badge></td>
-                      <td className="px-5 py-4 font-medium">{invoice.customerName ?? invoice.customer}</td>
-                      <td className="px-5 py-4 text-muted-foreground">{invoice.branch}</td>
-                      <td className="px-5 py-4 text-muted-foreground">{fmtDate(invoice.issueDate)}</td>
-                      <td className="px-5 py-4 text-right font-mono">{fmtBHD(Number(invoice.vat))}</td>
-                      <td className="px-5 py-4 text-right font-mono font-semibold">{fmtBHD(Number(invoice.total))}</td>
-                      <td className="px-5 py-4 text-right font-mono">{fmtBHD(Number(invoice.amountDue))}</td>
-                      <td className="px-5 py-4"><Badge variant="outline" className={statusClasses[status] ?? ""}>{status}</Badge></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <Card className="overflow-hidden rounded-2xl p-4">
+        <DataTable
+          data={filtered}
+          loading={invoicesQuery.isLoading}
+          columns={[
+            { colId: "invoiceNo", headerName: "Invoice", filterable: true, minWidth: 130, valueGetter: ({ data }) => data?.invoiceNo ?? data?.no ?? "", cellClass: "font-mono font-semibold text-primary" },
+            { colId: "source", headerName: "Source", filterable: true, minWidth: 110, valueGetter: ({ data }) => (data ? invoiceSourceLabel(data) : ""), cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline">{value}</Badge> },
+            { colId: "customer", headerName: "Customer", filterable: true, minWidth: 160, flex: 1.5, valueGetter: ({ data }) => data?.customerName ?? data?.customer ?? "", cellClass: "font-medium" },
+            { field: "branch", headerName: "Branch", filterable: true, minWidth: 120, cellClass: "text-muted-foreground" },
+            { field: "issueDate", headerName: "Issued", dataType: "date", filterable: true, minWidth: 115 },
+            { field: "vat", headerName: "VAT", dataType: "currency", minWidth: 110 },
+            { field: "total", headerName: "Total", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+            { field: "amountDue", headerName: "Due", dataType: "currency", filterable: true, minWidth: 115 },
+            {
+              colId: "status",
+              headerName: "Status",
+              filterable: true,
+              minWidth: 115,
+              valueGetter: ({ data }) => (data ? invoiceStatus(data) : ""),
+              cellRenderer: ({ value }: { value?: string }) => (
+                <Badge variant="outline" className={statusClasses[value ?? ""] ?? ""}>{value}</Badge>
+              ),
+            },
+          ]}
+          exportFilename="e_invoices"
+          emptyMessage={search || statusFilter || issueDateFrom || issueDateTo || effectiveLocationFilter !== "all" ? "No matching E-Invoices." : "No E-Invoices yet. Create a draft to get started."}
+          ariaLabel="E-Invoices"
+          onRowClicked={(invoice) => setSelectedInvoice(invoice)}
+          getRowId={(row) => String(row.id)}
+        />
       </Card>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -923,25 +912,17 @@ export default function EInvoices() {
                   ["Total", fmtBHD(Number(selectedInvoice.total))],
                 ].map(([label, value]) => <div key={label} className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>)}
               </div>
-              <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full min-w-[600px] text-sm">
-                  <thead className="bg-muted/40 text-left text-xs text-muted-foreground"><tr><th className="p-3">Item</th><th className="p-3 text-right">Qty</th><th className="p-3 text-right">Price</th><th className="p-3 text-right">Total</th></tr></thead>
-                  <tbody className="divide-y">
-                    {(selectedInvoice.items ?? []).map((line: any, index: number) => <tr key={line.id ?? index}>
-                      <td className="p-3">
-                        <p>{line.description}</p>
-                        {selectedInvoice.sourceType !== "pos_order" && <p className="mt-1 text-xs text-muted-foreground">
-                          {line.inventoryItemId
-                            ? `Stock linked · ${remainingDispatchQuantity(selectedInvoice, line).toFixed(3)} ${line.unit} remaining to dispatch`
-                            : "Not linked to stock · service/non-stock"}
-                        </p>}
-                      </td><td className="p-3 text-right">{line.qty} {line.unit}</td>
-                      <td className="p-3 text-right font-mono">{fmtBHD(Number(line.unitPrice))}</td>
-                      <td className="p-3 text-right font-mono">{fmtBHD(Number(line.total ?? Number(line.qty) * Number(line.unitPrice)))}</td>
-                    </tr>)}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                data={(selectedInvoice.items ?? []) as any[]}
+                columns={[
+                  { field: "description", headerName: "Item", filterable: true, minWidth: 200, flex: 2 },
+                  { field: "qty", headerName: "Qty", dataType: "number", decimals: 2, minWidth: 95, valueFormatter: ({ data, value }) => `${value ?? 0} ${data?.unit ?? ""}`.trim() },
+                  { field: "unitPrice", headerName: "Price", dataType: "currency", minWidth: 115 },
+                  { colId: "lineTotal", headerName: "Total", dataType: "currency", minWidth: 120, valueGetter: ({ data }) => Number(data?.total ?? Number(data?.qty ?? 0) * Number(data?.unitPrice ?? 0)) },
+                ]}
+                exportFilename={`invoice_${selectedInvoice.invoiceNo ?? selectedInvoice.no ?? "lines"}`}
+                ariaLabel="Invoice line items"
+              />
               {selectedInvoice.dispatches?.length > 0 && <div className="space-y-2 rounded-xl border p-3">
                 <p className="text-sm font-semibold">Stock dispatch history</p>
                 {selectedInvoice.dispatches.map((dispatch: any) => <div key={dispatch.id} className="rounded-lg bg-muted/30 p-3 text-sm">

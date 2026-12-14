@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Activity, CheckCircle2, XCircle, Clock } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -44,6 +45,65 @@ export default function ActivityLogs() {
 
   const logs: any[] = data?.logs ?? [];
   const stats = data?.stats;
+
+  const logColumns = useMemo<DataTableColumn<any>[]>(() => [
+    {
+      field: "createdAt",
+      headerName: "Timestamp",
+      dataType: "date",
+      filterable: true,
+      minWidth: 155,
+      cellRenderer: ({ data: log }: { data?: any }) =>
+        log ? (
+          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+            <Clock className="h-3 w-3 shrink-0" />
+            {new Date(log.createdAt).toLocaleString("en-BH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </div>
+        ) : null,
+    },
+    {
+      field: "userName",
+      headerName: "User",
+      filterable: true,
+      minWidth: 150,
+      cellRenderer: ({ data: log }: { data?: any }) =>
+        log ? (
+          <div className="leading-tight py-0.5">
+            <span className="font-medium text-gray-800">{log.userName}</span>
+            {log.userRole && <span className="ml-1.5 text-[11px] text-gray-400">{log.userRole}</span>}
+          </div>
+        ) : null,
+    },
+    {
+      field: "action",
+      headerName: "Action",
+      filterable: true,
+      minWidth: 100,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded text-xs font-medium ${ACTION_COLOR[value ?? ""] ?? "bg-gray-100 text-gray-600"}`}>{value}</span>
+      ),
+    },
+    {
+      field: "module",
+      headerName: "Module",
+      filterable: true,
+      minWidth: 110,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`text-xs font-semibold ${MODULE_COLOR[value ?? ""] ?? "text-gray-500"}`}>{value}</span>
+      ),
+    },
+    { field: "description", headerName: "Description", minWidth: 220, flex: 2, cellClass: "text-gray-600" },
+    { field: "ipAddress", headerName: "IP Address", minWidth: 120, cellClass: "font-mono text-xs text-gray-400" },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 100,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${value === "Success" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`}>{value}</span>
+      ),
+    },
+  ], []);
 
   return (
     <div className="p-6 space-y-6">
@@ -87,53 +147,16 @@ export default function ActivityLogs() {
 
       {/* Log Table */}
       <Card className="border-0 shadow-sm">
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex justify-center py-12"><div className="animate-spin h-7 w-7 border-4 border-blue-500 border-t-transparent rounded-full" /></div>
-          ) : logs.length === 0 ? (
-            <p className="text-center text-gray-400 py-12">No logs found for the selected filters.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead><tr className="text-xs text-gray-400 border-b bg-gray-50">
-                  <th className="text-left px-4 py-3 font-medium">Timestamp</th>
-                  <th className="text-left px-4 py-3 font-medium">User</th>
-                  <th className="text-left px-4 py-3 font-medium">Action</th>
-                  <th className="text-left px-4 py-3 font-medium">Module</th>
-                  <th className="text-left px-4 py-3 font-medium">Description</th>
-                  <th className="text-left px-4 py-3 font-medium">IP Address</th>
-                  <th className="text-left px-4 py-3 font-medium">Status</th>
-                </tr></thead>
-                <tbody>
-                  {logs.map((log: any) => (
-                    <tr key={log.id} className={`border-b border-gray-50 hover:bg-gray-50 ${log.status === "Failed" ? "bg-red-50/40" : ""}`}>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                          <Clock className="h-3 w-3" />
-                          {new Date(log.createdAt).toLocaleString("en-BH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})}
-                        </div>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <p className="font-medium text-gray-800">{log.userName}</p>
-                        <p className="text-xs text-gray-400">{log.userRole}</p>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <span className={`px-2 py-0.5 rounded text-xs font-medium ${ACTION_COLOR[log.action] ?? "bg-gray-100 text-gray-600"}`}>{log.action}</span>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <span className={`text-xs font-semibold ${MODULE_COLOR[log.module] ?? "text-gray-500"}`}>{log.module}</span>
-                      </td>
-                      <td className="px-4 py-2.5 text-gray-600 max-w-xs truncate">{log.description}</td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-gray-400">{log.ipAddress}</td>
-                      <td className="px-4 py-2.5">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${log.status === "Success" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`}>{log.status}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <CardContent className="p-4">
+          <DataTable
+            data={logs}
+            columns={logColumns}
+            loading={isLoading}
+            exportFilename="activity_logs"
+            emptyMessage="No logs found for the selected filters."
+            ariaLabel="Activity logs"
+            getRowId={(row) => String(row.id)}
+          />
         </CardContent>
       </Card>
     </div>

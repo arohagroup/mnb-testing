@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -231,124 +232,79 @@ export default function PurchaseRequests() {
       </div>
 
       {/* Table */}
-      <Card>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/30">
-                {["Request No","Date","Requested By","Branch","Category","Priority","Items","Est. Value","Status",""].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                [...Array(5)].map((_, i) => (
-                  <tr key={i}><td colSpan={10} className="px-4 py-3">
-                    <div className="h-4 bg-muted animate-pulse rounded" />
-                  </td></tr>
-                ))
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={10} className="px-4 py-12 text-center text-muted-foreground">
-                  No purchase requests found
-                </td></tr>
-              ) : filtered.map(pr => {
+      <Card className="p-4">
+        <DataTable
+          data={filtered.map(pr => ({
+            ...pr,
+            itemCount: (pr.lines ?? []).length,
+            estValue: lineTotal(pr.lines ?? []),
+          }))}
+          loading={isLoading}
+          columns={[
+            { field: "no", headerName: "Request No", filterable: true, minWidth: 120, cellClass: "font-mono font-semibold text-primary text-xs" },
+            { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+            { field: "requestedBy", headerName: "Requested By", filterable: true, minWidth: 140, flex: 1.2, cellClass: "font-medium" },
+            { field: "branch", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+            { field: "category", headerName: "Category", filterable: true, minWidth: 120, cellClass: "text-xs text-muted-foreground" },
+            {
+              field: "priority",
+              headerName: "Priority",
+              filterable: true,
+              minWidth: 100,
+              cellRenderer: ({ value }: { value?: string }) =>
+                value ? (
+                  <Badge variant="outline" className={`text-[10px] ${PRIORITY_CFG[value] ?? ""}`}>
+                    {value === "High" || value === "Urgent" ? <AlertTriangle className="h-2.5 w-2.5 mr-1" /> : null}
+                    {value}
+                  </Badge>
+                ) : null,
+            },
+            { field: "itemCount", headerName: "Items", dataType: "number", minWidth: 75 },
+            { field: "estValue", headerName: "Est. Value", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+            {
+              field: "status",
+              headerName: "Status",
+              filterable: true,
+              minWidth: 120,
+              cellRenderer: ({ data: pr }: { data?: PurchaseRequest }) => {
+                if (!pr) return null;
                 const scfg = STATUS_CFG[pr.status];
                 const SIcon = scfg.icon;
-                const lines = pr.lines ?? [];
-                const est = lineTotal(lines);
-                const actions = ACTIONS[pr.status] ?? [];
-                const isExpanded = expandedId === pr.id;
                 return (
-                  <React.Fragment key={pr.id}>
-                    <tr className="border-b hover:bg-muted/20 transition-colors">
-                      <td className="px-4 py-3 font-mono font-semibold text-primary text-xs">{pr.no}</td>
-                      <td className="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap">{fmtDate(pr.date)}</td>
-                      <td className="px-4 py-3 font-medium">{pr.requestedBy}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{pr.branch}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{pr.category}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className={`text-[10px] ${PRIORITY_CFG[pr.priority] ?? ""}`}>
-                          {pr.priority === "High" || pr.priority === "Urgent"
-                            ? <AlertTriangle className="h-2.5 w-2.5 mr-1" /> : null}
-                          {pr.priority}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-center">{lines.length}</td>
-                      <td className="px-4 py-3 font-semibold text-xs">BHD {est.toFixed(3)}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className={`text-[10px] gap-1 ${scfg.color}`}>
-                          <SIcon className="h-2.5 w-2.5" /> {scfg.label}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0"
-                            onClick={() => setViewPR(pr)}>
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0"
-                            onClick={() => setExpandedId(isExpanded ? null : pr.id)}>
-                            {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                    {isExpanded && (
-                      <tr className="border-b bg-muted/10">
-                        <td colSpan={10} className="px-6 py-3">
-                          <div className="rounded-lg border overflow-hidden mb-2">
-                            <table className="w-full text-xs">
-                              <thead>
-                                <tr className="border-b bg-muted/40">
-                                  {["Item","Unit","Qty","Est. Unit Cost","Line Total"].map(h =>
-                                    <th key={h} className="px-3 py-2 text-left text-muted-foreground">{h}</th>)}
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y">
-                                {lines.map((l, i) => (
-                                  <tr key={i} className="hover:bg-muted/10">
-                                    <td className="px-3 py-1.5 font-medium">{l.item}</td>
-                                    <td className="px-3 py-1.5 text-muted-foreground">{l.unit}</td>
-                                    <td className="px-3 py-1.5">{l.qty}</td>
-                                    <td className="px-3 py-1.5">BHD {(l.estimatedCost ?? 0).toFixed(3)}</td>
-                                    <td className="px-3 py-1.5 font-semibold">BHD {((l.qty ?? 0) * (l.estimatedCost ?? 0)).toFixed(3)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                          {pr.notes && <p className="text-xs text-muted-foreground mb-2">📝 {pr.notes}</p>}
-                          {actions.length > 0 && (
-                            <div className="flex gap-2 justify-end">
-                              {actions.map(a => (
-                                <Button key={a.next} size="sm" variant={a.variant}
-                                  className="h-7 text-xs gap-1"
-                                  disabled={statusMutation.isPending}
-                                  onClick={() => statusMutation.mutate({ id: pr.id, status: a.next })}>
-                                  {a.next === "Approved" && <CheckCircle2 className="h-3 w-3" />}
-                                  {a.next === "Rejected" && <XCircle className="h-3 w-3" />}
-                                  {a.next === "Pending"  && <ArrowUpRight className="h-3 w-3" />}
-                                  {a.next === "Converted" && <ArrowUpRight className="h-3 w-3" />}
-                                  {a.label}
-                                </Button>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
+                  <Badge variant="outline" className={`text-[10px] gap-1 ${scfg.color}`}>
+                    <SIcon className="h-2.5 w-2.5" /> {scfg.label}
+                  </Badge>
                 );
-              })}
-            </tbody>
-          </table>
-          {filtered.length > 0 && (
-            <div className="px-4 py-2 text-xs text-muted-foreground border-t">
-              Showing {filtered.length} of {prs.length} requests
-            </div>
-          )}
-        </div>
+              },
+            },
+            {
+              colId: "actions",
+              headerName: "",
+              sortable: false,
+              excludeFromExport: true,
+              maxWidth: 70,
+              headerClass: "ag-right-aligned-header",
+              cellRenderer: ({ data: pr }: { data?: PurchaseRequest }) =>
+                pr ? (
+                  <div className="flex items-center justify-end h-full">
+                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setViewPR(pr)} aria-label={`View ${pr.no}`}>
+                      <Eye className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ) : null,
+            },
+          ]}
+          toolbarLeft={
+            filtered.length > 0 ? (
+              <span className="text-xs text-muted-foreground">Showing {filtered.length} of {prs.length} requests</span>
+            ) : undefined
+          }
+          exportFilename="purchase_requests"
+          emptyMessage="No purchase requests found"
+          ariaLabel="Purchase requests"
+          onRowClicked={(pr) => setViewPR(pr)}
+          getRowId={(row) => String(row.id)}
+        />
       </Card>
 
       {/* View Dialog */}
@@ -385,31 +341,27 @@ export default function PurchaseRequests() {
                 </div>
               )}
             </div>
-            <div className="rounded-lg border overflow-hidden">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b bg-muted/40">
-                    {["Item","Unit","Qty","Est. Unit Cost","Line Total"].map(h =>
-                      <th key={h} className="px-3 py-2 text-left text-muted-foreground">{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {(viewPR.lines ?? []).map((l, i) => (
-                    <tr key={i} className="hover:bg-muted/10">
-                      <td className="px-3 py-2 font-medium">{l.item}</td>
-                      <td className="px-3 py-2">{l.unit}</td>
-                      <td className="px-3 py-2">{l.qty}</td>
-                      <td className="px-3 py-2">BHD {(l.estimatedCost ?? 0).toFixed(3)}</td>
-                      <td className="px-3 py-2 font-semibold">BHD {((l.qty ?? 0) * (l.estimatedCost ?? 0)).toFixed(3)}</td>
-                    </tr>
-                  ))}
-                  <tr className="border-t bg-muted/20">
-                    <td colSpan={4} className="px-3 py-2 text-right font-semibold">Total Estimate</td>
-                    <td className="px-3 py-2 font-bold">BHD {lineTotal(viewPR.lines ?? []).toFixed(3)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              data={(viewPR.lines ?? []).map((l, i) => ({
+                id: i,
+                item: l.item,
+                unit: l.unit,
+                qty: l.qty ?? 0,
+                estimatedCost: l.estimatedCost ?? 0,
+                lineTotal: (l.qty ?? 0) * (l.estimatedCost ?? 0),
+              }))}
+              columns={[
+                { field: "item", headerName: "Item", filterable: true, minWidth: 160, flex: 1.5, cellClass: "font-medium" },
+                { field: "unit", headerName: "Unit", minWidth: 80 },
+                { field: "qty", headerName: "Qty", dataType: "number", decimals: 2, minWidth: 85 },
+                { field: "estimatedCost", headerName: "Est. Unit Cost", dataType: "currency", minWidth: 120 },
+                { field: "lineTotal", headerName: "Line Total", dataType: "currency", minWidth: 120, cellClass: "font-semibold" },
+              ]}
+              pinnedBottomRowData={[{ item: "Total Estimate", lineTotal: lineTotal(viewPR.lines ?? []) }]}
+              exportFilename={`purchase_request_${viewPR.no}`}
+              ariaLabel="Purchase request line items"
+              getRowId={(row) => String(row.id)}
+            />
             <DialogFooter className="flex-wrap gap-2">
               <Button variant="outline" onClick={() => setViewPR(null)}>Close</Button>
               {(ACTIONS[viewPR.status] ?? []).map(a => (

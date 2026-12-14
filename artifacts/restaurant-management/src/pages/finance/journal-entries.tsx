@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -343,30 +344,32 @@ export default function JournalEntries() {
         </div>
         <Card className="rounded-2xl border overflow-hidden">
           <div className="px-6 py-3 border-b bg-muted/20"><h2 className="font-semibold">Journal Lines</h2></div>
-          <table className="w-full text-sm">
-            <thead className="bg-muted/30 border-b"><tr>
-              {["Account","Description","Branch","Debit","Credit"].map(h=><th key={h} className="px-4 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-            </tr></thead>
-            <tbody className="divide-y">
-              {lines.map((l:any,i:number)=>{
-                const acc = accs.find(a=>a.id===l.accountId);
-                return <tr key={i} className="hover:bg-muted/20">
-                  <td className="px-4 py-2.5"><p className="font-medium text-xs">{acc?.name||l.accountId}</p><p className="text-xs text-muted-foreground font-mono">{acc?.code||""}</p></td>
-                  <td className="px-4 py-2.5 text-sm">{l.description || selectedEntry.source_description || selectedEntry.description || "—"}</td>
-                  <td className="px-4 py-2.5 text-sm text-muted-foreground">{l.branch || selectedEntry.branch || "—"}</td>
-                  <td className="px-4 py-2.5 text-blue-700 font-medium">{Number(l.debit||0)>0?fmtBHD(Number(l.debit)):"—"}</td>
-                  <td className="px-4 py-2.5 text-emerald-700 font-medium">{Number(l.credit||0)>0?fmtBHD(Number(l.credit)):"—"}</td>
-                </tr>;
+          <div className="p-4">
+            <DataTable
+              data={lines.map((l: any, i: number) => {
+                const acc = accs.find(a => a.id === l.accountId);
+                return {
+                  id: `${selectedEntry.id}-line-${i}`,
+                  account: `${acc?.name || l.accountId}${acc?.code ? ` (${acc.code})` : ""}`,
+                  description: l.description || selectedEntry.source_description || selectedEntry.description || "—",
+                  branch: l.branch || selectedEntry.branch || "—",
+                  debit: Number(l.debit || 0),
+                  credit: Number(l.credit || 0),
+                };
               })}
-            </tbody>
-            <tfoot className="border-t bg-muted/20 font-bold">
-              <tr>
-                <td colSpan={3} className="px-4 py-2.5 text-right">Total</td>
-                <td className="px-4 py-2.5 text-blue-700">{fmtBHD(dr)}</td>
-                <td className="px-4 py-2.5 text-emerald-700">{fmtBHD(cr)}</td>
-              </tr>
-            </tfoot>
-          </table>
+              columns={[
+                { field: "account", headerName: "Account", filterable: true, minWidth: 185, flex: 1.5, cellClass: "font-medium text-xs" },
+                { field: "description", headerName: "Description", minWidth: 185, flex: 1.5 },
+                { field: "branch", headerName: "Branch", minWidth: 115, cellClass: "text-muted-foreground" },
+                { field: "debit", headerName: "Debit", dataType: "currency", minWidth: 115, cellClass: "text-blue-700 font-medium", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+                { field: "credit", headerName: "Credit", dataType: "currency", minWidth: 115, cellClass: "text-emerald-700 font-medium", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+              ]}
+              pinnedBottomRowData={[{ branch: "Total", debit: dr, credit: cr }]}
+              exportFilename={`journal_${selectedEntry.no}`}
+              ariaLabel="Journal lines"
+              getRowId={(row) => String(row.id)}
+            />
+          </div>
         </Card>
         {history.length > 0 && (
           <Card className="rounded-2xl border p-5">
@@ -646,70 +649,61 @@ export default function JournalEntries() {
           </Button>
         </Card>
       ) : (
-        <Card className="rounded-2xl border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  {["No","Date","Type","Description","Branch","Debit","Credit","Status","Created By","Actions"].map(h=>(
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length===0 ? (
-                  <tr><td colSpan={10} className="text-center py-8 text-muted-foreground">No journal entries found</td></tr>
-                ) : filtered.map((e:any)=>{
-                  const lines = getLines(e);
-                  const dr = lines.reduce((s:number,l:any)=>s+Number(l.debit||0),0);
-                  const cr = lines.reduce((s:number,l:any)=>s+Number(l.credit||0),0);
-                  const next = e.status==="Approved" && !canDecide ? undefined : STATUS_NEXT[e.status as JournalStatus];
+        <Card className="rounded-2xl border overflow-hidden p-4">
+          <DataTable
+            data={filtered.map((e: any) => {
+              const lines = getLines(e);
+              return {
+                ...e,
+                displayDesc: e.source_description || e.description || "",
+                debitTotal: lines.reduce((s: number, l: any) => s + Number(l.debit || 0), 0),
+                creditTotal: lines.reduce((s: number, l: any) => s + Number(l.credit || 0), 0),
+                creatorDisplay: formatFinanceCreator(e.created_by),
+              };
+            })}
+            columns={[
+              { field: "no", headerName: "No", filterable: true, minWidth: 115, cellClass: "font-mono text-xs font-medium text-primary" },
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
+              { field: "voucher_type", headerName: "Type", filterable: true, minWidth: 95, cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge> },
+              { field: "displayDesc", headerName: "Description", filterable: true, minWidth: 175, flex: 1.5 },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 110, cellClass: "text-xs" },
+              { field: "debitTotal", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold text-blue-700" },
+              { field: "creditTotal", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold text-emerald-700" },
+              { field: "status", headerName: "Status", filterable: true, minWidth: 120, cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className={`text-xs ${STATUS_COLORS[value ?? ""] || ""}`}>{value}</Badge> },
+              { field: "creatorDisplay", headerName: "Created By", minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+              {
+                colId: "actions",
+                headerName: "Actions",
+                sortable: false,
+                excludeFromExport: true,
+                minWidth: 205,
+                cellRenderer: ({ data: e }: { data?: any }) => {
+                  if (!e) return null;
+                  const next = e.status === "Approved" && !canDecide ? undefined : STATUS_NEXT[e.status as JournalStatus];
                   return (
-                    <tr
-                      key={e.id}
-                      tabIndex={0}
-                      aria-label={`Open journal entry ${e.no}`}
-                      data-testid={`row-journal-entry-${e.id}`}
-                      onClick={() => openEntryDetail(e)}
-                      onKeyDown={(event) => {
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          openEntryDetail(e);
-                        }
-                      }}
-                      className="cursor-pointer hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                    >
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{e.no}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{e.date}</td>
-                      <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{e.voucher_type}</Badge></td>
-                      <td className="px-4 py-3 max-w-[200px] truncate">{e.source_description || e.description}</td>
-                      <td className="px-4 py-3 text-xs">{e.branch}</td>
-                      <td className="px-4 py-3 font-semibold text-blue-700">{fmtBHD(dr)}</td>
-                      <td className="px-4 py-3 font-semibold text-emerald-700">{fmtBHD(cr)}</td>
-                      <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${STATUS_COLORS[e.status]||""}`}>{e.status}</Badge></td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{formatFinanceCreator(e.created_by)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
-                          <Button size="icon" variant="ghost" onClick={()=>openEntryDetail(e)} className="h-7 w-7"><Eye className="w-3.5 h-3.5"/></Button>
-                          {["Draft","Returned"].includes(e.status) && (
-                            <Button size="icon" variant="ghost" onClick={()=>openEdit(e)} className="h-7 w-7"><Edit2 className="w-3.5 h-3.5"/></Button>
-                          )}
-                          <Button size="icon" variant="ghost" onClick={()=>openCreate(e)} className="h-7 w-7"><Copy className="w-3.5 h-3.5"/></Button>
-                          {e.status === "Posted" && <Button size="sm" variant="outline" onClick={()=>setReverseTarget(e)} className="h-7 text-xs rounded-lg px-2">Reverse</Button>}
-                          {next && (
-                            <Button size="sm" variant="outline" onClick={()=>advanceStatus(e)} disabled={statusMutation.isPending} className="h-7 text-xs rounded-lg px-2">
-                              → {next}
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                    <div className="flex items-center gap-1 h-full" onClick={(event) => event.stopPropagation()}>
+                      <Button size="icon" variant="ghost" onClick={() => openEntryDetail(e)} className="h-6 w-6" aria-label={`View ${e.no}`}><Eye className="w-3.5 h-3.5" /></Button>
+                      {["Draft", "Returned"].includes(e.status) && (
+                        <Button size="icon" variant="ghost" onClick={() => openEdit(e)} className="h-6 w-6" aria-label={`Edit ${e.no}`}><Edit2 className="w-3.5 h-3.5" /></Button>
+                      )}
+                      <Button size="icon" variant="ghost" onClick={() => openCreate(e)} className="h-6 w-6" aria-label={`Copy ${e.no}`}><Copy className="w-3.5 h-3.5" /></Button>
+                      {e.status === "Posted" && <Button size="sm" variant="outline" onClick={() => setReverseTarget(e)} className="h-6 text-xs rounded-lg px-2">Reverse</Button>}
+                      {next && (
+                        <Button size="sm" variant="outline" onClick={() => advanceStatus(e)} disabled={statusMutation.isPending} className="h-6 text-xs rounded-lg px-2">
+                          → {next}
+                        </Button>
+                      )}
+                    </div>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+            ]}
+            exportFilename="journal_entries"
+            emptyMessage="No journal entries found"
+            ariaLabel="Journal entries"
+            onRowClicked={(e) => openEntryDetail(e)}
+            getRowId={(row) => String(row.id)}
+          />
         </Card>
       )}
       {!isLoading && !entriesError && (

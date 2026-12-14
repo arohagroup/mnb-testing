@@ -69,7 +69,7 @@ describe("Financial Reports", () => {
 
     expect(await screen.findByText("AUTO-001")).toBeTruthy();
     expect(screen.getByText("1000 Cash, 4000 Sales")).toBeTruthy();
-    expect(screen.getAllByText("BD 12.000")).toHaveLength(2);
+    expect(screen.getAllByText("BHD 12.000")).toHaveLength(2);
 
     fireEvent.change(screen.getByRole("combobox", { name: "Filter financial report by location" }), {
       target: { value: "Hoora" },

@@ -1,7 +1,8 @@
 import { ctx } from "@/lib/procurement-utils";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
+import { DataTable } from "@/components/ui/data-table";
+import { DatePresets, Field, ReportShell, Stat, selectCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
 import { day, downloadCsv, fmtBHD, fmtDate, fmtQty, round3 } from "@/lib/procurement-utils";
 
@@ -60,27 +61,38 @@ export default function OrdersPoReport() {
         <Stat label="Unreceived commitment" value={t("remaining")} />
       </div>}
     >
-      <table className="w-full min-w-[1000px] text-sm">
-        <caption className="sr-only">Purchase orders</caption>
-        <thead className="bg-muted/40 text-left"><tr>
-          {["LPO", "Date", "Supplier / Branch", "Status", "Lines"].map(h => <th key={h} scope="col" className={thCls}>{h}</th>)}
-          {["Ordered net", "Received at PO prices", "Unreceived commitment"].map(h => <th key={h} scope="col" className={`${thCls} text-right`}>{h}</th>)}
-        </tr></thead>
-        <tbody>
-          {rows.map(r => (
-            <tr key={r.o.id} className="border-t align-top">
-              <td className="px-3 py-2.5 font-semibold text-primary">{r.o.no}</td>
-              <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(r.o.date)}</td>
-              <td className="px-3 py-2.5">{r.o.vendorName}<div className="text-xs text-muted-foreground">{r.o.branch}</div></td>
-              <td className="px-3 py-2.5">{r.o.status}<p className="text-xs text-muted-foreground">{r.o.receiptStatus}</p></td>
-              <td className="px-3 py-2.5 text-xs">{r.o.lines.map((l, i) => <div key={i}>{l.item} - {fmtQty(l.qty)} {l.unit} @ {fmtBHD(l.unitPrice)}</div>)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtBHD(r.o.total)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{r.received == null ? "Needs review" : fmtBHD(r.received)}</td>
-              <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{r.remaining == null ? "Needs review" : fmtBHD(r.remaining)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="p-3">
+        <DataTable
+          data={rows.map(r => ({
+            id: r.o.id,
+            no: r.o.no,
+            date: r.o.date,
+            vendorName: r.o.vendorName,
+            branch: r.o.branch,
+            status: r.o.status,
+            receiptStatus: r.o.receiptStatus,
+            linesSummary: r.o.lines.map(l => `${l.item} - ${fmtQty(l.qty)} ${l.unit} @ ${fmtBHD(l.unitPrice)}`).join("; "),
+            total: r.o.total,
+            received: r.received,
+            remaining: r.remaining,
+          }))}
+          columns={[
+            { field: "no", headerName: "LPO", filterable: true, minWidth: 115, cellClass: "font-semibold text-primary" },
+            { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+            { field: "vendorName", headerName: "Supplier", filterable: true, minWidth: 150, flex: 1.3 },
+            { field: "branch", headerName: "Branch", filterable: true, minWidth: 120, cellClass: "text-xs text-muted-foreground" },
+            { field: "status", headerName: "Status", filterable: true, minWidth: 110 },
+            { field: "receiptStatus", headerName: "Receipt Status", minWidth: 120, cellClass: "text-xs text-muted-foreground" },
+            { field: "linesSummary", headerName: "Lines", minWidth: 180, flex: 1.5, cellClass: "text-xs" },
+            { field: "total", headerName: "Ordered net", dataType: "currency", filterable: true, minWidth: 120 },
+            { field: "received", headerName: "Received at PO prices", dataType: "currency", minWidth: 135, valueFormatter: ({ value }) => (value == null ? "Needs review" : fmtBHD(Number(value))) },
+            { field: "remaining", headerName: "Unreceived commitment", dataType: "currency", filterable: true, minWidth: 145, cellClass: "font-semibold", valueFormatter: ({ value }) => (value == null ? "Needs review" : fmtBHD(Number(value))) },
+          ]}
+          exportFilename="purchase_order_report"
+          ariaLabel="Purchase orders"
+          getRowId={(row) => String(row.id)}
+        />
+      </div>
     </ReportShell>
   );
 }

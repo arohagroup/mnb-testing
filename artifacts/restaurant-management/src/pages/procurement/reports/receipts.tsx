@@ -1,7 +1,8 @@
 import { ctx } from "@/lib/procurement-utils";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
+import { DataTable } from "@/components/ui/data-table";
+import { DatePresets, Field, ReportShell, Stat, selectCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
 import { day, downloadCsv, fmtBHD, fmtDate, fmtQty, round3 } from "@/lib/procurement-utils";
 
@@ -63,31 +64,47 @@ export default function ReceiptsReport() {
         <Stat label="Received value" value={fmtBHD(totalValue)} />
       </div>}
     >
-      <table className="w-full min-w-[1100px] text-sm">
-        <caption className="sr-only">Goods receipt lines</caption>
-        <thead className="bg-muted/40 text-left"><tr>
-          {["GRN", "Date", "Supplier / Branch", "Status", "Item", "Unit"].map(h => <th key={h} scope="col" className={thCls}>{h}</th>)}
-          {["Ordered", "Received", "Difference", "Returned", "Unit cost", "Value"].map(h => <th key={h} scope="col" className={`${thCls} text-right`}>{h}</th>)}
-        </tr></thead>
-        <tbody>
-          {rows.map(x => (
-            <tr key={x.key} className="border-t">
-              <td className="px-3 py-2.5 font-semibold text-primary">{x.r.no}<div className="text-[10px] font-normal text-muted-foreground">{x.r.poRef}</div></td>
-              <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(x.r.date)}</td>
-              <td className="px-3 py-2.5">{x.r.vendor}<div className="text-xs text-muted-foreground">{x.r.branch}</div></td>
-              <td className="px-3 py-2.5">{x.r.status}</td>
-              <td className="px-3 py-2.5 font-medium">{x.l.item}</td>
-              <td className="px-3 py-2.5">{x.l.unit}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtQty(x.l.orderedQty)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtQty(x.l.receivedQty)}</td>
-              <td className={`px-3 py-2.5 text-right tabular-nums ${x.diff < 0 ? "text-red-700" : ""}`}>{fmtQty(x.diff)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtQty(x.returned)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{fmtBHD(x.l.unitCost)}</td>
-              <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtBHD(x.value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="p-3">
+        <DataTable
+          data={rows.map(x => ({
+            key: x.key,
+            no: x.r.no,
+            poRef: x.r.poRef,
+            date: x.r.date,
+            vendor: x.r.vendor,
+            branch: x.r.branch,
+            status: x.r.status,
+            item: x.l.item,
+            unit: x.l.unit,
+            orderedQty: x.l.orderedQty,
+            receivedQty: x.l.receivedQty,
+            diff: x.diff,
+            returned: x.returned,
+            unitCost: x.l.unitCost,
+            value: x.value,
+          }))}
+          columns={[
+            { field: "no", headerName: "GRN", filterable: true, minWidth: 115, cellClass: "font-semibold text-primary" },
+            { field: "poRef", headerName: "PO Ref", minWidth: 105, cellClass: "text-xs text-muted-foreground" },
+            { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+            { field: "vendor", headerName: "Supplier", filterable: true, minWidth: 145, flex: 1.2 },
+            { field: "branch", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+            { field: "status", headerName: "Status", filterable: true, minWidth: 100 },
+            { field: "item", headerName: "Item", filterable: true, minWidth: 145, flex: 1.2, cellClass: "font-medium" },
+            { field: "unit", headerName: "Unit", minWidth: 70 },
+            { field: "orderedQty", headerName: "Ordered", dataType: "number", decimals: 3, minWidth: 95 },
+            { field: "receivedQty", headerName: "Received", dataType: "number", decimals: 3, minWidth: 95 },
+            { field: "diff", headerName: "Difference", dataType: "number", decimals: 3, minWidth: 95, cellClass: ({ value }) => (Number(value ?? 0) < 0 ? "text-red-700" : "") },
+            { field: "returned", headerName: "Returned", dataType: "number", decimals: 3, minWidth: 95 },
+            { field: "unitCost", headerName: "Unit cost", dataType: "currency", minWidth: 115 },
+            { field: "value", headerName: "Value", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+          ]}
+          pinnedBottomRowData={[{ no: "Total", value: totalValue }]}
+          exportFilename="goods_receipt_report"
+          ariaLabel="Goods receipt lines"
+          getRowId={(row) => String(row.key)}
+        />
+      </div>
     </ReportShell>
   );
 }

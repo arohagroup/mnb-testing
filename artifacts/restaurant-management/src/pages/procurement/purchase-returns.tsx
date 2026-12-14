@@ -4,13 +4,14 @@ import type { PurchaseCredit, PurchaseCreditInput } from "@workspace/api-client-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { Field, selectCls, thCls } from "@/components/procurement/report-shell";
+import { Field, selectCls } from "@/components/procurement/report-shell";
 import { useToast } from "@/hooks/use-toast";
 import { useCreditMutations, useWorkspace } from "@/hooks/use-procurement";
 import { fmtBHD, fmtDate, fmtQty, norm, round3, statusClass, todayDate } from "@/lib/procurement-utils";
@@ -148,31 +149,42 @@ export default function PurchaseReturns() {
       ) : shown.length === 0 ? (
         <Card className="p-10 text-center"><p className="font-medium">No purchase returns</p><p className="mt-1 text-sm text-muted-foreground">{credits.length ? "Nothing matches the filters." : "Create a draft credit from a received invoice."}</p></Card>
       ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-sm">
-            <caption className="sr-only">Purchase credits</caption>
-            <thead className="bg-muted/40 text-left"><tr>
-              {["Credit", "Date", "Supplier / Branch", "Invoice / LPO", "Item", "Status"].map(h => <th key={h} scope="col" className={thCls}>{h}</th>)}
-              <th scope="col" className={`${thCls} text-right`}>Qty</th><th scope="col" className={`${thCls} text-right`}>Total</th>
-            </tr></thead>
-            <tbody>
-              {shown.map(c => (
-                <tr key={c.id} className="border-t align-top">
-                  <td className="px-3 py-2.5"><button type="button" className="font-semibold text-primary hover:underline" onClick={() => { setErr(""); setDetail(c); }}>{c.no}</button></td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(c.date)}</td>
-                  <td className="px-3 py-2.5">{c.vendorName}<div className="text-xs text-muted-foreground">{c.branch}</div></td>
-                  <td className="px-3 py-2.5">{c.sourceInvoiceNo}<div className="text-xs text-muted-foreground">{c.purchaseOrderNo}</div></td>
-                  <td className="px-3 py-2.5">{c.item}</td>
-                  <td className="px-3 py-2.5">
-                    <Badge variant="outline" className={statusClass(c.status)}>{c.status}</Badge>
-                    {c.financeStatus && <div className={`mt-1 text-[11px] ${statusClass(c.financeStatus).includes("red") ? "text-red-700" : "text-muted-foreground"}`}>Finance: {c.financeStatus}</div>}
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{fmtQty(c.quantity)}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtBHD(c.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Card className="p-4">
+          <DataTable
+            data={shown}
+            columns={[
+              {
+                field: "no",
+                headerName: "Credit",
+                filterable: true,
+                minWidth: 115,
+                cellRenderer: ({ data: c }: { data?: PurchaseCredit }) =>
+                  c ? (
+                    <button type="button" className="font-semibold text-primary hover:underline" onClick={() => { setErr(""); setDetail(c); }}>
+                      {c.no}
+                    </button>
+                  ) : null,
+              },
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+              { field: "vendorName", headerName: "Supplier", filterable: true, minWidth: 145, flex: 1.2 },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+              { colId: "invLpo", headerName: "Invoice / LPO", filterable: true, minWidth: 145, valueGetter: ({ data: c }) => (c ? `${c.sourceInvoiceNo} · ${c.purchaseOrderNo}` : "") },
+              { field: "item", headerName: "Item", filterable: true, minWidth: 140, flex: 1.1 },
+              {
+                field: "status",
+                headerName: "Status",
+                filterable: true,
+                minWidth: 120,
+                cellRenderer: ({ data: c }: { data?: PurchaseCredit }) =>
+                  c ? <Badge variant="outline" className={statusClass(c.status)}>{c.status}</Badge> : null,
+              },
+              { field: "quantity", headerName: "Qty", dataType: "number", decimals: 3, minWidth: 90 },
+              { field: "total", headerName: "Total", dataType: "currency", filterable: true, minWidth: 120, cellClass: "font-semibold" },
+            ]}
+            exportFilename="purchase_returns"
+            ariaLabel="Purchase credits"
+            getRowId={(row) => String(row.id)}
+          />
         </Card>
       )}
 

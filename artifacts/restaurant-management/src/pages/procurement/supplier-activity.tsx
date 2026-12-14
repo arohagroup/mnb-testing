@@ -2,10 +2,11 @@ import { ctx } from "@/lib/procurement-utils";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
+import { DataTable } from "@/components/ui/data-table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DatePresets, Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
+import { DatePresets, Field, ReportShell, Stat, selectCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
 import { buildLedger, day, downloadCsv, fmtBHD, fmtDate, statusClass, supplierKey, type LedgerRow } from "@/lib/procurement-utils";
 
@@ -87,31 +88,62 @@ export default function SupplierActivity() {
           <Stat label="Rows shown" value={String(rows.length)} note={filtered ? "Type/search hide rows only; running balance unchanged" : "All in-range rows"} />
         </div>}
       >
-        <table className="w-full min-w-[1000px] text-sm">
-          <caption className="sr-only">Supplier ledger</caption>
-          <thead className="bg-muted/40 text-left"><tr>
-            {["Date", "Supplier / Branch", "Type", "Reference", "Status"].map(h => <th key={h} scope="col" className={thCls}>{h}</th>)}
-            {["Amount", "Balance impact", "Running"].map(h => <th key={h} scope="col" className={`${thCls} text-right`}>{h}</th>)}
-          </tr></thead>
-          <tbody>
-            <tr className="border-t bg-muted/20 font-medium"><td className="px-3 py-2" colSpan={7}>Opening balance</td><td className="px-3 py-2 text-right tabular-nums">{fmtBHD(ledger.opening)}</td></tr>
-            {rows.map(r => (
-              <tr key={r.id} className="border-t align-top">
-                <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(r.date)}</td>
-                <td className="px-3 py-2.5"><div>{r.vendorName}</div><div className="text-xs text-muted-foreground">{r.branch}</div></td>
-                <td className="px-3 py-2.5">{r.kind}</td>
-                <td className="px-3 py-2.5">
-                  <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setSel(r)}>{r.reference}</button>
-                </td>
-                <td className="px-3 py-2.5"><Badge variant="outline" className={statusClass(r.status)}>{r.status}</Badge></td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{r.currency && r.currency !== "BHD" ? `${r.currency} ${r.amount.toFixed(3)}` : fmtBHD(r.amount)}</td>
-                <td className={`px-3 py-2.5 text-right tabular-nums ${r.balanceImpact < 0 ? "text-emerald-700" : ""}`}>{fmtBHD(r.balanceImpact)}</td>
-                <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{fmtBHD(r.running)}</td>
-              </tr>
-            ))}
-            <tr className="border-t bg-muted/20 font-semibold"><td className="px-3 py-2" colSpan={7}>Closing balance</td><td className="px-3 py-2 text-right tabular-nums">{fmtBHD(ledger.closing)}</td></tr>
-          </tbody>
-        </table>
+        <div className="p-3">
+          <div className="mb-2 flex items-center justify-between rounded-md bg-muted/30 px-3 py-1.5 text-xs font-medium">
+            <span>Opening balance</span>
+            <span className="font-mono tabular-nums">{fmtBHD(ledger.opening)}</span>
+          </div>
+          <DataTable
+            data={rows}
+            columns={[
+              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+              { field: "vendorName", headerName: "Supplier", filterable: true, minWidth: 150, flex: 1.3 },
+              { field: "branch", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-xs text-muted-foreground" },
+              { field: "kind", headerName: "Type", filterable: true, minWidth: 115 },
+              {
+                field: "reference",
+                headerName: "Reference",
+                filterable: true,
+                minWidth: 130,
+                cellRenderer: ({ data: r }: { data?: LedgerRow }) =>
+                  r ? (
+                    <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setSel(r)}>
+                      {r.reference}
+                    </button>
+                  ) : null,
+              },
+              {
+                field: "status",
+                headerName: "Status",
+                filterable: true,
+                minWidth: 110,
+                cellRenderer: ({ value }: { value?: string }) =>
+                  value ? <Badge variant="outline" className={statusClass(value)}>{value}</Badge> : null,
+              },
+              {
+                field: "amount",
+                headerName: "Amount",
+                dataType: "currency",
+                filterable: true,
+                minWidth: 120,
+                valueFormatter: ({ data: r, value }) =>
+                  r?.currency && r.currency !== "BHD" ? `${r.currency} ${Number(value ?? 0).toFixed(3)}` : fmtBHD(Number(value ?? 0)),
+              },
+              {
+                field: "balanceImpact",
+                headerName: "Balance impact",
+                dataType: "currency",
+                minWidth: 125,
+                cellClass: ({ value }) => (Number(value ?? 0) < 0 ? "text-emerald-700" : ""),
+              },
+              { field: "running", headerName: "Running", dataType: "currency", minWidth: 125, cellClass: "font-semibold" },
+            ]}
+            pinnedBottomRowData={[{ reference: "Closing balance", running: ledger.closing }]}
+            exportFilename="supplier_activity"
+            ariaLabel="Supplier ledger"
+            getRowId={(row) => String(row.id)}
+          />
+        </div>
       </ReportShell>
       <Dialog open={!!sel} onOpenChange={o => { if (!o) setSel(null); }}>
         <DialogContent className="rounded-2xl sm:max-w-lg">

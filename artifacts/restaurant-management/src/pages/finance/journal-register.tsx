@@ -4,6 +4,7 @@ import { Search, ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import { api } from "@/lib/api";
 import { formatFinanceCreator } from "@/lib/finance-display";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
@@ -120,74 +121,89 @@ export default function JournalRegister() {
           Unable to load the journal register. Please try again.
         </Card>
       ) : (
-        <Card className="rounded-2xl border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b">
-                <tr>
-                  <th className="w-8"/>
-                  {["Voucher No","Date","Type","Description","Branch","Debit","Credit","Status","Created By"].map(h=>(
-                    <th key={h} className="px-4 py-3 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.length===0 ? (
-                  <tr><td colSpan={10} className="text-center py-8 text-muted-foreground">No journal entries found</td></tr>
-                ) : filtered.map((e:any) => {
-                  const lines = getLines(e);
-                  const dr = totalDebit(e);
-                  const cr = totalCredit(e);
-                  const expanded = expandedId === e.id;
-                  return (
-                    <>
-                      <tr key={e.id} className="hover:bg-muted/20 cursor-pointer" onClick={()=>setExpandedId(expanded?null:e.id)}>
-                        <td className="px-2 py-3 text-center text-muted-foreground">
-                          {expanded ? <ChevronUp className="w-4 h-4 inline"/> : <ChevronDown className="w-4 h-4 inline"/>}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{e.no}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{e.date}</td>
-                        <td className="px-4 py-3"><Badge variant="outline" className="text-xs">{e.voucher_type}</Badge></td>
-                        <td className="px-4 py-3 max-w-xs truncate">{e.source_description || e.description}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{e.branch}</td>
-                        <td className="px-4 py-3 font-semibold text-blue-700">{fmtBHD(dr)}</td>
-                        <td className="px-4 py-3 font-semibold text-emerald-700">{fmtBHD(cr)}</td>
-                        <td className="px-4 py-3"><Badge variant="outline" className={`text-xs ${STATUS_COLORS[e.status]||""}`}>{e.status}</Badge></td>
-                        <td className="px-4 py-3 text-muted-foreground text-xs">{formatFinanceCreator(e.created_by)}</td>
-                      </tr>
-                      {expanded && lines.length > 0 && (
-                        <tr key={`${e.id}-lines`}>
-                          <td colSpan={10} className="bg-muted/10 px-8 py-3">
-                            <table className="w-full text-xs">
-                              <thead><tr className="text-muted-foreground">
-                                <th className="text-left pb-1 pr-4">Account</th>
-                                <th className="text-left pb-1 pr-4">Description</th>
-                                <th className="text-left pb-1 pr-4">Branch</th>
-                                <th className="text-right pb-1 pr-4">Debit</th>
-                                <th className="text-right pb-1">Credit</th>
-                              </tr></thead>
-                              <tbody className="divide-y divide-border/50">
-                                {lines.map((l:any,i:number) => (
-                                  <tr key={i}>
-                                    <td className="py-1 pr-4" data-testid="journal-register-line-account">{lineAccountLabel(l, e)}</td>
-                                    <td className="py-1 pr-4">{l.description||e.source_description||e.description||"—"}</td>
-                                    <td className="py-1 pr-4">{l.branch||e.branch||"—"}</td>
-                                    <td className="py-1 pr-4 text-right text-blue-700">{Number(l.debit||0)>0?fmtBHD(Number(l.debit)):"—"}</td>
-                                    <td className="py-1 text-right text-emerald-700">{Number(l.credit||0)>0?fmtBHD(Number(l.credit)):"—"}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </td>
-                        </tr>
-                      )}
-                    </>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <div className="space-y-4">
+          <Card className="rounded-2xl border overflow-hidden p-4">
+            <DataTable
+              data={filtered.map((e: any) => ({
+                ...e,
+                displayDesc: e.source_description || e.description || "",
+                debitTotal: totalDebit(e),
+                creditTotal: totalCredit(e),
+                creatorDisplay: formatFinanceCreator(e.created_by),
+              }))}
+              columns={[
+                { field: "no", headerName: "Voucher No", filterable: true, minWidth: 120, cellClass: "font-mono text-xs font-medium text-primary" },
+                { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
+                {
+                  field: "voucher_type",
+                  headerName: "Type",
+                  filterable: true,
+                  minWidth: 110,
+                  cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge>,
+                },
+                { field: "displayDesc", headerName: "Description", filterable: true, minWidth: 180, flex: 1.6 },
+                { field: "branch", headerName: "Branch", filterable: true, minWidth: 115, cellClass: "text-muted-foreground" },
+                { field: "debitTotal", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold text-blue-700" },
+                { field: "creditTotal", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115, cellClass: "font-semibold text-emerald-700" },
+                {
+                  field: "status",
+                  headerName: "Status",
+                  filterable: true,
+                  minWidth: 125,
+                  cellRenderer: ({ value }: { value?: string }) => (
+                    <Badge variant="outline" className={`text-xs ${STATUS_COLORS[value ?? ""] || ""}`}>{value}</Badge>
+                  ),
+                },
+                { field: "creatorDisplay", headerName: "Created By", minWidth: 120, cellClass: "text-muted-foreground text-xs" },
+              ]}
+              exportFilename="journal_register"
+              emptyMessage="No journal entries found"
+              ariaLabel="Journal register"
+              onRowClicked={(e) => setExpandedId(expandedId === e.id ? null : e.id)}
+              getRowId={(row) => String(row.id)}
+            />
+          </Card>
+          {(() => {
+            const expandedEntry = filtered.find((e: any) => e.id === expandedId);
+            if (!expandedEntry) return null;
+            const lines = getLines(expandedEntry);
+            return (
+              <Card className="rounded-2xl border overflow-hidden p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold">Voucher Lines — {expandedEntry.no}</h2>
+                  <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setExpandedId(null)}>Close</button>
+                </div>
+                <DataTable
+                  data={lines.map((l: any, i: number) => ({
+                    id: `${expandedEntry.id}-${i}`,
+                    account: lineAccountLabel(l, expandedEntry),
+                    description: l.description || expandedEntry.source_description || expandedEntry.description || "—",
+                    branch: l.branch || expandedEntry.branch || "—",
+                    debit: Number(l.debit || 0),
+                    credit: Number(l.credit || 0),
+                  }))}
+                  columns={[
+                    {
+                      field: "account",
+                      headerName: "Account",
+                      filterable: true,
+                      minWidth: 180,
+                      flex: 1.5,
+                      cellRenderer: ({ value }: { value?: string }) => <span data-testid="journal-register-line-account">{value}</span>,
+                    },
+                    { field: "description", headerName: "Description", minWidth: 180, flex: 1.5 },
+                    { field: "branch", headerName: "Branch", minWidth: 115 },
+                    { field: "debit", headerName: "Debit", dataType: "currency", minWidth: 115, cellClass: "text-blue-700", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+                    { field: "credit", headerName: "Credit", dataType: "currency", minWidth: 115, cellClass: "text-emerald-700", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
+                  ]}
+                  exportFilename={`journal_${expandedEntry.no}_lines`}
+                  ariaLabel={`Lines for ${expandedEntry.no}`}
+                  getRowId={(row) => String(row.id)}
+                />
+              </Card>
+            );
+          })()}
+        </div>
       )}
       {!isLoading && !isError && (
         <FinanceListPagination

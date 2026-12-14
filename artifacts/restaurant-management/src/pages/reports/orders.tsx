@@ -1,9 +1,11 @@
+import { useMemo } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell
@@ -63,6 +65,26 @@ export default function OrdersReport() {
     { label: "Completion Rate", value: allOrders.length ? `${Math.round((statusCounts["Served"] || 0) / allOrders.length * 100)}%` : "—", icon: CheckCircle, change: allOrders.length ? "Served orders" : "", up: true },
     { label: "Today", value: totalToday ? String(totalToday) : "—", icon: TrendingUp, change: today, up: true },
   ];
+
+  const orderColumns = useMemo<DataTableColumn<any>[]>(() => [
+    { field: "orderNo", headerName: "Order ID", filterable: true, minWidth: 120, cellClass: "font-medium font-mono" },
+    { field: "location", headerName: "Location", filterable: true, minWidth: 150, cellClass: "text-muted-foreground" },
+    { field: "tableNo", headerName: "Table", minWidth: 95, cellClass: "text-muted-foreground" },
+    { field: "amount", headerName: "Amount", dataType: "currency", filterable: true, minWidth: 125, cellClass: "font-semibold" },
+    {
+      field: "status",
+      headerName: "Status",
+      filterable: true,
+      minWidth: 115,
+      cellRenderer: ({ value }: { value?: string }) => (
+        <Badge variant="secondary" className={`rounded-full px-2.5 py-0.5 font-medium text-[10px] uppercase tracking-wider border-0 ${
+          value === "Served" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" :
+          value === "Preparing" ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" :
+          "bg-blue-500/15 text-blue-700 dark:text-blue-400"
+        }`}>{value}</Badge>
+      ),
+    },
+  ], []);
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 md:space-y-8 animate-in fade-in duration-400 pb-20">
@@ -222,41 +244,18 @@ export default function OrdersReport() {
 
       {/* Recent orders table — real DB data */}
       <Card className="rounded-2xl border-border/50 shadow-sm">
-        <div className="p-6 border-b border-border/50">
+        <div className="p-6 pb-3">
           <h3 className="font-semibold text-lg">Recent Orders</h3>
           <p className="text-sm text-muted-foreground">Live feed from all branches ({allOrders.length} total)</p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-muted-foreground font-medium bg-muted/30">
-              <tr>
-                <th className="px-6 py-3 text-left">Order ID</th>
-                <th className="px-6 py-3 text-left">Location</th>
-                <th className="px-6 py-3 text-left">Table</th>
-                <th className="px-6 py-3 text-right">Amount</th>
-                <th className="px-6 py-3 text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/50">
-              {recentOrders.map((order: any) => (
-                <tr key={order.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-6 py-4 font-medium">{order.orderNo}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{order.location}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{order.tableNo}</td>
-                  <td className="px-6 py-4 text-right font-semibold">BHD {Number(order.amount).toFixed(3)}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex justify-center">
-                      <Badge variant="secondary" className={`rounded-full px-3 py-1 font-medium text-[11px] uppercase tracking-wider border-0 ${
-                        order.status === "Served" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" :
-                        order.status === "Preparing" ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" :
-                        "bg-blue-500/15 text-blue-700 dark:text-blue-400"
-                      }`}>{order.status}</Badge>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="px-6 pb-6">
+          <DataTable
+            data={recentOrders}
+            columns={orderColumns}
+            exportFilename="recent_orders"
+            ariaLabel="Recent orders"
+            getRowId={(row) => String(row.id)}
+          />
         </div>
       </Card>
     </div>

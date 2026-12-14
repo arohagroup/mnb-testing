@@ -18,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -529,39 +530,61 @@ export default function BankReconciliation() {
                         <div className="flex items-center gap-2"><FileSpreadsheet className="h-4 w-4 text-[#718270]" /><h4 className="text-xs font-bold uppercase tracking-[.1em] text-[#5b695e]">Bank statement</h4></div>
                         <span className="text-[10px] text-[#89928a]">{statementLines.length} lines · {number(summary?.unmatchedStatementLineCount)} unmatched</span>
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[760px] border-collapse text-left text-[11px]">
-                          <thead className="bg-[#f7f8f5] text-[9px] uppercase tracking-[.09em] text-[#79837a]"><tr>
-                            {["", "Date", "Reference", "Description / payee", "Debit", "Credit", "Status", ""].map(title => <th key={title} className="border-b border-[#e5e9e3] px-2.5 py-2 font-bold">{title}</th>)}
-                          </tr></thead>
-                          <tbody>
-                            {statementLines.length === 0 ? <tr><td colSpan={8} className="px-4 py-11 text-center text-xs text-[#899189]">No statement lines yet. Add one manually or import a CSV / XLSX file.</td></tr> :
-                              statementLines.map((line, index) => {
-                                const matched = Boolean(line.match);
-                                return <tr key={line.id} data-testid={`row-statement-line-${line.id}`} onClick={() => !matched && !isClosed && setStatementSelected(line.id)}
-                                  className={`border-b border-[#edf0eb] ${matched ? "bg-[#f7faf6]" : "cursor-pointer hover:bg-[#f8faf6]"} ${statementSelected === line.id ? "bg-[#edf4eb] ring-inset ring-1 ring-[#77977a]" : ""}`}>
-                                  <td className="px-2.5 py-2 text-center font-mono text-[#9ba39b]">{line.lineNo ?? String(index + 1).padStart(2, "0")}</td>
-                                  <td className="whitespace-nowrap px-2.5 py-2 text-[#657168]">{line.date}</td>
-                                  <td className="max-w-[90px] truncate px-2.5 py-2 font-mono text-[#617468]">{line.reference || line.transactionNumber || "—"}</td>
-                                  <td className="max-w-[180px] px-2.5 py-2"><p className="truncate font-medium text-[#46544a]">{line.description}</p><p className="truncate text-[10px] text-[#8b948d]">{line.payee || "—"}</p></td>
-                                  <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-[#a35746]">{number(line.debit) ? fmt(line.debit) : "—"}</td>
-                                  <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-[#4d7955]">{number(line.credit) ? fmt(line.credit) : "—"}</td>
-                                  <td className="px-2.5 py-2">
-                                    {matched ? <button type="button" disabled={isClosed} onClick={event => { event.stopPropagation(); doUnmatch(line); }}
-                                      className="rounded-full bg-[#eaf3e9] px-2 py-1 text-[9px] font-semibold text-[#54775a] disabled:opacity-70"
-                                      data-testid={`button-unmatch-statement-${line.id}`}>Matched · undo</button>
-                                      : <span className="rounded-full bg-[#f4f0e5] px-2 py-0.5 text-[9px] font-semibold text-[#8b7542]">Open</span>}
-                                  </td>
-                                  <td className="px-2 py-2 text-right">{!matched && !isClosed && <button type="button" aria-label={`Delete statement line ${line.lineNo ?? index + 1}`} title="Delete unmatched line" onClick={event => {
+                      <div className="p-2">
+                        <DataTable
+                          data={statementLines.map((line, index) => ({
+                            ...line,
+                            lineOrder: line.lineNo ?? String(index + 1).padStart(2, "0"),
+                            refDisplay: line.reference || line.transactionNumber || "—",
+                            descPayee: [line.description, line.payee].filter(Boolean).join(" · "),
+                            debitNum: number(line.debit),
+                            creditNum: number(line.credit),
+                            matchStatus: line.match ? "Matched" : "Open",
+                          }))}
+                          columns={[
+                            { field: "lineOrder", headerName: "#", maxWidth: 55, cellClass: "font-mono text-[#9ba39b]" },
+                            { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 95 },
+                            { field: "refDisplay", headerName: "Reference", filterable: true, minWidth: 95, cellClass: "font-mono text-[#617468]" },
+                            { field: "descPayee", headerName: "Description / payee", filterable: true, minWidth: 155, flex: 1.4 },
+                            { field: "debitNum", headerName: "Debit", dataType: "currency", minWidth: 105, cellClass: "text-[#a35746]", valueFormatter: ({ value }) => (Number(value) ? fmt(value) : "—") },
+                            { field: "creditNum", headerName: "Credit", dataType: "currency", minWidth: 105, cellClass: "text-[#4d7955]", valueFormatter: ({ value }) => (Number(value) ? fmt(value) : "—") },
+                            {
+                              field: "matchStatus",
+                              headerName: "Status",
+                              filterable: true,
+                              minWidth: 110,
+                              cellRenderer: ({ data: line }: { data?: any }) =>
+                                line?.match ? (
+                                  <button type="button" disabled={isClosed} onClick={event => { event.stopPropagation(); doUnmatch(line); }}
+                                    className="rounded-full bg-[#eaf3e9] px-2 py-0.5 text-[10px] font-semibold text-[#54775a] disabled:opacity-70"
+                                    data-testid={`button-unmatch-statement-${line.id}`}>Matched · undo</button>
+                                ) : (
+                                  <span className="rounded-full bg-[#f4f0e5] px-2 py-0.5 text-[10px] font-semibold text-[#8b7542]">Open</span>
+                                ),
+                            },
+                            {
+                              colId: "actions",
+                              headerName: "",
+                              sortable: false,
+                              excludeFromExport: true,
+                              maxWidth: 50,
+                              cellRenderer: ({ data: line }: { data?: any }) =>
+                                line && !line.match && !isClosed ? (
+                                  <button type="button" aria-label={`Delete statement line ${line.lineOrder}`} title="Delete unmatched line" onClick={event => {
                                     event.stopPropagation();
                                     if (window.confirm("Delete this unmatched statement line?")) lineDelete.mutate({ id: activeSessionId, lineId: line.id }, {
                                       onSuccess: () => { toast({ title: "Statement line deleted" }); void refresh(); }, onError: notifyError,
                                     });
-                                  }} className="rounded p-1 text-[#98a098] hover:bg-[#fbefec] hover:text-[#a44e40]" data-testid={`button-delete-statement-line-${line.id}`}><X className="h-3.5 w-3.5" /></button>}</td>
-                                </tr>;
-                              })}
-                          </tbody>
-                        </table>
+                                  }} className="rounded p-1 text-[#98a098] hover:bg-[#fbefec] hover:text-[#a44e40]" data-testid={`button-delete-statement-line-${line.id}`}><X className="h-3.5 w-3.5" /></button>
+                                ) : null,
+                            },
+                          ]}
+                          exportFilename="bank_statement_lines"
+                          emptyMessage="No statement lines yet. Add one manually or import a CSV / XLSX file."
+                          ariaLabel="Bank statement lines"
+                          onRowClicked={(line) => { if (!line.match && !isClosed) setStatementSelected(line.id); }}
+                          getRowId={(row) => String(row.id)}
+                        />
                       </div>
                     </div>
 
@@ -579,36 +602,50 @@ export default function BankReconciliation() {
                           {matchLine.isPending ? <LoaderCircle className="mr-1 h-3 w-3 animate-spin" /> : <Check className="mr-1 h-3 w-3" />} Match selected
                         </Button>}
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[710px] border-collapse text-left text-[11px]">
-                          <thead className="bg-[#f7f8f5] text-[9px] uppercase tracking-[.09em] text-[#79837a]"><tr>
-                            {["", "Date", "Voucher", "Branch / details", "Debit", "Credit", "Match"].map(title => <th key={title} className="border-y border-[#e5e9e3] px-2.5 py-2 font-bold">{title}</th>)}
-                          </tr></thead>
-                          <tbody>
-                            {filteredBookLines.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-xs text-[#899189]">{selectedStatement ? "No available posted line has the required debit or credit amount." : "No outstanding posted book lines for this account and period."}</td></tr> :
-                              filteredBookLines.map((line, index) => {
-                                const key = `${line.journalEntryId}:${line.journalLineIndex}`;
-                                const active = bookSelected === key;
-                                const canSelect = Boolean(selectedStatement) && !isClosed;
-                                return <tr key={key} data-testid={`row-book-line-${line.journalEntryId}-${line.journalLineIndex}`}
-                                  onClick={() => canSelect && setBookSelected(active ? "" : key)}
-                                  className={`border-b border-[#edf0eb] ${canSelect ? "cursor-pointer hover:bg-[#f8faf6]" : ""} ${active ? "bg-[#edf4eb] ring-inset ring-1 ring-[#77977a]" : ""}`}>
-                                  <td className="px-2.5 py-2 text-center font-mono text-[#9ba39b]">{index + 1}</td>
-                                  <td className="whitespace-nowrap px-2.5 py-2 text-[#657168]">{line.date}</td>
-                                  <td className="whitespace-nowrap px-2.5 py-2"><p className="font-mono font-semibold text-[#586a5d]">{line.voucher}</p><p className="text-[9px] text-[#899189]">{line.voucherType}</p></td>
-                                  <td className="max-w-[190px] px-2.5 py-2"><p className="truncate font-medium text-[#46544a]">{line.description}</p><p className="truncate text-[10px] text-[#8b948d]">{line.branch} · {line.reference || line.payee || "—"}</p></td>
-                                  <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-[#4d7955]">{number(line.debit) ? fmt(line.debit) : "—"}</td>
-                                  <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-[#a35746]">{number(line.credit) ? fmt(line.credit) : "—"}</td>
-                                  <td className="whitespace-nowrap px-2.5 py-2">
-                                    {line.matched ? <button type="button" disabled={isClosed || !line.matchedInThisSession} onClick={event => { event.stopPropagation(); doUnmatch(statementLines.find(item => item.match?.journalEntryId === line.journalEntryId && Number(item.match?.journalLineIndex) === Number(line.journalLineIndex)) ?? {}); }}
-                                      className="rounded-full bg-[#eaf3e9] px-2 py-1 text-[9px] font-semibold text-[#54775a] disabled:opacity-70" data-testid={`button-unmatch-book-${line.journalEntryId}-${line.journalLineIndex}`}>
-                                      {line.matchedInThisSession ? "Matched here · undo" : `Matched · ${line.matchedSessionNo || "another period"}`}
-                                    </button> : line.matchedInThisSession ? <span className="text-[9px] text-[#718072]">Matched here</span> : <span className="text-[9px] text-[#9aa29b]">Open</span>}
-                                  </td>
-                                </tr>;
-                              })}
-                          </tbody>
-                        </table>
+                      <div className="p-2">
+                        <DataTable
+                          data={filteredBookLines.map((line, index) => ({
+                            ...line,
+                            rowKey: `${line.journalEntryId}:${line.journalLineIndex}`,
+                            rowNum: index + 1,
+                            detailsDisplay: [line.description, line.branch, line.reference || line.payee].filter(Boolean).join(" · "),
+                            debitNum: number(line.debit),
+                            creditNum: number(line.credit),
+                            matchLabel: line.matched ? (line.matchedInThisSession ? "Matched here" : `Matched · ${line.matchedSessionNo || "another period"}`) : "Open",
+                          }))}
+                          columns={[
+                            { field: "rowNum", headerName: "#", maxWidth: 50, cellClass: "font-mono text-[#9ba39b]" },
+                            { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 95 },
+                            { field: "voucher", headerName: "Voucher", filterable: true, minWidth: 105, cellClass: "font-mono font-semibold text-[#586a5d]" },
+                            { field: "detailsDisplay", headerName: "Branch / details", filterable: true, minWidth: 160, flex: 1.4 },
+                            { field: "debitNum", headerName: "Debit", dataType: "currency", minWidth: 105, cellClass: "text-[#4d7955]", valueFormatter: ({ value }) => (Number(value) ? fmt(value) : "—") },
+                            { field: "creditNum", headerName: "Credit", dataType: "currency", minWidth: 105, cellClass: "text-[#a35746]", valueFormatter: ({ value }) => (Number(value) ? fmt(value) : "—") },
+                            {
+                              field: "matchLabel",
+                              headerName: "Match",
+                              filterable: true,
+                              minWidth: 120,
+                              cellRenderer: ({ data: line }: { data?: any }) =>
+                                line?.matched ? (
+                                  <button type="button" disabled={isClosed || !line.matchedInThisSession} onClick={event => { event.stopPropagation(); doUnmatch(statementLines.find(item => item.match?.journalEntryId === line.journalEntryId && Number(item.match?.journalLineIndex) === Number(line.journalLineIndex)) ?? {}); }}
+                                    className="rounded-full bg-[#eaf3e9] px-2 py-0.5 text-[10px] font-semibold text-[#54775a] disabled:opacity-70" data-testid={`button-unmatch-book-${line.journalEntryId}-${line.journalLineIndex}`}>
+                                    {line.matchedInThisSession ? "Matched here · undo" : `Matched · ${line.matchedSessionNo || "another period"}`}
+                                  </button>
+                                ) : (
+                                  <span className="text-[10px] text-[#9aa29b]">Open</span>
+                                ),
+                            },
+                          ]}
+                          exportFilename="posted_book_lines"
+                          emptyMessage={selectedStatement ? "No available posted line has the required debit or credit amount." : "No outstanding posted book lines for this account and period."}
+                          ariaLabel="Posted book lines"
+                          onRowClicked={(line) => {
+                            if (Boolean(selectedStatement) && !isClosed) {
+                              setBookSelected(bookSelected === line.rowKey ? "" : line.rowKey);
+                            }
+                          }}
+                          getRowId={(row) => String(row.rowKey)}
+                        />
                       </div>
                     </div>
                   </div>
