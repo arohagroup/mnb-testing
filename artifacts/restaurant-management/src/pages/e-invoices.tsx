@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Check, ChevronsUpDown, Download, LoaderCircle, Plus, Receipt, Search, Send, UserRound } from "lucide-react";
+import { AlertCircle, Check, ChevronsUpDown, Download, LoaderCircle, MapPin, Plus, Receipt, Search, Send, UserRound } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { useToast } from "@/hooks/use-toast";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
@@ -636,18 +637,23 @@ export default function EInvoices() {
         {selectedLocation === "all" && (
           <div className="flex min-w-0 flex-col gap-1">
             <Label htmlFor="einvoice-filter-location" className="text-xs text-muted-foreground">Location</Label>
-            <select
-              id="einvoice-filter-location"
-              data-testid="select-einvoice-location"
-              value={locationFilter}
-              onChange={event => setLocationFilter(event.target.value)}
-              className="block h-10 w-60 max-w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              <option value="all">All Locations</option>
-              {invoiceLocations.map(location => (
-                <option key={location} value={location}>{location}</option>
-              ))}
-            </select>
+            <Select value={locationFilter} onValueChange={setLocationFilter}>
+              <SelectTrigger
+                id="einvoice-filter-location"
+                aria-label="Location"
+                data-testid="select-einvoice-location"
+                className="h-10 w-60 max-w-full rounded-xl border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm focus:ring-indigo-500"
+              >
+                <MapPin className="mr-2 h-4 w-4 shrink-0 text-indigo-500" aria-hidden="true" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start" className="max-h-72 min-w-[15rem] rounded-xl border-slate-200 p-1 shadow-lg">
+                <SelectItem value="all" className="rounded-lg text-sm focus:bg-indigo-50 focus:text-indigo-700">All Locations</SelectItem>
+                {invoiceLocations.map(location => (
+                  <SelectItem key={location} value={location} className="rounded-lg text-sm focus:bg-indigo-50 focus:text-indigo-700">{location}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
         <div className="space-y-1">

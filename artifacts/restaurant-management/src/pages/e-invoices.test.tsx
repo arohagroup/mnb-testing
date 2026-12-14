@@ -207,8 +207,8 @@ describe("E-Invoices", () => {
 
     expect(await screen.findByText("EINV-HOORA")).toBeTruthy();
     expect(screen.getByText("EINV-JUFFAIR")).toBeTruthy();
-    const locationSelect = screen.getByLabelText("Location");
-    fireEvent.change(locationSelect, { target: { value: "Hoora" } });
+    fireEvent.click(screen.getByLabelText("Location"));
+    fireEvent.click(await screen.findByRole("option", { name: "Hoora" }));
 
     await waitFor(() => {
       expect(screen.getByText("EINV-HOORA")).toBeTruthy();
