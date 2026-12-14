@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
@@ -62,6 +63,11 @@ export function AccountHistoryDialog({ account, accounts, onClose }: { account: 
 }
 
 const REQUIREMENTS = ["Required", "Allowed", "Not allowed"];
+const REQUIREMENT_HELP: Record<string, string> = {
+  Required: "Entries to this account must include a value for the dimension.",
+  Allowed: "A value may be added, but it is optional.",
+  "Not allowed": "Entries to this account must not carry the dimension.",
+};
 
 export function AccountDimensionsDialog({ account, onClose }: { account: any | null; onClose: () => void }) {
   const qc = useQueryClient();
@@ -74,7 +80,8 @@ export function AccountDimensionsDialog({ account, onClose }: { account: any | n
   const [rules, setRules] = useState<Record<string, string>>({});
   useEffect(() => {
     // Depend on the query result itself: a `data = []` default is a new array every render and loops.
-    setRules(Object.fromEntries((data ?? []).map((rule: any) => [rule.dimension_id, rule.requirement])));
+    // API responses are camelCased by the shared request helper.
+    setRules(Object.fromEntries((data ?? []).map((rule: any) => [String(rule.dimensionId), rule.requirement])));
   }, [data]);
   const save = useMutation({
     mutationFn: () => api.accounts.saveDimensionRules(String(account.id),
@@ -97,21 +104,40 @@ export function AccountDimensionsDialog({ account, onClose }: { account: any | n
             Dimensions are kept separate from the main account code. Choose which ones this account requires or allows.
           </DialogDescription>
         </DialogHeader>
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
+        {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p>
+          : (data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No active financial dimensions are set up yet.</p>
+          : (
           <div className="space-y-3">
-            {(data ?? []).map((rule: any) => (
-              <label key={rule.dimension_id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="font-medium">{rule.dimension_name}</span>
-                <select
-                  aria-label={`${rule.dimension_name} requirement`}
-                  className="h-9 w-40 rounded-lg border bg-background px-2 text-sm"
-                  value={rules[rule.dimension_id] ?? "Allowed"}
-                  onChange={event => setRules(current => ({ ...current, [rule.dimension_id]: event.target.value }))}
-                >
-                  {REQUIREMENTS.map(option => <option key={option}>{option}</option>)}
-                </select>
-              </label>
-            ))}
+            <div className="rounded-xl border divide-y">
+              <div className="grid grid-cols-[1fr_11rem] gap-3 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <span>Dimension</span><span>Rule for this account</span>
+              </div>
+              {(data ?? []).map((rule: any) => {
+                const id = String(rule.dimensionId);
+                const fieldId = `dimension-rule-${id}`;
+                return (
+                  <div key={id} className="grid grid-cols-[1fr_11rem] items-center gap-3 px-3 py-2.5">
+                    <label htmlFor={fieldId} className="text-sm font-medium">{rule.dimensionName}</label>
+                    <Select value={rules[id] ?? "Allowed"} onValueChange={value => setRules(current => ({ ...current, [id]: value }))}>
+                      <SelectTrigger id={fieldId} aria-label={`${rule.dimensionName} rule`} className="h-9 rounded-lg">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {REQUIREMENTS.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                );
+              })}
+            </div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {REQUIREMENTS.map(option => (
+                <div key={option} className="contents">
+                  <dt className="font-semibold text-foreground">{option}</dt>
+                  <dd>{REQUIREMENT_HELP[option]}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         )}
         <DialogFooter>
