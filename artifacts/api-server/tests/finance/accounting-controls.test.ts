@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  validateAccount, canApproveJournal, canDecideJournal, assertJournalScope,
+  validateAccount, validateHierarchy, codeMatchesLevel, canApproveJournal, canDecideJournal, assertJournalScope,
   nextDocumentNumber, nextVoucherNumber,
 } from "../../src/lib/accounting-rules";
 import { accountBranchOptions, BRANCH_LOCATION_NAMES_SQL } from "../../src/lib/branch-options";
@@ -31,6 +31,29 @@ test("account hierarchy and classification controls", () => {
   );
   assert.throws(()=>validateAccount({...body,parentId:"cash"},accounts,["Head Office"],"group"),/Circular/);
   assert.throws(()=>validateAccount({...body,parentId:null},accounts,["Head Office"],"group"),/children/);
+});
+test("four-level chart: class, group, account head and posting codes", () => {
+  const chart = [
+    { id: "l1", new_code: "200000", name: "Liabilities", type: "Liabilities", hierarchy_level: 1, is_group_account: true },
+    { id: "l2-eq", new_code: "210000", name: "Shareholder Equity", type: "Equity", parent_id: "l1", hierarchy_level: 2, is_group_account: true },
+    { id: "l3", new_code: "210100", name: "Capital", type: "Equity", parent_id: "l2-eq", hierarchy_level: 3, is_group_account: true },
+    { id: "l4", new_code: "210101", name: "Paid-up capital", type: "Equity", parent_id: "l3", hierarchy_level: 4, is_group_account: false },
+  ];
+  assert(codeMatchesLevel("100000", 1) && codeMatchesLevel("110000", 2) && codeMatchesLevel("110100", 3) && codeMatchesLevel("110101", 4));
+  assert(!codeMatchesLevel("110100", 4) && !codeMatchesLevel("110101", 3) && !codeMatchesLevel("11010", 4));
+  // Level 1 is presentation only: an Equity group may sit under the Liabilities class.
+  assert.equal(validateHierarchy({ parentId: "l1", newCode: "220000", type: "Equity", isGroupAccount: true }, chart), 2);
+  assert.equal(validateHierarchy({ parentId: "l3", newCode: "210102", type: "Equity", isGroupAccount: false }, chart), 4);
+  for (const [input, pattern] of [
+    [{ parentId: "l3", newCode: "210101", type: "Equity", isGroupAccount: false }, /already used/],
+    [{ parentId: "l3", newCode: "220101", type: "Equity", isGroupAccount: false }, /must start with 2101/],
+    [{ parentId: "l3", newCode: "210102", type: "Liabilities", isGroupAccount: false }, /account type Equity/],
+    [{ parentId: "l2-eq", newCode: "210200", type: "Equity", isGroupAccount: false }, /account head/],
+    [{ parentId: "l3", newCode: "210102", type: "Equity", isGroupAccount: true }, /groups can only be levels 1 to 3/],
+    [{ parentId: "l4", newCode: "210102", type: "Equity", isGroupAccount: false }, /account head/],
+  ] as const) {
+    assert.throws(() => validateHierarchy(input, chart), pattern);
+  }
 });
 test("new accounts allow only eight outlets and shared scope while legacy edits retain their branch", () => {
   const branchOptions = accountBranchOptions();

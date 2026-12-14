@@ -1323,8 +1323,8 @@ const signedAccountBalance = (account: any) => {
 };
 
 /**
- * Attach the stored Category (level 1) and Classification (level 2) groups to
- * each account so reports can group, subtotal and drill down by hierarchy.
+ * Attach the stored Class (level 1), Group (level 2) and Account Head (level 3)
+ * to each account so reports can group, subtotal and drill down by hierarchy.
  */
 function withHierarchy<T extends Record<string, any>>(rows: T[], accounts: any[]) {
   const byId = new Map(accounts.map((account: any) => [String(account.id), account]));
@@ -1341,8 +1341,12 @@ function withHierarchy<T extends Record<string, any>>(rows: T[], accounts: any[]
     }
     const category = chain.find(node => Number(node.hierarchy_level) === 1) ?? chain[0];
     const classification = chain.find(node => Number(node.hierarchy_level) === 2) ?? chain[1];
+    const accountHead = chain.find(node => Number(node.hierarchy_level) === 3);
     return {
       ...row,
+      account_head_id: accountHead?.id ?? null,
+      account_head_name: accountHead?.name ?? null,
+      account_head_code: accountHead?.new_code ?? null,
       category_id: category?.id ?? null,
       category_name: category?.name ?? row.type ?? null,
       category_code: category?.new_code ?? null,

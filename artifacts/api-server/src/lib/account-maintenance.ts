@@ -60,13 +60,16 @@ export async function maintainAccount(staff: any, input: any, id?: string, deact
     if (typeof merged.newCode === "string") merged.newCode = merged.newCode.trim() || null;
     // New posting accounts use the main-account number as their code when no legacy code is given.
     if (!current && !String(merged.code ?? "").trim()) {
-      merged.code = merged.isGroupAccount ? groupCodeFor(String(merged.type ?? ""), String(merged.name ?? "")) : merged.newCode ?? "";
+      merged.code = merged.isGroupAccount
+        ? (merged.newCode ? `G-${merged.newCode}` : groupCodeFor(String(merged.type ?? ""), String(merged.name ?? "")))
+        : merged.newCode ?? "";
     }
     const parent = merged.parentId ? accounts.find(a => a.id === merged.parentId) : undefined;
-    // Posting accounts and classification groups inherit their place in the tree from the parent.
-    if (hierarchical && parent) {
+    // Below the level-1 class, accounts inherit the account type from their parent group.
+    // Posting accounts keep their own classification so reports group them as before.
+    if (hierarchical && parent && Number(parent.hierarchy_level) >= 2) {
       merged.type = parent.type;
-      if (!merged.isGroupAccount) merged.classification = parent.classification;
+      if (!merged.isGroupAccount && !merged.classification) merged.classification = parent.classification;
     }
     const body = validateAccount(merged, accounts, accountBranchOptions(current?.branch), id);
     const level = hierarchical ? validateHierarchy(body, accounts, id) : (current?.hierarchy_level ?? null);

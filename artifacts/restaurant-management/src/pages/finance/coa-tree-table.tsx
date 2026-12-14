@@ -1,7 +1,11 @@
+import { useMemo } from "react";
+import { AgGridReact } from "ag-grid-react";
+import type { ColDef, ICellRendererParams, RowClassParams, RowStyle } from "ag-grid-community";
 import { ChevronDown, ChevronRight, Edit2, FolderTree, History, Plus, Power, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { type AccountNode, existingCodeLabel, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
+import { financeDarkTheme, financeLightTheme, useIsDarkMode } from "@/components/ui/data-table";
+import { type AccountNode, LEVEL_NAMES, existingCodeLabel, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
 
 type Props = {
   nodes: AccountNode[];
@@ -18,119 +22,227 @@ type Props = {
   onDimensions: (account: any) => void;
 };
 
-const LEVEL_LABEL: Record<number, string> = { 1: "Category", 2: "Classification", 3: "Posting" };
+type TreeRow = {
+  id: string;
+  account: any;
+  node: AccountNode;
+  depth: number;
+  level: number;
+  group: boolean;
+  open: boolean;
+  balance: number;
+};
 
+const LEVEL_TINT: Record<number, string> = {
+  1: "bg-indigo-100 text-indigo-700 border-indigo-200",
+  2: "bg-sky-100 text-sky-700 border-sky-200",
+  3: "bg-amber-100 text-amber-800 border-amber-200",
+  4: "bg-emerald-100 text-emerald-700 border-emerald-200",
+};
+
+/** Group balances roll up the posting accounts beneath them. */
+function rolledBalance(node: AccountNode): number {
+  if (!isGroupNode(node.account)) return Number(node.account.balance ?? 0);
+  return node.children.reduce((sum, child) => sum + rolledBalance(child), 0);
+}
+
+const formatBalance = (value: number) =>
+  `BHD ${value.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
+
+/**
+ * Four-level Chart of Accounts tree (Class → Group → Account Head → Posting account)
+ * rendered with AG Grid. Rows are flattened from the stored tree so expand/collapse
+ * state stays with the page and works in AG Grid Community.
+ */
 export function CoaTreeTable(props: Props) {
-  const rows: Array<{ node: AccountNode; depth: number }> = [];
-  const walk = (nodes: AccountNode[], depth: number) => {
-    for (const node of nodes) {
-      rows.push({ node, depth });
-      const id = String(node.account.id);
-      const open = props.forceExpanded || (props.expanded[id] ?? false);
-      if (open && node.children.length) walk(node.children, depth + 1);
-    }
+  const isDark = useIsDarkMode();
+  const rows = useMemo(() => {
+    const result: TreeRow[] = [];
+    const walk = (nodes: AccountNode[], depth: number) => {
+      for (const node of nodes) {
+        const account = node.account;
+        const id = String(account.id);
+        const group = isGroupNode(account);
+        const open = props.forceExpanded || (props.expanded[id] ?? false);
+        result.push({ id, account, node, depth, group, open, level: Number(account.hierarchy_level ?? depth + 1), balance: rolledBalance(node) });
+        if (open && node.children.length) walk(node.children, depth + 1);
+      }
+    };
+    walk(props.nodes, 0);
+    return result;
+  }, [props.nodes, props.expanded, props.forceExpanded]);
+
+  const columns = useMemo<ColDef<TreeRow>[]>(() => [
+    {
+      headerName: "Account",
+      colId: "account",
+      pinned: "left",
+      minWidth: 360,
+      flex: 2,
+      valueGetter: params => params.data?.account.name,
+      cellRenderer: ({ data }: ICellRendererParams<TreeRow>) => {
+        if (!data) return null;
+        const { account, node, group, open, level, depth, id } = data;
+        return (
+          <div className="flex h-full items-center gap-1.5" style={{ paddingLeft: depth * 20 }} data-testid={`row-account-${id}`}>
+            {group ? (
+              <button
+                type="button"
+                aria-label={`${open ? "Collapse" : "Expand"} ${account.name}`}
+                aria-expanded={open}
+                data-testid={`button-toggle-${id}`}
+                disabled={props.forceExpanded || node.children.length === 0}
+                onClick={() => props.onToggle(id, !open)}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-muted disabled:opacity-40"
+              >
+                {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+              </button>
+            ) : <span className="w-6 shrink-0" />}
+            {group && <FolderTree className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            <div className="min-w-0 leading-tight">
+              {group ? (
+                <span className={`block truncate ${level === 1 ? "font-bold uppercase tracking-wide" : "font-semibold"}`}>{account.name}</span>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`View account activity and linked goods receipt notes for ${account.name}`}
+                  data-testid={`button-account-details-${id}`}
+                  onClick={() => props.onOpenDetails(account)}
+                  className="block max-w-full truncate rounded-sm text-left font-medium hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {account.name}
+                </button>
+              )}
+              {group && (
+                <span className="block text-[11px] text-muted-foreground">
+                  {node.postingCount} posting account{node.postingCount === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      headerName: "Level",
+      colId: "level",
+      width: 128,
+      valueGetter: params => params.data ? `L${params.data.level} ${LEVEL_NAMES[params.data.level] ?? "Group"}` : "",
+      cellRenderer: ({ data }: ICellRendererParams<TreeRow>) => data ? (
+        <Badge variant="outline" className={`text-[11px] font-medium ${LEVEL_TINT[data.level] ?? ""}`}>
+          L{data.level} · {LEVEL_NAMES[data.level] ?? "Group"}
+        </Badge>
+      ) : null,
+    },
+    {
+      headerName: "Code",
+      colId: "newCode",
+      width: 104,
+      valueGetter: params => params.data ? newCodeLabel(params.data.account) : "",
+      cellClass: params => `font-mono ${params.data?.group ? "text-muted-foreground" : "font-semibold text-primary"}`,
+    },
+    {
+      headerName: "Client Current Code",
+      colId: "clientCode",
+      width: 150,
+      valueGetter: params => params.data ? existingCodeLabel(params.data.account) : "",
+      valueFormatter: params => params.value || "—",
+      cellClass: "font-mono text-muted-foreground",
+    },
+    {
+      headerName: "Type",
+      colId: "type",
+      width: 150,
+      valueGetter: params => params.data?.account.type,
+      cellRenderer: ({ data }: ICellRendererParams<TreeRow>) => data ? (
+        <Badge variant="outline" className={`text-xs ${props.typeColors[data.account.type] || ""}`}>{data.account.type}</Badge>
+      ) : null,
+    },
+    {
+      headerName: "Classification",
+      colId: "classification",
+      minWidth: 150,
+      flex: 1,
+      valueGetter: params => params.data?.group ? "" : params.data?.account.classification || "Needs review",
+      valueFormatter: params => params.value || "—",
+    },
+    { headerName: "Branch", colId: "branch", width: 130, valueGetter: params => params.data?.account.branch },
+    {
+      headerName: "Balance",
+      colId: "balance",
+      width: 140,
+      type: "rightAligned",
+      valueGetter: params => params.data?.balance ?? 0,
+      valueFormatter: params => formatBalance(Number(params.value ?? 0)),
+      cellClass: params => params.data?.group ? "font-bold" : "font-semibold",
+    },
+    {
+      headerName: "Status",
+      colId: "status",
+      width: 104,
+      valueGetter: params => params.data?.account.status,
+      cellRenderer: ({ data }: ICellRendererParams<TreeRow>) => data ? (
+        <Badge variant="outline" className={`text-xs ${data.account.status === "Active" ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600"}`}>
+          {data.account.status}
+        </Badge>
+      ) : null,
+    },
+    {
+      headerName: "Actions",
+      colId: "actions",
+      pinned: "right",
+      width: 196,
+      cellRenderer: ({ data }: ICellRendererParams<TreeRow>) => {
+        if (!data) return null;
+        const { account: acc, group, level } = data;
+        const childLabel = LEVEL_NAMES[level + 1]?.toLowerCase() ?? "account";
+        return (
+          <div className="flex h-full items-center gap-1">
+            {group && level < 4 && (
+              <Button size="icon" variant="ghost" title={`Add ${childLabel}`} aria-label={`Add account under ${acc.name}`} onClick={() => props.onAddChild(acc)} className="h-7 w-7"><Plus className="w-3.5 h-3.5" /></Button>
+            )}
+            <Button size="icon" variant="ghost" title="Edit or move" aria-label={`Edit ${acc.name}`} onClick={() => props.onEdit(acc)} className="h-7 w-7"><Edit2 className="w-3.5 h-3.5" /></Button>
+            {!group && (
+              <Button size="icon" variant="ghost" title="Financial dimensions" aria-label={`Financial dimensions for ${acc.name}`} onClick={() => props.onDimensions(acc)} className="h-7 w-7"><SlidersHorizontal className="w-3.5 h-3.5" /></Button>
+            )}
+            <Button size="icon" variant="ghost" title="Change history" aria-label={`Change history for ${acc.name}`} onClick={() => props.onHistory(acc)} className="h-7 w-7"><History className="w-3.5 h-3.5" /></Button>
+            <Button size="icon" variant="ghost" title={acc.status === "Active" ? "Deactivate" : "Activate"} aria-label={`${acc.status === "Active" ? "Deactivate" : "Activate"} ${acc.name}`} onClick={() => props.onToggleStatus(acc)} className="h-7 w-7">
+              <Power className="w-3.5 h-3.5" />
+            </Button>
+            <Button size="icon" variant="ghost" title="Delete (deactivates and keeps history)" aria-label={`Delete ${acc.name}`} onClick={() => props.onDeactivate(acc)} className="h-7 w-7 text-destructive hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></Button>
+          </div>
+        );
+      },
+    },
+  ], [props]);
+
+  const rowStyle = (params: RowClassParams<TreeRow>): RowStyle | undefined => {
+    const data = params.data;
+    if (!data?.group) return undefined;
+    const light: Record<number, string> = { 1: "#eef2ff", 2: "#f8fafc", 3: "#fcfcfd" };
+    const dark: Record<number, string> = { 1: "#1e1b4b", 2: "#1e293b", 3: "#172033" };
+    return { backgroundColor: (isDark ? dark : light)[data.level] };
   };
-  walk(props.nodes, 0);
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" role="treegrid" aria-label="Chart of accounts hierarchy">
-        <thead className="bg-muted/40 border-b">
-          <tr>
-            {["Account", "Existing Code", "New Code", "Type", "Classification", "Branch", "Balance", "Status", "Actions"].map(h => (
-              <th key={h} className={`px-4 py-3 font-medium text-muted-foreground whitespace-nowrap ${h === "Balance" ? "text-right" : "text-left"}`}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.length === 0 ? (
-            <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No accounts found</td></tr>
-          ) : rows.map(({ node, depth }) => {
-            const acc = node.account;
-            const id = String(acc.id);
-            const group = isGroupNode(acc);
-            const level = Number(acc.hierarchy_level ?? depth + 1);
-            const open = props.forceExpanded || (props.expanded[id] ?? false);
-            const roleLabel = group ? (LEVEL_LABEL[level] ?? "Group") : "Posting";
-            return (
-              <tr
-                key={id}
-                role="row"
-                aria-level={depth + 1}
-                aria-expanded={group ? open : undefined}
-                data-testid={`row-account-${id}`}
-                className={level === 1 && group ? "bg-muted/30 hover:bg-muted/40" : group ? "bg-muted/10 hover:bg-muted/20" : "hover:bg-muted/20"}
-              >
-                <td className="px-4 py-2.5" style={{ paddingLeft: 12 + depth * 22 }}>
-                  <div className="flex items-center gap-1.5">
-                    {group ? (
-                      <button
-                        type="button"
-                        aria-label={`${open ? "Collapse" : "Expand"} ${acc.name}`}
-                        data-testid={`button-toggle-${id}`}
-                        disabled={props.forceExpanded || node.children.length === 0}
-                        onClick={() => props.onToggle(id, !open)}
-                        className="flex h-6 w-6 items-center justify-center rounded hover:bg-muted disabled:opacity-40"
-                      >
-                        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                      </button>
-                    ) : <span className="w-6" />}
-                    {group && <FolderTree className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-                    <div className="min-w-0">
-                      {group ? (
-                        <span className={level === 1 ? "font-bold" : "font-semibold"}>{acc.name}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={`View account activity and linked goods receipt notes for ${acc.name}`}
-                          data-testid={`button-account-details-${id}`}
-                          onClick={() => props.onOpenDetails(acc)}
-                          className="text-left font-medium hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
-                        >
-                          {acc.name}
-                        </button>
-                      )}
-                      <p className="text-xs text-muted-foreground">
-                        {roleLabel} · Level {level}
-                        {group && ` · ${node.postingCount} account${node.postingCount === 1 ? "" : "s"}`}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{existingCodeLabel(acc) || "—"}</td>
-                <td className={`px-4 py-2.5 font-mono text-xs ${group ? "text-muted-foreground" : "font-semibold text-primary"}`}>{newCodeLabel(acc) || "—"}</td>
-                <td className="px-4 py-2.5">
-                  <Badge variant="outline" className={`text-xs ${props.typeColors[acc.type] || ""}`}>{acc.type}</Badge>
-                </td>
-                <td className="px-4 py-2.5 text-xs">{level === 1 && group ? "—" : acc.classification || "Needs classification review"}</td>
-                <td className="px-4 py-2.5 text-xs">{acc.branch}</td>
-                <td className={`px-4 py-2.5 text-right whitespace-nowrap ${group ? "font-bold" : "font-semibold"}`}>BHD {Number(acc.balance).toFixed(3)}</td>
-                <td className="px-4 py-2.5">
-                  <Badge variant="outline" className={`text-xs ${acc.status === "Active" ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600"}`}>
-                    {acc.status}
-                  </Badge>
-                </td>
-                <td className="px-4 py-2.5">
-                  <div className="flex gap-1">
-                    {group && level < 3 && (
-                      <Button size="icon" variant="ghost" title={level === 1 ? "Add classification" : "Add posting account"} aria-label={`Add account under ${acc.name}`} onClick={() => props.onAddChild(acc)} className="h-7 w-7"><Plus className="w-3.5 h-3.5" /></Button>
-                    )}
-                    <Button size="icon" variant="ghost" title="Edit or move" aria-label={`Edit ${acc.name}`} onClick={() => props.onEdit(acc)} className="h-7 w-7"><Edit2 className="w-3.5 h-3.5" /></Button>
-                    {!group && (
-                      <Button size="icon" variant="ghost" title="Financial dimensions" aria-label={`Financial dimensions for ${acc.name}`} onClick={() => props.onDimensions(acc)} className="h-7 w-7"><SlidersHorizontal className="w-3.5 h-3.5" /></Button>
-                    )}
-                    <Button size="icon" variant="ghost" title="Change history" aria-label={`Change history for ${acc.name}`} onClick={() => props.onHistory(acc)} className="h-7 w-7"><History className="w-3.5 h-3.5" /></Button>
-                    <Button size="icon" variant="ghost" title={acc.status === "Active" ? "Deactivate" : "Activate"} aria-label={`${acc.status === "Active" ? "Deactivate" : "Activate"} ${acc.name}`} onClick={() => props.onToggleStatus(acc)} className="h-7 w-7">
-                      <Power className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button size="icon" variant="ghost" title="Delete (deactivates and keeps history)" aria-label={`Delete ${acc.name}`} onClick={() => props.onDeactivate(acc)} className="h-7 w-7 text-destructive hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></Button>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="w-full" role="region" aria-label="Chart of accounts hierarchy">
+      <AgGridReact
+        theme={isDark ? financeDarkTheme : financeLightTheme}
+        rowData={rows}
+        columnDefs={columns}
+        defaultColDef={{ sortable: false, resizable: true, suppressMovable: true, suppressHeaderMenuButton: true }}
+        getRowId={params => (params.data as TreeRow).id}
+        getRowStyle={rowStyle}
+        domLayout="autoHeight"
+        rowHeight={44}
+        headerHeight={38}
+        suppressColumnVirtualisation
+        suppressCellFocus
+        enableCellTextSelection
+        ensureDomOrder
+        animateRows={false}
+        overlayNoRowsTemplate='<span class="text-xs text-muted-foreground">No accounts found</span>'
+      />
     </div>
   );
 }

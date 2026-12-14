@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -148,7 +148,8 @@ describe("Chart of Accounts GRN links", () => {
     expect(await screen.findByText("GRN-2026-007")).toBeTruthy();
     expect(screen.getByText("North Supplies")).toBeTruthy();
     expect(screen.getByText("Desk")).toBeTruthy();
-    expect(screen.getAllByText("BHD 100.000")).toHaveLength(2);
+    // Line total, pinned GRN total and the GRN value summary.
+    expect(within(screen.getByRole("dialog")).getAllByText("BHD 100.000").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("GRN-2026-008")).toBeNull();
     expect(api.accounts.goodsReceipts).toHaveBeenCalledWith("account-furniture");
 
@@ -323,4 +324,40 @@ describe("Chart of Accounts GRN links", () => {
     }));
   });
 
+  it("shows the four-level hierarchy with new and client codes and expands level by level", async () => {
+    const user = userEvent.setup();
+    const group = (id: string, name: string, level: number, code: string, parent?: string) => ({
+      id, code: `G-${code}`, new_code: code, name, type: "Assets", status: "Active", branch: "All Branches",
+      is_group_account: true, hierarchy_level: level, parent_id: parent ?? null, display_order: Number(code), balance: 0,
+    });
+    vi.mocked(api.accounts.list).mockResolvedValue([
+      group("l1", "Assets", 1, "100000"),
+      group("l2", "Current Assets", 2, "120000", "l1"),
+      group("l3", "Cash in Hand", 3, "120100", "l2"),
+      { id: "l4", code: "12000", new_code: "120101", name: "Main Cash", type: "Assets", classification: "Current Assets",
+        status: "Active", branch: "All Branches", is_group_account: false, hierarchy_level: 4, parent_id: "l3", balance: 25 },
+    ] as any);
+    vi.mocked(api.accounts.classifications).mockResolvedValue({} as any);
+    vi.mocked(api.config.branches).mockResolvedValue([] as any);
+    vi.mocked(api.finance.accountMappings).mockResolvedValue({} as any);
+    vi.mocked(api.finance.bankAccounts).mockResolvedValue([] as any);
+    vi.mocked(api.finance.postingEvents).mockResolvedValue({ events: [] } as any);
+    vi.mocked(api.paymentMethods.list).mockResolvedValue([] as any);
+    vi.mocked(api.expenses.list).mockResolvedValue([] as any);
+    vi.mocked(api.pettyCash.list).mockResolvedValue([] as any);
+    vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
+
+    renderWithQuery(<ChartOfAccounts />);
+    await user.click(await screen.findByRole("button", { name: "Expand Assets" }));
+    await user.click(await screen.findByRole("button", { name: "Expand Current Assets" }));
+    await user.click(await screen.findByRole("button", { name: "Expand Cash in Hand" }));
+    await screen.findByRole("button", { name: "View account activity and linked goods receipt notes for Main Cash" });
+    for (const label of ["L1 · Class", "L2 · Group", "L3 · Account Head", "L4 · Posting"]) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+    expect(screen.getByText("120101")).toBeTruthy();
+    expect(screen.getByText("12000")).toBeTruthy();
+    // Group balances roll up the posting accounts below them.
+    expect(screen.getAllByText("BHD 25.000").length).toBe(4);
+  });
 });

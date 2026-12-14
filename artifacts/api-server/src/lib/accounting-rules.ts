@@ -40,8 +40,9 @@ export function validateAccount(input: any, accounts: any[], branches: string[],
   if (newCode && !input.isGroupAccount && accounts.some(a =>
     a.id !== id && !isGroup(a, accounts) && (a.new_code ?? a.newCode) === newCode,
   )) fail(`New code ${newCode} is already used by another posting account`);
-  const isTopLevelGroup = input.isGroupAccount === true && !input.parentId && !input.classification;
-  if (!isTopLevelGroup && !ACCOUNT_CLASSIFICATIONS[input.type]?.includes(input.classification)) fail("Choose a classification belonging to the account type");
+  // Summary groups may leave classification empty; posting accounts always carry one.
+  const unclassifiedGroup = input.isGroupAccount === true && !input.classification;
+  if (!unclassifiedGroup && !ACCOUNT_CLASSIFICATIONS[input.type]?.includes(input.classification)) fail("Choose a classification belonging to the account type");
   if (!branches.includes(input.branch)) fail("Choose a valid branch");
   if (!["Active", "Inactive"].includes(input.status)) fail("Status must be Active or Inactive");
   if (typeof input.isGroupAccount !== "boolean") fail("Choose Group or Posting account");
@@ -56,35 +57,43 @@ export function validateAccount(input: any, accounts: any[], branches: string[],
     next = parent.parent_id;
   }
   const parent = accounts.find(a => a.id === parentId);
+  // A level-1 class (e.g. Liabilities holding Shareholder Equity) is presentation only and may mix types.
+  const presentationParent = Number(parent?.hierarchy_level) === 1;
   if (parent && (!isGroup(parent, accounts) || parent.status !== "Active" ||
-      canonicalType(parent.type) !== canonicalType(input.type) ||
+      (!presentationParent && canonicalType(parent.type) !== canonicalType(input.type)) ||
       ![input.branch, "All Branches"].includes(parent.branch))) fail("Parent must be an active compatible group account in the same branch");
   const children = id ? accounts.filter(a => a.parent_id === id) : [];
+  const presentationGroup = Number(accounts.find(a => a.id === id)?.hierarchy_level) === 1 && !parentId;
   if (children.length && !input.isGroupAccount) fail("An account with children must remain a group account");
-  if (children.some(a => canonicalType(a.type) !== canonicalType(input.type) ||
+  if (children.some(a => (!presentationGroup && canonicalType(a.type) !== canonicalType(input.type)) ||
       ![a.branch, "All Branches"].includes(input.branch))) fail("Changes would make child accounts incompatible");
   return { ...input, code: input.code.trim(), name: input.name.trim(), parentId, newCode: newCode || null };
 }
 
-export const MAX_HIERARCHY_LEVEL = 3;
-const NEW_CODE_PREFIX: Record<string, string> = {
-  Assets: "1", Liabilities: "2", Equity: "3", Revenue: "4", "Other Income": "4",
-  "Cost of Goods Sold": "5", Expenses: "6", "Other Expenses": "7",
-};
-
-/** Expected first digit of a six-digit main-account code. */
-export function expectedNewCodePrefix(type: string, classification?: string | null) {
-  return classification === "Cost of Sales" ? "5" : NEW_CODE_PREFIX[type];
-}
-
-/** True once the chart has been migrated to the stored three-level hierarchy. */
+export const MAX_HIERARCHY_LEVEL = 4;
+/** True once the chart has been migrated to the stored multi-level hierarchy. */
 export function isHierarchicalChart(accounts: any[]) {
   return accounts.some(a => a.hierarchy_level != null);
 }
 
+/** Digits a code at each level shares with its parent (1xxxxx → 11xxxx → 1101xx → 110101). */
+const LEVEL_PREFIX_LENGTH: Record<number, number> = { 1: 1, 2: 2, 3: 4, 4: 6 };
+
+/** Six-digit code shape for a hierarchy level: trailing zeros mark summary levels. */
+export function codeMatchesLevel(code: string, level: number) {
+  if (!/^\d{6}$/.test(code)) return false;
+  const significant = LEVEL_PREFIX_LENGTH[level];
+  if (!significant) return false;
+  const own = code.slice(level === 1 ? 0 : LEVEL_PREFIX_LENGTH[level - 1], significant);
+  return /[1-9]/.test(own) && /^0*$/.test(code.slice(significant));
+}
+
 /**
- * Three-level rules: Level 1 category group → Level 2 classification group →
- * Level 3 posting account. Returns the derived hierarchy level.
+ * Four-level rules: Level 1 account class → Level 2 account group →
+ * Level 3 account head → Level 4 posting (detail) account.
+ * Level 1 is a presentation group and may hold groups of different types;
+ * from Level 2 down, children share the parent's account type.
+ * Returns the derived hierarchy level.
  */
 export function validateHierarchy(input: any, accounts: any[], id?: string): number {
   const fail = (message: string): never => { throw Object.assign(new Error(message), { statusCode: 400 }); };
@@ -92,26 +101,35 @@ export function validateHierarchy(input: any, accounts: any[], id?: string): num
   const parentLevel = parent ? Number(parent.hierarchy_level ?? 0) : 0;
   if (parent && !parentLevel) fail("The selected parent is not part of the account hierarchy");
   const level = parentLevel + 1;
-  if (level > MAX_HIERARCHY_LEVEL) fail("Posting accounts must sit directly under a classification (level 2) group");
-  if (input.isGroupAccount) {
-    if (level === 3) fail("Group accounts can only be created as a category (level 1) or classification (level 2)");
-    if (level === 2 && parent.type !== input.type) fail("A classification must have the same account type as its category");
-    if (level === 1 && input.classification) fail("A category (level 1) group does not take a classification");
-    if (level === 2 && !input.classification) fail("Choose the classification this group represents");
-    const children = id ? accounts.filter(a => a.parent_id === id) : [];
-    if (children.some(child => Number(child.hierarchy_level ?? 0) !== level + 1)) fail("Moving this group would break its child accounts' levels");
-    if (level === 1 && children.some(child => child.type !== input.type)) fail("Changes would make child accounts incompatible");
-    if (level === 2 && children.some(child => child.type !== input.type || child.classification !== input.classification)) {
-      fail("Child accounts must keep this group's type and classification");
+  if (level > MAX_HIERARCHY_LEVEL) fail("Posting accounts must sit directly under an account head (level 3)");
+  const newCode = String(input.newCode ?? "").trim();
+  if (!codeMatchesLevel(newCode, level)) {
+    fail(`Level ${level} codes must have 6 digits${level < 4 ? ` ending in ${"0".repeat(6 - LEVEL_PREFIX_LENGTH[level])}` : " and must not end in 00"}`);
+  }
+  if (parent) {
+    const parentCode = String(parent.new_code ?? "");
+    const prefix = parentCode.slice(0, LEVEL_PREFIX_LENGTH[parentLevel]);
+    if (!newCode.startsWith(prefix)) fail(`Codes under ${parentCode} ${parent.name} must start with ${prefix}`);
+    if (parentLevel >= 2 && canonicalType(parent.type) !== canonicalType(input.type)) {
+      fail(`Accounts under ${parent.name} must use account type ${parent.type}`);
     }
-  } else {
-    if (level !== 3) fail("Posting accounts must be placed under a classification (level 2) group");
-    if (parent.type !== input.type) fail(`Posting accounts under ${parent.name} must use type ${parent.type}`);
-    if (parent.classification !== input.classification) fail(`Posting accounts under ${parent.name} must use classification ${parent.classification}`);
-    const newCode = String(input.newCode ?? "").trim();
-    if (!/^\d{6}$/.test(newCode)) fail("New code must be a 6-digit main account number");
-    const prefix = expectedNewCodePrefix(input.type, input.classification);
-    if (prefix && !newCode.startsWith(prefix)) fail(`New codes for ${input.type} / ${input.classification} must start with ${prefix}`);
+  }
+  if (accounts.some(a => a.id !== id && a.hierarchy_level != null && String(a.new_code ?? "") === newCode)) {
+    fail(`Code ${newCode} is already used in the chart of accounts`);
+  }
+  const children = id ? accounts.filter(a => a.parent_id === id) : [];
+  if (input.isGroupAccount) {
+    if (level === MAX_HIERARCHY_LEVEL) fail("Level 4 accounts are posting accounts; groups can only be levels 1 to 3");
+    if (children.some(child => Number(child.hierarchy_level ?? 0) !== level + 1)) fail("Moving this group would break its child accounts' levels");
+    if (level >= 2 && children.some(child => canonicalType(child.type) !== canonicalType(input.type))) {
+      fail("Child accounts must keep this group's account type");
+    }
+    const childPrefix = newCode.slice(0, LEVEL_PREFIX_LENGTH[level]);
+    if (children.some(child => !String(child.new_code ?? "").startsWith(childPrefix))) {
+      fail(`Child account codes must start with ${childPrefix}; renumber them before changing this group's code`);
+    }
+  } else if (level !== MAX_HIERARCHY_LEVEL) {
+    fail("Posting accounts must be placed under an account head (level 3)");
   }
   return level;
 }

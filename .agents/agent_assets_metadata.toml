@@ -359,3 +359,17 @@ mtime_ms = 1796987346044
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/8f018d84-c48c-438b-b62b-5aadb677fa46/357a5378-ee61-4d3c-bc66-eba8a6a275a7"
 storage_version_token = "1796987355612759"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "vAeQXzlCuNLU6mAbtkQa5"
+uri = "file://deliverables/Chart_of_Accounts_4_Level.xlsx"
+type = "table"
+title = "Chart of Accounts – 4 Level"
+description = "COA (4-Level) mapped by Client Current Code, Exceptions with recommended fixes, and Notes."
+logical_id = "f0b7cc6c-ad8b-4417-aece-a04e64b2d7b4"
+content_hash = "sha256:0602d0becb5abdbdb3dcbacd884e88f5b165f84aac47cdc613501e931c60a953"
+size = 164157
+mtime_ms = 1797235114121
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/f0b7cc6c-ad8b-4417-aece-a04e64b2d7b4/2dcee655-3bc3-4a40-9fca-64c91e4ad3df"
+storage_version_token = "1797237378007400"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

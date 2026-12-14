@@ -17,7 +17,7 @@ import { LOCATION_NAMES } from "@/context/location-context";
 import { AccountGoodsReceiptsDialog } from "./account-goods-receipts-dialog";
 import { PosAccountingReadiness } from "./pos-accounting-readiness";
 import { CHART_OF_ACCOUNTS_SECTION_KEYS, isSectionExpanded, setSectionExpanded } from "@/lib/chart-of-accounts-section-state";
-import { accountDisplayLabel, buildAccountTree, filterAccountTree, flattenTree, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
+import { LEVEL_NAMES, accountCodeProblem, accountDisplayLabel, buildAccountTree, filterAccountTree, flattenTree, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
 import { CoaTreeTable } from "./coa-tree-table";
 import { AccountDimensionsDialog, AccountHistoryDialog, FinancialDimensionsDialog } from "./coa-dialogs";
 
@@ -445,11 +445,11 @@ export default function ChartOfAccounts() {
   };
 
   const openCreate = () => { setForm(emptyForm()); setCreateOpen(true); };
-  // Adding under a category creates a classification group; under a classification, a posting account.
+  // Adding under a class or group creates the next summary level; under an account head, a posting account.
   const openCreateChild = (parent:any) => {
-    const parentLevel = Number(parent.hierarchy_level ?? levelFor(getParentId(parent)));
+    const parentLevel = levelOf(parent);
     setForm({ ...emptyForm(), type: parent.type, parentId: String(parent.id), branch: "All Branches",
-      isGroupAccount: parentLevel === 1, classification: parentLevel === 2 ? parent.classification || "" : "" });
+      isGroupAccount: parentLevel < 3, classification: parentLevel >= 2 ? parent.classification || "" : "" });
     setCreateOpen(true);
   };
   const openEdit   = (acc:any) => {
@@ -463,17 +463,18 @@ export default function ChartOfAccounts() {
     if (!form.name.trim()) {
       toast({ title: "Validation Error", description: "Account name is required.", variant: "destructive" }); return;
     }
-    if (!form.isGroupAccount && !/^\d{6}$/.test(form.newCode.trim())) {
-      toast({ title: "Validation Error", description: "Posting accounts need a 6-digit New Code.", variant: "destructive" }); return;
+    if (!form.isGroupAccount && (!formParent || formLevel !== 4)) {
+      toast({ title: "Validation Error", description: "Choose an account head (level 3) as the parent.", variant: "destructive" }); return;
     }
-    if (!form.isGroupAccount && (!formParent || formLevel !== 3)) {
-      toast({ title: "Validation Error", description: "Choose a classification (level 2) group as the parent.", variant: "destructive" }); return;
+    const codeProblem = accountCodeProblem(form.newCode.trim(), formLevel, formParent ? newCodeLabel(formParent) : null);
+    if (codeProblem) {
+      toast({ title: "Validation Error", description: codeProblem, variant: "destructive" }); return;
     }
-    if (form.isGroupAccount && formLevel === 2 && !form.classification) {
-      toast({ title: "Validation Error", description: "Choose the classification this group represents.", variant: "destructive" }); return;
+    if (!form.isGroupAccount && !form.classification) {
+      toast({ title: "Validation Error", description: "Choose a classification for the posting account.", variant: "destructive" }); return;
     }
     if (editAccount && !form.code.trim()) {
-      toast({ title: "Validation Error", description: "Existing code is required.", variant: "destructive" }); return;
+      toast({ title: "Validation Error", description: "Client current code is required.", variant: "destructive" }); return;
     }
     if (editAccount) {
       updateMutation.mutate({ id: editAccount.id, data: { ...form, parentId: form.parentId || null } });
@@ -503,6 +504,10 @@ export default function ChartOfAccounts() {
     }
     return level;
   };
+  const levelOf = (acc: any) => Number(acc?.hierarchy_level ?? levelFor(getParentId(acc)));
+  const formParentAccount = accounts.find(a => String(a.id) === String(form.parentId));
+  // Below the level-1 class, the account type comes from the parent group.
+  const typeFromParent = Boolean(formParentAccount && levelOf(formParentAccount) >= 2);
 
   const summaryCards = [
     { label:"Accounts in this view", value:stats.total, filter:null,       color:"text-foreground" },
@@ -1157,7 +1162,7 @@ export default function ChartOfAccounts() {
         <Card className="rounded-2xl border overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
             <p className="text-xs text-muted-foreground">
-              Category → Classification → Posting account. {hasTreeFilter ? "Filtered results keep their parent groups." : ""}
+              Class (L1) → Group (L2) → Account Head (L3) → Posting account (L4). {hasTreeFilter ? "Filtered results keep their parent groups." : ""}
             </p>
             <div className="flex gap-2">
               <Button type="button" variant="outline" size="sm" className="h-8" data-testid="button-expand-all"
@@ -1193,14 +1198,14 @@ export default function ChartOfAccounts() {
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle>{editAccount ? "Edit Account" : "Add Account"}</DialogTitle>
-            <DialogDescription>{editAccount ? `Editing ${accountDisplayLabel(editAccount)}` : "Create a category, classification or posting account in the chart of accounts."}</DialogDescription>
+            <DialogDescription>{editAccount ? `Editing ${accountDisplayLabel(editAccount)}` : "Create a class, group, account head or posting account in the chart of accounts."}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">
               <Label>Account role *</Label>
               <select aria-label="Account role" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={String(form.isGroupAccount)}
                 onChange={e=>setForm(f=>({...f,isGroupAccount:e.target.value==="true",parentId:"",classification:""}))}>
-                <option value="false">Posting account (level 3)</option><option value="true">Group (category or classification)</option>
+                <option value="false">Posting account (level 4)</option><option value="true">Summary group (levels 1–3)</option>
               </select>
             </div>
             <div className="space-y-1.5">
@@ -1208,36 +1213,42 @@ export default function ChartOfAccounts() {
               <select aria-label="Account status" className="w-full border rounded-lg px-3 py-2 text-sm bg-background" value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}><option>Active</option><option>Inactive</option></select>
             </div>
             <div className="space-y-1.5 col-span-2">
-              <Label>{form.isGroupAccount ? "Parent category" : "Parent classification *"}</Label>
+              <Label>{form.isGroupAccount ? "Parent class or group" : "Parent account head *"}</Label>
               <p className="text-xs text-muted-foreground">
-                Level {levelFor(form.parentId || null)} ·{" "}
+                Level {levelFor(form.parentId || null)} · {LEVEL_NAMES[levelFor(form.parentId || null)] ?? "Account"} ·{" "}
                 {form.isGroupAccount
-                  ? "Leave empty to create a category (level 1); choose a category to create a classification (level 2)."
-                  : "Posting accounts sit under a classification group and take its type and classification."}
+                  ? "Leave empty to create a class (level 1); choose a class for a group (level 2) or a group for an account head (level 3)."
+                  : "Posting accounts sit under an account head (level 3) and take its account type."}
                 {editAccount ? " Changing the parent moves the account; posted history stays on the same account." : ""}
               </p>
               <SearchableSelect
                 value={form.parentId}
                 onValueChange={value=>{
                   const parent = accounts.find(a => String(a.id) === value);
+                  const inheritType = Boolean(parent && levelOf(parent) >= 2);
                   setForm(f=>({...f,parentId:value,
-                    type: parent ? parent.type : f.type,
-                    classification: parent && !f.isGroupAccount ? parent.classification || "" : f.isGroupAccount ? "" : f.classification }));
+                    type: inheritType ? parent.type : f.type,
+                    classification: inheritType ? parent.classification || (f.type === parent.type ? f.classification : "") : f.classification }));
                 }}
                 options={[
-                  ...(form.isGroupAccount ? [{ value: "", label: "None — category (level 1)" }] : []),
+                  ...(form.isGroupAccount ? [{ value: "", label: "None — class (level 1)" }] : []),
                   ...accounts
                     .filter(a => a.id !== editAccount?.id && isGroupNode(a) && a.status === "Active" &&
-                      Number(a.hierarchy_level ?? levelFor(getParentId(a))) === (form.isGroupAccount ? 1 : 2) &&
-                      (!editAccount || a.type === editAccount.type) &&
+                      (form.isGroupAccount ? [1, 2].includes(levelOf(a)) : levelOf(a) === 3) &&
+                      (!editAccount || levelOf(a) === 1 || a.type === editAccount.type) &&
                       [form.branch, "All Branches"].includes(a.branch))
                     .map(a => {
-                      const category = accounts.find(c => String(c.id) === String(getParentId(a)));
-                      const label = category ? `${category.name} › ${a.name}` : a.name;
+                      const ancestors: string[] = [];
+                      let ancestor = accounts.find(c => String(c.id) === String(getParentId(a)));
+                      while (ancestor && ancestors.length < 3) {
+                        ancestors.unshift(ancestor.name);
+                        ancestor = accounts.find(c => String(c.id) === String(getParentId(ancestor)));
+                      }
+                      const label = [...ancestors, a.name].join(" › ");
                       return { value: String(a.id), label: `${label}${a.new_code ? ` (${a.new_code})` : ""}`, searchText: `${label} ${a.new_code ?? ""}` };
                     }),
                 ]}
-                placeholder={form.isGroupAccount ? "None — category (level 1)" : "Choose a classification"}
+                placeholder={form.isGroupAccount ? "None — class (level 1)" : "Choose an account head"}
                 searchPlaceholder="Search groups…"
                 className="h-10 rounded-lg text-left"
                 aria-label="Parent account"
@@ -1248,31 +1259,30 @@ export default function ChartOfAccounts() {
               <Input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Account name" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
-              <Label>New Code {form.isGroupAccount ? "(reference)" : "*"}</Label>
+              <Label>New Code *</Label>
               <Input aria-label="New code" value={form.newCode} inputMode="numeric" onChange={e=>setForm(f=>({...f,newCode:e.target.value}))}
-                placeholder={form.isGroupAccount ? "e.g. 11" : "6 digits, e.g. 110000"} className="rounded-xl font-mono"/>
-              {!form.isGroupAccount && <p className="text-xs text-muted-foreground">Must be unique. 1 Assets · 2 Liabilities · 3 Equity · 4 Revenue · 5 Cost of Sales · 6 Expenses · 7 Other Expenses.</p>}
+                placeholder="6 digits, e.g. 120101" className="rounded-xl font-mono"/>
+              <p className="text-xs text-muted-foreground">Unique 6 digits that start with the parent's code: class 100000 · group 120000 · head 120100 · posting 120101.</p>
             </div>
             <div className="space-y-1.5">
-              <Label>Existing Code{editAccount ? " *" : ""}</Label>
-              <Input aria-label="Existing code" value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))}
+              <Label>Client Current Code{editAccount ? " *" : ""}</Label>
+              <Input aria-label="Client current code" value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))}
                 placeholder={editAccount ? "" : "Optional — defaults to the new code"} className="rounded-xl font-mono"/>
-              <p className="text-xs text-muted-foreground">Kept for historical references and reconciliation.</p>
+              <p className="text-xs text-muted-foreground">The client's existing code, kept so reports and references keyed on it still work.</p>
             </div>
             <div className="space-y-1.5">
               <Label>Type</Label>
               <select aria-label="Account type" className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-70" value={form.type}
-                disabled={Boolean(form.parentId)}
-                onChange={e=>setForm(f=>({...f,type:e.target.value,classification:"",parentId:""}))}>
+                disabled={typeFromParent}
+                onChange={e=>setForm(f=>({...f,type:e.target.value,classification:"",parentId:typeFromParent ? "" : f.parentId}))}>
                 {ACCOUNT_TYPES.map(t=><option key={t}>{t}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label>Classification{form.isGroupAccount && !form.parentId ? "" : " *"}</Label>
+              <Label>Classification{form.isGroupAccount ? " (optional)" : " *"}</Label>
               <select aria-label="Classification" className="w-full border rounded-lg px-3 py-2 text-sm bg-background disabled:opacity-70" value={form.classification}
-                disabled={!form.isGroupAccount || !form.parentId}
                 onChange={e=>setForm(f=>({...f,classification:e.target.value}))}>
-                <option value="">{form.isGroupAccount && !form.parentId ? "Not used for categories" : "Select classification"}</option>
+                <option value="">{form.isGroupAccount ? "None — summary group" : "Select classification"}</option>
                 {(classifications[form.type] || []).map(c=><option key={c}>{c}</option>)}
               </select>
             </div>

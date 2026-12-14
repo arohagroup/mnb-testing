@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { newCodeLabel } from "@/lib/account-hierarchy";
 
 const FIELD_LABELS: Record<string, string> = {
-  code: "Existing code", newCode: "New code", name: "Name", type: "Type", classification: "Classification",
+  code: "Client current code", newCode: "New code", name: "Name", type: "Type", classification: "Classification",
   parentId: "Parent", branch: "Branch", status: "Status", isGroupAccount: "Group account",
   hierarchyLevel: "Level", displayOrder: "Display order", dimensionRules: "Dimension rules",
 };
@@ -66,14 +66,15 @@ const REQUIREMENTS = ["Required", "Allowed", "Not allowed"];
 export function AccountDimensionsDialog({ account, onClose }: { account: any | null; onClose: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const { data = [], isLoading } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["account-dimension-rules", account?.id],
     queryFn: () => api.accounts.dimensionRules(String(account.id)),
     enabled: Boolean(account),
   });
   const [rules, setRules] = useState<Record<string, string>>({});
   useEffect(() => {
-    setRules(Object.fromEntries(data.map((rule: any) => [rule.dimension_id, rule.requirement])));
+    // Depend on the query result itself: a `data = []` default is a new array every render and loops.
+    setRules(Object.fromEntries((data ?? []).map((rule: any) => [rule.dimension_id, rule.requirement])));
   }, [data]);
   const save = useMutation({
     mutationFn: () => api.accounts.saveDimensionRules(String(account.id),
@@ -98,7 +99,7 @@ export function AccountDimensionsDialog({ account, onClose }: { account: any | n
         </DialogHeader>
         {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
           <div className="space-y-3">
-            {data.map((rule: any) => (
+            {(data ?? []).map((rule: any) => (
               <label key={rule.dimension_id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="font-medium">{rule.dimension_name}</span>
                 <select

@@ -1,5 +1,29 @@
-// Shared helpers for the stored three-level Chart of Accounts:
-// Level 1 category → Level 2 classification → Level 3 posting account.
+// Shared helpers for the stored four-level Chart of Accounts:
+// Level 1 class → Level 2 group → Level 3 account head → Level 4 posting account.
+
+export const MAX_ACCOUNT_LEVEL = 4;
+export const LEVEL_NAMES: Record<number, string> = { 1: "Class", 2: "Group", 3: "Account Head", 4: "Posting" };
+
+/** Digits each level shares with its parent: 1xxxxx → 11xxxx → 1101xx → 110101. */
+const LEVEL_PREFIX_LENGTH: Record<number, number> = { 1: 1, 2: 2, 3: 4, 4: 6 };
+
+/** Six-digit code rule for a level, mirroring the API: parent prefix, own digits, trailing zeros. */
+export function accountCodeProblem(code: string, level: number, parentCode?: string | null): string | null {
+  if (!/^\d{6}$/.test(code)) return "Codes must have exactly 6 digits.";
+  const significant = LEVEL_PREFIX_LENGTH[level];
+  if (!significant) return "Accounts can only be placed on levels 1 to 4.";
+  const own = code.slice(level === 1 ? 0 : LEVEL_PREFIX_LENGTH[level - 1], significant);
+  if (!/[1-9]/.test(own) || !/^0*$/.test(code.slice(significant))) {
+    return level < 4
+      ? `Level ${level} codes end in ${"0".repeat(6 - significant)} (for example ${level === 1 ? "100000" : level === 2 ? "110000" : "110100"}).`
+      : "Level 4 codes must not end in 00 (for example 110101).";
+  }
+  if (parentCode && level > 1) {
+    const prefix = parentCode.slice(0, LEVEL_PREFIX_LENGTH[level - 1]);
+    if (!code.startsWith(prefix)) return `Codes under ${parentCode} must start with ${prefix}.`;
+  }
+  return null;
+}
 
 export type AccountNode = {
   account: any;

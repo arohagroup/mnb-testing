@@ -103,7 +103,7 @@ function isGroupRow(row: unknown): row is InternalGroupRow {
   return Boolean(row && typeof row === "object" && (row as InternalGroupRow).__isGroupRow === true);
 }
 
-const financeLightTheme = themeQuartz.withParams({
+export const financeLightTheme = themeQuartz.withParams({
   backgroundColor: "#ffffff",
   foregroundColor: "#0f172a",
   headerBackgroundColor: "#f8fafc",
@@ -124,7 +124,7 @@ const financeLightTheme = themeQuartz.withParams({
   wrapperBorderRadius: 10,
 });
 
-const financeDarkTheme = themeQuartz.withPart(colorSchemeDark).withParams({
+export const financeDarkTheme = themeQuartz.withPart(colorSchemeDark).withParams({
   backgroundColor: "#0f172a",
   foregroundColor: "#e2e8f0",
   headerBackgroundColor: "#1e293b",
@@ -145,7 +145,7 @@ const financeDarkTheme = themeQuartz.withPart(colorSchemeDark).withParams({
   wrapperBorderRadius: 10,
 });
 
-function useIsDarkMode(): boolean {
+export function useIsDarkMode(): boolean {
   const [dark, setDark] = useState(() =>
     typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
   );
