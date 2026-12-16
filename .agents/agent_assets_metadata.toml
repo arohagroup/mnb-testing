@@ -373,3 +373,17 @@ mtime_ms = 1797235114121
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/f0b7cc6c-ad8b-4417-aece-a04e64b2d7b4/2dcee655-3bc3-4a40-9fca-64c91e4ad3df"
 storage_version_token = "1797237378007400"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "lU5fNcCKEd2-H3s-VqtAM"
+uri = "file://deliverables/MNB_ERP_Manual_QA_Test_Plan.xlsx"
+type = "table"
+title = "MNB ERP — Manual QA Test Plan & E2E Workbook"
+description = "Complete 6-sheet QA workbook covering master setup, vouchers/P2P, inventory/transfers, POS, ledgers, reports, reconciliation checks, negative/multi-outlet cases, live summary formulas, and a printable Defect Log."
+logical_id = "0fd22c47-c0f2-48a0-8e7c-979ab36eba16"
+content_hash = "sha256:238fb7f768fcf96f54323196c2d805506d6d8d505259cefa67247b21d14808df"
+size = 75906
+mtime_ms = 1797418670427
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/0fd22c47-c0f2-48a0-8e7c-979ab36eba16/9b370108-3613-4b87-952c-8ba7e4f01037"
+storage_version_token = "1797418684851316"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
