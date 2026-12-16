@@ -101,7 +101,8 @@ router.put("/settings/company", async (req, res) => {
 router.get("/settings/branches", async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT * FROM branches ORDER BY type DESC, code ASC`
+      `SELECT * FROM branches WHERE name = ANY($1::text[]) ORDER BY type DESC, code ASC`,
+      [RESTAURANT_OUTLETS]
     );
     res.json(rows);
   } catch (err) {

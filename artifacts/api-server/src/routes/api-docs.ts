@@ -16,7 +16,6 @@ const requireAdmin: RequestHandler = (req, res, next) => {
 
 export function createApiDocsRouter(getEndpoints: () => ApiEndpoint[]): IRouter {
   const router = Router();
-  router.use(requireAdmin);
   const production = process.env.NODE_ENV === "production" && process.env.API_TEST_MODE !== "true";
   const writeTestingEnabled = !production && isIsolatedDatabaseTarget(
     process.env.API_TEST_DATABASE_URL,
@@ -28,11 +27,11 @@ export function createApiDocsRouter(getEndpoints: () => ApiEndpoint[]): IRouter 
     ],
   );
 
-  router.get("/doc", (_req, res) => {
+  router.get("/doc", requireAdmin, (_req, res) => {
     res.redirect(308, "/api/docs");
   });
 
-  router.get("/docs/openapi.json", (_req, res) => {
+  router.get("/docs/openapi.json", requireAdmin, (_req, res) => {
     res.json(buildOpenApiDocument(getEndpoints(), { production, writeTestingEnabled }));
   });
 
@@ -44,6 +43,7 @@ export function createApiDocsRouter(getEndpoints: () => ApiEndpoint[]): IRouter 
 
   router.use(
     "/docs",
+    requireAdmin,
     (_req, res, next) => {
       res.setHeader("Cache-Control", "no-store");
       next();

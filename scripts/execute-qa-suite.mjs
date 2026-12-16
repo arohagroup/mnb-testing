@@ -80,6 +80,7 @@ async function approveAllPendingFor(matchFn) {
   }
   return approved;
 }
+const apSourceId = (a) => String(a.sourceId ?? a.source_id ?? "");
 
 // Capture Baseline Reports
 const baseTB = (await admin("/trial-balance")).data;
@@ -315,6 +316,7 @@ let hooraRiceRow = null;
   const poRes = await admin("/purchase-orders", {
     method: "POST",
     body: JSON.stringify({
+      vendorId: qaVendor?.id,
       vendor: "QA Gulf Food Trading",
       branch: "Hoora",
       date: TODAY,
@@ -325,9 +327,10 @@ let hooraRiceRow = null;
   });
   qaPo = poRes.data;
   if (poRes.ok) {
-    // Move Draft -> Approved (or Pending Approval -> Approved)
-    await admin(`/purchase-orders/${encodeURIComponent(qaPo.id)}/status`, { method: "PATCH", body: JSON.stringify({ status: "Approved" }) });
-    await approveAllPendingFor(a => a.source_id === qaPo.id || String(a.source_no || "") === String(qaPo.no || ""));
+    // Follow Draft -> Pending -> Approval -> Approved -> Sent
+    await admin(`/purchase-orders/${encodeURIComponent(qaPo.id)}/status`, { method: "PATCH", body: JSON.stringify({ status: "Pending" }) });
+    await approveAllPendingFor(a => apSourceId(a) === String(qaPo.id) || String(a.type || "") === "Purchase Order");
+    await admin(`/purchase-orders/${encodeURIComponent(qaPo.id)}/status`, { method: "PATCH", body: JSON.stringify({ status: "Sent" }) });
   }
   const tbAfterPo = (await admin("/trial-balance")).data;
   const tbAfterPoDr = r3(tbAfterPo.reduce((s, r) => s + Number(r.closing_debit || 0), 0));
@@ -355,7 +358,7 @@ let hooraRiceRow = null;
     grnPost = await admin(`/goods-receiving/${encodeURIComponent(qaGrn.id)}/status`, { method: "PATCH", body: JSON.stringify({ status: "Posted" }) });
   }
 
-  // Vendor Invoice
+  // Vendor Invoice (CreateVendorInvoiceBody schema)
   const invRes = await admin("/purchase-entries", {
     method: "POST",
     body: JSON.stringify({
@@ -363,25 +366,19 @@ let hooraRiceRow = null;
       branch: "Hoora",
       invoiceNo: "QA-VINV-001",
       date: TODAY,
-      dueDate: TODAY,
-      goodsReceiptId: qaGrn?.id,
+      goodsReceiptId: Number(qaGrn?.id),
       category: "Dry Goods",
       item: "QA Basmati Rice 10kg",
-      qty: 50,
-      unit: "kg",
-      unitCost: 0.8,
-      amount: 40,
-      vatRate: 10,
-      vatAmount: 4,
-      total: 44,
-      notes: "QA GRN matched invoice",
+      quantity: 50,
+      unitPrice: 0.8,
+      vat: 10,
     }),
   });
   qaVendorInv = invRes.data;
   let invApp = null;
   if (invRes.ok) {
     invApp = await admin(`/purchase-entries/${encodeURIComponent(qaVendorInv.id)}/status`, { method: "PATCH", body: JSON.stringify({ status: "Approved" }) });
-    await approveAllPendingFor(a => a.source_id === qaVendorInv.id);
+    await approveAllPendingFor(a => String(a.source_id || "") === String(qaVendorInv.id));
   }
 
   // Vendor Payment
@@ -644,15 +641,15 @@ let qaOrder = null;
 {
   const orderPayload = {
     location: "Hoora",
-    orderType: "Dine-In",
+    orderType: "dine-in",
     tableNo: "T1",
-    paymentMode: "Cash",
-    payments: [{ paymentMethodId: "pm-1", method: "Cash", amount: 11 }],
+    paymentMode: "single",
+    payments: [{ paymentMethodId: "pm-1", amount: 10, tenderedAmount: 10 }],
     status: "Served",
-    items: [{ id: qaMenu?.id, name: "QA Chicken Bukhari", qty: 4, price: 2.5, vatTreatment: "standard" }],
-    subtotal: 10,
-    vat: 1,
-    amount: 11,
+    items: [{ itemId: String(qaMenu?.id), name: "QA Chicken Bukhari", quantity: 4, unitPrice: 2.5, lineTotal: 10 }],
+    subtotal: 9.091,
+    vat: 0.909,
+    amount: 10,
   };
   const beforeRow = ((await admin("/inventory-items?location=Hoora&full=1")).data || []).find(i => i.item === "QA Basmati Rice 10kg" || i.name === "QA Basmati Rice 10kg");
   const beforeStock = getQty(beforeRow);
@@ -939,9 +936,9 @@ logResult("RC-04", results["TC-F03"].status === "Pass" ? "Pass" : "Fail", "Stock
     const r = await admin("/purchase-entries", {
       method: "POST",
       body: JSON.stringify({
-        vendor: "QA Gulf Food Trading", branch: "Hoora", invoiceNo: "QA-VINV-DUP", date: TODAY, dueDate: TODAY,
-        goodsReceiptId: qaGrn.id, category: "Dry Goods", item: "QA Basmati Rice 10kg",
-        qty: 50, unit: "kg", unitCost: 0.8, amount: 40, vatRate: 10, vatAmount: 4, total: 44,
+        vendor: "QA Gulf Food Trading", branch: "Hoora", invoiceNo: "QA-VINV-DUP", date: TODAY,
+        goodsReceiptId: Number(qaGrn.id), category: "Dry Goods", item: "QA Basmati Rice 10kg",
+        quantity: 50, unitPrice: 0.8, vat: 10,
       }),
     });
     logResult("TC-N05", (!r.ok && r.status >= 400 && r.status < 500) ? "Pass" : "Fail", `HTTP ${r.status}: ${r.data?.error || JSON.stringify(r.data).slice(0, 140)}`, (!r.ok && r.status < 500) ? null : {

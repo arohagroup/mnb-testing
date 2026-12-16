@@ -622,7 +622,7 @@ router.post("/wastage", async (req, res) => {
     const unitCost = Number(item.unit_cost);
     if (!Number.isFinite(Number(item.current_stock)) || Number(item.current_stock) < qty) throw httpError(409, "The wastage quantity exceeds available branch stock.");
     if (!Number.isFinite(unitCost) || unitCost <= 0) throw httpError(409, "A positive inventory unit cost is required to value this loss.");
-    const id = (await client.query("SELECT nextval(pg_get_serial_sequence('wastage','id'))::integer AS id")).rows[0].id;
+    const id = (await client.query("SELECT nextval(COALESCE(pg_get_serial_sequence('wastage','id'), 'wastage_id_seq'))::integer AS id")).rows[0].id;
     const no = `WS-${wastageDate.slice(0, 4)}-${String(id).padStart(5, "0")}`;
     const result = await client.query(
       `INSERT INTO wastage (id,no,date,branch,item,qty,unit,unit_cost,reason,approved_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'') RETURNING *`,

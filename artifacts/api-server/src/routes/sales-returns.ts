@@ -52,6 +52,46 @@ router.post("/sales-returns", async (req, res) => {
         !Number.isFinite(Number(line.unitPrice)) || Number(line.unitPrice)<0)) {
       throw Object.assign(new Error("Provide a valid date and positive item quantities with valid prices."), { statusCode: 400 });
     }
+    const trimmedRef = String(invoiceRef ?? "").trim();
+    if (trimmedRef) {
+      const requestedTotal = money(lines.reduce((sum: number, l: any) => sum + Number(l.qty) * Number(l.unitPrice), 0));
+      const { rows: priorRows } = await client.query(
+        `SELECT COALESCE(SUM(l.qty * l.unit_price), 0)::float AS prior_total
+         FROM sales_returns r
+         JOIN sales_return_lines l ON l.return_id = r.id
+         WHERE r.invoice_ref = $1 AND r.status <> 'Rejected'`,
+        [trimmedRef],
+      );
+      const priorTotal = money(Number(priorRows[0]?.prior_total ?? 0));
+
+      const { rows: posOrderRows } = await client.query(
+        `SELECT id, order_no, amount::float AS amount FROM orders WHERE id = $1 OR order_no = $1 LIMIT 1`,
+        [trimmedRef],
+      );
+      if (posOrderRows.length > 0) {
+        const orderAmount = money(Number(posOrderRows[0].amount ?? 0));
+        if (money(priorTotal + requestedTotal) > orderAmount + 0.001) {
+          throw Object.assign(
+            new Error(`Return total (${money(priorTotal + requestedTotal).toFixed(3)}) exceeds the original POS order amount (${orderAmount.toFixed(3)}).`),
+            { statusCode: 400 },
+          );
+        }
+      } else {
+        const { rows: boRows } = await client.query(
+          `SELECT id, no, total::float AS total FROM back_office_invoices WHERE id = $1 OR no = $1 LIMIT 1`,
+          [trimmedRef],
+        );
+        if (boRows.length > 0) {
+          const invoiceTotal = money(Number(boRows[0].total ?? 0));
+          if (money(priorTotal + requestedTotal) > invoiceTotal + 0.001) {
+            throw Object.assign(
+              new Error(`Return total (${money(priorTotal + requestedTotal).toFixed(3)}) exceeds the original invoice amount (${invoiceTotal.toFixed(3)}).`),
+              { statusCode: 400 },
+            );
+          }
+        }
+      }
+    }
     await client.query(
       `INSERT INTO sales_returns(id,no,date,invoice_ref,customer,branch,reason,status,notes) VALUES($1,$2,$3,$4,$5,$6,$7,'Pending',$8)`,
       [id, no, returnDate, invoiceRef, customer, branch, reason, notes || ""]

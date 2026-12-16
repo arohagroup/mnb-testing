@@ -185,7 +185,7 @@ export async function prepareStockTransferDraftLines(
   const seen = new Set<string>();
   const prepared = [];
   for (const raw of rawLines) {
-    const itemId = String(raw?.itemId ?? raw?.sourceItemId ?? "");
+    const itemId = String(raw?.itemId ?? raw?.sourceItemId ?? raw?.item_id ?? raw?.inventory_item_id ?? "");
     if (!itemId || seen.has(itemId)) throw failure(400, "Select a different inventory item for each transfer line.");
     seen.add(itemId);
     const sourceMatches = await loadInventoryItem(client, itemId, fromLocation);
