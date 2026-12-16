@@ -30,9 +30,9 @@ var __export = (target, all) => {
 };
 var __copyProps = (to, from, except2, desc2) => {
   if (from && typeof from === "object" || typeof from === "function") {
-    for (let key of __getOwnPropNames(from))
-      if (!__hasOwnProp.call(to, key) && key !== except2)
-        __defProp(to, key, { get: () => from[key], enumerable: !(desc2 = __getOwnPropDesc(from, key)) || desc2.enumerable });
+    for (let key2 of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key2) && key2 !== except2)
+        __defProp(to, key2, { get: () => from[key2], enumerable: !(desc2 = __getOwnPropDesc(from, key2)) || desc2.enumerable });
   }
   return to;
 };
@@ -173,8 +173,8 @@ var require_common = __commonJS({
       createDebug.enabled = enabled;
       createDebug.humanize = require_ms();
       createDebug.destroy = destroy;
-      Object.keys(env).forEach((key) => {
-        createDebug[key] = env[key];
+      Object.keys(env).forEach((key2) => {
+        createDebug[key2] = env[key2];
       });
       createDebug.names = [];
       createDebug.skips = [];
@@ -609,13 +609,13 @@ var require_node = __commonJS({
       }
     } catch (error41) {
     }
-    exports.inspectOpts = Object.keys(process.env).filter((key) => {
-      return /^debug_/i.test(key);
-    }).reduce((obj, key) => {
-      const prop = key.substring(6).toLowerCase().replace(/_([a-z])/g, (_, k) => {
+    exports.inspectOpts = Object.keys(process.env).filter((key2) => {
+      return /^debug_/i.test(key2);
+    }).reduce((obj, key2) => {
+      const prop = key2.substring(6).toLowerCase().replace(/_([a-z])/g, (_, k) => {
         return k.toUpperCase();
       });
-      let val = process.env[key];
+      let val = process.env[key2];
       if (/^(yes|on|true|enabled)$/i.test(val)) {
         val = true;
       } else if (/^(no|off|false|disabled)$/i.test(val)) {
@@ -814,11 +814,11 @@ var require_depd = __commonJS({
           break;
         }
       }
-      var key = caller ? depSite.join(":") + "__" + caller.join(":") : void 0;
-      if (key !== void 0 && key in this._warned) {
+      var key2 = caller ? depSite.join(":") + "__" + caller.join(":") : void 0;
+      if (key2 !== void 0 && key2 in this._warned) {
         return;
       }
-      this._warned[key] = true;
+      this._warned[key2] = true;
       var msg = message;
       if (!msg) {
         msg = callSite === depSite || !callSite.name ? defaultMessage(depSite) : defaultMessage(callSite);
@@ -1272,9 +1272,9 @@ var require_http_errors = __commonJS({
         err.expose = status < 500;
         err.status = err.statusCode = status;
       }
-      for (var key in props) {
-        if (key !== "status" && key !== "statusCode") {
-          err[key] = props[key];
+      for (var key2 in props) {
+        if (key2 !== "status" && key2 !== "statusCode") {
+          err[key2] = props[key2];
         }
       }
       return err;
@@ -1480,17 +1480,17 @@ var require_safer = __commonJS({
     var buffer = __require("buffer");
     var Buffer2 = buffer.Buffer;
     var safer = {};
-    var key;
-    for (key in buffer) {
-      if (!buffer.hasOwnProperty(key)) continue;
-      if (key === "SlowBuffer" || key === "Buffer") continue;
-      safer[key] = buffer[key];
+    var key2;
+    for (key2 in buffer) {
+      if (!buffer.hasOwnProperty(key2)) continue;
+      if (key2 === "SlowBuffer" || key2 === "Buffer") continue;
+      safer[key2] = buffer[key2];
     }
     var Safer = safer.Buffer = {};
-    for (key in Buffer2) {
-      if (!Buffer2.hasOwnProperty(key)) continue;
-      if (key === "allocUnsafe" || key === "allocUnsafeSlow") continue;
-      Safer[key] = Buffer2[key];
+    for (key2 in Buffer2) {
+      if (!Buffer2.hasOwnProperty(key2)) continue;
+      if (key2 === "allocUnsafe" || key2 === "allocUnsafeSlow") continue;
+      Safer[key2] = Buffer2[key2];
     }
     safer.Buffer.prototype = Buffer2.prototype;
     if (!Safer.from || Safer.from === Uint8Array.from) {
@@ -1593,9 +1593,9 @@ var require_merge_exports = __commonJS({
     "use strict";
     var hasOwn = typeof Object.hasOwn === "undefined" ? Function.call.bind(Object.prototype.hasOwnProperty) : Object.hasOwn;
     function mergeModules(target, module2) {
-      for (var key in module2) {
-        if (hasOwn(module2, key)) {
-          target[key] = module2[key];
+      for (var key2 in module2) {
+        if (hasOwn(module2, key2)) {
+          target[key2] = module2[key2];
         }
       }
     }
@@ -5189,8 +5189,8 @@ var require_lib = __commonJS({
             enc = codecDef;
             break;
           case "object":
-            for (var key in codecDef) {
-              codecOptions[key] = codecDef[key];
+            for (var key2 in codecDef) {
+              codecOptions[key2] = codecDef[key2];
             }
             if (!codecOptions.encodingName) {
               codecOptions.encodingName = enc;
@@ -5716,7 +5716,7 @@ var require_dist = __commonJS({
             continue parameter;
           if (code === EQ) {
             const keyEnd = trailingOWS(header, keyStart, index2);
-            const key = header.slice(keyStart, keyEnd).toLowerCase();
+            const key2 = header.slice(keyStart, keyEnd).toLowerCase();
             index2 = skipOWS(header, index2 + 1, len);
             if (index2 < len && header.charCodeAt(index2) === DQUOTE) {
               index2++;
@@ -5725,8 +5725,8 @@ var require_dist = __commonJS({
                 const code2 = header.charCodeAt(index2++);
                 if (code2 === DQUOTE) {
                   index2 = skipValue(header, index2, len, stopChar);
-                  if (parameters[key] === void 0)
-                    parameters[key] = value;
+                  if (parameters[key2] === void 0)
+                    parameters[key2] = value;
                   break;
                 }
                 if (code2 === BSLASH && index2 < len) {
@@ -5739,9 +5739,9 @@ var require_dist = __commonJS({
             }
             const valueStart = index2;
             index2 = skipValue(header, index2, len, stopChar);
-            if (parameters[key] === void 0) {
+            if (parameters[key2] === void 0) {
               const valueEnd = trailingOWS(header, valueStart, index2);
-              parameters[key] = header.slice(valueStart, valueEnd);
+              parameters[key2] = header.slice(valueStart, valueEnd);
             }
             continue parameter;
           }
@@ -15744,9 +15744,9 @@ var require_json = __commonJS({
     function normalizeJsonSyntaxError(error41, obj) {
       const keys = Object.getOwnPropertyNames(error41);
       for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
-        if (key !== "stack" && key !== "message") {
-          delete error41[key];
+        const key2 = keys[i];
+        if (key2 !== "stack" && key2 !== "message") {
+          delete error41[key2];
         }
       }
       error41.stack = obj.stack.replace(error41.message, obj.message);
@@ -16000,8 +16000,8 @@ var require_object_inspect = __commonJS({
       if (isMap(obj)) {
         var mapParts = [];
         if (mapForEach) {
-          mapForEach.call(obj, function(value, key) {
-            mapParts.push(inspect(key, obj, true) + " => " + inspect(value, obj));
+          mapForEach.call(obj, function(value, key2) {
+            mapParts.push(inspect(key2, obj, true) + " => " + inspect(value, obj));
           });
         }
         return collectionOf("Map", mapSize.call(obj), mapParts, indent);
@@ -16119,11 +16119,11 @@ var require_object_inspect = __commonJS({
       }
       return false;
     }
-    var hasOwn = Object.prototype.hasOwnProperty || function(key) {
-      return key in this;
+    var hasOwn = Object.prototype.hasOwnProperty || function(key2) {
+      return key2 in this;
     };
-    function has(obj, key) {
-      return hasOwn.call(obj, key);
+    function has(obj, key2) {
+      return hasOwn.call(obj, key2);
     }
     function toStr(obj) {
       return objectToString.call(obj);
@@ -16314,19 +16314,19 @@ var require_object_inspect = __commonJS({
           symMap["$" + syms[k]] = syms[k];
         }
       }
-      for (var key in obj) {
-        if (!has(obj, key)) {
+      for (var key2 in obj) {
+        if (!has(obj, key2)) {
           continue;
         }
-        if (isArr && String(Number(key)) === key && key < obj.length) {
+        if (isArr && String(Number(key2)) === key2 && key2 < obj.length) {
           continue;
         }
-        if (hasShammedSymbols && symMap["$" + key] instanceof Symbol) {
+        if (hasShammedSymbols && symMap["$" + key2] instanceof Symbol) {
           continue;
-        } else if ($test.call(/[^\w$]/, key)) {
-          xs.push(inspect(key, obj) + ": " + inspect(obj[key], obj));
+        } else if ($test.call(/[^\w$]/, key2)) {
+          xs.push(inspect(key2, obj) + ": " + inspect(obj[key2], obj));
         } else {
-          xs.push(key + ": " + inspect(obj[key], obj));
+          xs.push(key2 + ": " + inspect(obj[key2], obj));
         }
       }
       if (typeof gOPS === "function") {
@@ -16347,11 +16347,11 @@ var require_side_channel_list = __commonJS({
     "use strict";
     var inspect = require_object_inspect();
     var $TypeError = require_type();
-    var listGetNode = function(list, key, isDelete) {
+    var listGetNode = function(list, key2, isDelete) {
       var prev = list;
       var curr;
       for (; (curr = prev.next) != null; prev = curr) {
-        if (curr.key === key) {
+        if (curr.key === key2) {
           prev.next = curr.next;
           if (!isDelete) {
             curr.next = /** @type {NonNullable<typeof list.next>} */
@@ -16362,60 +16362,60 @@ var require_side_channel_list = __commonJS({
         }
       }
     };
-    var listGet = function(objects, key) {
+    var listGet = function(objects, key2) {
       if (!objects) {
         return void 0;
       }
-      var node = listGetNode(objects, key);
+      var node = listGetNode(objects, key2);
       return node && node.value;
     };
-    var listSet = function(objects, key, value) {
-      var node = listGetNode(objects, key);
+    var listSet = function(objects, key2, value) {
+      var node = listGetNode(objects, key2);
       if (node) {
         node.value = value;
       } else {
         objects.next = /** @type {import('./list.d.ts').ListNode<typeof value, typeof key>} */
         {
           // eslint-disable-line no-param-reassign, no-extra-parens
-          key,
+          key: key2,
           next: objects.next,
           value
         };
       }
     };
-    var listHas = function(objects, key) {
+    var listHas = function(objects, key2) {
       if (!objects) {
         return false;
       }
-      return !!listGetNode(objects, key);
+      return !!listGetNode(objects, key2);
     };
-    var listDelete = function(objects, key) {
+    var listDelete = function(objects, key2) {
       if (objects) {
-        return listGetNode(objects, key, true);
+        return listGetNode(objects, key2, true);
       }
     };
     module.exports = function getSideChannelList() {
       var $o;
       var channel = {
-        assert: function(key) {
-          if (!channel.has(key)) {
-            throw new $TypeError("Side channel does not contain " + inspect(key));
+        assert: function(key2) {
+          if (!channel.has(key2)) {
+            throw new $TypeError("Side channel does not contain " + inspect(key2));
           }
         },
-        "delete": function(key) {
-          var deletedNode = listDelete($o, key);
+        "delete": function(key2) {
+          var deletedNode = listDelete($o, key2);
           if (deletedNode && $o && !$o.next) {
             $o = void 0;
           }
           return !!deletedNode;
         },
-        get: function(key) {
-          return listGet($o, key);
+        get: function(key2) {
+          return listGet($o, key2);
         },
-        has: function(key) {
-          return listHas($o, key);
+        has: function(key2) {
+          return listHas($o, key2);
         },
-        set: function(key, value) {
+        set: function(key2, value) {
           if (!$o) {
             $o = {
               next: void 0
@@ -16424,7 +16424,7 @@ var require_side_channel_list = __commonJS({
           listSet(
             /** @type {NonNullable<typeof $o>} */
             $o,
-            key,
+            key2,
             value
           );
         }
@@ -17270,14 +17270,14 @@ var require_side_channel_map = __commonJS({
     function getSideChannelMap() {
       var $m;
       var channel = {
-        assert: function(key) {
-          if (!channel.has(key)) {
-            throw new $TypeError("Side channel does not contain " + inspect(key));
+        assert: function(key2) {
+          if (!channel.has(key2)) {
+            throw new $TypeError("Side channel does not contain " + inspect(key2));
           }
         },
-        "delete": function(key) {
+        "delete": function(key2) {
           if ($m) {
-            var result = $mapDelete($m, key);
+            var result = $mapDelete($m, key2);
             if ($mapSize($m) === 0) {
               $m = void 0;
             }
@@ -17285,22 +17285,22 @@ var require_side_channel_map = __commonJS({
           }
           return false;
         },
-        get: function(key) {
+        get: function(key2) {
           if ($m) {
-            return $mapGet($m, key);
+            return $mapGet($m, key2);
           }
         },
-        has: function(key) {
+        has: function(key2) {
           if ($m) {
-            return $mapHas($m, key);
+            return $mapHas($m, key2);
           }
           return false;
         },
-        set: function(key, value) {
+        set: function(key2, value) {
           if (!$m) {
             $m = new $Map();
           }
-          $mapSet($m, key, value);
+          $mapSet($m, key2, value);
         }
       };
       return channel;
@@ -17328,50 +17328,50 @@ var require_side_channel_weakmap = __commonJS({
         var $wm;
         var $m;
         var channel = {
-          assert: function(key) {
-            if (!channel.has(key)) {
-              throw new $TypeError("Side channel does not contain " + inspect(key));
+          assert: function(key2) {
+            if (!channel.has(key2)) {
+              throw new $TypeError("Side channel does not contain " + inspect(key2));
             }
           },
-          "delete": function(key) {
-            if ($WeakMap && key && (typeof key === "object" || typeof key === "function")) {
+          "delete": function(key2) {
+            if ($WeakMap && key2 && (typeof key2 === "object" || typeof key2 === "function")) {
               if ($wm) {
-                return $weakMapDelete($wm, key);
+                return $weakMapDelete($wm, key2);
               }
             } else if (getSideChannelMap) {
               if ($m) {
-                return $m["delete"](key);
+                return $m["delete"](key2);
               }
             }
             return false;
           },
-          get: function(key) {
-            if ($WeakMap && key && (typeof key === "object" || typeof key === "function")) {
+          get: function(key2) {
+            if ($WeakMap && key2 && (typeof key2 === "object" || typeof key2 === "function")) {
               if ($wm) {
-                return $weakMapGet($wm, key);
+                return $weakMapGet($wm, key2);
               }
             }
-            return $m && $m.get(key);
+            return $m && $m.get(key2);
           },
-          has: function(key) {
-            if ($WeakMap && key && (typeof key === "object" || typeof key === "function")) {
+          has: function(key2) {
+            if ($WeakMap && key2 && (typeof key2 === "object" || typeof key2 === "function")) {
               if ($wm) {
-                return $weakMapHas($wm, key);
+                return $weakMapHas($wm, key2);
               }
             }
-            return !!$m && $m.has(key);
+            return !!$m && $m.has(key2);
           },
-          set: function(key, value) {
-            if ($WeakMap && key && (typeof key === "object" || typeof key === "function")) {
+          set: function(key2, value) {
+            if ($WeakMap && key2 && (typeof key2 === "object" || typeof key2 === "function")) {
               if (!$wm) {
                 $wm = new $WeakMap();
               }
-              $weakMapSet($wm, key, value);
+              $weakMapSet($wm, key2, value);
             } else if (getSideChannelMap) {
               if (!$m) {
                 $m = getSideChannelMap();
               }
-              $m.set(key, value);
+              $m.set(key2, value);
             }
           }
         };
@@ -17394,26 +17394,26 @@ var require_side_channel = __commonJS({
     module.exports = function getSideChannel() {
       var $channelData;
       var channel = {
-        assert: function(key) {
-          if (!channel.has(key)) {
-            var keyDesc = key && Object(key) === key ? "the given object key" : inspect(key);
+        assert: function(key2) {
+          if (!channel.has(key2)) {
+            var keyDesc = key2 && Object(key2) === key2 ? "the given object key" : inspect(key2);
             throw new $TypeError("Side channel does not contain " + keyDesc);
           }
         },
-        "delete": function(key) {
-          return !!$channelData && $channelData["delete"](key);
+        "delete": function(key2) {
+          return !!$channelData && $channelData["delete"](key2);
         },
-        get: function(key) {
-          return $channelData && $channelData.get(key);
+        get: function(key2) {
+          return $channelData && $channelData.get(key2);
         },
-        has: function(key) {
-          return !!$channelData && $channelData.has(key);
+        has: function(key2) {
+          return !!$channelData && $channelData.has(key2);
         },
-        set: function(key, value) {
+        set: function(key2, value) {
           if (!$channelData) {
             $channelData = makeChannel();
           }
-          $channelData.set(key, value);
+          $channelData.set(key2, value);
         }
       };
       return channel;
@@ -17501,16 +17501,16 @@ var require_utils2 = __commonJS({
       }
       return obj;
     };
-    var setProperty = function setProperty2(obj, key, value) {
-      if (key === "__proto__" && defineProperty) {
-        defineProperty(obj, key, {
+    var setProperty = function setProperty2(obj, key2, value) {
+      if (key2 === "__proto__" && defineProperty) {
+        defineProperty(obj, key2, {
           configurable: true,
           enumerable: true,
           value,
           writable: true
         });
       } else {
-        obj[key] = value;
+        obj[key2] = value;
       }
     };
     var merge2 = function merge3(target, source, options) {
@@ -17586,19 +17586,19 @@ var require_utils2 = __commonJS({
         }
         return target;
       }
-      return Object.keys(source).reduce(function(acc, key) {
-        var value = source[key];
-        if (has.call(acc, key)) {
-          setProperty(acc, key, merge3(acc[key], value, options));
+      return Object.keys(source).reduce(function(acc, key2) {
+        var value = source[key2];
+        if (has.call(acc, key2)) {
+          setProperty(acc, key2, merge3(acc[key2], value, options));
         } else {
-          setProperty(acc, key, value);
+          setProperty(acc, key2, value);
         }
         if (isOverflow(source) && !isOverflow(acc)) {
           markOverflow(acc, getMaxIndex(source));
         }
         if (isOverflow(acc)) {
-          var keyNum = parseInt(key, 10);
-          if (String(keyNum) === key && keyNum >= 0 && keyNum > getMaxIndex(acc)) {
+          var keyNum = parseInt(key2, 10);
+          if (String(keyNum) === key2 && keyNum >= 0 && keyNum > getMaxIndex(acc)) {
             setMaxIndex(acc, keyNum);
           }
         }
@@ -17606,8 +17606,8 @@ var require_utils2 = __commonJS({
       }, mergeTarget);
     };
     var assign = function assignSingleSource(target, source) {
-      return Object.keys(source).reduce(function(acc, key) {
-        setProperty(acc, key, source[key]);
+      return Object.keys(source).reduce(function(acc, key2) {
+        setProperty(acc, key2, source[key2]);
         return acc;
       }, target);
     };
@@ -17683,10 +17683,10 @@ var require_utils2 = __commonJS({
         var obj = item.obj[item.prop];
         var keys = Object.keys(obj);
         for (var j = 0; j < keys.length; ++j) {
-          var key = keys[j];
-          var val = obj[key];
+          var key2 = keys[j];
+          var val = obj[key2];
           if (typeof val === "object" && val !== null && !refs.has(val)) {
-            queue[queue.length] = { obj, prop: key };
+            queue[queue.length] = { obj, prop: key2 };
             refs.set(val, true);
           }
         }
@@ -17766,8 +17766,8 @@ var require_stringify = __commonJS({
         return prefix + "[]";
       },
       comma: "comma",
-      indices: function indices(prefix, key) {
-        return prefix + "[" + key + "]";
+      indices: function indices(prefix, key2) {
+        return prefix + "[" + key2 + "]";
       },
       repeat: function repeat(prefix) {
         return prefix;
@@ -17879,12 +17879,12 @@ var require_stringify = __commonJS({
         return adjustedPrefix + "[]";
       }
       for (var j = 0; j < objKeys.length; ++j) {
-        var key = objKeys[j];
-        var value = typeof key === "object" && key && typeof key.value !== "undefined" ? key.value : obj[key];
+        var key2 = objKeys[j];
+        var value = typeof key2 === "object" && key2 && typeof key2.value !== "undefined" ? key2.value : obj[key2];
         if (skipNulls && value === null) {
           continue;
         }
-        var encodedKey = allowDots && encodeDotInKeys ? String(key).replace(/\./g, "%2E") : String(key);
+        var encodedKey = allowDots && encodeDotInKeys ? String(key2).replace(/\./g, "%2E") : String(key2);
         var keyPrefix = isArray(obj) ? typeof generateArrayPrefix === "function" ? generateArrayPrefix(adjustedPrefix, encodedKey) : adjustedPrefix : adjustedPrefix + (allowDots ? "." + encodedKey : "[" + encodedKey + "]");
         sideChannel.set(object2, step);
         var valueSideChannel = getSideChannel();
@@ -18004,15 +18004,15 @@ var require_stringify = __commonJS({
       }
       var sideChannel = getSideChannel();
       for (var i = 0; i < objKeys.length; ++i) {
-        var key = objKeys[i];
-        if (typeof key === "undefined" || key === null) {
+        var key2 = objKeys[i];
+        if (typeof key2 === "undefined" || key2 === null) {
           continue;
         }
-        var value = obj[key];
+        var value = obj[key2];
         if (options.skipNulls && value === null) {
           continue;
         }
-        var encodedKey = options.encodeDotInKeys ? String(key).replace(/\./g, "%2E") : String(key);
+        var encodedKey = options.encodeDotInKeys ? String(key2).replace(/\./g, "%2E") : String(key2);
         pushToArray(keys, stringify(
           value,
           encodedKey,
@@ -18143,19 +18143,19 @@ var require_parse = __commonJS({
         var part = parts[i];
         var bracketEqualsPos = part.indexOf("]=");
         var pos = bracketEqualsPos === -1 ? part.indexOf("=") : bracketEqualsPos + 1;
-        var key;
+        var key2;
         var val;
         if (pos === -1) {
-          key = options.decoder(part, defaults2.decoder, charset, "key");
+          key2 = options.decoder(part, defaults2.decoder, charset, "key");
           val = options.strictNullHandling ? null : "";
         } else {
-          key = options.decoder(part.slice(0, pos), defaults2.decoder, charset, "key");
-          if (key !== null) {
+          key2 = options.decoder(part.slice(0, pos), defaults2.decoder, charset, "key");
+          if (key2 !== null) {
             val = utils.maybeMap(
               parseArrayValue(
                 part.slice(pos + 1),
                 options,
-                isArray(obj[key]) ? obj[key].length : 0
+                isArray(obj[key2]) ? obj[key2].length : 0
               ),
               function(encodedVal) {
                 return options.decoder(encodedVal, defaults2.decoder, charset, "value");
@@ -18172,18 +18172,18 @@ var require_parse = __commonJS({
         if (options.comma && isArray(val) && val.length > options.arrayLimit) {
           val = utils.combine([], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
         }
-        if (key !== null) {
-          var existing = has.call(obj, key);
+        if (key2 !== null) {
+          var existing = has.call(obj, key2);
           if (existing && (options.duplicates === "combine" || part.indexOf("[]=") > -1)) {
-            obj[key] = utils.combine(
-              obj[key],
+            obj[key2] = utils.combine(
+              obj[key2],
               val,
               options.arrayLimit,
               options.plainObjects,
               options.throwOnLimitExceeded
             );
           } else if (!existing || options.duplicates === "last") {
-            obj[key] = val;
+            obj[key2] = val;
           }
         }
       }
@@ -18236,18 +18236,18 @@ var require_parse = __commonJS({
       return leaf;
     };
     var splitKeyIntoSegments = function splitKeyIntoSegments2(originalKey, options) {
-      var key = options.allowDots ? originalKey.replace(/\.([^.[]+)/g, "[$1]") : originalKey;
+      var key2 = options.allowDots ? originalKey.replace(/\.([^.[]+)/g, "[$1]") : originalKey;
       if (options.depth <= 0) {
-        if (!options.plainObjects && has.call(Object.prototype, key)) {
+        if (!options.plainObjects && has.call(Object.prototype, key2)) {
           if (!options.allowPrototypes) {
             return;
           }
         }
-        return [key];
+        return [key2];
       }
       var segments = [];
-      var first = key.indexOf("[");
-      var parent = first >= 0 ? key.slice(0, first) : key;
+      var first = key2.indexOf("[");
+      var parent = first >= 0 ? key2.slice(0, first) : key2;
       if (parent) {
         if (!options.plainObjects && has.call(Object.prototype, parent)) {
           if (!options.allowPrototypes) {
@@ -18256,7 +18256,7 @@ var require_parse = __commonJS({
         }
         segments[segments.length] = parent;
       }
-      var n = key.length;
+      var n = key2.length;
       var open = first;
       var collected = 0;
       while (open >= 0 && collected < options.depth) {
@@ -18264,7 +18264,7 @@ var require_parse = __commonJS({
         var i = open + 1;
         var close = -1;
         while (i < n && close < 0) {
-          var cu = key.charCodeAt(i);
+          var cu = key2.charCodeAt(i);
           if (cu === 91) {
             level += 1;
           } else if (cu === 93) {
@@ -18276,23 +18276,23 @@ var require_parse = __commonJS({
           i += 1;
         }
         if (close < 0) {
-          segments[segments.length] = "[" + key.slice(open) + "]";
+          segments[segments.length] = "[" + key2.slice(open) + "]";
           return segments;
         }
-        var seg = key.slice(open, close + 1);
+        var seg = key2.slice(open, close + 1);
         var content = seg.slice(1, -1);
         if (!options.plainObjects && has.call(Object.prototype, content) && !options.allowPrototypes) {
           return;
         }
         segments[segments.length] = seg;
         collected += 1;
-        open = key.indexOf("[", close + 1);
+        open = key2.indexOf("[", close + 1);
       }
       if (open >= 0) {
         if (options.strictDepth === true) {
           throw new RangeError("Input depth exceeded depth option of " + options.depth + " and strictDepth is true");
         }
-        segments[segments.length] = "[" + key.slice(open) + "]";
+        segments[segments.length] = "[" + key2.slice(open) + "]";
       }
       return segments;
     };
@@ -18366,8 +18366,8 @@ var require_parse = __commonJS({
       var obj = options.plainObjects ? { __proto__: null } : {};
       var keys = Object.keys(tempObj);
       for (var i = 0; i < keys.length; ++i) {
-        var key = keys[i];
-        var newObj = parseKeys(key, tempObj[key], options, typeof str2 === "string");
+        var key2 = keys[i];
+        var newObj = parseKeys(key2, tempObj[key2], options, typeof str2 === "string");
         obj = utils.merge(obj, newObj, options);
       }
       if (options.allowSparse === true) {
@@ -18766,8 +18766,8 @@ var require_finalhandler = __commonJS({
         res.removeHeader("Content-Encoding");
         res.removeHeader("Content-Language");
         res.removeHeader("Content-Range");
-        for (const [key, value] of Object.entries(headers ?? {})) {
-          res.setHeader(key, value);
+        for (const [key2, value] of Object.entries(headers ?? {})) {
+          res.setHeader(key2, value);
         }
         res.setHeader("Content-Security-Policy", "default-src 'none'");
         res.setHeader("X-Content-Type-Options", "nosniff");
@@ -19805,12 +19805,12 @@ var require_utils3 = __commonJS({
           index2 = str2.lastIndexOf(";", splitIndex - 1) + 1;
           continue;
         }
-        var key = str2.slice(index2, splitIndex).trim();
+        var key2 = str2.slice(index2, splitIndex).trim();
         var value = str2.slice(splitIndex + 1, endIndex).trim();
-        if (key === "q") {
+        if (key2 === "q") {
           ret.quality = parseFloat(value);
         } else {
-          ret.params[key] = value;
+          ret.params[key2] = value;
         }
         index2 = endIndex + 1;
       }
@@ -20177,10 +20177,10 @@ var require_dist2 = __commonJS({
     function match(path, options = {}) {
       const { decode = decodeURIComponent, delimiter = DEFAULT_DELIMITER } = options;
       const { regexp, keys } = pathToRegexp(path, options);
-      const decoders = keys.map((key) => {
+      const decoders = keys.map((key2) => {
         if (decode === false)
           return NOOP_VALUE;
-        if (key.type === "param")
+        if (key2.type === "param")
           return decode;
         return (value) => value.split(delimiter).map(decode);
       });
@@ -20193,9 +20193,9 @@ var require_dist2 = __commonJS({
         for (let i = 1; i < m.length; i++) {
           if (m[i] === void 0)
             continue;
-          const key = keys[i - 1];
+          const key2 = keys[i - 1];
           const decoder = decoders[i - 1];
-          params[key.name] = decoder(m[i]);
+          params[key2.name] = decoder(m[i]);
         }
         return { path: path2, params };
       };
@@ -20392,8 +20392,8 @@ var require_layer = __commonJS({
             }
             const params = {};
             for (let i = 1; i < match.length; i++) {
-              const key = keys[i - 1];
-              const prop = key.name;
+              const key2 = keys[i - 1];
+              const prop = key2.name;
               const val = decodeParam(match[i]);
               if (val !== void 0) {
                 params[prop] = val;
@@ -20918,7 +20918,7 @@ var require_router = __commonJS({
       }
       let i = 0;
       let paramIndex = 0;
-      let key;
+      let key2;
       let paramVal;
       let paramCallbacks;
       let paramCalled;
@@ -20930,18 +20930,18 @@ var require_router = __commonJS({
           return done();
         }
         paramIndex = 0;
-        key = keys[i++];
-        paramVal = req.params[key];
-        paramCallbacks = params[key];
-        paramCalled = called[key];
+        key2 = keys[i++];
+        paramVal = req.params[key2];
+        paramCallbacks = params[key2];
+        paramCalled = called[key2];
         if (paramVal === void 0 || !paramCallbacks) {
           return param();
         }
         if (paramCalled && (paramCalled.match === paramVal || paramCalled.error && paramCalled.error !== "route")) {
-          req.params[key] = paramCalled.value;
+          req.params[key2] = paramCalled.value;
           return param(paramCalled.error);
         }
-        called[key] = paramCalled = {
+        called[key2] = paramCalled = {
           error: null,
           match: paramVal,
           value: paramVal
@@ -20950,7 +20950,7 @@ var require_router = __commonJS({
       }
       function paramCallback(err) {
         const fn = paramCallbacks[paramIndex++];
-        paramCalled.value = req.params[key];
+        paramCalled.value = req.params[key2];
         if (err) {
           paramCalled.error = err;
           param(err);
@@ -20958,7 +20958,7 @@ var require_router = __commonJS({
         }
         if (!fn) return param();
         try {
-          const ret = fn(req, res, paramCallback, paramVal, key);
+          const ret = fn(req, res, paramCallback, paramVal, key2);
           if (isPromise(ret)) {
             if (!(ret instanceof Promise)) {
               deprecate("parameters that are Promise-like are deprecated, use a native Promise instead");
@@ -22158,7 +22158,7 @@ var require_dist3 = __commonJS({
             continue parameter;
           if (char2 === EQ) {
             const keyEnd = trailingOWS(header, keyStart, index2);
-            const key = header.slice(keyStart, keyEnd).toLowerCase();
+            const key2 = header.slice(keyStart, keyEnd).toLowerCase();
             index2 = skipOWS(header, index2 + 1, len);
             if (index2 < len && header.charCodeAt(index2) === DQUOTE) {
               index2++;
@@ -22168,8 +22168,8 @@ var require_dist3 = __commonJS({
                   const code = header.charCodeAt(index2++);
                   if (code === DQUOTE) {
                     index2 = parseToken(header, index2, len);
-                    if (parameters[key] === void 0)
-                      parameters[key] = value2;
+                    if (parameters[key2] === void 0)
+                      parameters[key2] = value2;
                     break;
                   }
                   if (code === /* % */
@@ -22201,8 +22201,8 @@ var require_dist3 = __commonJS({
                   const code = header.charCodeAt(index2++);
                   if (code === DQUOTE) {
                     index2 = parseToken(header, index2, len);
-                    if (parameters[key] === void 0)
-                      parameters[key] = value2;
+                    if (parameters[key2] === void 0)
+                      parameters[key2] = value2;
                     break;
                   }
                   if (code === BSLASH && index2 < len) {
@@ -22218,10 +22218,10 @@ var require_dist3 = __commonJS({
             index2 = parseToken(header, index2, len);
             const valueEnd = trailingOWS(header, valueStart, index2);
             const value = header.slice(valueStart, valueEnd);
-            if (parameters[key] === void 0) {
-              parameters[key] = value;
-              if (extended && key.charCodeAt(key.length - 1) === ASTERISK) {
-                const normalizedKey = key.slice(0, -1);
+            if (parameters[key2] === void 0) {
+              parameters[key2] = value;
+              if (extended && key2.charCodeAt(key2.length - 1) === ASTERISK) {
+                const normalizedKey = key2.slice(0, -1);
                 const decoded = decodeExtended(value);
                 if (decoded !== void 0)
                   parameters[normalizedKey] = decoded;
@@ -22453,8 +22453,8 @@ var require_cookie = __commonJS({
         }
         var keyStartIdx = startIndex(str2, index2, eqIdx);
         var keyEndIdx = endIndex(str2, eqIdx, keyStartIdx);
-        var key = str2.slice(keyStartIdx, keyEndIdx);
-        if (!__hasOwnProperty.call(obj, key)) {
+        var key2 = str2.slice(keyStartIdx, keyEndIdx);
+        if (!__hasOwnProperty.call(obj, key2)) {
           var valStartIdx = startIndex(str2, eqIdx + 1, endIdx);
           var valEndIdx = endIndex(str2, endIdx, valStartIdx);
           if (str2.charCodeAt(valStartIdx) === 34 && str2.charCodeAt(valEndIdx - 1) === 34) {
@@ -22462,7 +22462,7 @@ var require_cookie = __commonJS({
             valEndIdx--;
           }
           var val = str2.slice(valStartIdx, valEndIdx);
-          obj[key] = tryDecode(val, dec);
+          obj[key2] = tryDecode(val, dec);
         }
         index2 = endIdx + 1;
       } while (index2 < len);
@@ -23060,8 +23060,8 @@ var require_send = __commonJS({
     function setHeaders(res, headers) {
       var keys = Object.keys(headers);
       for (var i = 0; i < keys.length; i++) {
-        var key = keys[i];
-        res.setHeader(key, headers[key]);
+        var key2 = keys[i];
+        res.setHeader(key2, headers[key2]);
       }
     }
   }
@@ -23359,9 +23359,9 @@ var require_response = __commonJS({
       if (opts && opts.headers) {
         var keys = Object.keys(opts.headers);
         for (var i = 0; i < keys.length; i++) {
-          var key = keys[i];
-          if (key.toLowerCase() !== "content-disposition") {
-            headers[key] = opts.headers[key];
+          var key2 = keys[i];
+          if (key2.toLowerCase() !== "content-disposition") {
+            headers[key2] = opts.headers[key2];
           }
         }
       }
@@ -23380,11 +23380,11 @@ var require_response = __commonJS({
       var keys = Object.keys(obj).filter(function(v) {
         return v !== "default";
       });
-      var key = keys.length > 0 ? req.accepts(keys) : false;
+      var key2 = keys.length > 0 ? req.accepts(keys) : false;
       this.vary("Accept");
-      if (key) {
-        this.set("Content-Type", normalizeType(key).value);
-        obj[key](req, this, next);
+      if (key2) {
+        this.set("Content-Type", normalizeType(key2).value);
+        obj[key2](req, this, next);
       } else if (obj.default) {
         obj.default(req, this, next);
       } else {
@@ -23423,8 +23423,8 @@ var require_response = __commonJS({
         }
         this.setHeader(field, value);
       } else {
-        for (var key in field) {
-          this.set(key, field[key]);
+        for (var key2 in field) {
+          this.set(key2, field[key2]);
         }
       }
       return this;
@@ -23813,9 +23813,9 @@ var require_object_assign = __commonJS({
       var symbols;
       for (var s = 1; s < arguments.length; s++) {
         from = Object(arguments[s]);
-        for (var key in from) {
-          if (hasOwnProperty.call(from, key)) {
-            to[key] = from[key];
+        for (var key2 in from) {
+          if (hasOwnProperty.call(from, key2)) {
+            to[key2] = from[key2];
           }
         }
         if (getOwnPropertySymbols) {
@@ -24169,15 +24169,15 @@ var require_err = __commonJS({
       if (Array.isArray(err.errors)) {
         _err.aggregateErrors = err.errors.map((err2) => errSerializer(err2));
       }
-      for (const key in err) {
-        if (_err[key] === void 0) {
-          const val = err[key];
+      for (const key2 in err) {
+        if (_err[key2] === void 0) {
+          const val = err[key2];
           if (isErrorLike(val)) {
-            if (key !== "cause" && !Object.prototype.hasOwnProperty.call(val, seen)) {
-              _err[key] = errSerializer(val);
+            if (key2 !== "cause" && !Object.prototype.hasOwnProperty.call(val, seen)) {
+              _err[key2] = errSerializer(val);
             }
           } else {
-            _err[key] = val;
+            _err[key2] = val;
           }
         }
       }
@@ -24212,15 +24212,15 @@ var require_err_with_cause = __commonJS({
       if (isErrorLike(err.cause) && !Object.prototype.hasOwnProperty.call(err.cause, seen)) {
         _err.cause = errWithCauseSerializer(err.cause);
       }
-      for (const key in err) {
-        if (_err[key] === void 0) {
-          const val = err[key];
+      for (const key2 in err) {
+        if (_err[key2] === void 0) {
+          const val = err[key2];
           if (isErrorLike(val)) {
             if (!Object.prototype.hasOwnProperty.call(val, seen)) {
-              _err[key] = errWithCauseSerializer(val);
+              _err[key2] = errWithCauseSerializer(val);
             }
           } else {
-            _err[key] = val;
+            _err[key2] = val;
           }
         }
       }
@@ -24460,9 +24460,9 @@ var require_redact = __commonJS({
       }
       if (typeof obj === "object") {
         const cloned = Object.create(Object.getPrototypeOf(obj));
-        for (const key in obj) {
-          if (Object.prototype.hasOwnProperty.call(obj, key)) {
-            cloned[key] = deepClone(obj[key]);
+        for (const key2 in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, key2)) {
+            cloned[key2] = deepClone(obj[key2]);
           }
         }
         return cloned;
@@ -24515,14 +24515,14 @@ var require_redact = __commonJS({
     function setValue(obj, parts, value) {
       let current = obj;
       for (let i = 0; i < parts.length - 1; i++) {
-        const key = parts[i];
-        if (typeof current !== "object" || current === null || !(key in current)) {
+        const key2 = parts[i];
+        if (typeof current !== "object" || current === null || !(key2 in current)) {
           return false;
         }
-        if (typeof current[key] !== "object" || current[key] === null) {
+        if (typeof current[key2] !== "object" || current[key2] === null) {
           return false;
         }
-        current = current[key];
+        current = current[key2];
       }
       const lastKey = parts[parts.length - 1];
       if (lastKey === "*") {
@@ -24531,9 +24531,9 @@ var require_redact = __commonJS({
             current[i] = value;
           }
         } else if (typeof current === "object" && current !== null) {
-          for (const key in current) {
-            if (Object.prototype.hasOwnProperty.call(current, key)) {
-              current[key] = value;
+          for (const key2 in current) {
+            if (Object.prototype.hasOwnProperty.call(current, key2)) {
+              current[key2] = value;
             }
           }
         }
@@ -24547,14 +24547,14 @@ var require_redact = __commonJS({
     function removeKey(obj, parts) {
       let current = obj;
       for (let i = 0; i < parts.length - 1; i++) {
-        const key = parts[i];
-        if (typeof current !== "object" || current === null || !(key in current)) {
+        const key2 = parts[i];
+        if (typeof current !== "object" || current === null || !(key2 in current)) {
           return false;
         }
-        if (typeof current[key] !== "object" || current[key] === null) {
+        if (typeof current[key2] !== "object" || current[key2] === null) {
           return false;
         }
-        current = current[key];
+        current = current[key2];
       }
       const lastKey = parts[parts.length - 1];
       if (lastKey === "*") {
@@ -24563,9 +24563,9 @@ var require_redact = __commonJS({
             current[i] = void 0;
           }
         } else if (typeof current === "object" && current !== null) {
-          for (const key in current) {
-            if (Object.prototype.hasOwnProperty.call(current, key)) {
-              delete current[key];
+          for (const key2 in current) {
+            if (Object.prototype.hasOwnProperty.call(current, key2)) {
+              delete current[key2];
             }
           }
         }
@@ -24650,19 +24650,19 @@ var require_redact = __commonJS({
         } else if (typeof current === "object" && current !== null) {
           if (remove) {
             const keysToDelete = [];
-            for (const key in current) {
-              if (Object.prototype.hasOwnProperty.call(current, key)) {
-                keysToDelete.push(key);
+            for (const key2 in current) {
+              if (Object.prototype.hasOwnProperty.call(current, key2)) {
+                keysToDelete.push(key2);
               }
             }
-            for (const key of keysToDelete) {
-              delete current[key];
+            for (const key2 of keysToDelete) {
+              delete current[key2];
             }
           } else {
-            for (const key in current) {
-              const keyPath = [...parentParts, key];
-              const actualCensor = typeof censor === "function" ? censor(current[key], keyPath) : censor;
-              current[key] = actualCensor;
+            for (const key2 in current) {
+              const keyPath = [...parentParts, key2];
+              const actualCensor = typeof censor === "function" ? censor(current[key2], keyPath) : censor;
+              current[key2] = actualCensor;
             }
           }
         }
@@ -24682,9 +24682,9 @@ var require_redact = __commonJS({
               traverse(current[i], pathLength + 1);
             }
           } else if (typeof current === "object" && current !== null) {
-            for (const key in current) {
-              pathArray[pathLength] = key;
-              traverse(current[key], pathLength + 1);
+            for (const key2 in current) {
+              pathArray[pathLength] = key2;
+              traverse(current[key2], pathLength + 1);
             }
           }
         } else if (pathLength < beforeWildcard.length) {
@@ -24771,12 +24771,12 @@ var require_redact = __commonJS({
           return cloned2;
         }
         const cloned = Object.create(Object.getPrototypeOf(source));
-        for (const key in source) {
-          if (Object.prototype.hasOwnProperty.call(source, key)) {
-            if (pathMap.has(key) || pathMap.has("*")) {
-              cloned[key] = cloneSelectively(source[key], pathMap.get(key) || pathMap.get("*"));
+        for (const key2 in source) {
+          if (Object.prototype.hasOwnProperty.call(source, key2)) {
+            if (pathMap.has(key2) || pathMap.has("*")) {
+              cloned[key2] = cloneSelectively(source[key2], pathMap.get(key2) || pathMap.get("*"));
             } else {
-              cloned[key] = source[key];
+              cloned[key2] = source[key2];
             }
           }
         }
@@ -26706,15 +26706,15 @@ var require_tools = __commonJS({
       }
       const wildcardStringifier = stringifiers[wildcardFirstSym];
       let propStr = "";
-      for (const key in obj) {
-        value = obj[key];
-        if (Object.prototype.hasOwnProperty.call(obj, key) && value !== void 0) {
-          if (serializers[key]) {
-            value = serializers[key](value);
-          } else if (key === errorKey && serializers.err) {
+      for (const key2 in obj) {
+        value = obj[key2];
+        if (Object.prototype.hasOwnProperty.call(obj, key2) && value !== void 0) {
+          if (serializers[key2]) {
+            value = serializers[key2](value);
+          } else if (key2 === errorKey && serializers.err) {
             value = serializers.err(value);
           }
-          const stringifier = stringifiers[key] || wildcardStringifier;
+          const stringifier = stringifiers[key2] || wildcardStringifier;
           switch (typeof value) {
             case "undefined":
             case "function":
@@ -26734,7 +26734,7 @@ var require_tools = __commonJS({
               value = (stringifier || stringify2)(value, stringifySafe);
           }
           if (value === void 0) continue;
-          const strKey = asString(key);
+          const strKey = asString(key2);
           propStr += "," + strKey + ":" + value;
         }
       }
@@ -26779,14 +26779,14 @@ var require_tools = __commonJS({
       const serializers = instance[serializersSym];
       const formatter = instance[formattersSym].bindings;
       bindings = formatter(bindings);
-      for (const key in bindings) {
-        value = bindings[key];
-        const valid = (key.length < 5 || key !== "level" && key !== "serializers" && key !== "formatters" && key !== "customLevels") && bindings.hasOwnProperty(key) && value !== void 0;
+      for (const key2 in bindings) {
+        value = bindings[key2];
+        const valid = (key2.length < 5 || key2 !== "level" && key2 !== "serializers" && key2 !== "formatters" && key2 !== "customLevels") && bindings.hasOwnProperty(key2) && value !== void 0;
         if (valid === true) {
-          value = serializers[key] ? serializers[key](value) : value;
-          value = (stringifiers[key] || wildcardStringifier || stringify2)(value, stringifySafe);
+          value = serializers[key2] ? serializers[key2](value) : value;
+          value = (stringifiers[key2] || wildcardStringifier || stringify2)(value, stringifySafe);
           if (value === void 0) continue;
-          data += ',"' + key + '":' + value;
+          data += ',"' + key2 + '":' + value;
         }
       }
       return data;
@@ -27021,12 +27021,12 @@ var require_levels = __commonJS({
       const useOnlyCustomLevelsVal = this[useOnlyCustomLevelsSym];
       const levelComparison = this[levelCompSym];
       const hook = this[hooksSym].logMethod;
-      for (const key in values) {
-        if (levelComparison(values[key], levelVal) === false) {
-          this[key] = noop;
+      for (const key2 in values) {
+        if (levelComparison(values[key2], levelVal) === false) {
+          this[key2] = noop;
           continue;
         }
-        this[key] = isStandardLevel(key, useOnlyCustomLevelsVal) ? levelMethods[key](hook) : genLog(values[key], hook);
+        this[key2] = isStandardLevel(key2, useOnlyCustomLevelsVal) ? levelMethods[key2](hook) : genLog(values[key2], hook);
       }
       this.emit(
         "level-change",
@@ -27078,7 +27078,7 @@ var require_levels = __commonJS({
     function assertDefaultLevelFound(defaultLevel, customLevels, useOnlyCustomLevels) {
       if (typeof defaultLevel === "number") {
         const values = [].concat(
-          Object.keys(customLevels || {}).map((key) => customLevels[key]),
+          Object.keys(customLevels || {}).map((key2) => customLevels[key2]),
           useOnlyCustomLevels ? [] : Object.keys(nums).map((level) => +level),
           Infinity
         );
@@ -27457,28 +27457,28 @@ var require_safe_stable_stringify = __commonJS({
       }
       return value === void 0 ? true : value;
     }
-    function getBooleanOption(options, key) {
+    function getBooleanOption(options, key2) {
       let value;
-      if (hasOwnProperty.call(options, key)) {
-        value = options[key];
+      if (hasOwnProperty.call(options, key2)) {
+        value = options[key2];
         if (typeof value !== "boolean") {
-          throw new TypeError(`The "${key}" argument must be of type boolean`);
+          throw new TypeError(`The "${key2}" argument must be of type boolean`);
         }
       }
       return value === void 0 ? true : value;
     }
-    function getPositiveIntegerOption(options, key) {
+    function getPositiveIntegerOption(options, key2) {
       let value;
-      if (hasOwnProperty.call(options, key)) {
-        value = options[key];
+      if (hasOwnProperty.call(options, key2)) {
+        value = options[key2];
         if (typeof value !== "number") {
-          throw new TypeError(`The "${key}" argument must be of type number`);
+          throw new TypeError(`The "${key2}" argument must be of type number`);
         }
         if (!Number.isInteger(value)) {
-          throw new TypeError(`The "${key}" argument must be an integer`);
+          throw new TypeError(`The "${key2}" argument must be an integer`);
         }
         if (value < 1) {
-          throw new RangeError(`The "${key}" argument must be >= 1`);
+          throw new RangeError(`The "${key2}" argument must be >= 1`);
         }
       }
       return value === void 0 ? Infinity : value;
@@ -27530,12 +27530,12 @@ var require_safe_stable_stringify = __commonJS({
       const comparator = typeof deterministic === "function" ? deterministic : void 0;
       const maximumDepth = getPositiveIntegerOption(options, "maximumDepth");
       const maximumBreadth = getPositiveIntegerOption(options, "maximumBreadth");
-      function stringifyFnReplacer(key, parent, stack, replacer, spacer, indentation) {
-        let value = parent[key];
+      function stringifyFnReplacer(key2, parent, stack, replacer, spacer, indentation) {
+        let value = parent[key2];
         if (typeof value === "object" && value !== null && typeof value.toJSON === "function") {
-          value = value.toJSON(key);
+          value = value.toJSON(key2);
         }
-        value = replacer.call(parent, key, value);
+        value = replacer.call(parent, key2, value);
         switch (typeof value) {
           case "string":
             return strEscape(value);
@@ -27606,10 +27606,10 @@ ${indentation}`;
             }
             stack.push(value);
             for (let i = 0; i < maximumPropertiesToStringify; i++) {
-              const key2 = keys[i];
-              const tmp = stringifyFnReplacer(key2, value, stack, replacer, spacer, indentation);
+              const key3 = keys[i];
+              const tmp = stringifyFnReplacer(key3, value, stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
+                res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
                 separator = join;
               }
             }
@@ -27641,9 +27641,9 @@ ${originalIndentation}`;
             return fail8 ? fail8(value) : void 0;
         }
       }
-      function stringifyArrayReplacer(key, value, stack, replacer, spacer, indentation) {
+      function stringifyArrayReplacer(key2, value, stack, replacer, spacer, indentation) {
         if (typeof value === "object" && value !== null && typeof value.toJSON === "function") {
-          value = value.toJSON(key);
+          value = value.toJSON(key2);
         }
         switch (typeof value) {
           case "string":
@@ -27702,10 +27702,10 @@ ${indentation}`;
               whitespace = " ";
             }
             let separator = "";
-            for (const key2 of replacer) {
-              const tmp = stringifyArrayReplacer(key2, value[key2], stack, replacer, spacer, indentation);
+            for (const key3 of replacer) {
+              const tmp = stringifyArrayReplacer(key3, value[key3], stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
+                res += `${separator}${strEscape(key3)}:${whitespace}${tmp}`;
                 separator = join;
               }
             }
@@ -27732,7 +27732,7 @@ ${originalIndentation}`;
             return fail8 ? fail8(value) : void 0;
         }
       }
-      function stringifyIndent(key, value, stack, spacer, indentation) {
+      function stringifyIndent(key2, value, stack, spacer, indentation) {
         switch (typeof value) {
           case "string":
             return strEscape(value);
@@ -27741,9 +27741,9 @@ ${originalIndentation}`;
               return "null";
             }
             if (typeof value.toJSON === "function") {
-              value = value.toJSON(key);
+              value = value.toJSON(key2);
               if (typeof value !== "object") {
-                return stringifyIndent(key, value, stack, spacer, indentation);
+                return stringifyIndent(key2, value, stack, spacer, indentation);
               }
               if (value === null) {
                 return "null";
@@ -27809,10 +27809,10 @@ ${indentation}`;
             }
             stack.push(value);
             for (let i = 0; i < maximumPropertiesToStringify; i++) {
-              const key2 = keys[i];
-              const tmp = stringifyIndent(key2, value[key2], stack, spacer, indentation);
+              const key3 = keys[i];
+              const tmp = stringifyIndent(key3, value[key3], stack, spacer, indentation);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}: ${tmp}`;
+                res += `${separator}${strEscape(key3)}: ${tmp}`;
                 separator = join;
               }
             }
@@ -27844,7 +27844,7 @@ ${originalIndentation}`;
             return fail8 ? fail8(value) : void 0;
         }
       }
-      function stringifySimple(key, value, stack) {
+      function stringifySimple(key2, value, stack) {
         switch (typeof value) {
           case "string":
             return strEscape(value);
@@ -27853,9 +27853,9 @@ ${originalIndentation}`;
               return "null";
             }
             if (typeof value.toJSON === "function") {
-              value = value.toJSON(key);
+              value = value.toJSON(key2);
               if (typeof value !== "object") {
-                return stringifySimple(key, value, stack);
+                return stringifySimple(key2, value, stack);
               }
               if (value === null) {
                 return "null";
@@ -27911,10 +27911,10 @@ ${originalIndentation}`;
             }
             stack.push(value);
             for (let i = 0; i < maximumPropertiesToStringify; i++) {
-              const key2 = keys[i];
-              const tmp = stringifySimple(key2, value[key2], stack);
+              const key3 = keys[i];
+              const tmp = stringifySimple(key3, value[key3], stack);
               if (tmp !== void 0) {
-                res += `${separator}${strEscape(key2)}:${tmp}`;
+                res += `${separator}${strEscape(key3)}:${tmp}`;
                 separator = ",";
               }
             }
@@ -28669,13 +28669,13 @@ var require_cookie_parser = __commonJS({
     }
     function JSONCookies(obj) {
       var cookies = Object.keys(obj);
-      var key;
+      var key2;
       var val;
       for (var i = 0; i < cookies.length; i++) {
-        key = cookies[i];
-        val = JSONCookie(obj[key]);
+        key2 = cookies[i];
+        val = JSONCookie(obj[key2]);
         if (val) {
-          obj[key] = val;
+          obj[key2] = val;
         }
       }
       return obj;
@@ -28699,16 +28699,16 @@ var require_cookie_parser = __commonJS({
     function signedCookies(obj, secret2) {
       var cookies = Object.keys(obj);
       var dec;
-      var key;
+      var key2;
       var ret = /* @__PURE__ */ Object.create(null);
       var val;
       for (var i = 0; i < cookies.length; i++) {
-        key = cookies[i];
-        val = obj[key];
+        key2 = cookies[i];
+        val = obj[key2];
         dec = signedCookie(val, secret2);
         if (val !== dec) {
-          ret[key] = dec;
-          delete obj[key];
+          ret[key2] = dec;
+          delete obj[key2];
         }
       }
       return ret;
@@ -28921,9 +28921,9 @@ var require_mutable = __commonJS({
     function extend2(target) {
       for (var i = 1; i < arguments.length; i++) {
         var source = arguments[i];
-        for (var key in source) {
-          if (hasOwnProperty.call(source, key)) {
-            target[key] = source[key];
+        for (var key2 in source) {
+          if (hasOwnProperty.call(source, key2)) {
+            target[key2] = source[key2];
           }
         }
       }
@@ -29893,8 +29893,8 @@ var require_utils_legacy = __commonJS({
       hashName = hashName.replace(/(\D)-/, "$1");
       return nodeCrypto.createHash(hashName).update(text4).digest();
     }
-    function hmacSha256(key, msg) {
-      return nodeCrypto.createHmac("sha256", key).update(msg).digest();
+    function hmacSha256(key2, msg) {
+      return nodeCrypto.createHmac("sha256", key2).update(msg).digest();
     }
     async function deriveKey(password, salt, iterations) {
       return nodeCrypto.pbkdf2Sync(password, salt, iterations, 32, "sha256");
@@ -29951,13 +29951,13 @@ var require_utils_webcrypto = __commonJS({
       return await subtleCrypto.digest(hashName, text4);
     }
     async function hmacSha256(keyBuffer, msg) {
-      const key = await subtleCrypto.importKey("raw", keyBuffer, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      return await subtleCrypto.sign("HMAC", key, textEncoder.encode(msg));
+      const key2 = await subtleCrypto.importKey("raw", keyBuffer, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      return await subtleCrypto.sign("HMAC", key2, textEncoder.encode(msg));
     }
     async function deriveKey(password, salt, iterations) {
-      const key = await subtleCrypto.importKey("raw", textEncoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+      const key2 = await subtleCrypto.importKey("raw", textEncoder.encode(password), "PBKDF2", false, ["deriveBits"]);
       const params = { name: "PBKDF2", hash: "SHA-256", salt, iterations };
-      return await subtleCrypto.deriveBits(params, key, 32 * 8, ["deriveBits"]);
+      return await subtleCrypto.deriveBits(params, key2, 32 * 8, ["deriveBits"]);
     }
   }
 });
@@ -30417,35 +30417,35 @@ var require_pg_connection_string = __commonJS({
       return config2;
     }
     function toConnectionOptions(sslConfig) {
-      const connectionOptions = Object.entries(sslConfig).reduce((c, [key, value]) => {
+      const connectionOptions = Object.entries(sslConfig).reduce((c, [key2, value]) => {
         if (value !== void 0 && value !== null) {
-          c[key] = value;
+          c[key2] = value;
         }
         return c;
       }, {});
       return connectionOptions;
     }
     function toClientConfig(config2) {
-      const poolConfig = Object.entries(config2).reduce((c, [key, value]) => {
-        if (key === "ssl") {
+      const poolConfig = Object.entries(config2).reduce((c, [key2, value]) => {
+        if (key2 === "ssl") {
           const sslConfig = value;
           if (typeof sslConfig === "boolean") {
-            c[key] = sslConfig;
+            c[key2] = sslConfig;
           }
           if (typeof sslConfig === "object") {
-            c[key] = toConnectionOptions(sslConfig);
+            c[key2] = toConnectionOptions(sslConfig);
           }
         } else if (value !== void 0 && value !== null) {
-          if (key === "port") {
+          if (key2 === "port") {
             if (value !== "") {
               const v = parseInt(value, 10);
               if (isNaN(v)) {
-                throw new Error(`Invalid ${key}: ${value}`);
+                throw new Error(`Invalid ${key2}: ${value}`);
               }
-              c[key] = v;
+              c[key2] = v;
             }
           } else {
-            c[key] = value;
+            c[key2] = value;
           }
         }
         return c;
@@ -30482,17 +30482,17 @@ var require_connection_parameters = __commonJS({
     var dns = __require("dns");
     var defaults2 = require_defaults();
     var parse5 = require_pg_connection_string().parse;
-    var val = function(key, config2, envVar) {
-      if (config2[key]) {
-        return config2[key];
+    var val = function(key2, config2, envVar) {
+      if (config2[key2]) {
+        return config2[key2];
       }
       if (envVar === void 0) {
-        envVar = process.env["PG" + key.toUpperCase()];
+        envVar = process.env["PG" + key2.toUpperCase()];
       } else if (envVar === false) {
       } else {
         envVar = process.env[envVar];
       }
-      return envVar || defaults2[key];
+      return envVar || defaults2[key2];
     };
     var readSSLConfigFromEnvironment = function() {
       switch (process.env.PGSSLMODE) {
@@ -31160,8 +31160,8 @@ var require_serializer = __commonJS({
     var writer = new buffer_writer_1.Writer();
     var startup = (opts) => {
       writer.addInt16(3).addInt16(0);
-      for (const key of Object.keys(opts)) {
-        writer.addCString(key).addCString(opts[key]);
+      for (const key2 of Object.keys(opts)) {
+        writer.addCString(key2).addCString(opts[key2]);
       }
       writer.addCString("client_encoding").addCString("UTF8");
       const bodyBuffer = writer.addCString("").flush();
@@ -33395,9 +33395,9 @@ var require_query2 = __commonJS({
     NativeQuery.prototype.handleError = function(err) {
       const fields = this.native.pq.resultErrorFields();
       if (fields) {
-        for (const key in fields) {
-          const normalizedFieldName = errorFieldMap[key] || key;
-          err[normalizedFieldName] = fields[key];
+        for (const key2 in fields) {
+          const normalizedFieldName = errorFieldMap[key2] || key2;
+          err[normalizedFieldName] = fields[key2];
         }
       }
       if (this.callback) {
@@ -35250,9 +35250,9 @@ var init_alias = __esm({
             return columns;
           }
           const proxiedColumns = {};
-          Object.keys(columns).map((key) => {
-            proxiedColumns[key] = new Proxy(
-              columns[key],
+          Object.keys(columns).map((key2) => {
+            proxiedColumns[key2] = new Proxy(
+              columns[key2],
               new ColumnAliasProxyHandler(new Proxy(target, this))
             );
           });
@@ -35429,19 +35429,19 @@ function haveSameKeys(left, right) {
   if (leftKeys.length !== rightKeys.length) {
     return false;
   }
-  for (const [index2, key] of leftKeys.entries()) {
-    if (key !== rightKeys[index2]) {
+  for (const [index2, key2] of leftKeys.entries()) {
+    if (key2 !== rightKeys[index2]) {
       return false;
     }
   }
   return true;
 }
 function mapUpdateSet(table, values) {
-  const entries = Object.entries(values).filter(([, value]) => value !== void 0).map(([key, value]) => {
+  const entries = Object.entries(values).filter(([, value]) => value !== void 0).map(([key2, value]) => {
     if (is(value, SQL) || is(value, Column)) {
-      return [key, value];
+      return [key2, value];
     } else {
-      return [key, new Param(value, table[Table.Symbol.Columns][key])];
+      return [key2, new Param(value, table[Table.Symbol.Columns][key2])];
     }
   });
   if (entries.length === 0) {
@@ -37559,11 +37559,11 @@ var init_casing = __esm({
         if (!column.keyAsName) return column.name;
         const schema = column.table[Table.Symbol.Schema] ?? "public";
         const tableName = column.table[Table.Symbol.OriginalName];
-        const key = `${schema}.${tableName}.${column.name}`;
-        if (!this.cache[key]) {
+        const key2 = `${schema}.${tableName}.${column.name}`;
+        if (!this.cache[key2]) {
           this.cacheTable(column.table);
         }
-        return this.cache[key];
+        return this.cache[key2];
       }
       cacheTable(table) {
         const schema = table[Table.Symbol.Schema] ?? "public";
@@ -37804,13 +37804,13 @@ function extractTablesRelationalConfig(schema, configHelpers) {
   const tableNamesMap = {};
   const relationsBuffer = {};
   const tablesConfig = {};
-  for (const [key, value] of Object.entries(schema)) {
+  for (const [key2, value] of Object.entries(schema)) {
     if (is(value, Table)) {
       const dbName = getTableUniqueName(value);
       const bufferedRelations = relationsBuffer[dbName];
-      tableNamesMap[dbName] = key;
-      tablesConfig[key] = {
-        tsName: key,
+      tableNamesMap[dbName] = key2;
+      tablesConfig[key2] = {
+        tsName: key2,
         dbName: value[Table.Symbol.Name],
         schema: value[Table.Symbol.Schema],
         columns: value[Table.Symbol.Columns],
@@ -37821,14 +37821,14 @@ function extractTablesRelationalConfig(schema, configHelpers) {
         value[Table.Symbol.Columns]
       )) {
         if (column.primary) {
-          tablesConfig[key].primaryKey.push(column);
+          tablesConfig[key2].primaryKey.push(column);
         }
       }
       const extraConfig = value[Table.Symbol.ExtraConfigBuilder]?.(value[Table.Symbol.ExtraConfigColumns]);
       if (extraConfig) {
         for (const configEntry of Object.values(extraConfig)) {
           if (is(configEntry, PrimaryKeyBuilder)) {
-            tablesConfig[key].primaryKey.push(...configEntry.columns);
+            tablesConfig[key2].primaryKey.push(...configEntry.columns);
           }
         }
       }
@@ -38993,9 +38993,9 @@ var init_dialect = __esm({
         const joins = [];
         if (config2 === true) {
           const selectionEntries = Object.entries(tableConfig.columns);
-          selection = selectionEntries.map(([key, value]) => ({
+          selection = selectionEntries.map(([key2, value]) => ({
             dbKey: value.name,
-            tsKey: key,
+            tsKey: key2,
             field: aliasedTableColumn(value, tableAlias),
             relationTableTsKey: void 0,
             isJson: false,
@@ -39003,7 +39003,7 @@ var init_dialect = __esm({
           }));
         } else {
           const aliasedColumns = Object.fromEntries(
-            Object.entries(tableConfig.columns).map(([key, value]) => [key, aliasedTableColumn(value, tableAlias)])
+            Object.entries(tableConfig.columns).map(([key2, value]) => [key2, aliasedTableColumn(value, tableAlias)])
           );
           if (config2.where) {
             const whereSql = typeof config2.where === "function" ? config2.where(aliasedColumns, getOperators()) : config2.where;
@@ -39025,7 +39025,7 @@ var init_dialect = __esm({
               }
             }
             if (selectedColumns.length > 0) {
-              selectedColumns = isIncludeMode ? selectedColumns.filter((c) => config2.columns?.[c] === true) : Object.keys(tableConfig.columns).filter((key) => !selectedColumns.includes(key));
+              selectedColumns = isIncludeMode ? selectedColumns.filter((c) => config2.columns?.[c] === true) : Object.keys(tableConfig.columns).filter((key2) => !selectedColumns.includes(key2));
             }
           } else {
             selectedColumns = Object.keys(tableConfig.columns);
@@ -39286,7 +39286,7 @@ var init_select2 = __esm({
           fields = this.fields;
         } else if (is(src, Subquery)) {
           fields = Object.fromEntries(
-            Object.keys(src._.selectedFields).map((key) => [key, src[key]])
+            Object.keys(src._.selectedFields).map((key2) => [key2, src[key2]])
           );
         } else if (is(src, PgViewBase)) {
           fields = src[ViewBaseConfig].selectedFields;
@@ -39380,7 +39380,7 @@ var init_select2 = __esm({
               }
               case "right": {
                 this.joinsNotNullableMap = Object.fromEntries(
-                  Object.entries(this.joinsNotNullableMap).map(([key]) => [key, false])
+                  Object.entries(this.joinsNotNullableMap).map(([key2]) => [key2, false])
                 );
                 this.joinsNotNullableMap[tableName] = true;
                 break;
@@ -39392,7 +39392,7 @@ var init_select2 = __esm({
               }
               case "full": {
                 this.joinsNotNullableMap = Object.fromEntries(
-                  Object.entries(this.joinsNotNullableMap).map(([key]) => [key, false])
+                  Object.entries(this.joinsNotNullableMap).map(([key2]) => [key2, false])
                 );
                 this.joinsNotNullableMap[tableName] = false;
                 break;
@@ -40898,7 +40898,7 @@ var init_update = __esm({
               }
               case "right": {
                 this.joinsNotNullableMap = Object.fromEntries(
-                  Object.entries(this.joinsNotNullableMap).map(([key]) => [key, false])
+                  Object.entries(this.joinsNotNullableMap).map(([key2]) => [key2, false])
                 );
                 this.joinsNotNullableMap[tableName] = true;
                 break;
@@ -40909,7 +40909,7 @@ var init_update = __esm({
               }
               case "full": {
                 this.joinsNotNullableMap = Object.fromEntries(
-                  Object.entries(this.joinsNotNullableMap).map(([key]) => [key, false])
+                  Object.entries(this.joinsNotNullableMap).map(([key2]) => [key2, false])
                 );
                 this.joinsNotNullableMap[tableName] = false;
                 break;
@@ -42398,19 +42398,19 @@ function floatSafeRemainder(val, step) {
   const stepInt = Number.parseInt(step.toFixed(decCount).replace(".", ""));
   return valInt % stepInt / 10 ** decCount;
 }
-function defineLazy(object2, key, getter) {
+function defineLazy(object2, key2, getter) {
   const set2 = false;
-  Object.defineProperty(object2, key, {
+  Object.defineProperty(object2, key2, {
     get() {
       if (!set2) {
         const value = getter();
-        object2[key] = value;
+        object2[key2] = value;
         return value;
       }
       throw new Error("cached value already set");
     },
     set(v) {
-      Object.defineProperty(object2, key, {
+      Object.defineProperty(object2, key2, {
         value: v
         // configurable: true,
       });
@@ -42429,11 +42429,11 @@ function assignProp(target, prop, value) {
 function getElementAtPath(obj, path) {
   if (!path)
     return obj;
-  return path.reduce((acc, key) => acc?.[key], obj);
+  return path.reduce((acc, key2) => acc?.[key2], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
-  const promises = keys.map((key) => promisesObj[key]);
+  const promises = keys.map((key2) => promisesObj[key2]);
   return Promise.all(promises).then((results) => {
     const resolvedObj = {};
     for (let i = 0; i < keys.length; i++) {
@@ -42472,8 +42472,8 @@ function isPlainObject(o) {
 }
 function numKeys(data) {
   let keyCount = 0;
-  for (const key in data) {
-    if (Object.prototype.hasOwnProperty.call(data, key)) {
+  for (const key2 in data) {
+    if (Object.prototype.hasOwnProperty.call(data, key2)) {
       keyCount++;
     }
   }
@@ -42552,13 +42552,13 @@ function optionalKeys(shape) {
 function pick(schema, mask) {
   const newShape = {};
   const currDef = schema._zod.def;
-  for (const key in mask) {
-    if (!(key in currDef.shape)) {
-      throw new Error(`Unrecognized key: "${key}"`);
+  for (const key2 in mask) {
+    if (!(key2 in currDef.shape)) {
+      throw new Error(`Unrecognized key: "${key2}"`);
     }
-    if (!mask[key])
+    if (!mask[key2])
       continue;
-    newShape[key] = currDef.shape[key];
+    newShape[key2] = currDef.shape[key2];
   }
   return clone(schema, {
     ...schema._zod.def,
@@ -42569,13 +42569,13 @@ function pick(schema, mask) {
 function omit(schema, mask) {
   const newShape = { ...schema._zod.def.shape };
   const currDef = schema._zod.def;
-  for (const key in mask) {
-    if (!(key in currDef.shape)) {
-      throw new Error(`Unrecognized key: "${key}"`);
+  for (const key2 in mask) {
+    if (!(key2 in currDef.shape)) {
+      throw new Error(`Unrecognized key: "${key2}"`);
     }
-    if (!mask[key])
+    if (!mask[key2])
       continue;
-    delete newShape[key];
+    delete newShape[key2];
   }
   return clone(schema, {
     ...schema._zod.def,
@@ -42616,23 +42616,23 @@ function partial(Class2, schema, mask) {
   const oldShape = schema._zod.def.shape;
   const shape = { ...oldShape };
   if (mask) {
-    for (const key in mask) {
-      if (!(key in oldShape)) {
-        throw new Error(`Unrecognized key: "${key}"`);
+    for (const key2 in mask) {
+      if (!(key2 in oldShape)) {
+        throw new Error(`Unrecognized key: "${key2}"`);
       }
-      if (!mask[key])
+      if (!mask[key2])
         continue;
-      shape[key] = Class2 ? new Class2({
+      shape[key2] = Class2 ? new Class2({
         type: "optional",
-        innerType: oldShape[key]
-      }) : oldShape[key];
+        innerType: oldShape[key2]
+      }) : oldShape[key2];
     }
   } else {
-    for (const key in oldShape) {
-      shape[key] = Class2 ? new Class2({
+    for (const key2 in oldShape) {
+      shape[key2] = Class2 ? new Class2({
         type: "optional",
-        innerType: oldShape[key]
-      }) : oldShape[key];
+        innerType: oldShape[key2]
+      }) : oldShape[key2];
     }
   }
   return clone(schema, {
@@ -42645,22 +42645,22 @@ function required(Class2, schema, mask) {
   const oldShape = schema._zod.def.shape;
   const shape = { ...oldShape };
   if (mask) {
-    for (const key in mask) {
-      if (!(key in shape)) {
-        throw new Error(`Unrecognized key: "${key}"`);
+    for (const key2 in mask) {
+      if (!(key2 in shape)) {
+        throw new Error(`Unrecognized key: "${key2}"`);
       }
-      if (!mask[key])
+      if (!mask[key2])
         continue;
-      shape[key] = new Class2({
+      shape[key2] = new Class2({
         type: "nonoptional",
-        innerType: oldShape[key]
+        innerType: oldShape[key2]
       });
     }
   } else {
-    for (const key in oldShape) {
-      shape[key] = new Class2({
+    for (const key2 in oldShape) {
+      shape[key2] = new Class2({
         type: "nonoptional",
-        innerType: oldShape[key]
+        innerType: oldShape[key2]
       });
     }
   }
@@ -43793,28 +43793,28 @@ function handleArrayResult(result, final, index2) {
   }
   final.value[index2] = result.value;
 }
-function handleObjectResult(result, final, key) {
+function handleObjectResult(result, final, key2) {
   if (result.issues.length) {
-    final.issues.push(...prefixIssues(key, result.issues));
+    final.issues.push(...prefixIssues(key2, result.issues));
   }
-  final.value[key] = result.value;
+  final.value[key2] = result.value;
 }
-function handleOptionalObjectResult(result, final, key, input) {
+function handleOptionalObjectResult(result, final, key2, input) {
   if (result.issues.length) {
-    if (input[key] === void 0) {
-      if (key in input) {
-        final.value[key] = void 0;
+    if (input[key2] === void 0) {
+      if (key2 in input) {
+        final.value[key2] = void 0;
       } else {
-        final.value[key] = result.value;
+        final.value[key2] = result.value;
       }
     } else {
-      final.issues.push(...prefixIssues(key, result.issues));
+      final.issues.push(...prefixIssues(key2, result.issues));
     }
   } else if (result.value === void 0) {
-    if (key in input)
-      final.value[key] = void 0;
+    if (key2 in input)
+      final.value[key2] = void 0;
   } else {
-    final.value[key] = result.value;
+    final.value[key2] = result.value;
   }
 }
 function handleUnionResults(results, final, inst, ctx) {
@@ -43841,17 +43841,17 @@ function mergeValues(a, b) {
   }
   if (isPlainObject(a) && isPlainObject(b)) {
     const bKeys = Object.keys(b);
-    const sharedKeys = Object.keys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const sharedKeys = Object.keys(a).filter((key2) => bKeys.indexOf(key2) !== -1);
     const newObj = { ...a, ...b };
-    for (const key of sharedKeys) {
-      const sharedValue = mergeValues(a[key], b[key]);
+    for (const key2 of sharedKeys) {
+      const sharedValue = mergeValues(a[key2], b[key2]);
       if (!sharedValue.valid) {
         return {
           valid: false,
-          mergeErrorPath: [key, ...sharedValue.mergeErrorPath]
+          mergeErrorPath: [key2, ...sharedValue.mergeErrorPath]
         };
       }
-      newObj[key] = sharedValue.data;
+      newObj[key2] = sharedValue.data;
     }
     return { valid: true, data: newObj };
   }
@@ -43898,10 +43898,10 @@ function handleTupleResult(result, final, index2) {
   }
   final.value[index2] = result.value;
 }
-function handleMapResult(keyResult, valueResult, final, key, input, inst, ctx) {
+function handleMapResult(keyResult, valueResult, final, key2, input, inst, ctx) {
   if (keyResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, keyResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, keyResult.issues));
     } else {
       final.issues.push({
         origin: "map",
@@ -43913,15 +43913,15 @@ function handleMapResult(keyResult, valueResult, final, key, input, inst, ctx) {
     }
   }
   if (valueResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, valueResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, valueResult.issues));
     } else {
       final.issues.push({
         origin: "map",
         code: "invalid_element",
         input,
         inst,
-        key,
+        key: key2,
         issues: valueResult.issues.map((iss) => finalizeIssue(iss, ctx, config()))
       });
     }
@@ -44584,35 +44584,35 @@ var init_schemas = __esm({
       defineLazy(inst._zod, "propValues", () => {
         const shape = def.shape;
         const propValues = {};
-        for (const key in shape) {
-          const field = shape[key]._zod;
+        for (const key2 in shape) {
+          const field = shape[key2]._zod;
           if (field.values) {
-            propValues[key] ?? (propValues[key] = /* @__PURE__ */ new Set());
+            propValues[key2] ?? (propValues[key2] = /* @__PURE__ */ new Set());
             for (const v of field.values)
-              propValues[key].add(v);
+              propValues[key2].add(v);
           }
         }
         return propValues;
       });
       const generateFastpass = (shape) => {
         const doc = new Doc(["shape", "payload", "ctx"]);
-        const normalized2 = _normalized.value;
-        const parseStr = (key) => {
-          const k = esc(key);
+        const normalized3 = _normalized.value;
+        const parseStr = (key2) => {
+          const k = esc(key2);
           return `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
         };
         doc.write(`const input = payload.value;`);
         const ids = /* @__PURE__ */ Object.create(null);
         let counter = 0;
-        for (const key of normalized2.keys) {
-          ids[key] = `key_${counter++}`;
+        for (const key2 of normalized3.keys) {
+          ids[key2] = `key_${counter++}`;
         }
         doc.write(`const newResult = {}`);
-        for (const key of normalized2.keys) {
-          if (normalized2.optionalKeys.has(key)) {
-            const id = ids[key];
-            doc.write(`const ${id} = ${parseStr(key)};`);
-            const k = esc(key);
+        for (const key2 of normalized3.keys) {
+          if (normalized3.optionalKeys.has(key2)) {
+            const id = ids[key2];
+            doc.write(`const ${id} = ${parseStr(key2)};`);
+            const k = esc(key2);
             doc.write(`
         if (${id}.issues.length) {
           if (input[${k}] === undefined) {
@@ -44634,14 +44634,14 @@ var init_schemas = __esm({
         }
         `);
           } else {
-            const id = ids[key];
-            doc.write(`const ${id} = ${parseStr(key)};`);
+            const id = ids[key2];
+            doc.write(`const ${id} = ${parseStr(key2)};`);
             doc.write(`
           if (${id}.issues.length) payload.issues = payload.issues.concat(${id}.issues.map(iss => ({
             ...iss,
-            path: iss.path ? [${esc(key)}, ...iss.path] : [${esc(key)}]
+            path: iss.path ? [${esc(key2)}, ...iss.path] : [${esc(key2)}]
           })));`);
-            doc.write(`newResult[${esc(key)}] = ${id}.value`);
+            doc.write(`newResult[${esc(key2)}] = ${id}.value`);
           }
         }
         doc.write(`payload.value = newResult;`);
@@ -44676,16 +44676,16 @@ var init_schemas = __esm({
         } else {
           payload.value = {};
           const shape = value.shape;
-          for (const key of value.keys) {
-            const el = shape[key];
-            const r = el._zod.run({ value: input[key], issues: [] }, ctx);
+          for (const key2 of value.keys) {
+            const el = shape[key2];
+            const r = el._zod.run({ value: input[key2], issues: [] }, ctx);
             const isOptional = el._zod.optin === "optional" && el._zod.optout === "optional";
             if (r instanceof Promise) {
-              proms.push(r.then((r2) => isOptional ? handleOptionalObjectResult(r2, payload, key, input) : handleObjectResult(r2, payload, key)));
+              proms.push(r.then((r2) => isOptional ? handleOptionalObjectResult(r2, payload, key2, input) : handleObjectResult(r2, payload, key2)));
             } else if (isOptional) {
-              handleOptionalObjectResult(r, payload, key, input);
+              handleOptionalObjectResult(r, payload, key2, input);
             } else {
-              handleObjectResult(r, payload, key);
+              handleObjectResult(r, payload, key2);
             }
           }
         }
@@ -44696,18 +44696,18 @@ var init_schemas = __esm({
         const keySet = value.keySet;
         const _catchall = catchall._zod;
         const t = _catchall.def.type;
-        for (const key of Object.keys(input)) {
-          if (keySet.has(key))
+        for (const key2 of Object.keys(input)) {
+          if (keySet.has(key2))
             continue;
           if (t === "never") {
-            unrecognized.push(key);
+            unrecognized.push(key2);
             continue;
           }
-          const r = _catchall.run({ value: input[key], issues: [] }, ctx);
+          const r = _catchall.run({ value: input[key2], issues: [] }, ctx);
           if (r instanceof Promise) {
-            proms.push(r.then((r2) => handleObjectResult(r2, payload, key)));
+            proms.push(r.then((r2) => handleObjectResult(r2, payload, key2)));
           } else {
-            handleObjectResult(r, payload, key);
+            handleObjectResult(r, payload, key2);
           }
         }
         if (unrecognized.length) {
@@ -44929,29 +44929,29 @@ var init_schemas = __esm({
         if (def.keyType._zod.values) {
           const values = def.keyType._zod.values;
           payload.value = {};
-          for (const key of values) {
-            if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
-              const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+          for (const key2 of values) {
+            if (typeof key2 === "string" || typeof key2 === "number" || typeof key2 === "symbol") {
+              const result = def.valueType._zod.run({ value: input[key2], issues: [] }, ctx);
               if (result instanceof Promise) {
                 proms.push(result.then((result2) => {
                   if (result2.issues.length) {
-                    payload.issues.push(...prefixIssues(key, result2.issues));
+                    payload.issues.push(...prefixIssues(key2, result2.issues));
                   }
-                  payload.value[key] = result2.value;
+                  payload.value[key2] = result2.value;
                 }));
               } else {
                 if (result.issues.length) {
-                  payload.issues.push(...prefixIssues(key, result.issues));
+                  payload.issues.push(...prefixIssues(key2, result.issues));
                 }
-                payload.value[key] = result.value;
+                payload.value[key2] = result.value;
               }
             }
           }
           let unrecognized;
-          for (const key in input) {
-            if (!values.has(key)) {
+          for (const key2 in input) {
+            if (!values.has(key2)) {
               unrecognized = unrecognized ?? [];
-              unrecognized.push(key);
+              unrecognized.push(key2);
             }
           }
           if (unrecognized && unrecognized.length > 0) {
@@ -44964,10 +44964,10 @@ var init_schemas = __esm({
           }
         } else {
           payload.value = {};
-          for (const key of Reflect.ownKeys(input)) {
-            if (key === "__proto__")
+          for (const key2 of Reflect.ownKeys(input)) {
+            if (key2 === "__proto__")
               continue;
-            const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+            const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
             if (keyResult instanceof Promise) {
               throw new Error("Async schemas not supported in object keys currently");
             }
@@ -44976,24 +44976,24 @@ var init_schemas = __esm({
                 origin: "record",
                 code: "invalid_key",
                 issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
-                input: key,
-                path: [key],
+                input: key2,
+                path: [key2],
                 inst
               });
               payload.value[keyResult.value] = keyResult.value;
               continue;
             }
-            const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+            const result = def.valueType._zod.run({ value: input[key2], issues: [] }, ctx);
             if (result instanceof Promise) {
               proms.push(result.then((result2) => {
                 if (result2.issues.length) {
-                  payload.issues.push(...prefixIssues(key, result2.issues));
+                  payload.issues.push(...prefixIssues(key2, result2.issues));
                 }
                 payload.value[keyResult.value] = result2.value;
               }));
             } else {
               if (result.issues.length) {
-                payload.issues.push(...prefixIssues(key, result.issues));
+                payload.issues.push(...prefixIssues(key2, result.issues));
               }
               payload.value[keyResult.value] = result.value;
             }
@@ -45020,15 +45020,15 @@ var init_schemas = __esm({
         }
         const proms = [];
         payload.value = /* @__PURE__ */ new Map();
-        for (const [key, value] of input) {
-          const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+        for (const [key2, value] of input) {
+          const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
           const valueResult = def.valueType._zod.run({ value, issues: [] }, ctx);
           if (keyResult instanceof Promise || valueResult instanceof Promise) {
             proms.push(Promise.all([keyResult, valueResult]).then(([keyResult2, valueResult2]) => {
-              handleMapResult(keyResult2, valueResult2, payload, key, input, inst, ctx);
+              handleMapResult(keyResult2, valueResult2, payload, key2, input, inst, ctx);
             }));
           } else {
-            handleMapResult(keyResult, valueResult, payload, key, input, inst, ctx);
+            handleMapResult(keyResult, valueResult, payload, key2, input, inst, ctx);
           }
         }
         if (proms.length)
@@ -51445,8 +51445,8 @@ function toJSONSchema(input, _params) {
       defs
     };
     for (const entry of input._idmap.entries()) {
-      const [key, schema] = entry;
-      schemas[key] = gen2.emit(schema, {
+      const [key2, schema] = entry;
+      schemas[key2] = gen2.emit(schema, {
         ..._params,
         external
       });
@@ -51493,8 +51493,8 @@ function isTransforming(_schema, _ctx) {
       return isTransforming(def.element, ctx);
     }
     case "object": {
-      for (const key in def.shape) {
-        if (isTransforming(def.shape[key], ctx))
+      for (const key2 in def.shape) {
+        if (isTransforming(def.shape[key2], ctx))
           return true;
       }
       return false;
@@ -51745,15 +51745,15 @@ var init_to_json_schema = __esm({
                 json4.type = "object";
                 json4.properties = {};
                 const shape = def.shape;
-                for (const key in shape) {
-                  json4.properties[key] = this.process(shape[key], {
+                for (const key2 in shape) {
+                  json4.properties[key2] = this.process(shape[key2], {
                     ...params,
-                    path: [...params.path, "properties", key]
+                    path: [...params.path, "properties", key2]
                   });
                 }
                 const allKeys = new Set(Object.keys(shape));
-                const requiredKeys = new Set([...allKeys].filter((key) => {
-                  const v = def.shape[key]._zod;
+                const requiredKeys = new Set([...allKeys].filter((key2) => {
+                  const v = def.shape[key2]._zod;
                   if (this.io === "input") {
                     return v.optin === void 0;
                   } else {
@@ -52087,8 +52087,8 @@ var init_to_json_schema = __esm({
           if (defId)
             seen.defId = defId;
           const schema2 = seen.schema;
-          for (const key in schema2) {
-            delete schema2[key];
+          for (const key2 in schema2) {
+            delete schema2[key2];
           }
           schema2.$ref = ref;
         };
@@ -54040,15 +54040,15 @@ function getColumns(tableLike) {
 }
 function handleColumns(columns, refinements, conditions, factory) {
   const columnSchemas = {};
-  for (const [key, selected] of Object.entries(columns)) {
+  for (const [key2, selected] of Object.entries(columns)) {
     if (!is(selected, Column) && !is(selected, SQL) && !is(selected, SQL.Aliased) && typeof selected === "object") {
       const columns2 = isTable(selected) || isView(selected) ? getColumns(selected) : selected;
-      columnSchemas[key] = handleColumns(columns2, refinements[key] ?? {}, conditions, factory);
+      columnSchemas[key2] = handleColumns(columns2, refinements[key2] ?? {}, conditions, factory);
       continue;
     }
-    const refinement = refinements[key];
+    const refinement = refinements[key2];
     if (refinement !== void 0 && typeof refinement !== "function") {
-      columnSchemas[key] = refinement;
+      columnSchemas[key2] = refinement;
       continue;
     }
     const column = is(selected, Column) ? selected : void 0;
@@ -54057,14 +54057,14 @@ function handleColumns(columns, refinements, conditions, factory) {
     if (conditions.never(column)) {
       continue;
     } else {
-      columnSchemas[key] = refined;
+      columnSchemas[key2] = refined;
     }
     if (column) {
       if (conditions.nullable(column)) {
-        columnSchemas[key] = columnSchemas[key].nullable();
+        columnSchemas[key2] = columnSchemas[key2].nullable();
       }
       if (conditions.optional(column)) {
-        columnSchemas[key] = columnSchemas[key].optional();
+        columnSchemas[key2] = columnSchemas[key2].optional();
       }
     }
   }
@@ -54135,7 +54135,7 @@ var init_inventory_catalog = __esm({
 });
 
 // ../../lib/db/src/schema/finance.ts
-var accountClassifications, accounts, journalEntries, financePostingEvents, cashierAdjustments, cashClosings, pettyCashVouchers, pettyCashVoucherLines, fixedAssets, bankAccounts, bankTransactions, bankReconciliationSessions, bankReconciliationStatementLines, bankReconciliationMatches;
+var accountClassifications, accounts, accountAuditLog, financialDimensions, financialDimensionValues, accountDimensionRules, journalEntries, financePostingEvents, cashierAdjustments, cashClosings, pettyCashVouchers, pettyCashVoucherLines, fixedAssets, bankAccounts, bankTransactions, bankReconciliationSessions, bankReconciliationStatementLines, bankReconciliationMatches;
 var init_finance = __esm({
   "../../lib/db/src/schema/finance.ts"() {
     "use strict";
@@ -54148,6 +54148,7 @@ var init_finance = __esm({
     accounts = pgTable("accounts", {
       id: text("id").primaryKey(),
       code: text("code").notNull(),
+      newCode: text("new_code"),
       name: text("name").notNull(),
       type: text("type").notNull(),
       classification: text("classification"),
@@ -54158,9 +54159,48 @@ var init_finance = __esm({
       createdBy: text("created_by").notNull().default("Admin"),
       createdDate: text("created_date").notNull(),
       balance: numeric("balance", { precision: 14, scale: 3 }).notNull().default("0"),
+      hierarchyLevel: integer("hierarchy_level"),
+      displayOrder: integer("display_order").notNull().default(0),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
-    }, (table) => [uniqueIndex("accounts_code_branch_unique").on(table.code, table.branch)]);
+    }, (table) => [
+      uniqueIndex("accounts_code_branch_unique").on(table.code, table.branch),
+      uniqueIndex("accounts_new_code_posting_unique").on(table.newCode).where(sql`${table.newCode} IS NOT NULL AND ${table.isGroupAccount} = false`),
+      index("accounts_parent_id_idx").on(table.parentId)
+    ]);
+    accountAuditLog = pgTable("account_audit_log", {
+      id: serial("id").primaryKey(),
+      accountId: text("account_id").notNull(),
+      action: text("action").notNull(),
+      changes: jsonb("changes").notNull().default(sql`'{}'::jsonb`),
+      actorId: text("actor_id"),
+      actorName: text("actor_name"),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [index("account_audit_log_account_idx").on(table.accountId, table.createdAt)]);
+    financialDimensions = pgTable("financial_dimensions", {
+      id: text("id").primaryKey(),
+      code: text("code").notNull().unique(),
+      name: text("name").notNull(),
+      status: text("status").notNull().default("Active"),
+      displayOrder: integer("display_order").notNull().default(0),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    financialDimensionValues = pgTable("financial_dimension_values", {
+      id: text("id").primaryKey(),
+      dimensionId: text("dimension_id").notNull().references(() => financialDimensions.id),
+      code: text("code").notNull(),
+      name: text("name").notNull(),
+      status: text("status").notNull().default("Active"),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [unique().on(table.dimensionId, table.code)]);
+    accountDimensionRules = pgTable("account_dimension_rules", {
+      accountId: text("account_id").notNull(),
+      dimensionId: text("dimension_id").notNull().references(() => financialDimensions.id),
+      requirement: text("requirement").notNull(),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [primaryKey({ columns: [table.accountId, table.dimensionId] })]);
     journalEntries = pgTable("journal_entries", {
       id: text("id").primaryKey(),
       no: text("no").notNull().unique(),
@@ -54937,7 +54977,9 @@ var init_delivery_payouts = __esm({
 // ../../lib/db/src/schema/index.ts
 var schema_exports = {};
 __export(schema_exports, {
+  accountAuditLog: () => accountAuditLog,
   accountClassifications: () => accountClassifications,
+  accountDimensionRules: () => accountDimensionRules,
   accounts: () => accounts,
   backOfficeInvoices: () => backOfficeInvoices,
   bankAccounts: () => bankAccounts,
@@ -54952,6 +54994,8 @@ __export(schema_exports, {
   employees: () => employees,
   expenses: () => expenses,
   financePostingEvents: () => financePostingEvents,
+  financialDimensionValues: () => financialDimensionValues,
+  financialDimensions: () => financialDimensions,
   fixedAssets: () => fixedAssets,
   insertInventoryCatalogSchema: () => insertInventoryCatalogSchema,
   insertInventoryCategorySettingsSchema: () => insertInventoryCategorySettingsSchema,
@@ -55201,7 +55245,12 @@ function validateAccount(input, accounts2, branches, id) {
   if (accounts2.some(
     (a) => a.id !== id && a.code === input.code.trim() && a.branch === input.branch
   )) fail8("Account code must be unique within a branch");
-  if (!ACCOUNT_CLASSIFICATIONS[input.type]?.includes(input.classification)) fail8("Choose a classification belonging to the account type");
+  const newCode = typeof input.newCode === "string" ? input.newCode.trim() : input.new_code ?? null;
+  if (newCode && !input.isGroupAccount && accounts2.some(
+    (a) => a.id !== id && !isGroup(a, accounts2) && (a.new_code ?? a.newCode) === newCode
+  )) fail8(`New code ${newCode} is already used by another posting account`);
+  const unclassifiedGroup = input.isGroupAccount === true && !input.classification;
+  if (!unclassifiedGroup && !ACCOUNT_CLASSIFICATIONS[input.type]?.includes(input.classification)) fail8("Choose a classification belonging to the account type");
   if (!branches.includes(input.branch)) fail8("Choose a valid branch");
   if (!["Active", "Inactive"].includes(input.status)) fail8("Status must be Active or Inactive");
   if (typeof input.isGroupAccount !== "boolean") fail8("Choose Group or Posting account");
@@ -55216,11 +55265,63 @@ function validateAccount(input, accounts2, branches, id) {
     next = parent2.parent_id;
   }
   const parent = accounts2.find((a) => a.id === parentId);
-  if (parent && (!isGroup(parent, accounts2) || parent.status !== "Active" || canonicalType(parent.type) !== canonicalType(input.type) || ![input.branch, "All Branches"].includes(parent.branch))) fail8("Parent must be an active compatible group account in the same branch");
+  const presentationParent = Number(parent?.hierarchy_level) === 1;
+  if (parent && (!isGroup(parent, accounts2) || parent.status !== "Active" || !presentationParent && canonicalType(parent.type) !== canonicalType(input.type) || ![input.branch, "All Branches"].includes(parent.branch))) fail8("Parent must be an active compatible group account in the same branch");
   const children = id ? accounts2.filter((a) => a.parent_id === id) : [];
+  const presentationGroup = Number(accounts2.find((a) => a.id === id)?.hierarchy_level) === 1 && !parentId;
   if (children.length && !input.isGroupAccount) fail8("An account with children must remain a group account");
-  if (children.some((a) => canonicalType(a.type) !== canonicalType(input.type) || ![a.branch, "All Branches"].includes(input.branch))) fail8("Changes would make child accounts incompatible");
-  return { ...input, code: input.code.trim(), name: input.name.trim(), parentId };
+  if (children.some((a) => !presentationGroup && canonicalType(a.type) !== canonicalType(input.type) || ![a.branch, "All Branches"].includes(input.branch))) fail8("Changes would make child accounts incompatible");
+  return { ...input, code: input.code.trim(), name: input.name.trim(), parentId, newCode: newCode || null };
+}
+function isHierarchicalChart(accounts2) {
+  return accounts2.some((a) => a.hierarchy_level != null);
+}
+function codeMatchesLevel(code, level) {
+  if (!/^\d{6}$/.test(code)) return false;
+  const significant = LEVEL_PREFIX_LENGTH[level];
+  if (!significant) return false;
+  const own = code.slice(level === 1 ? 0 : LEVEL_PREFIX_LENGTH[level - 1], significant);
+  return /[1-9]/.test(own) && /^0*$/.test(code.slice(significant));
+}
+function validateHierarchy(input, accounts2, id) {
+  const fail8 = (message) => {
+    throw Object.assign(new Error(message), { statusCode: 400 });
+  };
+  const parent = input.parentId ? accounts2.find((a) => a.id === input.parentId) : void 0;
+  const parentLevel = parent ? Number(parent.hierarchy_level ?? 0) : 0;
+  if (parent && !parentLevel) fail8("The selected parent is not part of the account hierarchy");
+  const level = parentLevel + 1;
+  if (level > MAX_HIERARCHY_LEVEL) fail8("Posting accounts must sit directly under an account head (level 3)");
+  const newCode = String(input.newCode ?? "").trim();
+  if (!codeMatchesLevel(newCode, level)) {
+    fail8(`Level ${level} codes must have 6 digits${level < 4 ? ` ending in ${"0".repeat(6 - LEVEL_PREFIX_LENGTH[level])}` : " and must not end in 00"}`);
+  }
+  if (parent) {
+    const parentCode = String(parent.new_code ?? "");
+    const prefix = parentCode.slice(0, LEVEL_PREFIX_LENGTH[parentLevel]);
+    if (!newCode.startsWith(prefix)) fail8(`Codes under ${parentCode} ${parent.name} must start with ${prefix}`);
+    if (parentLevel >= 2 && canonicalType(parent.type) !== canonicalType(input.type)) {
+      fail8(`Accounts under ${parent.name} must use account type ${parent.type}`);
+    }
+  }
+  if (accounts2.some((a) => a.id !== id && a.hierarchy_level != null && String(a.new_code ?? "") === newCode)) {
+    fail8(`Code ${newCode} is already used in the chart of accounts`);
+  }
+  const children = id ? accounts2.filter((a) => a.parent_id === id) : [];
+  if (input.isGroupAccount) {
+    if (level === MAX_HIERARCHY_LEVEL) fail8("Level 4 accounts are posting accounts; groups can only be levels 1 to 3");
+    if (children.some((child) => Number(child.hierarchy_level ?? 0) !== level + 1)) fail8("Moving this group would break its child accounts' levels");
+    if (level >= 2 && children.some((child) => canonicalType(child.type) !== canonicalType(input.type))) {
+      fail8("Child accounts must keep this group's account type");
+    }
+    const childPrefix = newCode.slice(0, LEVEL_PREFIX_LENGTH[level]);
+    if (children.some((child) => !String(child.new_code ?? "").startsWith(childPrefix))) {
+      fail8(`Child account codes must start with ${childPrefix}; renumber them before changing this group's code`);
+    }
+  } else if (level !== MAX_HIERARCHY_LEVEL) {
+    fail8("Posting accounts must be placed under an account head (level 3)");
+  }
+  return level;
 }
 function canDecideJournal(staff) {
   return Boolean(staff && (staff.role === "Super Admin" || staff.permissions?.admin === true));
@@ -55272,7 +55373,7 @@ async function nextDocumentNumber(client, table, prefix, year, width = 3) {
 async function nextVoucherNumber(client, type, date6) {
   return nextDocumentNumber(client, "journal_entries", type, date6.slice(0, 4), 3);
 }
-var ACCOUNT_CLASSIFICATIONS, SUPPORTED_VOUCHER_TYPES, canonicalType;
+var ACCOUNT_CLASSIFICATIONS, SUPPORTED_VOUCHER_TYPES, canonicalType, MAX_HIERARCHY_LEVEL, LEVEL_PREFIX_LENGTH;
 var init_accounting_rules = __esm({
   "src/lib/accounting-rules.ts"() {
     "use strict";
@@ -55288,6 +55389,8 @@ var init_accounting_rules = __esm({
     };
     SUPPORTED_VOUCHER_TYPES = ["JV", "PV", "RV", "BPV", "BRV", "CN", "DN"];
     canonicalType = (type) => ({ "Cost of Goods Sold": "Expenses", "Other Expenses": "Expenses", "Other Income": "Revenue" })[type] || type;
+    MAX_HIERARCHY_LEVEL = 4;
+    LEVEL_PREFIX_LENGTH = { 1: 1, 2: 2, 3: 4, 4: 6 };
   }
 });
 
@@ -55546,11 +55649,11 @@ async function applyOpeningSettlementDecision(client, id, status, actor, comment
     if (!eligibleOpeningAccount(cash, accounts2, batch.branch, "Assets") || cash.id === line2.ledger_account_id) {
       return openingError("Select a different active cash/bank Assets posting account for this branch.");
     }
-    const amount = Number(settlement.amount);
+    const amount2 = Number(settlement.amount);
     const debitOpening = Number(line2.credit) > 0;
     const lines = [
-      { accountId: line2.ledger_account_id, debit: debitOpening ? amount : 0, credit: debitOpening ? 0 : amount, branch: batch.branch, description: settlement.reference, division: line2.division },
-      { accountId: cash.id, debit: debitOpening ? 0 : amount, credit: debitOpening ? amount : 0, branch: batch.branch, description: settlement.reference, division: line2.division }
+      { accountId: line2.ledger_account_id, debit: debitOpening ? amount2 : 0, credit: debitOpening ? 0 : amount2, branch: batch.branch, description: settlement.reference, division: line2.division },
+      { accountId: cash.id, debit: debitOpening ? 0 : amount2, credit: debitOpening ? amount2 : 0, branch: batch.branch, description: settlement.reference, division: line2.division }
     ];
     journalId = await journal(
       client,
@@ -55880,7 +55983,7 @@ var init_employee_validation = __esm({
 // src/lib/grni-accounting.ts
 function receiptAccountingSnapshot(row) {
   const lines = parse3(row.lines) ?? [];
-  let amount = 0;
+  let amount2 = 0;
   let reason;
   if (!Array.isArray(lines) || !lines.length) reason = "Receipt lines are required for GRNI posting";
   else for (const line2 of lines) {
@@ -55894,14 +55997,14 @@ function receiptAccountingSnapshot(row) {
       reason = "Every received item needs a positive unit cost for GRNI posting";
       break;
     }
-    amount += milli(qty * cost);
+    amount2 += milli(qty * cost);
   }
-  if (!reason && amount <= 0) reason = "A positive valued receipt is required for GRNI posting";
+  if (!reason && amount2 <= 0) reason = "A positive valued receipt is required for GRNI posting";
   return {
     accountingFlow: GRNI_FLOW,
     branch: row.branch,
     accountId: row.account_id ?? row.accountId ?? null,
-    receivedValue: amount / 1e3,
+    receivedValue: amount2 / 1e3,
     receiptLines: lines,
     valuationError: reason
   };
@@ -55913,8 +56016,8 @@ async function mappings(client, branch) {
 async function buildGrniReceiptLines(client, payload) {
   if (payload?.accountingFlow !== GRNI_FLOW) return { reason: "Legacy receipts cannot be backfilled through GRNI" };
   if (payload.valuationError) return { reason: String(payload.valuationError) };
-  const amount = Number(payload.receivedValue);
-  if (!payload.accountId || !Number.isFinite(amount) || amount <= 0) return { reason: "Select a receipt account and provide a positive received value" };
+  const amount2 = Number(payload.receivedValue);
+  if (!payload.accountId || !Number.isFinite(amount2) || amount2 <= 0) return { reason: "Select a receipt account and provide a positive received value" };
   const map2 = await mappings(client, payload.branch);
   if (!map2.grniClearing) return { reason: "Configure the GRNI clearing liability account in Chart of Accounts finance mappings" };
   if (map2.grniClearing === payload.accountId) return { reason: "The receipt account and GRNI clearing account must be different" };
@@ -55934,8 +56037,8 @@ async function buildGrniReceiptLines(client, payload) {
   }
   if (clearing?.type !== "Liabilities") return { reason: "GRNI clearing must be a liability account" };
   return { lines: [
-    { accountId: payload.accountId, debit: amount, credit: 0 },
-    { accountId: map2.grniClearing, debit: 0, credit: amount }
+    { accountId: payload.accountId, debit: amount2, credit: 0 },
+    { accountId: map2.grniClearing, debit: 0, credit: amount2 }
   ] };
 }
 async function loadReceiptPosting(client, receiptId, lock = false) {
@@ -55994,10 +56097,20 @@ async function receiptMatchDetails(client, receiptId, excludeInvoiceId = 0) {
   const vatRate = normalizedRates.length > 0 && vatRates.every((rate) => rate !== void 0 && rate !== null) && normalizedRates.every((rate) => Number.isFinite(rate) && rate === normalizedRates[0]) ? normalizedRates[0] : null;
   return { ...original, remainingValue, vatRate };
 }
-async function validateInvoiceMatch(client, receiptId, vendor, net, excludeInvoiceId = 0) {
+async function validateInvoiceMatch(client, receiptId, vendor, net, excludeInvoiceId = 0, detail) {
   const match = await receiptMatchDetails(client, receiptId, excludeInvoiceId);
   if (String(match.receipt.vendor).trim().toLowerCase() !== vendor.trim().toLowerCase()) throw fail("The invoice vendor must match the selected GRN vendor");
   if (milli(net) !== milli(match.remainingValue)) throw fail(`This full-value match requires invoice goods value BHD ${match.remainingValue.toFixed(3)} before VAT`);
+  const receivedLines = (parse3(match.receipt.lines) ?? []).filter((l) => Number(l.receivedQty ?? l.received_qty) > 0);
+  if (detail && receivedLines.length === 1) {
+    const line2 = receivedLines[0];
+    const cost = Number(line2.unitCost ?? line2.unit_cost);
+    const expectedQuantity = match.remainingValue / cost;
+    const normalize4 = (value) => String(value).trim().replace(/\s+/g, " ").toLowerCase();
+    if (normalize4(detail.item) !== normalize4(line2.item) || milli(detail.unitPrice) !== milli(cost) || milli(detail.quantity) !== milli(expectedQuantity)) {
+      throw fail("Invoice item, quantity and unit price must match the remaining GRN goods. Resolve quantity or price differences before posting.");
+    }
+  }
   return match;
 }
 async function buildMatchedInvoiceLines(client, payload) {
@@ -56029,11 +56142,11 @@ async function buildMatchedInvoiceLines(client, payload) {
 async function buildGrniReturnLines(client, payload) {
   try {
     const original = await loadReceiptPosting(client, Number(payload.sourceGrnId));
-    const amount = Number(payload.returnValue);
-    if (!Number.isFinite(amount) || amount <= 0 || milli(amount) > milli(original.originalValue)) return { reason: "The return needs a valid original GRN value" };
+    const amount2 = Number(payload.returnValue);
+    if (!Number.isFinite(amount2) || amount2 <= 0 || milli(amount2) > milli(original.originalValue)) return { reason: "The return needs a valid original GRN value" };
     return { lines: [
-      { accountId: original.grniAccountId, debit: amount, credit: 0 },
-      { accountId: original.debitAccountId, debit: 0, credit: amount }
+      { accountId: original.grniAccountId, debit: amount2, credit: 0 },
+      { accountId: original.debitAccountId, debit: 0, credit: amount2 }
     ] };
   } catch (error41) {
     return { reason: error41.message };
@@ -56060,8 +56173,8 @@ function isCashMethod(payload) {
 function financeVoucherTypeForSource(sourceType, eventType, payload = {}) {
   const savedType = String(payload?.journalVoucherType ?? "").trim().toUpperCase();
   if (STANDARD_VOUCHER_TYPES.has(savedType)) return savedType;
-  const key = `${sourceType}:${eventType}`;
-  switch (key) {
+  const key2 = `${sourceType}:${eventType}`;
+  switch (key2) {
     case "expense:approved":
     case "asset_purchase:approved":
     case "cash_closing:variance":
@@ -56210,10 +56323,10 @@ async function buildInvoiceReceiptLines(client, payload) {
   } catch (error41) {
     return { lines: void 0, reason: error41?.message ?? "Finance account mappings could not be read" };
   }
-  const amount = Number(payload?.amount);
+  const amount2 = Number(payload?.amount);
   const paymentMethodId = readField(payload, "paymentMethodId", "payment_method_id");
   const paymentAccount = mappings2.paymentMethodAccounts?.[String(paymentMethodId ?? "")];
-  if (!Number.isFinite(amount) || amount <= 0) {
+  if (!Number.isFinite(amount2) || amount2 <= 0) {
     return { lines: void 0, reason: "Invoice receipt amount must be greater than zero" };
   }
   if (!paymentAccount) {
@@ -56224,8 +56337,8 @@ async function buildInvoiceReceiptLines(client, payload) {
   }
   return {
     lines: [
-      { accountId: paymentAccount, debit: amount, credit: 0 },
-      { accountId: mappings2.accountsReceivable, debit: 0, credit: amount }
+      { accountId: paymentAccount, debit: amount2, credit: 0 },
+      { accountId: mappings2.accountsReceivable, debit: 0, credit: amount2 }
     ]
   };
 }
@@ -56258,33 +56371,33 @@ async function buildRetryLines(client, event, payload) {
     const approvedCredit = (Array.isArray(approvedPayload.lines) ? approvedPayload.lines : []).find((line2) => Number(line2.credit) > 0);
     const payableAccountId = readField(payload, "payableAccountId", "payable_account_id") ?? approvedCredit?.accountId;
     const paymentAccountId = readField(payload, "paymentAccountId", "payment_account_id");
-    const amount = amountOf("amount");
-    const lines = Number.isFinite(amount) && amount > 0 && payableAccountId && paymentAccountId ? [
-      { accountId: payableAccountId, debit: amount, credit: 0 },
-      { accountId: paymentAccountId, debit: 0, credit: amount }
+    const amount2 = amountOf("amount");
+    const lines = Number.isFinite(amount2) && amount2 > 0 && payableAccountId && paymentAccountId ? [
+      { accountId: payableAccountId, debit: amount2, credit: 0 },
+      { accountId: paymentAccountId, debit: 0, credit: amount2 }
     ] : void 0;
     return { supported: true, lines, reason: lines ? void 0 : "The saved expense payment destination is incomplete." };
   }
   const mappings2 = await readMappings(client, payload?.branch);
   if (sourceType === "pos_order_cost" && eventType === "consumed") {
-    const amount = Number(payload.totalCost);
-    return { supported: true, lines: payload.valuationVerified === true && amount > 0 && Number.isFinite(amount) && mappings2.inventoryAsset && mappings2.costOfSales ? [
-      { accountId: mappings2.costOfSales, debit: amount, credit: 0 },
-      { accountId: mappings2.inventoryAsset, debit: 0, credit: amount }
+    const amount2 = Number(payload.totalCost);
+    return { supported: true, lines: payload.valuationVerified === true && amount2 > 0 && Number.isFinite(amount2) && mappings2.inventoryAsset && mappings2.costOfSales ? [
+      { accountId: mappings2.costOfSales, debit: amount2, credit: 0 },
+      { accountId: mappings2.inventoryAsset, debit: 0, credit: amount2 }
     ] : void 0 };
   }
   if (sourceType === "expense" && eventType === "approved") {
     const accountId = mappings2.expenseCategoryAccounts?.[readField(payload, "category")];
-    const amount = amountOf("amount");
+    const amount2 = amountOf("amount");
     return {
       supported: true,
-      lines: accountId && mappings2.accountsPayable && Number.isFinite(amount) ? [{ accountId, debit: amount, credit: 0 }, { accountId: mappings2.accountsPayable, debit: 0, credit: amount }] : void 0
+      lines: accountId && mappings2.accountsPayable && Number.isFinite(amount2) ? [{ accountId, debit: amount2, credit: 0 }, { accountId: mappings2.accountsPayable, debit: 0, credit: amount2 }] : void 0
     };
   }
   if (sourceType === "asset_purchase" && eventType === "approved") {
     const accountId = mappings2.fixedAssets;
     const payableId = mappings2.accountsPayable;
-    const amount = amountOf("purchase_value", "purchaseValue");
+    const amount2 = amountOf("purchase_value", "purchaseValue");
     const { rows: accounts2 } = await client.query("SELECT * FROM accounts");
     const fixedAssetAccount = accounts2.find((account) => String(account.id) === String(accountId));
     const payableAccount = accounts2.find((account) => String(account.id) === String(payableId));
@@ -56292,23 +56405,23 @@ async function buildRetryLines(client, event, payload) {
     const validPayable = payableAccount && payableAccount.status === "Active" && payableAccount.type === "Liabilities" && !isGroup(payableAccount, accounts2) && [String(payload.branch ?? ""), "All Branches"].includes(String(payableAccount.branch));
     return {
       supported: true,
-      lines: validFixedAsset && validPayable && Number.isFinite(amount) && amount > 0 ? [{ accountId, debit: amount, credit: 0 }, { accountId: payableId, debit: 0, credit: amount }] : void 0,
+      lines: validFixedAsset && validPayable && Number.isFinite(amount2) && amount2 > 0 ? [{ accountId, debit: amount2, credit: 0 }, { accountId: payableId, debit: 0, credit: amount2 }] : void 0,
       reason: !validFixedAsset ? "Fixed-asset posting requires an active branch-compatible account classified as Fixed Assets." : !validPayable ? "A valid branch-compatible Accounts Payable account is required for the asset purchase." : void 0
     };
   }
   if (sourceType === "cash_closing" && eventType === "variance") {
     const difference = amountOf("difference");
-    const amount = Math.abs(difference);
-    const lines = difference > 0 && mappings2.cashOnHand && mappings2.cashOverage ? [{ accountId: mappings2.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings2.cashOverage, debit: 0, credit: amount }] : difference < 0 && mappings2.cashShortage && mappings2.cashOnHand ? [{ accountId: mappings2.cashShortage, debit: amount, credit: 0 }, { accountId: mappings2.cashOnHand, debit: 0, credit: amount }] : void 0;
+    const amount2 = Math.abs(difference);
+    const lines = difference > 0 && mappings2.cashOnHand && mappings2.cashOverage ? [{ accountId: mappings2.cashOnHand, debit: amount2, credit: 0 }, { accountId: mappings2.cashOverage, debit: 0, credit: amount2 }] : difference < 0 && mappings2.cashShortage && mappings2.cashOnHand ? [{ accountId: mappings2.cashShortage, debit: amount2, credit: 0 }, { accountId: mappings2.cashOnHand, debit: 0, credit: amount2 }] : void 0;
     return { supported: true, lines: Number.isFinite(difference) ? lines : void 0 };
   }
   if (sourceType === "cashier_adjustment" && eventType === "recorded") {
     const expected = amountOf("expected_cash", "expectedCash");
     const actual = amountOf("actual_cash", "actualCash");
     const difference = actual - expected;
-    const amount = Math.abs(difference);
-    const lines = difference > 0 && mappings2.cashOnHand && mappings2.cashOverage ? [{ accountId: mappings2.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings2.cashOverage, debit: 0, credit: amount }] : difference < 0 && mappings2.cashShortage && mappings2.cashOnHand ? [{ accountId: mappings2.cashShortage, debit: amount, credit: 0 }, { accountId: mappings2.cashOnHand, debit: 0, credit: amount }] : void 0;
-    return { supported: true, lines: Number.isFinite(difference) && amount > 0 ? lines : void 0 };
+    const amount2 = Math.abs(difference);
+    const lines = difference > 0 && mappings2.cashOnHand && mappings2.cashOverage ? [{ accountId: mappings2.cashOnHand, debit: amount2, credit: 0 }, { accountId: mappings2.cashOverage, debit: 0, credit: amount2 }] : difference < 0 && mappings2.cashShortage && mappings2.cashOnHand ? [{ accountId: mappings2.cashShortage, debit: amount2, credit: 0 }, { accountId: mappings2.cashOnHand, debit: 0, credit: amount2 }] : void 0;
+    return { supported: true, lines: Number.isFinite(difference) && amount2 > 0 ? lines : void 0 };
   }
   if (sourceType === "invoice" && eventType === "issued") {
     const total = amountOf("total");
@@ -56353,24 +56466,24 @@ async function buildRetryLines(client, event, payload) {
       const bank = candidates.length === 1 ? candidates[0] : void 0;
       if (bank) paymentAccount = mappings2.bankAccounts?.[String(bank.id)];
     }
-    const amount = amountOf("amount");
+    const amount2 = amountOf("amount");
     return {
       supported: true,
-      lines: paymentAccount && apAccount && Number.isFinite(amount) ? [{ accountId: apAccount, debit: amount, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount }] : void 0
+      lines: paymentAccount && apAccount && Number.isFinite(amount2) ? [{ accountId: apAccount, debit: amount2, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount2 }] : void 0
     };
   }
   if (sourceType === "petty_cash" && eventType === "paid") {
     const detailLines = readField(payload, "pettyCashLines", "petty_cash_lines");
     if (Array.isArray(detailLines)) {
       const pettyCashAccountId = readField(payload, "pettyCashAccountId", "petty_cash_account_id") || mappings2.pettyCash;
-      const amount2 = amountOf("amount");
+      const amount3 = amountOf("amount");
       const vatAmount = amountOf("vatAmount", "vat_amount");
       const lineNetMilli = detailLines.reduce((sum, line2) => sum + Math.round(Number(line2?.amount) * 1e3), 0);
       const lineVatMilli = detailLines.reduce((sum, line2) => sum + Math.round(Number(line2?.vatAmount ?? line2?.vat_amount ?? 0) * 1e3), 0);
       const validLines = detailLines.length > 0 && detailLines.every(
         (line2) => typeof (line2?.expenseAccountId ?? line2?.expense_account_id) === "string" && Number.isFinite(Number(line2?.amount)) && Number(line2.amount) > 0 && Number.isFinite(Number(line2?.vatAmount ?? line2?.vat_amount ?? 0)) && Number(line2?.vatAmount ?? line2?.vat_amount ?? 0) >= 0
       );
-      const reconciles = Number.isFinite(amount2) && Number.isFinite(vatAmount) && Math.round(amount2 * 1e3) === lineNetMilli + lineVatMilli && Math.round(vatAmount * 1e3) === lineVatMilli;
+      const reconciles = Number.isFinite(amount3) && Number.isFinite(vatAmount) && Math.round(amount3 * 1e3) === lineNetMilli + lineVatMilli && Math.round(vatAmount * 1e3) === lineVatMilli;
       if (!validLines || !reconciles || !pettyCashAccountId || lineVatMilli > 0 && !mappings2.vatInputControl) {
         return { supported: true, lines: void 0 };
       }
@@ -56387,23 +56500,23 @@ async function buildRetryLines(client, event, payload) {
             debit: lineVatMilli / 1e3,
             credit: 0
           }] : [],
-          { accountId: pettyCashAccountId, debit: 0, credit: amount2 }
+          { accountId: pettyCashAccountId, debit: 0, credit: amount3 }
         ]
       };
     }
     const category = readField(payload, "category");
     const accountId = mappings2.expenseCategoryAccounts?.[category];
-    const amount = amountOf("amount");
+    const amount2 = amountOf("amount");
     return {
       supported: true,
-      lines: accountId && mappings2.pettyCash && Number.isFinite(amount) ? [{ accountId, debit: amount, credit: 0 }, { accountId: mappings2.pettyCash, debit: 0, credit: amount }] : void 0
+      lines: accountId && mappings2.pettyCash && Number.isFinite(amount2) ? [{ accountId, debit: amount2, credit: 0 }, { accountId: mappings2.pettyCash, debit: 0, credit: amount2 }] : void 0
     };
   }
   if (sourceType === "payroll" && eventType === "approved") {
     const deductions = Number(readField(payload, "deductions") ?? 0);
     const socialInsurance = Number(readField(payload, "social_insurance", "socialInsurance") ?? 0);
-    const amount = Number(readField(payload, "basic_salary", "basicSalary") ?? 0) + Number(readField(payload, "allowances") ?? 0) + Number(readField(payload, "overtime") ?? 0);
-    const lines = deductions === 0 && socialInsurance === 0 && mappings2.payrollExpense && mappings2.payrollPayable && Number.isFinite(amount) ? [{ accountId: mappings2.payrollExpense, debit: amount, credit: 0 }, { accountId: mappings2.payrollPayable, debit: 0, credit: amount }] : void 0;
+    const amount2 = Number(readField(payload, "basic_salary", "basicSalary") ?? 0) + Number(readField(payload, "allowances") ?? 0) + Number(readField(payload, "overtime") ?? 0);
+    const lines = deductions === 0 && socialInsurance === 0 && mappings2.payrollExpense && mappings2.payrollPayable && Number.isFinite(amount2) ? [{ accountId: mappings2.payrollExpense, debit: amount2, credit: 0 }, { accountId: mappings2.payrollPayable, debit: 0, credit: amount2 }] : void 0;
     return { supported: true, lines };
   }
   if (sourceType === "pos_order" && eventType === "served") {
@@ -56645,8 +56758,8 @@ var init_finance_posting = __esm({
     init_finance_voucher_type();
     json3 = (value) => JSON.stringify(value ?? {});
     readField = (row, ...keys) => {
-      for (const key of keys) {
-        if (row?.[key] !== void 0 && row?.[key] !== null) return row[key];
+      for (const key2 of keys) {
+        if (row?.[key2] !== void 0 && row?.[key2] !== null) return row[key2];
       }
       return void 0;
     };
@@ -56746,19 +56859,24 @@ async function validateReceiptOrder(client, receipt) {
     WHERE (po_ref=$1 OR po_ref=$2) AND status='Posted' AND id<>$3`,
     [order.id, order.no, receipt.id || 0]
   )).rows.flatMap((row) => row.lines || []);
-  const key = (line2) => `${catalogKey(line2.item)}|${catalogKey(line2.unit)}`;
+  const key2 = (line2) => `${catalogKey(line2.item)}|${catalogKey(line2.unit)}`;
   const capacity = /* @__PURE__ */ new Map();
-  for (const line2 of ordered) capacity.set(key(line2), (capacity.get(key(line2)) || 0) + Number(line2.qty));
+  for (const line2 of ordered) capacity.set(key2(line2), (capacity.get(key2(line2)) || 0) + Number(line2.qty));
   const used = /* @__PURE__ */ new Map();
   for (const line2 of [...prior, ...receipt.lines]) {
     const quantity = Number(line2.receivedQty ?? line2.received_qty ?? 0);
     if (quantity <= 0) continue;
-    const matching = ordered.filter((candidate) => key(candidate) === key(line2));
+    const matching = ordered.filter((candidate) => key2(candidate) === key2(line2));
     if (!matching.length || line2.catalogItemId && matching.some((candidate) => candidate.catalog_id && candidate.catalog_id !== line2.catalogItemId)) {
       throw catalogError("Receipt items, catalog identities and units must match the linked purchase order.", 400);
     }
-    used.set(key(line2), (used.get(key(line2)) || 0) + quantity);
-    if (used.get(key(line2)) > (capacity.get(key(line2)) || 0) + 5e-4) {
+    const prices = new Set(matching.map((candidate) => Math.round(Number(candidate.unit_price ?? candidate.unitPrice) * 1e3)));
+    const receivedPrice = Math.round(Number(line2.unitCost ?? line2.unit_cost) * 1e3);
+    if (prices.size !== 1 || !prices.has(receivedPrice)) {
+      throw catalogError(`${line2.item}: receipt unit cost must match the PO unit price. Resolve ambiguous lines or price differences before posting.`);
+    }
+    used.set(key2(line2), (used.get(key2(line2)) || 0) + quantity);
+    if (used.get(key2(line2)) > (capacity.get(key2(line2)) || 0) + 5e-4) {
       throw catalogError(`${line2.item}: received quantity exceeds the purchase order's remaining quantity.`);
     }
   }
@@ -57208,8 +57326,8 @@ async function postApprovedWastage(client, sourceId, actor) {
       throw blocked(`The ${source.branch} inventory-loss and inventory accounts must be active, correctly classified branch leaf accounts.`);
     }
   }
-  const amount = Math.round(qty * cost * 1e3) / 1e3;
-  if (!Number.isFinite(amount) || amount <= 0) throw blocked("The wastage valuation must be finite and at least BHD 0.001.");
+  const amount2 = Math.round(qty * cost * 1e3) / 1e3;
+  if (!Number.isFinite(amount2) || amount2 <= 0) throw blocked("The wastage valuation must be finite and at least BHD 0.001.");
   const movements = await postInventoryMovement(client, {
     sourceType: "wastage",
     sourceId,
@@ -57228,8 +57346,8 @@ async function postApprovedWastage(client, sourceId, actor) {
     date: source.date,
     createdBy: actor.name,
     description: `Wastage ${source.no}: ${source.item} \u2014 ${source.reason}`,
-    sourcePayload: { sourceNo: source.no, item: source.item, qty, unit: item.unit, unitCost: cost, amount },
-    lines: [{ accountId: debit, debit: amount, credit: 0 }, { accountId: credit, debit: 0, credit: amount }]
+    sourcePayload: { sourceNo: source.no, item: source.item, qty, unit: item.unit, unitCost: cost, amount: amount2 },
+    lines: [{ accountId: debit, debit: amount2, credit: 0 }, { accountId: credit, debit: 0, credit: amount2 }]
   }, actor);
   if (finance.status !== "Posted") throw blocked(`Wastage accounting could not post: ${finance.reason ?? "check the branch accounts"}. No changes were saved.`);
   await client.query("UPDATE wastage SET approved_by=$1 WHERE id::text=$2", [actor.name, sourceId]);
@@ -57558,7 +57676,7 @@ function validateJournalLines(raw, accounts2, requireBalanced = true) {
   if (!Array.isArray(lines) || lines.length < 2) return { ok: false, error: "A journal entry requires at least two lines" };
   const accountIds = new Set(accounts2.map((account) => account.id));
   const childIds = new Set(accounts2.filter((account) => account.parent_id || account.parentId).map((account) => account.parent_id || account.parentId));
-  const normalized2 = [];
+  const normalized3 = [];
   let debitTotal = 0;
   let creditTotal = 0;
   for (const [index2, rawLine] of lines.entries()) {
@@ -57577,11 +57695,11 @@ function validateJournalLines(raw, accounts2, requireBalanced = true) {
     if (Math.abs(debitMilli - Math.round(debitMilli)) > 1e-8 || Math.abs(creditMilli - Math.round(creditMilli)) > 1e-8) return { ok: false, error: `Line ${index2 + 1} exceeds three decimal places` };
     debitTotal += debit;
     creditTotal += credit;
-    normalized2.push({ ...line2, debit, credit });
+    normalized3.push({ ...line2, debit, credit });
   }
   if (debitTotal <= 0 || creditTotal <= 0) return { ok: false, error: "A journal entry must have non-zero debit and credit totals" };
   if (requireBalanced && Math.round(debitTotal * 1e3) !== Math.round(creditTotal * 1e3)) return { ok: false, error: "Journal entry debits and credits must balance" };
-  return { ok: true, lines: normalized2, debitTotal, creditTotal };
+  return { ok: true, lines: normalized3, debitTotal, creditTotal };
 }
 function reverseJournalLines(lines) {
   return lines.map((line2) => ({ ...line2, debit: line2.credit, credit: line2.debit }));
@@ -57753,7 +57871,7 @@ async function createApprovedSourcePosting(client, sourceType, sourceId, actor) 
     if (!row2) return;
     mappings2 = resolveFinanceMappings(mappings2, row2.branch);
     const accountId = mappings2.expenseCategoryAccounts?.[row2.category];
-    const amount2 = Number(row2.amount);
+    const amount3 = Number(row2.amount);
     const expenseEvent = await createFinancePostingEvent2(client, {
       sourceType,
       sourceId,
@@ -57764,7 +57882,7 @@ async function createApprovedSourcePosting(client, sourceType, sourceId, actor) 
       branch: row2.branch,
       createdBy: actor.name,
       reason: mappingError ?? (accountId && mappings2.accountsPayable ? void 0 : !accountId ? `No explicit expense mapping for category ${row2.category}` : "Accounts-payable mapping is required"),
-      lines: accountId && mappings2.accountsPayable ? [{ accountId, debit: amount2, credit: 0 }, { accountId: mappings2.accountsPayable, debit: 0, credit: amount2 }] : void 0
+      lines: accountId && mappings2.accountsPayable ? [{ accountId, debit: amount3, credit: 0 }, { accountId: mappings2.accountsPayable, debit: 0, credit: amount3 }] : void 0
     }, actor);
     return expenseEvent;
   }
@@ -57772,7 +57890,7 @@ async function createApprovedSourcePosting(client, sourceType, sourceId, actor) 
   const row = source.rows[0];
   if (!row) return;
   mappings2 = resolveFinanceMappings(mappings2, row.branch);
-  const amount = Number(row.purchase_value ?? row.purchaseValue);
+  const amount2 = Number(row.purchase_value ?? row.purchaseValue);
   const { rows: accounts2 } = await client.query("SELECT * FROM accounts FOR UPDATE");
   const fixedAssetAccount = accounts2.find((account) => String(account.id) === String(mappings2.fixedAssets));
   const payableAccount = accounts2.find((account) => String(account.id) === String(mappings2.accountsPayable));
@@ -57789,7 +57907,7 @@ async function createApprovedSourcePosting(client, sourceType, sourceId, actor) 
     branch: row.branch,
     createdBy: actor.name,
     reason: mappingError ?? accountProblem,
-    lines: !accountProblem && mappings2.fixedAssets && mappings2.accountsPayable ? [{ accountId: mappings2.fixedAssets, debit: amount, credit: 0 }, { accountId: mappings2.accountsPayable, debit: 0, credit: amount }] : void 0
+    lines: !accountProblem && mappings2.fixedAssets && mappings2.accountsPayable ? [{ accountId: mappings2.fixedAssets, debit: amount2, credit: 0 }, { accountId: mappings2.accountsPayable, debit: 0, credit: amount2 }] : void 0
   }, actor);
 }
 var APPROVAL_STATUSES, schemaPromise;
@@ -58090,7 +58208,7 @@ window.onload = function() {
     var stringify = function(obj, prop) {
       var placeholder = "____FUNCTIONPLACEHOLDER____";
       var fns = [];
-      var json4 = JSON.stringify(obj, function(key, value) {
+      var json4 = JSON.stringify(obj, function(key2, value) {
         if (typeof value === "function") {
           fns.push(value);
           return placeholder;
@@ -58131,24 +58249,24 @@ var SESSION_TTL_SECONDS = 60 * 60 * 8;
 function secret() {
   return process.env.SESSION_SECRET?.trim() || null;
 }
-function signature(payload, key) {
-  return createHmac("sha256", key).update(payload).digest("base64url");
+function signature(payload, key2) {
+  return createHmac("sha256", key2).update(payload).digest("base64url");
 }
 function createSessionValue(userId) {
-  const key = secret();
-  if (!key) return null;
+  const key2 = secret();
+  if (!key2) return null;
   const payload = Buffer.from(
     JSON.stringify({ userId, expiresAt: Date.now() + SESSION_TTL_SECONDS * 1e3 })
   ).toString("base64url");
-  return `${payload}.${signature(payload, key)}`;
+  return `${payload}.${signature(payload, key2)}`;
 }
 function getSessionUserId(req) {
-  const key = secret();
+  const key2 = secret();
   const raw = req.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
-  if (!key || !raw) return null;
+  if (!key2 || !raw) return null;
   const [payload, receivedSignature] = raw.split(".");
   if (!payload || !receivedSignature) return null;
-  const expectedSignature = signature(payload, key);
+  const expectedSignature = signature(payload, key2);
   const received = Buffer.from(receivedSignature);
   const expected = Buffer.from(expectedSignature);
   if (received.length !== expected.length || !timingSafeEqual(received, expected)) return null;
@@ -58301,8 +58419,8 @@ function filterBranchResponse(value, outlets) {
   }
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, nested]) => [
-      key,
+    Object.entries(value).map(([key2, nested]) => [
+      key2,
       filterBranchResponse(nested, outlets)
     ])
   );
@@ -58478,9 +58596,9 @@ var util;
   };
   util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object2) => {
     const keys = [];
-    for (const key in object2) {
-      if (Object.prototype.hasOwnProperty.call(object2, key)) {
-        keys.push(key);
+    for (const key2 in object2) {
+      if (Object.prototype.hasOwnProperty.call(object2, key2)) {
+        keys.push(key2);
       }
     }
     return keys;
@@ -58872,10 +58990,10 @@ var ParseStatus = class _ParseStatus {
   static async mergeObjectAsync(status, pairs) {
     const syncPairs = [];
     for (const pair of pairs) {
-      const key = await pair.key;
+      const key2 = await pair.key;
       const value = await pair.value;
       syncPairs.push({
-        key,
+        key: key2,
         value
       });
     }
@@ -58884,17 +59002,17 @@ var ParseStatus = class _ParseStatus {
   static mergeObjectSync(status, pairs) {
     const finalObject = {};
     for (const pair of pairs) {
-      const { key, value } = pair;
-      if (key.status === "aborted")
+      const { key: key2, value } = pair;
+      if (key2.status === "aborted")
         return INVALID;
       if (value.status === "aborted")
         return INVALID;
-      if (key.status === "dirty")
+      if (key2.status === "dirty")
         status.dirty();
       if (value.status === "dirty")
         status.dirty();
-      if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
-        finalObject[key.value] = value.value;
+      if (key2.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
+        finalObject[key2.value] = value.value;
       }
     }
     return { status: status.value, value: finalObject };
@@ -58919,12 +59037,12 @@ var errorUtil;
 
 // ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path, key) {
+  constructor(parent, value, path, key2) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
     this._path = path;
-    this._key = key;
+    this._key = key2;
   }
   get path() {
     if (!this._cachedPath.length) {
@@ -60669,9 +60787,9 @@ ZodArray2.create = (schema, params) => {
 function deepPartialify(schema) {
   if (schema instanceof ZodObject2) {
     const newShape = {};
-    for (const key in schema.shape) {
-      const fieldSchema = schema.shape[key];
-      newShape[key] = ZodOptional2.create(deepPartialify(fieldSchema));
+    for (const key2 in schema.shape) {
+      const fieldSchema = schema.shape[key2];
+      newShape[key2] = ZodOptional2.create(deepPartialify(fieldSchema));
     }
     return new ZodObject2({
       ...schema._def,
@@ -60722,29 +60840,29 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
     const { shape, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
-      for (const key in ctx.data) {
-        if (!shapeKeys.includes(key)) {
-          extraKeys.push(key);
+      for (const key2 in ctx.data) {
+        if (!shapeKeys.includes(key2)) {
+          extraKeys.push(key2);
         }
       }
     }
     const pairs = [];
-    for (const key of shapeKeys) {
-      const keyValidator = shape[key];
-      const value = ctx.data[key];
+    for (const key2 of shapeKeys) {
+      const keyValidator = shape[key2];
+      const value = ctx.data[key2];
       pairs.push({
-        key: { status: "valid", value: key },
-        value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key)),
-        alwaysSet: key in ctx.data
+        key: { status: "valid", value: key2 },
+        value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key2)),
+        alwaysSet: key2 in ctx.data
       });
     }
     if (this._def.catchall instanceof ZodNever2) {
       const unknownKeys = this._def.unknownKeys;
       if (unknownKeys === "passthrough") {
-        for (const key of extraKeys) {
+        for (const key2 of extraKeys) {
           pairs.push({
-            key: { status: "valid", value: key },
-            value: { status: "valid", value: ctx.data[key] }
+            key: { status: "valid", value: key2 },
+            value: { status: "valid", value: ctx.data[key2] }
           });
         }
       } else if (unknownKeys === "strict") {
@@ -60761,15 +60879,15 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       }
     } else {
       const catchall = this._def.catchall;
-      for (const key of extraKeys) {
-        const value = ctx.data[key];
+      for (const key2 of extraKeys) {
+        const value = ctx.data[key2];
         pairs.push({
-          key: { status: "valid", value: key },
+          key: { status: "valid", value: key2 },
           value: catchall._parse(
-            new ParseInputLazyPath(ctx, value, ctx.path, key)
+            new ParseInputLazyPath(ctx, value, ctx.path, key2)
             //, ctx.child(key), value, getParsedType(value)
           ),
-          alwaysSet: key in ctx.data
+          alwaysSet: key2 in ctx.data
         });
       }
     }
@@ -60777,10 +60895,10 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       return Promise.resolve().then(async () => {
         const syncPairs = [];
         for (const pair of pairs) {
-          const key = await pair.key;
+          const key2 = await pair.key;
           const value = await pair.value;
           syncPairs.push({
-            key,
+            key: key2,
             value,
             alwaysSet: pair.alwaysSet
           });
@@ -60905,8 +61023,8 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   //   }) as any;
   //   return merged;
   // }
-  setKey(key, schema) {
-    return this.augment({ [key]: schema });
+  setKey(key2, schema) {
+    return this.augment({ [key2]: schema });
   }
   // merge<Incoming extends AnyZodObject>(
   //   merging: Incoming
@@ -60937,9 +61055,9 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   pick(mask) {
     const shape = {};
-    for (const key of util.objectKeys(mask)) {
-      if (mask[key] && this.shape[key]) {
-        shape[key] = this.shape[key];
+    for (const key2 of util.objectKeys(mask)) {
+      if (mask[key2] && this.shape[key2]) {
+        shape[key2] = this.shape[key2];
       }
     }
     return new _ZodObject({
@@ -60949,9 +61067,9 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   omit(mask) {
     const shape = {};
-    for (const key of util.objectKeys(this.shape)) {
-      if (!mask[key]) {
-        shape[key] = this.shape[key];
+    for (const key2 of util.objectKeys(this.shape)) {
+      if (!mask[key2]) {
+        shape[key2] = this.shape[key2];
       }
     }
     return new _ZodObject({
@@ -60967,12 +61085,12 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   partial(mask) {
     const newShape = {};
-    for (const key of util.objectKeys(this.shape)) {
-      const fieldSchema = this.shape[key];
-      if (mask && !mask[key]) {
-        newShape[key] = fieldSchema;
+    for (const key2 of util.objectKeys(this.shape)) {
+      const fieldSchema = this.shape[key2];
+      if (mask && !mask[key2]) {
+        newShape[key2] = fieldSchema;
       } else {
-        newShape[key] = fieldSchema.optional();
+        newShape[key2] = fieldSchema.optional();
       }
     }
     return new _ZodObject({
@@ -60982,16 +61100,16 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
   }
   required(mask) {
     const newShape = {};
-    for (const key of util.objectKeys(this.shape)) {
-      if (mask && !mask[key]) {
-        newShape[key] = this.shape[key];
+    for (const key2 of util.objectKeys(this.shape)) {
+      if (mask && !mask[key2]) {
+        newShape[key2] = this.shape[key2];
       } else {
-        const fieldSchema = this.shape[key];
+        const fieldSchema = this.shape[key2];
         let newField = fieldSchema;
         while (newField instanceof ZodOptional2) {
           newField = newField._def.innerType;
         }
-        newShape[key] = newField;
+        newShape[key2] = newField;
       }
     }
     return new _ZodObject({
@@ -61235,14 +61353,14 @@ function mergeValues2(a, b) {
     return { valid: true, data: a };
   } else if (aType === ZodParsedType.object && bType === ZodParsedType.object) {
     const bKeys = util.objectKeys(b);
-    const sharedKeys = util.objectKeys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const sharedKeys = util.objectKeys(a).filter((key2) => bKeys.indexOf(key2) !== -1);
     const newObj = { ...a, ...b };
-    for (const key of sharedKeys) {
-      const sharedValue = mergeValues2(a[key], b[key]);
+    for (const key2 of sharedKeys) {
+      const sharedValue = mergeValues2(a[key2], b[key2]);
       if (!sharedValue.valid) {
         return { valid: false };
       }
-      newObj[key] = sharedValue.data;
+      newObj[key2] = sharedValue.data;
     }
     return { valid: true, data: newObj };
   } else if (aType === ZodParsedType.array && bType === ZodParsedType.array) {
@@ -61406,11 +61524,11 @@ var ZodRecord2 = class _ZodRecord extends ZodType2 {
     const pairs = [];
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
-    for (const key in ctx.data) {
+    for (const key2 in ctx.data) {
       pairs.push({
-        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, key)),
-        value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key], ctx.path, key)),
-        alwaysSet: key in ctx.data
+        key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, key2)),
+        value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key2], ctx.path, key2)),
+        alwaysSet: key2 in ctx.data
       });
     }
     if (ctx.common.async) {
@@ -61458,9 +61576,9 @@ var ZodMap2 = class extends ZodType2 {
     }
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
-    const pairs = [...ctx.data.entries()].map(([key, value], index2) => {
+    const pairs = [...ctx.data.entries()].map(([key2, value], index2) => {
       return {
-        key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index2, "key"])),
+        key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, [index2, "key"])),
         value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index2, "value"]))
       };
     });
@@ -61468,30 +61586,30 @@ var ZodMap2 = class extends ZodType2 {
       const finalMap = /* @__PURE__ */ new Map();
       return Promise.resolve().then(async () => {
         for (const pair of pairs) {
-          const key = await pair.key;
+          const key2 = await pair.key;
           const value = await pair.value;
-          if (key.status === "aborted" || value.status === "aborted") {
+          if (key2.status === "aborted" || value.status === "aborted") {
             return INVALID;
           }
-          if (key.status === "dirty" || value.status === "dirty") {
+          if (key2.status === "dirty" || value.status === "dirty") {
             status.dirty();
           }
-          finalMap.set(key.value, value.value);
+          finalMap.set(key2.value, value.value);
         }
         return { status: status.value, value: finalMap };
       });
     } else {
       const finalMap = /* @__PURE__ */ new Map();
       for (const pair of pairs) {
-        const key = pair.key;
+        const key2 = pair.key;
         const value = pair.value;
-        if (key.status === "aborted" || value.status === "aborted") {
+        if (key2.status === "aborted" || value.status === "aborted") {
           return INVALID;
         }
-        if (key.status === "dirty" || value.status === "dirty") {
+        if (key2.status === "dirty" || value.status === "dirty") {
           status.dirty();
         }
-        finalMap.set(key.value, value.value);
+        finalMap.set(key2.value, value.value);
       }
       return { status: status.value, value: finalMap };
     }
@@ -63141,6 +63259,10 @@ var ListPurchaseOrdersResponseItem = objectType({
   "vatRate": numberType().nullable(),
   "estimatedVat": numberType().nullable(),
   "estimatedGrossTotal": numberType().nullable(),
+  "receivedAmount": numberType().nullish(),
+  "remainingCommitment": numberType().nullish(),
+  "receiptStatus": stringType().optional(),
+  "outstandingAmount": numberType().nullish().describe("Unreceived PO commitment at PO prices, not supplier Accounts Payable."),
   "lines": arrayType(recordType(stringType(), unknownType()))
 });
 var ListPurchaseOrdersResponse = arrayType(ListPurchaseOrdersResponseItem);
@@ -63171,6 +63293,10 @@ var CreatePurchaseOrderResponse = objectType({
   "vatRate": numberType().nullable(),
   "estimatedVat": numberType().nullable(),
   "estimatedGrossTotal": numberType().nullable(),
+  "receivedAmount": numberType().nullish(),
+  "remainingCommitment": numberType().nullish(),
+  "receiptStatus": stringType().optional(),
+  "outstandingAmount": numberType().nullish().describe("Unreceived PO commitment at PO prices, not supplier Accounts Payable."),
   "lines": arrayType(recordType(stringType(), unknownType()))
 });
 var GetPurchaseOrderParams = objectType({
@@ -63183,6 +63309,10 @@ var GetPurchaseOrderResponse = objectType({
   "vatRate": numberType().nullable(),
   "estimatedVat": numberType().nullable(),
   "estimatedGrossTotal": numberType().nullable(),
+  "receivedAmount": numberType().nullish(),
+  "remainingCommitment": numberType().nullish(),
+  "receiptStatus": stringType().optional(),
+  "outstandingAmount": numberType().nullish().describe("Unreceived PO commitment at PO prices, not supplier Accounts Payable."),
   "lines": arrayType(recordType(stringType(), unknownType()))
 });
 var UpdatePurchaseOrderParams = objectType({
@@ -63215,6 +63345,10 @@ var UpdatePurchaseOrderResponse = objectType({
   "vatRate": numberType().nullable(),
   "estimatedVat": numberType().nullable(),
   "estimatedGrossTotal": numberType().nullable(),
+  "receivedAmount": numberType().nullish(),
+  "remainingCommitment": numberType().nullish(),
+  "receiptStatus": stringType().optional(),
+  "outstandingAmount": numberType().nullish().describe("Unreceived PO commitment at PO prices, not supplier Accounts Payable."),
   "lines": arrayType(recordType(stringType(), unknownType()))
 });
 var getSupplierPayablesResponseInvoicesItemIdMultipleOf = 1;
@@ -63946,6 +64080,9 @@ var GetProcurementWorkspaceResponse = objectType({
     "total": numberType(),
     "deliveryDate": stringType(),
     "notes": stringType(),
+    "receivedAmount": numberType().nullish(),
+    "remainingCommitment": numberType().nullish(),
+    "receiptStatus": stringType().optional(),
     "lines": arrayType(objectType({
       "item": stringType(),
       "qty": numberType(),
@@ -63966,7 +64103,13 @@ var GetProcurementWorkspaceResponse = objectType({
     "unitPrice": numberType(),
     "vat": numberType(),
     "total": numberType(),
-    "status": stringType()
+    "status": stringType(),
+    "branch": stringType(),
+    "goodsReceiptNo": stringType(),
+    "purchaseOrderNo": stringType(),
+    "paidAmount": numberType().optional(),
+    "outstandingAmount": numberType().optional(),
+    "paymentStatus": stringType().optional()
   })),
   "receipts": arrayType(objectType({
     "id": numberType(),
@@ -64014,7 +64157,10 @@ var GetProcurementWorkspaceResponse = objectType({
     "status": stringType(),
     "currency": stringType(),
     "reference": stringType(),
-    "branch": stringType()
+    "branch": stringType(),
+    "purchaseInvoiceNo": stringType(),
+    "purchaseOrderNo": stringType(),
+    "bankName": stringType().optional()
   })),
   "credits": arrayType(objectType({
     "id": stringType(),
@@ -64057,6 +64203,21 @@ var GetProcurementWorkspaceResponse = objectType({
     "status": stringType(),
     "amount": numberType(),
     "balanceImpact": numberType(),
+    "sourceId": stringType().optional(),
+    "flowReference": stringType().optional(),
+    "displayStatus": stringType().optional(),
+    "postingStatus": stringType().optional(),
+    "postingReason": stringType().optional(),
+    "postedBy": stringType().optional(),
+    "bankName": stringType().optional(),
+    "journalId": stringType().optional(),
+    "journalNo": stringType().optional(),
+    "journalDebit": numberType().optional(),
+    "journalCredit": numberType().optional(),
+    "postedApImpact": numberType().optional(),
+    "grniImpact": numberType().optional(),
+    "commitmentImpact": numberType().nullish(),
+    "paymentImpact": numberType().optional(),
     "sourcePath": stringType(),
     "description": stringType(),
     "currency": stringType()
@@ -65166,9 +65327,9 @@ var normalize2 = (name) => name.trim().replace(/\s+/g, " ");
 function unique2(values) {
   const seen = /* @__PURE__ */ new Set();
   return values.map(normalize2).filter((name) => {
-    const key = name.toLowerCase();
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
+    const key2 = name.toLowerCase();
+    if (!key2 || seen.has(key2)) return false;
+    seen.add(key2);
     return true;
   });
 }
@@ -66115,11 +66276,11 @@ function resolveExpensePaymentAccountId(method, mappings2, bankAccountId) {
   const accountId = mappings2.bankAccounts?.[bankAccountId];
   return typeof accountId === "string" ? accountId : void 0;
 }
-function buildExpensePaymentLines(amount, payableAccountId, paymentAccountId) {
-  if (!Number.isFinite(amount) || amount <= 0 || !payableAccountId || !paymentAccountId) return void 0;
+function buildExpensePaymentLines(amount2, payableAccountId, paymentAccountId) {
+  if (!Number.isFinite(amount2) || amount2 <= 0 || !payableAccountId || !paymentAccountId) return void 0;
   return [
-    { accountId: payableAccountId, debit: amount, credit: 0 },
-    { accountId: paymentAccountId, debit: 0, credit: amount }
+    { accountId: payableAccountId, debit: amount2, credit: 0 },
+    { accountId: paymentAccountId, debit: 0, credit: amount2 }
   ];
 }
 
@@ -66190,14 +66351,14 @@ function validateExpenseInput(body) {
   const paymentDate = String(body?.paymentDate ?? "").trim();
   const paymentReference = String(body?.paymentReference ?? "").trim();
   const paymentBankAccountId = String(body?.paymentBankAccountId ?? "").trim();
-  const amount = Number(body?.amount);
+  const amount2 = Number(body?.amount);
   if (!validDate(date6)) {
     return { error: "Enter a valid expense date." };
   }
   if (!branch || !EXPENSE_CATEGORIES.has(category) || !description || !supplier) {
     return { error: "Branch, category, description, and supplier are required." };
   }
-  if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 1e3 - Math.round(amount * 1e3)) > 1e-7) {
+  if (!Number.isFinite(amount2) || amount2 <= 0 || Math.abs(amount2 * 1e3 - Math.round(amount2 * 1e3)) > 1e-7) {
     return { error: "Enter a positive amount with no more than three decimal places." };
   }
   if (method || body?.paymentStatus === "Paid" || paymentDate || paymentReference || paymentBankAccountId) {
@@ -66213,7 +66374,7 @@ function validateExpenseInput(body) {
       category,
       description,
       supplier,
-      amount,
+      amount: amount2,
       method: "",
       reference: String(body?.reference ?? "").trim() || null,
       paymentStatus: "Unpaid"
@@ -66824,6 +66985,100 @@ function assertProcurementBranch(staff, branch) {
 // src/lib/purchase-workspace.ts
 init_src();
 init_outlets();
+
+// src/lib/p2p-audit.ts
+var key = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+var amount = (value) => Math.round((value + Number.EPSILON) * 1e3) / 1e3;
+var linesOf2 = (value) => {
+  const parsed = typeof value === "string" ? JSON.parse(value) : value;
+  return Array.isArray(parsed) ? parsed : [];
+};
+function receiptCommitmentValue(order, orderLines, receipt) {
+  if (![String(order.id), String(order.no)].includes(String(receipt.po_ref ?? receipt.poRef)) || key(order.vendor_name ?? order.vendorName) !== key(receipt.vendor) || order.branch !== receipt.branch) return 0;
+  let value = 0;
+  for (const line2 of linesOf2(receipt.lines)) {
+    const matches = orderLines.filter((l) => key(l.item) === key(line2.item) && key(l.unit) === key(line2.unit));
+    const prices = new Set(matches.map((l) => Number(l.unit_price ?? l.unitPrice)));
+    if (Number(line2.receivedQty ?? line2.received_qty ?? 0) > 0 && (matches.length === 0 || prices.size !== 1)) return null;
+    value += Number(line2.receivedQty ?? line2.received_qty ?? 0) * Number(matches[0]?.unit_price ?? matches[0]?.unitPrice ?? 0);
+  }
+  return amount(value);
+}
+function orderReceiptPosition(order, orderLines, receipts) {
+  const posted = receipts.filter((r) => r.status === "Posted" && [String(order.id), String(order.no)].includes(String(r.po_ref ?? r.poRef)) && key(order.vendor_name ?? order.vendorName) === key(r.vendor) && order.branch === r.branch);
+  const values = posted.map((r) => receiptCommitmentValue(order, orderLines, r));
+  const ambiguous = values.some((v) => v === null);
+  const receivedAmount = ambiguous ? null : amount(values.reduce((sum, v) => sum + (v ?? 0), 0));
+  const total = Number(order.total);
+  const remainingCommitment = receivedAmount === null ? null : ["Cancelled", "Closed"].includes(order.status) ? 0 : amount(Math.max(0, total - receivedAmount));
+  const received = /* @__PURE__ */ new Map();
+  for (const r of posted) for (const l of linesOf2(r.lines)) {
+    const k = `${key(l.item)}|${key(l.unit)}`;
+    received.set(k, (received.get(k) ?? 0) + Number(l.receivedQty ?? l.received_qty ?? 0));
+  }
+  const ordered = /* @__PURE__ */ new Map();
+  for (const l of orderLines) {
+    const k = `${key(l.item)}|${key(l.unit)}`;
+    ordered.set(k, (ordered.get(k) ?? 0) + Number(l.qty));
+  }
+  const complete = ordered.size > 0 && [...ordered].every(([k, qty]) => (received.get(k) ?? 0) >= qty - 5e-4);
+  return {
+    receivedAmount,
+    remainingCommitment,
+    receiptStatus: ambiguous ? "Needs review" : complete ? "Fully Received" : posted.length ? "Partially Received" : "Not Received"
+  };
+}
+function invoicePaymentStatus(invoice, paid, credit, posted) {
+  if (!["Received", "Paid"].includes(invoice.status)) return invoice.status;
+  if (!posted) return "Needs review";
+  if (amount(paid + credit) >= Number(invoice.total)) return paid > 0 ? "Paid" : "Settled by credit";
+  return paid > 0 ? "Partially Paid" : credit > 0 ? "Partially Credited" : "Posted";
+}
+function journalAudit(event, grniAccount, apAccount) {
+  const posted = event?.status === "Posted" && event?.journal_status === "Posted";
+  const lines = posted ? linesOf2(event.journal_lines) : [];
+  const sum = (field) => amount(lines.reduce((n, l) => n + Number(l[field] ?? 0), 0));
+  const impact = (account) => account ? amount(lines.filter((l) => String(l.accountId) === account).reduce((n, l) => n + Number(l.credit ?? 0) - Number(l.debit ?? 0), 0)) : 0;
+  const debit = sum("debit"), credit = sum("credit");
+  const balanced = posted && Math.abs(debit - credit) < 5e-4 && debit > 0;
+  return {
+    postingStatus: balanced ? "Posted" : event ? "Needs review" : "Not posted",
+    postingReason: balanced ? "" : String(event?.reason || (posted ? "Journal debits and credits do not balance" : "")),
+    journalId: String(event?.journal_id ?? ""),
+    journalNo: String(event?.journal_no ?? ""),
+    journalDebit: balanced ? debit : 0,
+    journalCredit: balanced ? credit : 0,
+    postedApImpact: balanced ? impact(apAccount) : 0,
+    grniImpact: balanced ? impact(grniAccount) : 0,
+    postedBy: String(event?.created_by ?? "")
+  };
+}
+function originalControlAccount(event, side) {
+  if (event?.status !== "Posted" || event?.journal_status !== "Posted") return void 0;
+  const matches = linesOf2(event.journal_lines).filter((l) => Number(l[side]) > 0);
+  return matches.length === 1 ? String(matches[0].accountId) : void 0;
+}
+async function updateOrderReceiptStatus(client, receipt) {
+  if (!receipt.po_ref) return;
+  const order = (await client.query("SELECT * FROM purchase_orders WHERE id=$1 OR no=$1 FOR UPDATE", [receipt.po_ref])).rows[0];
+  if (!order || !["Approved", "Sent", "Partially", "Received"].includes(order.status)) return;
+  const orderLines = (await client.query("SELECT * FROM purchase_order_lines WHERE po_id=$1", [order.id])).rows;
+  const receipts = (await client.query(
+    "SELECT * FROM goods_receiving WHERE (po_ref=$1 OR po_ref=$2) AND status='Posted' AND id<>$3",
+    [order.id, order.no, receipt.id]
+  )).rows;
+  const position = orderReceiptPosition(order, orderLines, [...receipts, { ...receipt, status: "Posted" }]);
+  if (position.receiptStatus === "Needs review") throw Object.assign(
+    new Error("The PO receipt quantities or prices need review before posting."),
+    { statusCode: 409 }
+  );
+  await client.query(
+    "UPDATE purchase_orders SET status=$1 WHERE id=$2",
+    [position.receiptStatus === "Fully Received" ? "Received" : "Partially", order.id]
+  );
+}
+
+// src/lib/purchase-workspace.ts
 var purchaseViewPaths = {
   "purchase-returns": "/procurement/purchase-returns",
   "supplier-activity": "/procurement/supplier-activity",
@@ -66916,15 +67171,24 @@ async function loadPurchaseWorkspace(staff, view) {
     generatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
   if (view === "suppliers") return empty2;
-  const [poResult, lineResult, invoiceResult, receiptResult, goodsResult, paymentResult, creditResult] = await Promise.all([
+  const [poResult, lineResult, invoiceResult, receiptResult, goodsResult, paymentResult, creditResult, postingResult, bankResult, reversalResult] = await Promise.all([
     pool.query("SELECT * FROM purchase_orders ORDER BY date,id"),
     pool.query("SELECT * FROM purchase_order_lines ORDER BY id"),
     pool.query("SELECT * FROM purchase_entries ORDER BY date,id"),
     pool.query("SELECT * FROM goods_receiving ORDER BY date,id"),
     pool.query("SELECT * FROM goods_receiving_returns ORDER BY date,id"),
     pool.query("SELECT * FROM vendor_payments ORDER BY date,id"),
-    pool.query(`${creditSelect} ORDER BY c.date,c.id`)
+    pool.query(`${creditSelect} ORDER BY c.date,c.id`),
+    pool.query(`SELECT f.*, j.no AS journal_no, j.status AS journal_status, j.lines AS journal_lines,
+        j.created_by, j.date AS journal_date
+      FROM finance_posting_events f LEFT JOIN journal_entries j ON j.id=f.journal_id
+      WHERE f.source_type IN ('goods_receiving','goods_receiving_return','purchase_entry','vendor_payment','purchase_return')`),
+    pool.query("SELECT id,code,name,bank_name FROM bank_accounts"),
+    pool.query("SELECT * FROM journal_entries WHERE description LIKE 'Reversal of journal %' AND status='Posted'")
   ]);
+  const postingFor = (type, id, eventType) => postingResult.rows.find((p) => p.source_type === type && String(p.source_id) === String(id) && p.event_type === eventType);
+  const receiptPosting = (id) => postingFor("goods_receiving", id, "posted");
+  const invoicePosting = (id) => postingFor("purchase_entry", id, "received");
   const allOrders = poResult.rows;
   const ordersRaw = allOrders.filter((o) => purchaseBranchAllowed(staff, o.branch));
   const visibleOrderIds = new Set(ordersRaw.map((o) => o.id));
@@ -66939,6 +67203,9 @@ async function loadPurchaseWorkspace(staff, view) {
     const order = paymentOrder(p);
     return globalPurchaseScope(staff) || Boolean(paymentInvoice(p)) || order && visibleOrderIds.has(order.id);
   });
+  const receiptsById = new Map(receiptsRaw.map((receipt) => [String(receipt.id), receipt]));
+  const orderNumber = (reference) => ordersRaw.find((o) => [String(o.id), String(o.no)].includes(String(reference)))?.no ?? reference;
+  const receiptForInvoice = (invoice) => invoice?.goods_receipt_id == null ? void 0 : receiptsById.get(String(invoice.goods_receipt_id));
   const vendorIdFor = (name) => {
     const candidates = suppliers.filter((v) => normalizedName(v.name) === normalizedName(name));
     return candidates.length === 1 ? candidates[0].id : null;
@@ -66954,6 +67221,7 @@ async function loadPurchaseWorkspace(staff, view) {
     total: num(o.total),
     deliveryDate: str(o.delivery_date),
     notes: str(o.notes),
+    ...orderReceiptPosition(o, lineResult.rows.filter((l) => l.po_id === o.id), receiptsRaw),
     lines: lineResult.rows.filter((l) => l.po_id === o.id).map((l) => ({
       item: str(l.item),
       qty: num(l.qty),
@@ -66962,28 +67230,37 @@ async function loadPurchaseWorkspace(staff, view) {
       total: num(l.total)
     }))
   }));
-  const invoices = invoicesRaw.map((i) => ({
-    id: num(i.id),
-    no: str(i.no),
-    invoiceNo: str(i.invoice_no),
-    vendor: str(i.vendor),
-    date: str(i.date),
-    item: str(i.item),
-    category: str(i.category),
-    quantity: num(i.quantity),
-    unitPrice: num(i.unit_price),
-    vat: num(i.vat),
-    total: num(i.total),
-    status: str(i.status),
-    branch: str(i.branch)
-  }));
+  const invoices = invoicesRaw.map((i) => {
+    const receipt = receiptForInvoice(i);
+    const balance = invoiceBalance(i, paymentsRaw, creditsRaw);
+    return {
+      id: num(i.id),
+      no: str(i.no),
+      invoiceNo: str(i.invoice_no),
+      vendor: str(i.vendor),
+      date: str(i.date),
+      item: str(i.item),
+      category: str(i.category),
+      quantity: num(i.quantity),
+      unitPrice: num(i.unit_price),
+      vat: num(i.vat),
+      total: num(i.total),
+      status: str(i.status),
+      branch: str(i.branch),
+      goodsReceiptNo: str(receipt?.no),
+      purchaseOrderNo: str(orderNumber(receipt?.po_ref)),
+      paidAmount: balance.paid,
+      outstandingAmount: balance.outstanding,
+      paymentStatus: invoicePaymentStatus(i, balance.paid, balance.credit, journalAudit(invoicePosting(i.id)).postingStatus === "Posted")
+    };
+  });
   const receipts = receiptsRaw.map((r) => ({
     id: num(r.id),
     no: str(r.no),
     date: str(r.date),
     vendor: str(r.vendor),
     branch: str(r.branch),
-    poRef: str(r.po_ref),
+    poRef: str(orderNumber(r.po_ref)),
     status: str(r.status),
     remarks: str(r.remarks),
     lines: (Array.isArray(r.lines) ? r.lines : []).map((l) => ({
@@ -67011,23 +67288,33 @@ async function loadPurchaseWorkspace(staff, view) {
       unit: str(l.unit)
     }))
   }));
-  const payments = paymentsRaw.map((p) => ({
-    id: str(p.id),
-    no: str(p.no),
-    date: str(p.date),
-    vendorId: p.vendor_id ?? vendorIdFor(p.vendor_name),
-    vendorName: str(p.vendor_name),
-    poRef: str(p.po_ref),
-    amount: num(p.amount),
-    method: str(p.method),
-    status: str(p.status),
-    currency: str(p.currency ?? "BHD"),
-    reference: str(p.reference),
-    branch: str(paymentInvoice(p)?.branch ?? paymentOrder(p)?.branch)
-  }));
+  const payments = paymentsRaw.map((p) => {
+    const invoice = paymentInvoice(p);
+    const receipt = receiptForInvoice(invoice);
+    const linkedOrder = paymentOrder(p);
+    const visibleOrder = linkedOrder && visibleOrderIds.has(linkedOrder.id) ? linkedOrder : void 0;
+    const purchaseOrderNo = str(orderNumber(receipt?.po_ref) || visibleOrder?.no);
+    return {
+      id: str(p.id),
+      no: str(p.no),
+      date: str(p.date),
+      vendorId: p.vendor_id ?? vendorIdFor(p.vendor_name),
+      vendorName: str(p.vendor_name),
+      poRef: str(p.po_ref),
+      amount: num(p.amount),
+      method: str(p.method),
+      status: str(p.status),
+      currency: str(p.currency ?? "BHD"),
+      reference: str(p.reference),
+      branch: str(invoice?.branch ?? visibleOrder?.branch),
+      purchaseInvoiceNo: invoice ? str(invoice.invoice_no || invoice.no) : "",
+      purchaseOrderNo,
+      bankName: p.method === "Cash" ? "Cash" : str(bankResult.rows.find((b) => [b.id, b.code, b.name, b.bank_name].some((v) => v && String(v) === String(p.bank)))?.name || "Bank account unavailable")
+    };
+  });
   const credits = creditsRaw.map(serializePurchaseCredit);
   const activity = [];
-  const event = (kind, row, amount, impact, sourcePath, description) => {
+  const event = (kind, row, amount2, impact, sourcePath, description) => {
     activity.push({
       id: `${kind}:${row.id}`,
       kind,
@@ -67037,7 +67324,7 @@ async function loadPurchaseWorkspace(staff, view) {
       branch: row.branch ?? "",
       reference: row.no,
       status: row.status ?? "Recorded",
-      amount: money(amount),
+      amount: money(amount2),
       balanceImpact: money(impact),
       sourcePath,
       description,
@@ -67076,6 +67363,63 @@ async function loadPurchaseWorkspace(staff, view) {
     "/procurement/purchase-returns",
     `${c.sourceInvoiceNo} / ${c.purchaseOrderNo} \u2014 ${c.reason}`
   );
+  const reversals = [];
+  const sourceTypes = {
+    Receipt: ["goods_receiving", "posted"],
+    Invoice: ["purchase_entry", "received"],
+    Payment: ["vendor_payment", "completed"],
+    GoodsReturn: ["goods_receiving_return", "recorded"],
+    PurchaseReturn: ["purchase_return", "confirmed"]
+  };
+  for (const a of activity) {
+    const id = a.id.slice(a.kind.length + 1);
+    const invoice = a.kind === "Invoice" ? invoicesRaw.find((i) => String(i.id) === id) : a.kind === "Payment" ? paymentInvoice(paymentsRaw.find((p) => String(p.id) === id) ?? {}) : a.kind === "PurchaseReturn" ? invoicesRaw.find((i) => Number(i.id) === Number(creditsRaw.find((c) => String(c.id) === id)?.source_invoice_id)) : void 0;
+    const receipt = a.kind === "Receipt" ? receiptsRaw.find((r) => String(r.id) === id) : a.kind === "GoodsReturn" ? receiptsById.get(String(goodsRaw.find((r) => String(r.id) === id)?.source_grn_id)) : receiptForInvoice(invoice);
+    const order = a.kind === "PurchaseOrder" ? ordersRaw.find((o) => String(o.id) === id) : ordersRaw.find((o) => [String(o.id), String(o.no)].includes(String(receipt?.po_ref ?? "")));
+    const source = sourceTypes[a.kind];
+    const grniAccount = receipt?.grni_flow ? originalControlAccount(receiptPosting(receipt.id), "credit") : void 0;
+    const apAccount = originalControlAccount(invoicePosting(invoice?.id), "credit");
+    const audit = journalAudit(source ? postingFor(source[0], id, source[1]) : void 0, grniAccount, apAccount);
+    Object.assign(a, audit, {
+      flowReference: str(order?.no || receipt?.no || invoice?.no || a.reference),
+      commitmentImpact: a.kind === "PurchaseOrder" ? ["Cancelled", "Closed"].includes(a.status) ? 0 : a.amount : a.kind === "Receipt" && receipt?.status === "Posted" && order && !["Cancelled", "Closed"].includes(order.status) ? (() => {
+        const v = receiptCommitmentValue(order, lineResult.rows.filter((l) => l.po_id === order.id), receipt);
+        return v === null ? null : -v;
+      })() : 0,
+      paymentImpact: a.kind === "Payment" && audit.postingStatus === "Posted" ? a.amount : 0
+    });
+    if (a.kind === "PurchaseOrder") a.postingStatus = "Commitment only";
+    if (a.kind === "Invoice") a.displayStatus = invoices.find((i) => String(i.id) === id)?.paymentStatus;
+    if (a.kind === "PurchaseOrder") a.displayStatus = ["Cancelled", "Closed", "Draft", "Pending"].includes(a.status) ? a.status : orders2.find((o) => String(o.id) === id)?.receiptStatus;
+    if (a.kind === "Payment") a.bankName = payments.find((p) => p.id === id)?.bankName;
+    if (a.kind === "Payment" && !invoice && audit.postingStatus === "Posted") {
+      a.postingReason = "Posted payment has no verified invoice allocation. Its AP attribution requires finance review.";
+    }
+    for (const reversal of reversalResult.rows.filter((r) => audit.journalId && String(r.description).startsWith(`Reversal of journal ${audit.journalId} (`))) {
+      reversals.push({
+        ...a,
+        ...journalAudit({
+          status: "Posted",
+          journal_status: reversal.status,
+          journal_id: reversal.id,
+          journal_no: reversal.no,
+          journal_lines: reversal.lines,
+          created_by: reversal.created_by
+        }, grniAccount, apAccount),
+        id: `Reversal:${reversal.id}`,
+        sourceId: id,
+        reference: reversal.no,
+        date: str(reversal.date),
+        description: `Reversal of ${a.reference} \u2014 ${String(reversal.description).split(" \u2014 ").slice(1).join(" \u2014 ") || "Finance correction"}`,
+        displayStatus: "Reversal posted",
+        status: "Posted",
+        balanceImpact: 0,
+        commitmentImpact: 0,
+        paymentImpact: a.kind === "Payment" ? -a.paymentImpact : 0
+      });
+    }
+  }
+  activity.push(...reversals);
   activity.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   return {
     ...empty2,
@@ -67165,12 +67509,11 @@ async function validateOrderContext(client, staff, input) {
 }
 function validateOrderTransition(current, next) {
   if (next === current) return;
+  if (next === "Received" || next === "Partially") invalid("Receipt status is updated automatically by posted GRNs. Open Goods Receiving to receive this order.", 409);
   if (next === "Approved" || next === "Cancelled") invalid("Use Approval Workflow to approve or reject this purchase order.");
   const transitions = {
     Draft: ["Pending"],
-    Approved: ["Sent"],
-    Sent: ["Partially", "Received"],
-    Partially: ["Received"]
+    Approved: ["Sent"]
   };
   if (typeof next !== "string" || !transitions[current]?.includes(next)) {
     invalid("Follow the order sequence: Draft \u2192 approval \u2192 Approved \u2192 Sent \u2192 Received.", 409);
@@ -67182,6 +67525,46 @@ function orderErrorStatus(error41) {
 
 // src/routes/procurement.ts
 init_inventory_catalog2();
+
+// src/lib/purchase-duplicate-controls.ts
+var normalized2 = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+var conflict = (message) => {
+  throw Object.assign(new Error(message), { statusCode: 409 });
+};
+async function assertUniqueSupplierInvoice(client, vendor, reference, excludeId = 0) {
+  const supplier = normalized2(vendor), number4 = normalized2(reference);
+  if (!number4) return;
+  await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`supplier_invoice:${supplier}:${number4}`]);
+  const duplicate = (await client.query(
+    `SELECT no FROM purchase_entries
+     WHERE lower(regexp_replace(btrim(vendor),'\\s+',' ','g'))=$1
+       AND lower(regexp_replace(btrim(invoice_no),'\\s+',' ','g'))=$2
+       AND id<>$3 AND status<>'Cancelled' LIMIT 1`,
+    [supplier, number4, excludeId]
+  )).rows[0];
+  if (duplicate) conflict(`Supplier invoice ${reference.trim()} is already recorded as ${duplicate.no}. Open that invoice instead of creating another.`);
+}
+async function assertUniquePaymentReference(client, payment, excludeId = "") {
+  const reference = normalized2(payment.reference);
+  if (!reference || payment.status === "Cancelled") return;
+  const supplier = normalized2(payment.vendorName);
+  const banks = payment.method === "Cash" ? [] : (await client.query("SELECT id,code,name,bank_name FROM bank_accounts")).rows;
+  const bankKey = (value) => {
+    const matches = banks.filter((b) => [b.id, b.code, b.name, b.bank_name].some((v) => v && normalized2(v) === normalized2(value)));
+    return normalized2(matches.length === 1 ? matches[0].id : value);
+  };
+  const bank = payment.method === "Cash" ? "cash" : bankKey(payment.bank);
+  await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`supplier_payment:${reference}`]);
+  const rows = (await client.query(
+    `SELECT id,no,method,bank,vendor_name,reference FROM vendor_payments
+     WHERE lower(regexp_replace(btrim(reference),'\\s+',' ','g'))=$1 AND id<>$2 AND status<>'Cancelled'`,
+    [reference, excludeId]
+  )).rows;
+  const duplicate = rows.find((p) => p.method === payment.method && (payment.method === "Cash" ? normalized2(p.vendor_name) === supplier : bankKey(p.bank) === bank));
+  if (duplicate) conflict(`Payment reference ${String(payment.reference).trim()} is already recorded as ${duplicate.no}. Check that payment before retrying.`);
+}
+
+// src/routes/procurement.ts
 var router8 = (0, import_express8.Router)();
 router8.get("/vendor-payments/options", async (req, res) => {
   try {
@@ -67258,9 +67641,9 @@ async function postVendorPayment(client, row) {
     const bank = matches.length === 1 ? matches[0] : void 0;
     paymentAccount = bank ? mappings2.bankAccounts?.[bank.id] : void 0;
   }
-  const amount = Number(row.amount);
+  const amount2 = Number(row.amount);
   const apAccount = row.payableAccountId ?? mappings2.accountsPayable;
-  const lines = paymentAccount && apAccount && Number.isFinite(amount) ? [{ accountId: apAccount, debit: amount, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount }] : void 0;
+  const lines = paymentAccount && apAccount && Number.isFinite(amount2) ? [{ accountId: apAccount, debit: amount2, credit: 0 }, { accountId: paymentAccount, debit: 0, credit: amount2 }] : void 0;
   return createFinancePostingEvent(client, {
     sourceType: "vendor_payment",
     sourceId: String(row.id),
@@ -67295,12 +67678,20 @@ router8.get("/purchase-orders", async (req, res) => {
     const lines = await db.select().from(purchaseOrderLines);
     const { rows: credits } = await pool.query("SELECT * FROM purchase_returns WHERE status='Confirmed'");
     const { rows: payments } = await pool.query("SELECT * FROM vendor_payments WHERE status='Completed'");
+    const { rows: receipts } = await pool.query("SELECT * FROM goods_receiving WHERE status='Posted'");
     const result = orders2.map((o) => ({
       ...o,
       ...purchaseOrderVatSummary(o),
+      ...orderReceiptPosition(o, lines.filter((l) => l.poId === o.id), receipts),
       ...(() => {
         const b = orderBalances({ ...o, vendor_id: o.vendorId, vendor_name: o.vendorName }, payments, credits);
-        return { paidAmount: b.paid, creditAmount: b.credit, outstandingAmount: o.status === "Received" ? b.outstanding : 0, supplierCredit: b.supplierCredit };
+        const position = orderReceiptPosition(o, lines.filter((l) => l.poId === o.id), receipts);
+        return {
+          paidAmount: b.paid,
+          creditAmount: b.credit,
+          outstandingAmount: position.remainingCommitment,
+          supplierCredit: b.supplierCredit
+        };
       })(),
       lines: lines.filter((l) => l.poId === o.id)
     }));
@@ -67318,7 +67709,8 @@ router8.get("/purchase-orders/:id", async (req, res) => {
     }
     assertProcurementBranch(req.staff, order.branch);
     const lines = await db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, order.id));
-    res.json({ ...order, ...purchaseOrderVatSummary(order), lines });
+    const receipts = (await pool.query("SELECT * FROM goods_receiving WHERE po_ref=$1 OR po_ref=$2", [order.id, order.no])).rows;
+    res.json({ ...order, ...purchaseOrderVatSummary(order), ...orderReceiptPosition(order, lines, receipts), lines });
   } catch (e) {
     res.status(orderErrorStatus(e)).json({ error: e.message });
   }
@@ -67480,7 +67872,7 @@ router8.get("/vendor-payments", async (req, res) => {
 });
 router8.post("/vendor-payments", async (req, res) => {
   const body = req.body ?? {};
-  const amount = Number(body.amount);
+  const amount2 = Number(body.amount);
   const status = String(body.status ?? "Pending");
   const currency = String(body.currency ?? "BHD");
   const vendorId = body.vendorId ? String(body.vendorId) : null;
@@ -67489,7 +67881,7 @@ router8.post("/vendor-payments", async (req, res) => {
   const invoiceId = body.purchaseInvoiceId;
   const date6 = String(body.date ?? body.paymentDate ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
   const method = String(body.method ?? "");
-  if (!vendorName || !Number.isFinite(amount) || amount <= 0 || !["Cash", "Bank Transfer", "Cheque"].includes(method) || Math.abs(amount * 1e3 - Math.round(amount * 1e3)) > 1e-6 || invoiceId != null && (!Number.isSafeInteger(Number(invoiceId)) || Number(invoiceId) < 1) || !["Pending", "Processed", "Cleared", "Completed", "Cancelled"].includes(status) || !/^\d{4}-\d{2}-\d{2}$/.test(date6)) {
+  if (!vendorName || !Number.isFinite(amount2) || amount2 <= 0 || !["Cash", "Bank Transfer", "Cheque"].includes(method) || Math.abs(amount2 * 1e3 - Math.round(amount2 * 1e3)) > 1e-6 || invoiceId != null && (!Number.isSafeInteger(Number(invoiceId)) || Number(invoiceId) < 1) || !["Pending", "Processed", "Cleared", "Completed", "Cancelled"].includes(status) || !/^\d{4}-\d{2}-\d{2}$/.test(date6)) {
     res.status(400).json({ error: "Vendor, positive amount, payment method, valid date, and status are required." });
     return;
   }
@@ -67502,10 +67894,11 @@ router8.post("/vendor-payments", async (req, res) => {
   try {
     await client.query("BEGIN");
     transactionOpen = true;
+    await assertUniquePaymentReference(client, { reference: body.reference, vendorName, bank: body.bank, method, status });
     let order;
     let invoice;
     if (invoiceId) {
-      invoice = await allocateInvoicePayment(client, { invoiceId, vendorName, amount, currency });
+      invoice = await allocateInvoicePayment(client, { invoiceId, vendorName, amount: amount2, currency });
       assertProcurementBranch(req.staff, invoice.branch);
       if (date6 < invoice.date) throw Object.assign(new Error("Payment date cannot precede the supplier invoice."), { statusCode: 409 });
     }
@@ -67514,7 +67907,7 @@ router8.post("/vendor-payments", async (req, res) => {
         poRef,
         vendorId,
         vendorName,
-        amount,
+        amount: amount2,
         currency
       });
     }
@@ -67536,7 +67929,7 @@ router8.post("/vendor-payments", async (req, res) => {
         vendorId,
         vendorName,
         order?.id ?? null,
-        amount.toFixed(3),
+        amount2.toFixed(3),
         method,
         body.bank || null,
         String(body.reference ?? ""),
@@ -67595,13 +67988,13 @@ router8.put("/vendor-payments/:id", async (req, res) => {
     }
     const vendorId = body.vendorId ?? current.vendor_id;
     const vendorName = String(body.vendorName ?? current.vendor_name).trim();
-    const amount = Number(body.amount ?? current.amount);
+    const amount2 = Number(body.amount ?? current.amount);
     const currency = String(body.currency ?? current.currency ?? "BHD");
     const rawPoRef = body.poRef ?? body.poNumber ?? current.po_ref ?? "";
     const invoiceId = body.purchaseInvoiceId ?? current.purchase_invoice_id;
     let invoice;
     if (invoiceId) {
-      invoice = await allocateInvoicePayment(client, { invoiceId, vendorName, amount, currency }, String(current.id));
+      invoice = await allocateInvoicePayment(client, { invoiceId, vendorName, amount: amount2, currency }, String(current.id));
       assertProcurementBranch(req.staff, invoice.branch);
     }
     let order;
@@ -67610,25 +68003,32 @@ router8.put("/vendor-payments/:id", async (req, res) => {
         poRef: String(rawPoRef),
         vendorId,
         vendorName,
-        amount,
+        amount: amount2,
         currency
       }, String(current.id));
     }
     if (status === "Completed" && !invoice) throw Object.assign(new Error("Select a finalized supplier invoice before completing payment."), { statusCode: 409 });
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!Number.isFinite(amount2) || amount2 <= 0) {
       res.status(400).json({ error: "Payment amount must be greater than zero." });
       await client.query("ROLLBACK");
       transactionOpen = false;
       return;
     }
     const date6 = String(body.date ?? body.paymentDate ?? current.date);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date6) || Math.abs(amount * 1e3 - Math.round(amount * 1e3)) > 1e-6 || invoice && date6 < invoice.date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date6) || Math.abs(amount2 * 1e3 - Math.round(amount2 * 1e3)) > 1e-6 || invoice && date6 < invoice.date) {
       throw Object.assign(new Error("Enter a valid payment date and amount with no more than three decimal places."), { statusCode: 400 });
     }
     const method = String(body.method ?? current.method);
     if (!["Cash", "Bank Transfer", "Cheque"].includes(method) || status === "Completed" && method !== "Cash" && (!(body.bank ?? current.bank) || !String(body.reference ?? current.reference ?? "").trim())) {
       throw Object.assign(new Error("Select a supported method, bank account and payment reference."), { statusCode: 400 });
     }
+    await assertUniquePaymentReference(client, {
+      reference: body.reference ?? current.reference,
+      vendorName,
+      bank: body.bank ?? current.bank,
+      method,
+      status
+    }, String(current.id));
     const { rows } = await client.query(
       `UPDATE vendor_payments SET
          date=$1,vendor_id=$2,vendor_name=$3,po_ref=$4,amount=$5,method=$6,bank=$7,
@@ -67640,7 +68040,7 @@ router8.put("/vendor-payments/:id", async (req, res) => {
         vendorId,
         vendorName,
         invoice ? rawPoRef || null : order?.id ?? null,
-        amount.toFixed(3),
+        amount2.toFixed(3),
         body.method ?? current.method,
         body.bank ?? current.bank,
         body.reference ?? current.reference,
@@ -67877,13 +68277,13 @@ function mapPosOrderToEInvoice(order, event) {
   });
   if (items.some((item) => item === null)) return null;
   const payments = payload.payments.map((payment) => {
-    const amount = Number(payment.amount);
-    if (!String(payment.methodName ?? "").trim() || !Number.isFinite(amount) || amount <= 0) return null;
+    const amount2 = Number(payment.amount);
+    if (!String(payment.methodName ?? "").trim() || !Number.isFinite(amount2) || amount2 <= 0) return null;
     return {
       paymentMethodId: String(payment.paymentMethodId ?? ""),
       methodName: String(payment.methodName).trim(),
       methodType: String(payment.methodType ?? ""),
-      amount,
+      amount: amount2,
       reference: String(payment.reference ?? "")
     };
   });
@@ -68740,11 +69140,11 @@ async function isDemoPayrollEntry(row, query = q) {
   return rows.some((employee) => isSyntheticHrRecord(employee));
 }
 function numericAmount(value, label) {
-  const amount = Number(value ?? 0);
-  if (!Number.isFinite(amount) || amount < 0 || Math.abs(Math.round(amount * 1e3) - amount * 1e3) > 1e-7) {
+  const amount2 = Number(value ?? 0);
+  if (!Number.isFinite(amount2) || amount2 < 0 || Math.abs(Math.round(amount2 * 1e3) - amount2 * 1e3) > 1e-7) {
     throw Object.assign(new Error(`${label} must be a non-negative amount with up to three decimal places.`), { statusCode: 400 });
   }
-  return amount;
+  return amount2;
 }
 function validIsoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -68776,10 +69176,10 @@ async function postPayrollApproval(client, row, actor) {
   } catch {
     mappings2 = {};
   }
-  const amount = Number(row.basic_salary ?? row.basicSalary ?? 0) + Number(row.allowances ?? 0) + Number(row.overtime ?? 0);
+  const amount2 = Number(row.basic_salary ?? row.basicSalary ?? 0) + Number(row.allowances ?? 0) + Number(row.overtime ?? 0);
   const deductions = Number(row.deductions ?? 0);
   const social = Number(row.social_insurance ?? row.socialInsurance ?? 0);
-  const lines = deductions === 0 && social === 0 && mappings2.payrollExpense && mappings2.payrollPayable && Number.isFinite(amount) && amount > 0 ? [{ accountId: mappings2.payrollExpense, debit: amount, credit: 0 }, { accountId: mappings2.payrollPayable, debit: 0, credit: amount }] : void 0;
+  const lines = deductions === 0 && social === 0 && mappings2.payrollExpense && mappings2.payrollPayable && Number.isFinite(amount2) && amount2 > 0 ? [{ accountId: mappings2.payrollExpense, debit: amount2, credit: 0 }, { accountId: mappings2.payrollPayable, debit: 0, credit: amount2 }] : void 0;
   return createFinancePostingEvent(client, {
     sourceType: "payroll",
     sourceId: String(row.id),
@@ -69130,8 +69530,8 @@ router10.post("/payroll/:id/payment", async (req, res) => {
     }
     const bankLedgerAccount = mappings2.bankAccounts?.[String(bank.id)];
     const payableAccount = mappings2.payrollPayable;
-    const amount = Number(row.basic_salary) + Number(row.allowances) + Number(row.overtime);
-    if (!bankLedgerAccount || !payableAccount || !Number.isFinite(amount) || amount <= 0) {
+    const amount2 = Number(row.basic_salary) + Number(row.allowances) + Number(row.overtime);
+    if (!bankLedgerAccount || !payableAccount || !Number.isFinite(amount2) || amount2 <= 0) {
       throw Object.assign(new Error("Configure this branch's bank-account and payroll-payable mappings before recording payment."), { statusCode: 409 });
     }
     const posting = await createFinancePostingEvent(client, {
@@ -69141,13 +69541,13 @@ router10.post("/payroll/:id/payment", async (req, res) => {
       sourcePayload: {
         bankAccountId: bank.id,
         paymentReference: reference,
-        amount,
+        amount: amount2,
         paymentDate,
         branch: row.branch
       },
       lines: [
-        { accountId: payableAccount, debit: amount, credit: 0 },
-        { accountId: bankLedgerAccount, debit: 0, credit: amount }
+        { accountId: payableAccount, debit: amount2, credit: 0 },
+        { accountId: bankLedgerAccount, debit: 0, credit: amount2 }
       ],
       description: `Payroll payment ${row.period} \u2014 ${row.name}`,
       date: paymentDate,
@@ -69271,7 +69671,7 @@ function validatePaymentAllocations(mode, amountDue, inputs, configuredMethods) 
     return { valid: false, error: "Mixed payment requires at least two tender lines." };
   }
   const methodsById = new Map(configuredMethods.filter((method) => method.enabled).map((method) => [method.id, method]));
-  const normalized2 = [];
+  const normalized3 = [];
   let allocatedTotal = 0;
   for (const input of inputs) {
     const method = methodsById.get(input.paymentMethodId);
@@ -69302,7 +69702,7 @@ function validatePaymentAllocations(mode, amountDue, inputs, configuredMethods) 
         return { valid: false, error: `${method.name} tender must match its allocated amount.` };
       }
     }
-    normalized2.push({
+    normalized3.push({
       paymentMethodId: method.id,
       methodType: method.type,
       methodName: method.name,
@@ -69315,7 +69715,7 @@ function validatePaymentAllocations(mode, amountDue, inputs, configuredMethods) 
   if (allocatedTotal !== dueMilli) {
     return { valid: false, error: "Payment amounts must add up exactly to the order total." };
   }
-  return { valid: true, payments: normalized2 };
+  return { valid: true, payments: normalized3 };
 }
 async function ensurePosPaymentSchema() {
   await pool.query(`
@@ -69577,7 +69977,7 @@ router12.get("/inventory/catalog", async (req, res) => {
 var createCatalogItem = async (req, res) => {
   const parsed = CreateInventoryCatalogItemBody.safeParse(req.body);
   const forbidden = ["location", "branch", "currentStock", "current_stock", "minStock", "unitCost"];
-  if (!parsed.success || forbidden.some((key) => Object.hasOwn(req.body || {}, key))) {
+  if (!parsed.success || forbidden.some((key2) => Object.hasOwn(req.body || {}, key2))) {
     res.status(400).json({ error: "Create catalog items with item, category and unit only. Assign a branch through a purchase order or GRN; opening stock requires an approved adjustment." });
     return;
   }
@@ -69880,7 +70280,7 @@ router13.post("/orders", async (req, res) => {
   const {
     tableNo,
     tableId,
-    amount,
+    amount: amount2,
     paymentMode,
     payments,
     status = "Served",
@@ -69904,7 +70304,7 @@ router13.post("/orders", async (req, res) => {
     transactionOpen = true;
     await client.query("SELECT pg_advisory_xact_lock(6283740291)");
     await lockQrCheckout(client, req.staff, req.body.qrRequestId, items ?? [], location, tableId ?? "");
-    let authoritativeAmount = Number(amount);
+    let authoritativeAmount = Number(amount2);
     let taxCalculation;
     if (items?.length) {
       try {
@@ -69935,7 +70335,7 @@ router13.post("/orders", async (req, res) => {
         return;
       }
       authoritativeAmount = taxCalculation.total;
-      if (authoritativeAmount <= 0 || Math.round(authoritativeAmount * 1e3) !== Math.round(Number(amount) * 1e3)) {
+      if (authoritativeAmount <= 0 || Math.round(authoritativeAmount * 1e3) !== Math.round(Number(amount2) * 1e3)) {
         await client.query("ROLLBACK");
         transactionOpen = false;
         res.status(409).json({
@@ -70439,13 +70839,13 @@ function parseQuotation(body) {
   if (typeof raw !== "number" && typeof raw !== "string" || String(raw).trim() === "") {
     return { error: "Enter a quotation amount, including 0 for a no-charge quotation." };
   }
-  const amount = Number(raw);
-  if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999e-3 || Number(amount.toFixed(3)) !== amount) {
+  const amount2 = Number(raw);
+  if (!Number.isFinite(amount2) || amount2 < 0 || amount2 > 999999999999e-3 || Number(amount2.toFixed(3)) !== amount2) {
     return { error: "Amount must be between BHD 0.000 and 999999999.999, with at most three decimal places." };
   }
   const status = body?.status === void 0 ? "Draft" : body.status;
   if (!isQuotationStatus(status)) return { error: "Choose Draft, Pending, Accepted, or Rejected." };
-  return { value: { customer, subject, amount, status } };
+  return { value: { customer, subject, amount: amount2, status } };
 }
 
 // src/routes/quotations.ts
@@ -70468,7 +70868,7 @@ router14.post("/quotations", async (req, res) => {
   }
   const client = await pool.connect();
   try {
-    const { customer, subject, amount, status } = parsed.value;
+    const { customer, subject, amount: amount2, status } = parsed.value;
     const now = (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('quotation:number'))");
@@ -70481,7 +70881,7 @@ router14.post("/quotations", async (req, res) => {
     const no = `QT-${String(next).padStart(4, "0")}`;
     const { rows } = await client.query(
       `INSERT INTO quotations(id,no,status,customer,subject,date,amount) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *, amount::float AS amount`,
-      [id, no, status, customer, subject, now, amount]
+      [id, no, status, customer, subject, now, amount2]
     );
     await client.query("COMMIT");
     res.status(201).json(rows[0]);
@@ -70842,8 +71242,8 @@ function buildStockAdjustmentJournalLines(type, sourceLines, mappings2) {
     }
     return Math.abs(difference) * unitCost;
   });
-  const amount = Math.round(values.reduce((sum, value) => sum + value, 0) * 1e3) / 1e3;
-  if (!Number.isFinite(amount) || amount <= 0) {
+  const amount2 = Math.round(values.reduce((sum, value) => sum + value, 0) * 1e3) / 1e3;
+  if (!Number.isFinite(amount2) || amount2 <= 0) {
     throw new Error("The stock adjustment must have a positive, valued difference");
   }
   const debitField = type === "Decrease" ? "inventoryAdjustmentLoss" : "inventoryAsset";
@@ -70857,10 +71257,10 @@ function buildStockAdjustmentJournalLines(type, sourceLines, mappings2) {
     throw new Error("The inventory and offset accounts must be different accounts");
   }
   return {
-    amount,
+    amount: amount2,
     lines: [
-      { accountId: debitAccountId, debit: amount, credit: 0 },
-      { accountId: creditAccountId, debit: 0, credit: amount }
+      { accountId: debitAccountId, debit: amount2, credit: 0 },
+      { accountId: creditAccountId, debit: 0, credit: amount2 }
     ]
   };
 }
@@ -70928,8 +71328,8 @@ function roundBhd(value) {
   if (!Number.isFinite(value)) throw new Error("Transfer value must be finite");
   return Math.round((value + Number.EPSILON) * 1e3) / 1e3;
 }
-function buildStockTransferJournalLines(stage, amount, mappings2, inventoryIncrease) {
-  const value = roundBhd(amount);
+function buildStockTransferJournalLines(stage, amount2, mappings2, inventoryIncrease) {
+  const value = roundBhd(amount2);
   if (value <= 0) throw new Error("Stock transfer value must be greater than zero");
   const inventory = mappings2.inventoryAsset;
   if (!inventory) throw new Error("The branch inventory account is not configured");
@@ -71012,11 +71412,11 @@ async function readBranchMappings(client, branch) {
     return {};
   }
 }
-async function accountMappingProblem(client, branch, stage, amount, inventoryIncrease = amount) {
+async function accountMappingProblem(client, branch, stage, amount2, inventoryIncrease = amount2) {
   const mappings2 = await readBranchMappings(client, branch);
   const lines = (() => {
     try {
-      return buildStockTransferJournalLines(stage, amount, mappings2, inventoryIncrease);
+      return buildStockTransferJournalLines(stage, amount2, mappings2, inventoryIncrease);
     } catch (error41) {
       return error41.message;
     }
@@ -71027,8 +71427,8 @@ async function accountMappingProblem(client, branch, stage, amount, inventoryInc
     { id: mappings2.inventoryAsset, role: "Inventory", type: "Assets" },
     ...stage === "dispatched" ? [{ id: mappings2.interbranchReceivable, role: "Due from branches", type: "Assets" }] : [
       { id: mappings2.interbranchPayable, role: "Due to branches", type: "Liabilities" },
-      ...roundBhd(inventoryIncrease) > roundBhd(amount) ? [{ id: mappings2.inventoryAdjustmentGain, role: "Inventory rounding gain", type: "Other Income" }] : [],
-      ...roundBhd(inventoryIncrease) < roundBhd(amount) ? [{ id: mappings2.inventoryAdjustmentLoss, role: "Inventory rounding loss", type: "Other Expenses" }] : []
+      ...roundBhd(inventoryIncrease) > roundBhd(amount2) ? [{ id: mappings2.inventoryAdjustmentGain, role: "Inventory rounding gain", type: "Other Income" }] : [],
+      ...roundBhd(inventoryIncrease) < roundBhd(amount2) ? [{ id: mappings2.inventoryAdjustmentLoss, role: "Inventory rounding loss", type: "Other Expenses" }] : []
     ]
   ];
   for (const expected of required2) {
@@ -71039,7 +71439,7 @@ async function accountMappingProblem(client, branch, stage, amount, inventoryInc
   }
   if (stage === "dispatched") {
     const inventory = accounts2.find((row) => String(row.id) === String(mappings2.inventoryAsset));
-    if (Number(inventory?.balance) < amount) {
+    if (Number(inventory?.balance) < amount2) {
       return { reason: `The ${branch} inventory ledger balance is below this transfer's value. Reconcile the stock balance before dispatching.` };
     }
   }
@@ -71620,7 +72020,7 @@ router17.patch("/stock-adjustments/:id/status", async (req, res) => {
       } finally {
         client.release();
       }
-      const amount = lines.reduce(
+      const amount2 = lines.reduce(
         (sum, line2) => sum + Math.abs(Number(line2.actualQty) - Number(line2.systemQty)) * Number(line2.unitCost),
         0
       );
@@ -71633,7 +72033,7 @@ router17.patch("/stock-adjustments/:id/status", async (req, res) => {
         submittedById: req.staff.id,
         submittedBy: req.staff.name,
         date: adjustment.date,
-        amount,
+        amount: amount2,
         description: `${adjustment.type} adjustment for ${adjustment.branch}: ${adjustment.reason}`
       });
       const updated = await pool.query(`SELECT * FROM stock_adjustments WHERE id=$1`, [req.params.id]);
@@ -72236,12 +72636,20 @@ async function saveInvoice(req, res, editing) {
     const vendor = input.vendor.trim();
     const item = input.item.trim();
     if (!vendor || !item) throw error40("Vendor and item cannot be blank", 400);
+    await assertUniqueSupplierInvoice(client, vendor, input.invoiceNo || "", current?.id ?? 0);
     let accountId = input.accountId?.trim() || null;
     let branch = String(current?.branch ?? req.body?.branch ?? (req.staff?.branch === "All Branches" ? "" : req.staff?.branch) ?? "").trim();
     let matchedValue = null;
     let matchedReceiptDate = null;
     if (input.goodsReceiptId) {
-      const match = await validateInvoiceMatch(client, input.goodsReceiptId, vendor, net, current?.id ?? 0);
+      const match = await validateInvoiceMatch(
+        client,
+        input.goodsReceiptId,
+        vendor,
+        net,
+        current?.id ?? 0,
+        { item, quantity: qty, unitPrice: price }
+      );
       assertProcurementBranch(req.staff, match.receipt.branch);
       if (accountId && accountId !== match.debitAccountId) throw error40("The matched invoice account must be the original GRN debit account", 400);
       accountId = match.debitAccountId;
@@ -72323,6 +72731,15 @@ router19.patch("/purchase-entries/:id/status", async (req, res) => {
     if (order.indexOf(req.body.status) !== order.indexOf(row.status) + 1) throw error40("Move the invoice forward one status at a time; posted invoices cannot be reset");
     let financePosting;
     if (req.body.status === "Received") {
+      await assertUniqueSupplierInvoice(client, row.vendor, row.invoice_no || "", row.id);
+      if (row.grni_flow && row.goods_receipt_id) await validateInvoiceMatch(
+        client,
+        row.goods_receipt_id,
+        row.vendor,
+        milli(Number(row.quantity) * Number(row.unit_price)) / 1e3,
+        row.id,
+        { item: row.item, quantity: Number(row.quantity), unitPrice: Number(row.unit_price) }
+      );
       const payload = {
         accountingFlow: row.goods_receipt_id ? GRNI_FLOW : "direct_v1",
         manualReviewOnly: !row.grni_flow,
@@ -72359,6 +72776,9 @@ router19.patch("/purchase-entries/:id/status", async (req, res) => {
         branch: row.branch,
         createdBy: req.staff?.name
       }, { id: req.staff?.id ?? "system", name: req.staff?.name ?? "Finance automation" });
+      if (row.grni_flow && financePosting.status !== "Posted") {
+        throw error40(`Invoice accounting could not post: ${financePosting.reason || "check the account mappings"}. The invoice remains Approved; no liability or stock was saved.`);
+      }
       if (!row.goods_receipt_id) await postInventoryMovement(client, {
         sourceType: "purchase_entry",
         sourceId: String(row.id),
@@ -72454,12 +72874,26 @@ router20.get("/purchase-entries/account-options", async (_req, res) => {
 });
 router20.get("/purchase-entries", async (_req, res) => {
   const { rows } = await pool.query(
-    `SELECT p.*, g.no AS goods_receipt_no, f.status AS finance_status, f.reason AS finance_reason
+    `SELECT p.*, g.no AS goods_receipt_no, f.status AS finance_status, f.reason AS finance_reason,
+       j.status AS journal_status,
+       COALESCE((SELECT SUM(v.amount) FROM vendor_payments v WHERE v.purchase_invoice_id=p.id
+         AND v.status='Completed' AND COALESCE(v.currency,'BHD')='BHD'),0) AS paid_amount,
+       COALESCE((SELECT SUM(c.total) FROM purchase_returns c WHERE c.source_invoice_id=p.id
+         AND c.status='Confirmed'),0) AS credit_amount
      FROM purchase_entries p LEFT JOIN goods_receiving g ON g.id=p.goods_receipt_id
      LEFT JOIN finance_posting_events f ON f.source_type='purchase_entry' AND f.source_id=p.id::text AND f.event_type='received'
+     LEFT JOIN journal_entries j ON j.id=f.journal_id
      ORDER BY p.date DESC,p.id DESC`
   );
-  res.json(camelize3(rows));
+  res.json(camelize3(rows.map((row) => ({
+    ...row,
+    payment_status: invoicePaymentStatus(
+      row,
+      Number(row.paid_amount),
+      Number(row.credit_amount),
+      row.finance_status === "Posted" && row.journal_status === "Posted"
+    )
+  }))));
 });
 router20.use(vendor_invoice_workflow_default);
 router20.get("/goods-receiving/account-options", async (req, res) => {
@@ -72557,6 +72991,7 @@ async function postGoodsReceipt(client, row, staff) {
     "UPDATE goods_receiving SET lines=$1::jsonb WHERE id=$2",
     [JSON.stringify(savedLines), row.id]
   );
+  await updateOrderReceiptStatus(client, row);
   return { financePosting, inventoryPosting, inventoryStatus, inventoryReason };
 }
 router20.post("/goods-receiving", async (req, res) => {
@@ -73114,7 +73549,7 @@ router20.patch("/purchase-requests/:id/status", async (req, res) => {
       const request = rows2[0];
       if (!request) return res.status(404).json({ error: "Not found" });
       const lines = Array.isArray(request.lines) ? request.lines : JSON.parse(request.lines || "[]");
-      const amount = lines.reduce(
+      const amount2 = lines.reduce(
         (sum, line2) => sum + Number(line2.qty || 0) * Number(line2.estimatedCost || 0),
         0
       );
@@ -73127,7 +73562,7 @@ router20.patch("/purchase-requests/:id/status", async (req, res) => {
         submittedById: req.staff.id,
         submittedBy: req.staff.name,
         date: request.date,
-        amount,
+        amount: amount2,
         description: `${request.category} request for ${request.branch}${request.notes ? `: ${request.notes}` : ""}`
       });
       const updated = await pool.query(`SELECT * FROM purchase_requests WHERE id=$1`, [req.params.id]);
@@ -73800,6 +74235,35 @@ init_accounting_rules();
 init_src();
 init_accounting_rules();
 import { randomUUID as randomUUID15 } from "node:crypto";
+var AUDITED_FIELDS = [
+  ["code", "code"],
+  ["newCode", "new_code"],
+  ["name", "name"],
+  ["type", "type"],
+  ["classification", "classification"],
+  ["parentId", "parent_id"],
+  ["branch", "branch"],
+  ["status", "status"],
+  ["isGroupAccount", "is_group_account"],
+  ["hierarchyLevel", "hierarchy_level"],
+  ["displayOrder", "display_order"]
+];
+function auditChanges(before, after) {
+  const changes = {};
+  for (const [label, column] of AUDITED_FIELDS) {
+    const from = before?.[column] ?? null;
+    const to = after?.[column] ?? null;
+    if (String(from ?? "") !== String(to ?? "")) changes[label] = { from, to };
+  }
+  return changes;
+}
+async function writeAudit(client, staff, accountId, action, changes) {
+  await client.query(
+    `INSERT INTO account_audit_log (account_id,action,changes,actor_id,actor_name) VALUES ($1,$2,$3,$4,$5)`,
+    [accountId, action, JSON.stringify(changes), staff?.id ?? null, staff?.name ?? null]
+  );
+}
+var groupCodeFor = (type, name) => `G-${`${type}-${name}`.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 async function maintainAccount(staff, input, id, deactivate = false) {
   const client = await pool.connect();
   try {
@@ -73808,18 +74272,35 @@ async function maintainAccount(staff, input, id, deactivate = false) {
     const current = id ? accounts2.find((a) => a.id === id) : void 0;
     if (id && !current) throw Object.assign(new Error("Account not found"), { statusCode: 404 });
     if (current) assertJournalScope(staff, current);
+    const hierarchical = isHierarchicalChart(accounts2);
     if (deactivate) {
+      if (accounts2.some((a) => a.parent_id === id && a.status === "Active")) {
+        throw Object.assign(new Error("Deactivate or move the active accounts under this group first."), { statusCode: 409 });
+      }
       const result2 = await client.query("UPDATE accounts SET status='Inactive',updated_at=NOW() WHERE id=$1 RETURNING *", [id]);
+      await writeAudit(client, staff, id, "Deactivated", auditChanges(current, result2.rows[0]));
       await client.query("COMMIT");
       return result2.rows[0];
     }
-    const body = validateAccount({
+    const merged = {
       ...current,
+      newCode: current?.new_code ?? null,
       parentId: current?.parent_id,
       isGroupAccount: current?.is_group_account ?? false,
       status: current?.status ?? "Active",
       ...input
-    }, accounts2, accountBranchOptions(current?.branch), id);
+    };
+    if (typeof merged.newCode === "string") merged.newCode = merged.newCode.trim() || null;
+    if (!current && !String(merged.code ?? "").trim()) {
+      merged.code = merged.isGroupAccount ? merged.newCode ? `G-${merged.newCode}` : groupCodeFor(String(merged.type ?? ""), String(merged.name ?? "")) : merged.newCode ?? "";
+    }
+    const parent = merged.parentId ? accounts2.find((a) => a.id === merged.parentId) : void 0;
+    if (hierarchical && parent && Number(parent.hierarchy_level) >= 2) {
+      merged.type = parent.type;
+      if (!merged.isGroupAccount && !merged.classification) merged.classification = parent.classification;
+    }
+    const body = validateAccount(merged, accounts2, accountBranchOptions(current?.branch), id);
+    const level = hierarchical ? validateHierarchy(body, accounts2, id) : current?.hierarchy_level ?? null;
     assertJournalScope(staff, body);
     if (current) {
       const used = await client.query(
@@ -73827,19 +74308,37 @@ async function maintainAccount(staff, input, id, deactivate = false) {
         (SELECT 1 FROM jsonb_array_elements(j.lines) l WHERE l->>'accountId'=$1) LIMIT 1`,
         [id]
       );
-      if ((used.rows.length || Number(current.balance) !== 0) && (body.type !== current.type || body.branch !== current.branch || body.parentId !== current.parent_id || body.isGroupAccount !== isGroup(current, accounts2))) {
-        throw Object.assign(new Error("Account has historical activity or a balance. Type, branch, parent and posting role require manual review; deactivate instead."), { statusCode: 409 });
+      const hasHistory = Boolean(used.rows.length || Number(current.balance) !== 0);
+      if (hasHistory && (body.type !== current.type || body.branch !== current.branch || body.isGroupAccount !== isGroup(current, accounts2) || !hierarchical && body.parentId !== current.parent_id)) {
+        throw Object.assign(new Error("Account has historical activity or a balance. Type, branch and posting role require manual review; deactivate instead."), { statusCode: 409 });
       }
     }
-    const params = [body.code, body.name, body.type, body.parentId, body.branch, body.status, body.classification, body.isGroupAccount];
+    const displayOrder = Number.isFinite(Number(input.displayOrder)) ? Number(input.displayOrder) : current?.display_order ?? (body.newCode && /^\d+$/.test(body.newCode) ? Number(body.newCode) : 0);
+    const params = [
+      body.code,
+      body.name,
+      body.type,
+      body.parentId,
+      body.branch,
+      body.status,
+      body.classification || null,
+      body.isGroupAccount,
+      body.newCode,
+      level,
+      displayOrder
+    ];
     const result = current ? await client.query(`UPDATE accounts SET code=$1,name=$2,type=$3,parent_id=$4,branch=$5,status=$6,
-          classification=$7,is_group_account=$8,updated_at=NOW() WHERE id=$9 RETURNING *`, [...params, id]) : await client.query(
-      `INSERT INTO accounts(code,name,type,parent_id,branch,status,classification,is_group_account,id,created_by,created_date,balance)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,0) RETURNING *`,
+          classification=$7,is_group_account=$8,new_code=$9,hierarchy_level=$10,display_order=$11,updated_at=NOW() WHERE id=$12 RETURNING *`, [...params, id]) : await client.query(
+      `INSERT INTO accounts(code,name,type,parent_id,branch,status,classification,is_group_account,new_code,hierarchy_level,display_order,id,created_by,created_date,balance)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,0) RETURNING *`,
       [...params, randomUUID15(), staff.name, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)]
     );
+    const saved = result.rows[0];
+    const changes = auditChanges(current, saved);
+    const action = !current ? "Created" : changes.parentId ? "Moved" : changes.status ? saved.status === "Active" ? "Activated" : "Deactivated" : "Updated";
+    if (!current || Object.keys(changes).length) await writeAudit(client, staff, saved.id, action, changes);
     await client.query("COMMIT");
-    return result.rows[0];
+    return saved;
   } catch (error41) {
     await client.query("ROLLBACK");
     throw error41;
@@ -74837,31 +75336,31 @@ function postingReviewDetails(event, receipt, correctedAccounts = /* @__PURE__ *
   const lineTotal = lines.reduce((total, line2) => total + (line2.value ?? 0), 0);
   const capturedReceiptValue = reviewNumber(payload.receivedValue);
   const verifiedCost = payload.valuationVerified === true ? reviewNumber(payload.totalCost) : null;
-  let amount = null;
+  let amount2 = null;
   let amountLabel = "Source value";
   let amountState = "unavailable";
   let amountNote = null;
   if (isReceipt && (receipt?.grni_flow || payload.accountingFlow === "grni_v1")) {
-    amount = capturedReceiptValue ?? (lines.length ? lineTotal : null);
+    amount2 = capturedReceiptValue ?? (lines.length ? lineTotal : null);
     amountLabel = "Captured GRNI receipt value";
-    amountState = amount == null ? "unavailable" : amount > 0 ? "known" : "zero";
+    amountState = amount2 == null ? "unavailable" : amount2 > 0 ? "known" : "zero";
     if (payload.valuationError) amountNote = String(payload.valuationError);
     else if (amountState === "zero") amountNote = "The saved receipt has no positive received value, so no journal can be posted.";
   } else if (isReceipt) {
-    amount = lines.length ? lineTotal : null;
+    amount2 = lines.length ? lineTotal : null;
     amountLabel = "Saved source-line value \u2014 reference only";
-    amountState = amount == null ? "unavailable" : "reference_only";
+    amountState = amount2 == null ? "unavailable" : "reference_only";
     amountNote = "This legacy GRN has no captured GRNI posting snapshot. The line total is shown for reference and is not posted or automatically backfilled.";
   } else if (isPosCost) {
-    amount = verifiedCost;
+    amount2 = verifiedCost;
     amountLabel = "Verified ingredient cost";
-    amountState = amount == null ? "unavailable" : amount > 0 ? "known" : "zero";
-    if (amount == null) amountNote = "Ingredient cost was not calculated or verified; no cost amount is available to post.";
+    amountState = amount2 == null ? "unavailable" : amount2 > 0 ? "known" : "zero";
+    if (amount2 == null) amountNote = "Ingredient cost was not calculated or verified; no cost amount is available to post.";
   } else {
-    const candidateKey = ["amount", "total", "totalValue", "receivedValue", "returnValue", "totalCost"].find((key) => reviewNumber(payload[key]) != null);
-    if (candidateKey) amount = reviewNumber(payload[candidateKey]);
+    const candidateKey = ["amount", "total", "totalValue", "receivedValue", "returnValue", "totalCost"].find((key2) => reviewNumber(payload[key2]) != null);
+    if (candidateKey) amount2 = reviewNumber(payload[candidateKey]);
     amountLabel = isPosCost ? "Verified ingredient cost" : "Captured source value";
-    amountState = amount == null ? "unavailable" : amount > 0 ? "known" : "zero";
+    amountState = amount2 == null ? "unavailable" : amount2 > 0 ? "known" : "zero";
   }
   const description = String(payload.description ?? "");
   const reference = receipt?.no ?? payload.sourceNo ?? (isReceipt ? description.match(/\bGRN-\d{4}-\d+\b/i)?.[0] : null) ?? event.source_id;
@@ -74873,7 +75372,7 @@ function postingReviewDetails(event, receipt, correctedAccounts = /* @__PURE__ *
     branch: receipt?.branch ?? payload.branch ?? null,
     counterparty: receipt?.vendor ?? payload.vendor ?? payload.vendorName ?? null,
     sourceStatus: receipt?.status ?? null,
-    amount,
+    amount: amount2,
     amountLabel,
     amountState,
     amountNote,
@@ -74910,14 +75409,14 @@ function postingRetryBlockReason(event, details, receipt) {
   return null;
 }
 var normalizeFinanceDateQuery = (query) => {
-  const normalized2 = { ...query };
-  for (const key of ["dateFrom", "dateTo"]) {
-    const value = normalized2[key];
+  const normalized3 = { ...query };
+  for (const key2 of ["dateFrom", "dateTo"]) {
+    const value = normalized3[key2];
     if (typeof value === "string" && validDateFilter(value)) {
-      normalized2[key] = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
+      normalized3[key2] = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
     }
   }
-  return normalized2;
+  return normalized3;
 };
 var mapApproval = (r) => ({
   id: r.id,
@@ -74974,7 +75473,7 @@ function validateAccountMappings(value, accounts2, bankAccounts2, branch) {
     ...LEGACY_TENDER_MAPPING_FIELDS,
     ...!branch ? ["branchMappings"] : []
   ]);
-  const unknown2 = Object.keys(input).find((key) => !allowed2.has(key));
+  const unknown2 = Object.keys(input).find((key2) => !allowed2.has(key2));
   if (unknown2) return { ok: false, error: `Unknown account mapping field: ${unknown2}` };
   for (const field of LEGACY_TENDER_MAPPING_FIELDS) {
     if (input[field] !== void 0 && (typeof input[field] !== "string" || !input[field])) {
@@ -75021,11 +75520,11 @@ function validateAccountMappings(value, accounts2, bankAccounts2, branch) {
     if (!input[field] || typeof input[field] !== "object" || Array.isArray(input[field])) {
       return `${field} must be an object`;
     }
-    for (const [key, accountId] of Object.entries(input[field])) {
-      if (!key || typeof accountId !== "string" || !accountId) return `${field}.${key} must be a non-empty account ID`;
+    for (const [key2, accountId] of Object.entries(input[field])) {
+      if (!key2 || typeof accountId !== "string" || !accountId) return `${field}.${key2} must be a non-empty account ID`;
       const account = byId.get(accountId);
       if (!account || account.status !== "Active" || isGroup(account, accounts2) || !expectedTypes.includes(account.type)) {
-        return `${field}.${key} must reference an active leaf account of type ${expectedTypes.join(" or ")}`;
+        return `${field}.${key2} must reference an active leaf account of type ${expectedTypes.join(" or ")}`;
       }
     }
     return null;
@@ -75516,14 +76015,14 @@ router23.post("/accounts", async (req, res) => {
   try {
     res.status(201).json(await maintainAccount(req.staff, req.body));
   } catch (e) {
-    res.status(e.statusCode ?? 500).json({ error: e.message });
+    res.status(e.statusCode ?? (e.code === "23505" ? 409 : 500)).json({ error: e.code === "23505" ? "That account code or new code is already in use." : e.message });
   }
 });
 router23.put("/accounts/:id", async (req, res) => {
   try {
     res.json(await maintainAccount(req.staff, req.body, req.params.id));
   } catch (e) {
-    res.status(e.statusCode ?? 500).json({ error: e.message });
+    res.status(e.statusCode ?? (e.code === "23505" ? 409 : 500)).json({ error: e.code === "23505" ? "That account code or new code is already in use." : e.message });
   }
 });
 router23.patch("/accounts/:id/status", async (req, res) => {
@@ -75539,6 +76038,160 @@ router23.delete("/accounts/:id", async (req, res) => {
     res.json({ ok: true, deactivated: true });
   } catch (e) {
     res.status(e.statusCode ?? 500).json({ error: e.message });
+  }
+});
+router23.get("/accounts/:id/audit", async (req, res) => {
+  try {
+    const { rows } = await q2(
+      `SELECT id, account_id, action, changes, actor_name, created_at
+       FROM account_audit_log WHERE account_id=$1 ORDER BY created_at DESC, id DESC LIMIT 200`,
+      [req.params.id]
+    );
+    res.json(rows);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+router23.get("/finance/coa-import-report", async (_req, res) => {
+  try {
+    const { rows } = await q2(`SELECT value FROM company_settings WHERE key='coa_import_report'`);
+    if (!rows[0]?.value) {
+      res.status(404).json({ error: "No Chart of Accounts import report is available." });
+      return;
+    }
+    res.json(JSON.parse(rows[0].value));
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+router23.get("/finance/dimensions", async (_req, res) => {
+  try {
+    const [dimensions, values] = await Promise.all([
+      q2(`SELECT * FROM financial_dimensions ORDER BY display_order, name`),
+      q2(`SELECT * FROM financial_dimension_values ORDER BY code`)
+    ]);
+    res.json(dimensions.rows.map((dimension) => ({
+      ...dimension,
+      values: values.rows.filter((value) => value.dimension_id === dimension.id)
+    })));
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+router23.post("/finance/dimensions/:id/values", async (req, res) => {
+  try {
+    if (!req.staff) {
+      res.status(401).json({ error: "Authenticated staff session required" });
+      return;
+    }
+    const code = String(req.body?.code ?? "").trim();
+    const name = String(req.body?.name ?? "").trim();
+    if (!code || !name) {
+      res.status(400).json({ error: "Dimension value code and name are required." });
+      return;
+    }
+    const { rows: dims } = await q2(`SELECT id FROM financial_dimensions WHERE id=$1`, [req.params.id]);
+    if (!dims[0]) {
+      res.status(404).json({ error: "Financial dimension not found." });
+      return;
+    }
+    const { rows } = await q2(
+      `INSERT INTO financial_dimension_values (id, dimension_id, code, name) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (dimension_id, code) DO NOTHING RETURNING *`,
+      [randomUUID16(), req.params.id, code, name]
+    );
+    if (!rows[0]) {
+      res.status(409).json({ error: `Value code ${code} already exists for this dimension.` });
+      return;
+    }
+    res.status(201).json(rows[0]);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+router23.put("/finance/dimension-values/:id", async (req, res) => {
+  try {
+    if (!req.staff) {
+      res.status(401).json({ error: "Authenticated staff session required" });
+      return;
+    }
+    const name = String(req.body?.name ?? "").trim();
+    const status = String(req.body?.status ?? "Active");
+    if (!name || !["Active", "Inactive"].includes(status)) {
+      res.status(400).json({ error: "A name and Active/Inactive status are required." });
+      return;
+    }
+    const { rows } = await q2(
+      `UPDATE financial_dimension_values SET name=$1, status=$2, updated_at=NOW() WHERE id=$3 RETURNING *`,
+      [name, status, req.params.id]
+    );
+    if (!rows[0]) {
+      res.status(404).json({ error: "Dimension value not found." });
+      return;
+    }
+    res.json(rows[0]);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+router23.get("/accounts/:id/dimension-rules", async (req, res) => {
+  try {
+    const { rows } = await q2(
+      `SELECT d.id AS dimension_id, d.name AS dimension_name,
+              COALESCE(r.requirement, 'Allowed') AS requirement
+       FROM financial_dimensions d
+       LEFT JOIN account_dimension_rules r ON r.dimension_id=d.id AND r.account_id=$1
+       WHERE d.status='Active' ORDER BY d.display_order, d.name`,
+      [req.params.id]
+    );
+    res.json(rows);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+router23.put("/accounts/:id/dimension-rules", async (req, res) => {
+  if (!req.staff) {
+    res.status(401).json({ error: "Authenticated staff session required" });
+    return;
+  }
+  const rules = Array.isArray(req.body?.rules) ? req.body.rules : null;
+  if (!rules || rules.some((rule) => typeof rule?.dimensionId !== "string" || !["Required", "Allowed", "Not allowed"].includes(rule?.requirement))) {
+    res.status(400).json({ error: "Each rule needs a dimension and a Required, Allowed or Not allowed setting." });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [account] } = await client.query(`SELECT * FROM accounts WHERE id=$1 FOR UPDATE`, [req.params.id]);
+    if (!account) {
+      await client.query("ROLLBACK");
+      res.status(404).json({ error: "Account not found." });
+      return;
+    }
+    if (account.is_group_account) {
+      await client.query("ROLLBACK");
+      res.status(400).json({ error: "Dimension rules apply to posting accounts, not groups." });
+      return;
+    }
+    const { rows: before } = await client.query(`SELECT dimension_id, requirement FROM account_dimension_rules WHERE account_id=$1`, [req.params.id]);
+    for (const rule of rules) {
+      await client.query(
+        `INSERT INTO account_dimension_rules (account_id, dimension_id, requirement) VALUES ($1,$2,$3)
+         ON CONFLICT (account_id, dimension_id) DO UPDATE SET requirement=EXCLUDED.requirement, updated_at=NOW()`,
+        [req.params.id, rule.dimensionId, rule.requirement]
+      );
+    }
+    await client.query(
+      `INSERT INTO account_audit_log (account_id,action,changes,actor_id,actor_name) VALUES ($1,'Dimension rules updated',$2,$3,$4)`,
+      [req.params.id, JSON.stringify({ dimensionRules: { from: before, to: rules } }), req.staff.id ?? null, req.staff.name ?? null]
+    );
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => void 0);
+    res.status(e.code === "23503" ? 400 : 500).json({ error: e.code === "23503" ? "Unknown financial dimension." : e.message });
+  } finally {
+    client.release();
   }
 });
 router23.get("/journal-entries", async (req, res) => {
@@ -75811,7 +76464,7 @@ router23.post("/journal-entries/:id/reverse", async (req, res) => {
     }
     const marker = `Reversal of journal ${original.id} (${original.no})`;
     const existing = await client.query(
-      `SELECT * FROM journal_entries WHERE description LIKE $1 AND status NOT IN ('Rejected','Cancelled') ORDER BY created_at DESC LIMIT 1`,
+      `SELECT * FROM journal_entries WHERE description LIKE $1 AND status NOT IN ('Rejected','Cancelled') ORDER BY date DESC,no DESC LIMIT 1`,
       [`${marker}%`]
     );
     if (existing.rows[0]) {
@@ -75943,6 +76596,38 @@ var signedAccountBalance = (account) => {
   const balance = num2(account.balance);
   return debitNormalAccountTypes.has(String(account.type)) ? balance : -balance;
 };
+function withHierarchy(rows, accounts2) {
+  const byId = new Map(accounts2.map((account) => [String(account.id), account]));
+  return rows.map((row) => {
+    const chain = [];
+    const seen = /* @__PURE__ */ new Set();
+    let parentId = row.parent_id ? String(row.parent_id) : "";
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = byId.get(parentId);
+      if (!parent) break;
+      chain.unshift(parent);
+      parentId = parent.parent_id ? String(parent.parent_id) : "";
+    }
+    const category = chain.find((node) => Number(node.hierarchy_level) === 1) ?? chain[0];
+    const classification = chain.find((node) => Number(node.hierarchy_level) === 2) ?? chain[1];
+    const accountHead = chain.find((node) => Number(node.hierarchy_level) === 3);
+    return {
+      ...row,
+      account_head_id: accountHead?.id ?? null,
+      account_head_name: accountHead?.name ?? null,
+      account_head_code: accountHead?.new_code ?? null,
+      category_id: category?.id ?? null,
+      category_name: category?.name ?? row.type ?? null,
+      category_code: category?.new_code ?? null,
+      category_order: category?.display_order ?? null,
+      classification_group_id: classification?.id ?? null,
+      classification_group_name: classification?.name ?? row.classification ?? null,
+      classification_group_code: classification?.new_code ?? null,
+      classification_order: classification?.display_order ?? null
+    };
+  });
+}
 router23.get("/general-ledger", async (req, res) => {
   try {
     if (req.query.page !== void 0) {
@@ -76033,6 +76718,7 @@ router23.get("/general-ledger", async (req, res) => {
           branch: je.branch ?? "",
           account_id: accountId,
           account_code: acc?.code ?? "",
+          account_new_code: acc?.new_code ?? "",
           account_name: acc?.name ?? accountId,
           description: l.description || je.description,
           debit,
@@ -76048,7 +76734,7 @@ router23.get("/general-ledger", async (req, res) => {
         });
       }
     }
-    res.json({ accounts: ledgerAccounts, lines });
+    res.json({ accounts: withHierarchy(ledgerAccounts, accs), lines });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -76115,9 +76801,9 @@ router23.get("/trial-balance", async (req, res) => {
       };
     }).filter((r) => {
       const hasActivityOrBalance = r.period_debit > 0 || r.period_credit > 0 || r.opening_debit > 0 || r.opening_credit > 0 || r.closing_debit > 0 || r.closing_credit > 0;
-      return hasActivityOrBalance || r.status === "Active" && !isGroup(r, accs);
+      return !isGroup(r, accs) && (hasActivityOrBalance || r.status === "Active");
     });
-    res.json(rows);
+    res.json(withHierarchy(rows, accs));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -76172,8 +76858,8 @@ router23.get("/pnl", async (req, res) => {
       // credit-normal balance; expenses and costs have a debit-normal balance.
       // Do not substitute stored account balances for period activity.
       period_amount: (creditNormalTypes.has(a.type) ? -1 : 1) * (totals[a.id] ?? 0)
-    }));
-    res.json(rows);
+    })).filter((a) => !isGroup(a, accs));
+    res.json(withHierarchy(rows, accs));
   } catch (e) {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
@@ -76272,7 +76958,7 @@ router23.post("/year-end-close/draft", async (req, res) => {
       earlierPeriodActivity.set(fiscalYearStart, periodAmounts);
     }
     const unclosedEarlierYear = [...earlierPeriodActivity.entries()].sort(([a], [b]) => a - b).find(([year, amounts]) => {
-      const hasUnclosedMovement = [...amounts.values()].some((amount) => Math.abs(amount) >= 1e-3);
+      const hasUnclosedMovement = [...amounts.values()].some((amount2) => Math.abs(amount2) >= 1e-3);
       const earlierReference = `YE-CLOSE:${year}-${year + 1}:${branch}`;
       return hasUnclosedMovement && !closedEarlierPeriods.has(earlierReference);
     });
@@ -76387,7 +77073,7 @@ router23.get("/balance-sheet", async (req, res) => {
     const signedBalanceAsOf = (account) => signedAccountBalance(account) - (laterMovements.get(String(account.id)) ?? 0);
     const balanceSheetTypes = /* @__PURE__ */ new Set(["Assets", "Liabilities", "Equity"]);
     const profitLossTypes = /* @__PURE__ */ new Set(["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"]);
-    const rows = accounts2.filter((account) => balanceSheetTypes.has(String(account.type))).map((account) => {
+    const rows = withHierarchy(accounts2.filter((account) => balanceSheetTypes.has(String(account.type)) && !isGroup(account, accounts2)), accounts2).map((account) => {
       const signedBalance = signedBalanceAsOf(account);
       return {
         ...account,
@@ -76409,6 +77095,8 @@ router23.get("/balance-sheet", async (req, res) => {
       type: "Equity",
       balance: unclosedPnlBalance,
       statement_balance: unclosedPnlBalance,
+      category_name: "Equity",
+      classification_group_name: "Current period result",
       is_calculated: true
     });
     res.json(rows);
@@ -76453,8 +77141,8 @@ router23.get("/accounts-receivable", async (req, res) => {
       const sourceType = String(payload?.sourceType ?? "");
       const invoiceId = String(payload?.invoiceId ?? "");
       if (!["legacy", "back_office"].includes(sourceType) || !invoiceId) continue;
-      const key = `${sourceType}:${invoiceId}`;
-      receiptTotals.set(key, (receiptTotals.get(key) ?? 0) + num2(payload.amount));
+      const key2 = `${sourceType}:${invoiceId}`;
+      receiptTotals.set(key2, (receiptTotals.get(key2) ?? 0) + num2(payload.amount));
     }
     const addReceiptBalances = (rows, sourceType) => rows.map((invoice) => {
       const total = num2(invoice.total ?? invoice.grand_total);
@@ -76651,11 +77339,11 @@ router23.get("/invoice-receipts", async (req, res) => {
 router23.post("/invoice-receipts", async (req, res) => {
   const sourceType = String(req.body?.sourceType ?? "");
   const invoiceId = String(req.body?.invoiceId ?? "").trim();
-  const amount = Number(req.body?.amount);
+  const amount2 = Number(req.body?.amount);
   const paymentMethodId = String(req.body?.paymentMethodId ?? "").trim();
   const date6 = String(req.body?.date ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)).slice(0, 10);
   const reference = String(req.body?.reference ?? "").trim();
-  if (!["legacy", "back_office"].includes(sourceType) || !invoiceId || !Number.isFinite(amount) || amount <= 0 || !paymentMethodId || !/^\d{4}-\d{2}-\d{2}$/.test(date6) || !Number.isFinite(Date.parse(`${date6}T00:00:00Z`))) {
+  if (!["legacy", "back_office"].includes(sourceType) || !invoiceId || !Number.isFinite(amount2) || amount2 <= 0 || !paymentMethodId || !/^\d{4}-\d{2}-\d{2}$/.test(date6) || !Number.isFinite(Date.parse(`${date6}T00:00:00Z`))) {
     res.status(400).json({ error: "Invoice source, invoice, positive amount, payment method, and valid receipt date are required." });
     return;
   }
@@ -76709,7 +77397,7 @@ router23.post("/invoice-receipts", async (req, res) => {
     }, 0);
     const storedDue = sourceType === "back_office" && invoice.amount_due !== void 0 ? num2(invoice.amount_due) : total;
     const outstanding = sourceType === "back_office" ? Math.max(0, storedDue) : String(invoice.status) === "Paid" ? 0 : Math.max(0, storedDue - alreadyReceived);
-    if (amount > outstanding + 5e-4) {
+    if (amount2 > outstanding + 5e-4) {
       await client.query("ROLLBACK");
       transactionOpen = false;
       res.status(409).json({ error: "Receipt exceeds the invoice balance.", amountDue: outstanding });
@@ -76728,7 +77416,7 @@ router23.post("/invoice-receipts", async (req, res) => {
       sourceType,
       branch,
       invoiceId,
-      amount: Math.round(amount * 1e3) / 1e3,
+      amount: Math.round(amount2 * 1e3) / 1e3,
       paymentMethodId,
       paymentMethodName: paymentMethods.rows[0].name,
       paymentMethodType: paymentMethods.rows[0].type,
@@ -76746,7 +77434,7 @@ router23.post("/invoice-receipts", async (req, res) => {
       date: date6,
       branch
     });
-    const newDue = Math.max(0, outstanding - amount);
+    const newDue = Math.max(0, outstanding - amount2);
     if (sourceType === "back_office") {
       await client.query(
         `UPDATE back_office_invoices
@@ -76762,7 +77450,7 @@ router23.post("/invoice-receipts", async (req, res) => {
       invoice_id: invoiceId,
       source_type: sourceType,
       date: date6,
-      amount: Math.round(amount * 1e3) / 1e3,
+      amount: Math.round(amount2 * 1e3) / 1e3,
       amount_due: newDue,
       status: event.status,
       reason: event.reason
@@ -77220,8 +77908,8 @@ router23.get("/revenue-management", async (_req, res) => {
     const byMonth = {};
     const byChannel = {};
     let total = 0;
-    const addRevenue = (amount, branch, date6, channel) => {
-      const amt = amount;
+    const addRevenue = (amount2, branch, date6, channel) => {
+      const amt = amount2;
       total += amt;
       byBranch[branch] = (byBranch[branch] || 0) + amt;
       const month = (date6 || "").slice(0, 7);
@@ -77445,8 +78133,8 @@ router23.post("/cash-closings", async (req, res) => {
       for (const line2 of b.paymentSales) {
         const methodId = String(line2.paymentMethodId ?? "");
         const method = methodsById.get(methodId);
-        const amount = Number(line2.amount);
-        if (!method || seen.has(methodId) || !Number.isFinite(amount) || amount < 0 || Math.abs(amount * 1e3 - Math.round(amount * 1e3)) > 1e-5) {
+        const amount2 = Number(line2.amount);
+        if (!method || seen.has(methodId) || !Number.isFinite(amount2) || amount2 < 0 || Math.abs(amount2 * 1e3 - Math.round(amount2 * 1e3)) > 1e-5) {
           res.status(400).json({ error: "Closing amounts must use unique configured methods and valid BHD amounts." });
           return;
         }
@@ -77455,7 +78143,7 @@ router23.post("/cash-closings", async (req, res) => {
           payment_method_id: method.payment_method_id,
           method_type: method.method_type,
           method_name: method.method_name,
-          amount: Math.round(amount * 1e3) / 1e3
+          amount: Math.round(amount2 * 1e3) / 1e3
         });
       }
     } else {
@@ -77511,8 +78199,8 @@ router23.post("/cash-closings", async (req, res) => {
     );
     if (Math.abs(diff) >= 5e-4) {
       const mappings2 = await readAccountMappings(b.branch);
-      const amount = Math.abs(diff);
-      const lines = diff > 0 && mappings2.cashOnHand && mappings2.cashOverage ? [{ accountId: mappings2.cashOnHand, debit: amount, credit: 0 }, { accountId: mappings2.cashOverage, debit: 0, credit: amount }] : diff < 0 && mappings2.cashShortage && mappings2.cashOnHand ? [{ accountId: mappings2.cashShortage, debit: amount, credit: 0 }, { accountId: mappings2.cashOnHand, debit: 0, credit: amount }] : void 0;
+      const amount2 = Math.abs(diff);
+      const lines = diff > 0 && mappings2.cashOnHand && mappings2.cashOverage ? [{ accountId: mappings2.cashOnHand, debit: amount2, credit: 0 }, { accountId: mappings2.cashOverage, debit: 0, credit: amount2 }] : diff < 0 && mappings2.cashShortage && mappings2.cashOnHand ? [{ accountId: mappings2.cashShortage, debit: amount2, credit: 0 }, { accountId: mappings2.cashOnHand, debit: 0, credit: amount2 }] : void 0;
       await createFinancePostingEventTransactionally(pool, {
         sourceType: "cash_closing",
         sourceId: id,
@@ -78181,12 +78869,12 @@ var fail6 = (message) => {
 };
 function toMilliBhd2(value, label) {
   if (value === "" || value === null || value === void 0) return 0;
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || Math.abs(amount) > 999999999999e-3) {
+  const amount2 = Number(value);
+  if (!Number.isFinite(amount2) || Math.abs(amount2) > 999999999999e-3) {
     return fail6(`${label} must be a valid BHD amount.`);
   }
-  const milli2 = Math.round((amount + Number.EPSILON) * 1e3);
-  if (Math.abs(amount * 1e3 - milli2) > 1e-5) {
+  const milli2 = Math.round((amount2 + Number.EPSILON) * 1e3);
+  if (Math.abs(amount2 * 1e3 - milli2) > 1e-5) {
     return fail6(`${label} can have at most three decimal places.`);
   }
   return milli2;
@@ -78828,7 +79516,7 @@ router24.post("/bank-reconciliations/:id/statement-lines", async (req, res) => {
     await client.query("BEGIN");
     const session = await getSession(client, req, req.params.id, true);
     if (session.status !== "In Progress") fail7("Statement lines cannot be changed after reconciliation is completed.", 409);
-    const normalized2 = incoming.map((line2) => normalizeStatementLine(line2, dateOnly(session.period_from), dateOnly(session.period_to)));
+    const normalized3 = incoming.map((line2) => normalizeStatementLine(line2, dateOnly(session.period_from), dateOnly(session.period_to)));
     const { rows: maxRows } = await q3(
       client,
       `SELECT COALESCE(MAX(line_no),0) AS max_line FROM bank_reconciliation_statement_lines WHERE session_id=$1`,
@@ -78836,7 +79524,7 @@ router24.post("/bank-reconciliations/:id/statement-lines", async (req, res) => {
     );
     let lineNo = Number(maxRows[0]?.max_line ?? 0);
     const inserted = [];
-    for (const line2 of normalized2) {
+    for (const line2 of normalized3) {
       lineNo += 1;
       const id = randomUUID17();
       const { rows } = await q3(
@@ -79220,21 +79908,21 @@ router25.post("/finance/opening-balances/:id/settlements", async (req, res) => {
     if (batch.status !== "Posted" || batch.kind === "gl") return openingError("Only posted vendor/customer balances can be settled.", 409);
     const input = parse4(CreateOpeningBalanceSettlementBody, req.body);
     const date6 = openingDate(input.date);
-    const amount = openingFils(input.amount);
+    const amount2 = openingFils(input.amount);
     const reference = input.reference.trim();
-    if (!amount || !reference) return openingError("A positive BHD amount and reference are required.");
+    if (!amount2 || !reference) return openingError("A positive BHD amount and reference are required.");
     const loaded = await loadOpeningBatch(client, id);
     const line2 = loaded.lines.find((l) => l.id === input.lineId);
     if (!line2) return openingError("Opening row not found in this batch.", 404);
     const reserved = loaded.settlements.filter((s) => s.lineId === line2.id && s.status === "Pending").reduce((n, s) => n + s.amount, 0);
-    if (amount > openingFils(line2.outstandingAmount) - openingFils(Math.round(reserved * 1e3) / 1e3)) return openingError("Amount exceeds the remaining balance after pending settlements.", 409);
+    if (amount2 > openingFils(line2.outstandingAmount) - openingFils(Math.round(reserved * 1e3) / 1e3)) return openingError("Amount exceeds the remaining balance after pending settlements.", 409);
     if (date6 < line2.date) return openingError("Settlement date cannot precede the opening-balance date.");
     const accounts2 = (await client.query("SELECT * FROM accounts")).rows;
     const cash = accounts2.find((a) => a.id === input.cashAccountId);
     if (!eligibleOpeningAccount(cash, accounts2, batch.branch, "Assets") || cash.id === line2.ledgerAccountId) return openingError("Select a different active cash/bank Assets posting account.");
     const settlementId = randomUUID18();
     await client.query(`INSERT INTO opening_balance_settlements (id,line_id,date,amount,cash_account_id,reference,created_by_id,created_by)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [settlementId, line2.id, date6, (amount / 1e3).toFixed(3), cash.id, reference, req.staff.id, req.staff.name]);
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [settlementId, line2.id, date6, (amount2 / 1e3).toFixed(3), cash.id, reference, req.staff.id, req.staff.name]);
     await submitForApprovalInTransaction(client, {
       type: "Opening Balance Settlement",
       sourceType: "opening_balance_settlement",
@@ -79243,7 +79931,7 @@ router25.post("/finance/opening-balances/:id/settlements", async (req, res) => {
       sourcePath: `/finance/opening-balances?batch=${id}`,
       submittedById: req.staff.id,
       submittedBy: req.staff.name,
-      amount: amount / 1e3,
+      amount: amount2 / 1e3,
       description: `Settle ${batch.kind} opening ${line2.transactionNo} \xB7 ${batch.branch}`
     });
     return loadOpeningBatch(client, id);
@@ -79286,8 +79974,8 @@ function unpackShiftEmployees(value) {
   return { branch: null, workDate: null, employees: [] };
 }
 function employeeForAssignment(value, employees2) {
-  const key = String(value?.id ?? "");
-  return employees2.find((employee) => employee.id === key || employee.emp_id === key);
+  const key2 = String(value?.id ?? "");
+  return employees2.find((employee) => employee.id === key2 || employee.emp_id === key2);
 }
 function validIsoDate3(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -80654,10 +81342,10 @@ async function ensureTables() {
     currency: "BHD - Bahraini Dinar",
     fiscalYear: "January - December"
   };
-  for (const [key, value] of Object.entries(companyDefaults)) {
+  for (const [key2, value] of Object.entries(companyDefaults)) {
     await pool.query(
       `INSERT INTO company_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`,
-      [key, value]
+      [key2, value]
     );
   }
   const existingBranches = await pool.query("SELECT 1 FROM branches LIMIT 1");
@@ -80688,12 +81376,12 @@ router31.get("/settings/company", async (_req, res) => {
 router31.put("/settings/company", async (req, res) => {
   try {
     const updates = req.body;
-    for (const [key, value] of Object.entries(updates)) {
-      if (key === "currency") continue;
+    for (const [key2, value] of Object.entries(updates)) {
+      if (key2 === "currency") continue;
       await pool.query(
         `INSERT INTO company_settings (key, value) VALUES ($1, $2)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-        [key, value]
+        [key2, value]
       );
     }
     const { rows } = await pool.query(`SELECT key, value FROM company_settings`);
@@ -80816,12 +81504,12 @@ function toJournalAccountingException(row) {
 var round35 = (value) => Math.round((value + Number.EPSILON) * 1e3) / 1e3;
 var empty = () => ({ revenue: 0, cogs: 0, grossProfit: 0, operatingExpenses: 0, otherIncome: 0, otherExpenses: 0, netProfit: 0 });
 function add(summary, row) {
-  const amount = ["Revenue", "Other Income"].includes(row.type) ? -row.movement : row.movement;
-  if (row.type === "Revenue") summary.revenue += amount;
-  else if (row.type === "Cost of Goods Sold") summary.cogs += amount;
-  else if (row.type === "Expenses") summary.operatingExpenses += amount;
-  else if (row.type === "Other Income") summary.otherIncome += amount;
-  else if (row.type === "Other Expenses") summary.otherExpenses += amount;
+  const amount2 = ["Revenue", "Other Income"].includes(row.type) ? -row.movement : row.movement;
+  if (row.type === "Revenue") summary.revenue += amount2;
+  else if (row.type === "Cost of Goods Sold") summary.cogs += amount2;
+  else if (row.type === "Expenses") summary.operatingExpenses += amount2;
+  else if (row.type === "Other Income") summary.otherIncome += amount2;
+  else if (row.type === "Other Expenses") summary.otherExpenses += amount2;
 }
 function finish(raw) {
   return {
@@ -80845,18 +81533,18 @@ function bucket(date6, unit) {
   if (unit === "month") return { key: date6.slice(0, 7), label: value.toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" }) };
   if (unit === "week") {
     value.setUTCDate(value.getUTCDate() - (value.getUTCDay() + 6) % 7);
-    const key = value.toISOString().slice(0, 10);
-    return { key, label: `Week of ${key}` };
+    const key2 = value.toISOString().slice(0, 10);
+    return { key: key2, label: `Week of ${key2}` };
   }
   return { key: date6, label: value.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" }) };
 }
 function buildOverviewTrend(rows, from, to, unit) {
   const buckets = /* @__PURE__ */ new Map();
   for (const row of rows) {
-    const { key } = bucket(row.date.slice(0, 10), unit);
-    const raw = buckets.get(key) ?? empty();
+    const { key: key2 } = bucket(row.date.slice(0, 10), unit);
+    const raw = buckets.get(key2) ?? empty();
     add(raw, row);
-    buckets.set(key, raw);
+    buckets.set(key2, raw);
   }
   const first = bucket(from, unit).key;
   let cursor = /* @__PURE__ */ new Date(`${first}${unit === "month" ? "-01" : unit === "year" ? "-01-01" : ""}T00:00:00.000Z`);
@@ -81286,12 +81974,12 @@ router32.get("/analytics/revenue", async (req, res) => {
     const revenueByMonth = /* @__PURE__ */ new Map();
     for (const row of pnlRows) {
       if (row.type !== "Revenue") continue;
-      const amount = -Number(row.movement ?? 0);
+      const amount2 = -Number(row.movement ?? 0);
       const date6 = String(row.date).slice(0, 10);
       const day = (/* @__PURE__ */ new Date(`${date6}T00:00:00.000Z`)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
-      revenueByDay.set(day, (revenueByDay.get(day) ?? 0) + amount);
+      revenueByDay.set(day, (revenueByDay.get(day) ?? 0) + amount2);
       const monthKey = date6.slice(0, 7);
-      revenueByMonth.set(monthKey, (revenueByMonth.get(monthKey) ?? 0) + amount);
+      revenueByMonth.set(monthKey, (revenueByMonth.get(monthKey) ?? 0) + amount2);
     }
     const weeklyTrend = weekdays.map((day) => ({
       day,
@@ -82570,9 +83258,9 @@ router34.get("/hr/leaves/balances", async (req, res) => {
     `, params);
     const map2 = {};
     rows.forEach((r) => {
-      const key = `${r.employee}::${r.branch}`;
-      if (!map2[key]) map2[key] = { employee: r.employee, branch: r.branch, used: {} };
-      map2[key].used[r.leave_type] = r.used;
+      const key2 = `${r.employee}::${r.branch}`;
+      if (!map2[key2]) map2[key2] = { employee: r.employee, branch: r.branch, used: {} };
+      map2[key2].used[r.leave_type] = r.used;
     });
     const result = Object.values(map2).map(({ employee, branch, used }) => ({
       employee,
@@ -83599,7 +84287,7 @@ var SYSTEM_ROLE_NAMES = /* @__PURE__ */ new Set([
 ]);
 var normalizeRolePermissions = (value) => {
   const input = value && typeof value === "object" ? value : {};
-  return Object.fromEntries(ROLE_PERMISSION_KEYS.map((key) => [key, input[key] === true]));
+  return Object.fromEntries(ROLE_PERMISSION_KEYS.map((key2) => [key2, input[key2] === true]));
 };
 var seedDemoActivityLogs = false;
 var moduleAccessFromRolePermissions = (permissions) => Object.entries(ROLE_MODULE_PATHS).filter(([permission]) => permissions[permission]).flatMap(([, paths]) => paths);
@@ -85348,8 +86036,8 @@ var DOCUMENTED_METHODS = /* @__PURE__ */ new Set(["GET", "POST", "PUT", "PATCH",
 var WRITE_METHODS = /* @__PURE__ */ new Set(["POST", "PUT", "PATCH", "DELETE"]);
 function toOpenApiPath(routePath) {
   if (routePath.includes("*") || routePath.includes("(") || routePath.includes(")")) return null;
-  const normalized2 = routePath.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
-  return normalized2.includes(":") ? null : normalized2;
+  const normalized3 = routePath.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
+  return normalized3.includes(":") ? null : normalized3;
 }
 function operationId(method, path) {
   const value = `${method}-${path}`.replace(/[{}]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
@@ -85456,9 +86144,18 @@ function createApiDocsRouter(getEndpoints) {
   router43.get("/docs/openapi.json", (_req, res) => {
     res.json(buildOpenApiDocument(getEndpoints(), { production, writeTestingEnabled }));
   });
+  const noStoreSwaggerAssets = import_swagger_ui_express.default.serveWithOptions({
+    setHeaders: (res) => {
+      res.setHeader("Cache-Control", "no-store");
+    }
+  });
   router43.use(
     "/docs",
-    import_swagger_ui_express.default.serve,
+    (_req, res, next) => {
+      res.setHeader("Cache-Control", "no-store");
+      next();
+    },
+    noStoreSwaggerAssets,
     import_swagger_ui_express.default.setup(void 0, {
       swaggerOptions: {
         url: "/api/docs/openapi.json",

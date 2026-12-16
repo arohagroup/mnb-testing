@@ -25464,7 +25464,7 @@ var init_inventory_catalog = __esm({
 });
 
 // ../../lib/db/src/schema/finance.ts
-var accountClassifications, accounts, journalEntries, financePostingEvents, cashierAdjustments, cashClosings, pettyCashVouchers, pettyCashVoucherLines, fixedAssets, bankAccounts, bankTransactions, bankReconciliationSessions, bankReconciliationStatementLines, bankReconciliationMatches;
+var accountClassifications, accounts, accountAuditLog, financialDimensions, financialDimensionValues, accountDimensionRules, journalEntries, financePostingEvents, cashierAdjustments, cashClosings, pettyCashVouchers, pettyCashVoucherLines, fixedAssets, bankAccounts, bankTransactions, bankReconciliationSessions, bankReconciliationStatementLines, bankReconciliationMatches;
 var init_finance = __esm({
   "../../lib/db/src/schema/finance.ts"() {
     "use strict";
@@ -25477,6 +25477,7 @@ var init_finance = __esm({
     accounts = pgTable("accounts", {
       id: text("id").primaryKey(),
       code: text("code").notNull(),
+      newCode: text("new_code"),
       name: text("name").notNull(),
       type: text("type").notNull(),
       classification: text("classification"),
@@ -25487,9 +25488,48 @@ var init_finance = __esm({
       createdBy: text("created_by").notNull().default("Admin"),
       createdDate: text("created_date").notNull(),
       balance: numeric("balance", { precision: 14, scale: 3 }).notNull().default("0"),
+      hierarchyLevel: integer("hierarchy_level"),
+      displayOrder: integer("display_order").notNull().default(0),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
-    }, (table) => [uniqueIndex("accounts_code_branch_unique").on(table.code, table.branch)]);
+    }, (table) => [
+      uniqueIndex("accounts_code_branch_unique").on(table.code, table.branch),
+      uniqueIndex("accounts_new_code_posting_unique").on(table.newCode).where(sql`${table.newCode} IS NOT NULL AND ${table.isGroupAccount} = false`),
+      index("accounts_parent_id_idx").on(table.parentId)
+    ]);
+    accountAuditLog = pgTable("account_audit_log", {
+      id: serial("id").primaryKey(),
+      accountId: text("account_id").notNull(),
+      action: text("action").notNull(),
+      changes: jsonb("changes").notNull().default(sql`'{}'::jsonb`),
+      actorId: text("actor_id"),
+      actorName: text("actor_name"),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [index("account_audit_log_account_idx").on(table.accountId, table.createdAt)]);
+    financialDimensions = pgTable("financial_dimensions", {
+      id: text("id").primaryKey(),
+      code: text("code").notNull().unique(),
+      name: text("name").notNull(),
+      status: text("status").notNull().default("Active"),
+      displayOrder: integer("display_order").notNull().default(0),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    financialDimensionValues = pgTable("financial_dimension_values", {
+      id: text("id").primaryKey(),
+      dimensionId: text("dimension_id").notNull().references(() => financialDimensions.id),
+      code: text("code").notNull(),
+      name: text("name").notNull(),
+      status: text("status").notNull().default("Active"),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [unique().on(table.dimensionId, table.code)]);
+    accountDimensionRules = pgTable("account_dimension_rules", {
+      accountId: text("account_id").notNull(),
+      dimensionId: text("dimension_id").notNull().references(() => financialDimensions.id),
+      requirement: text("requirement").notNull(),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [primaryKey({ columns: [table.accountId, table.dimensionId] })]);
     journalEntries = pgTable("journal_entries", {
       id: text("id").primaryKey(),
       no: text("no").notNull().unique(),
@@ -26266,7 +26306,9 @@ var init_delivery_payouts = __esm({
 // ../../lib/db/src/schema/index.ts
 var schema_exports = {};
 __export(schema_exports, {
+  accountAuditLog: () => accountAuditLog,
   accountClassifications: () => accountClassifications,
+  accountDimensionRules: () => accountDimensionRules,
   accounts: () => accounts,
   backOfficeInvoices: () => backOfficeInvoices,
   bankAccounts: () => bankAccounts,
@@ -26281,6 +26323,8 @@ __export(schema_exports, {
   employees: () => employees,
   expenses: () => expenses,
   financePostingEvents: () => financePostingEvents,
+  financialDimensionValues: () => financialDimensionValues,
+  financialDimensions: () => financialDimensions,
   fixedAssets: () => fixedAssets,
   insertInventoryCatalogSchema: () => insertInventoryCatalogSchema,
   insertInventoryCategorySettingsSchema: () => insertInventoryCategorySettingsSchema,
