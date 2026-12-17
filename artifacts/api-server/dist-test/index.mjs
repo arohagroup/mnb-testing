@@ -70969,6 +70969,45 @@ router15.post("/sales-returns", async (req, res) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(returnDate) || !Array.isArray(lines) || !lines.length || lines.some((line2) => !line2.item?.trim() || !Number.isInteger(Number(line2.qty)) || Number(line2.qty) <= 0 || !Number.isFinite(Number(line2.unitPrice)) || Number(line2.unitPrice) < 0)) {
       throw Object.assign(new Error("Provide a valid date and positive item quantities with valid prices."), { statusCode: 400 });
     }
+    const trimmedRef = String(invoiceRef ?? "").trim();
+    if (trimmedRef) {
+      const requestedTotal = money(lines.reduce((sum, l) => sum + Number(l.qty) * Number(l.unitPrice), 0));
+      const { rows: priorRows } = await client.query(
+        `SELECT COALESCE(SUM(l.qty * l.unit_price), 0)::float AS prior_total
+         FROM sales_returns r
+         JOIN sales_return_lines l ON l.return_id = r.id
+         WHERE r.invoice_ref = $1 AND r.status <> 'Rejected'`,
+        [trimmedRef]
+      );
+      const priorTotal = money(Number(priorRows[0]?.prior_total ?? 0));
+      const { rows: posOrderRows } = await client.query(
+        `SELECT id, order_no, amount::float AS amount FROM orders WHERE id = $1 OR order_no = $1 LIMIT 1`,
+        [trimmedRef]
+      );
+      if (posOrderRows.length > 0) {
+        const orderAmount = money(Number(posOrderRows[0].amount ?? 0));
+        if (money(priorTotal + requestedTotal) > orderAmount + 1e-3) {
+          throw Object.assign(
+            new Error(`Return total (${money(priorTotal + requestedTotal).toFixed(3)}) exceeds the original POS order amount (${orderAmount.toFixed(3)}).`),
+            { statusCode: 400 }
+          );
+        }
+      } else {
+        const { rows: boRows } = await client.query(
+          `SELECT id, no, total::float AS total FROM back_office_invoices WHERE id = $1 OR no = $1 LIMIT 1`,
+          [trimmedRef]
+        );
+        if (boRows.length > 0) {
+          const invoiceTotal = money(Number(boRows[0].total ?? 0));
+          if (money(priorTotal + requestedTotal) > invoiceTotal + 1e-3) {
+            throw Object.assign(
+              new Error(`Return total (${money(priorTotal + requestedTotal).toFixed(3)}) exceeds the original invoice amount (${invoiceTotal.toFixed(3)}).`),
+              { statusCode: 400 }
+            );
+          }
+        }
+      }
+    }
     await client.query(
       `INSERT INTO sales_returns(id,no,date,invoice_ref,customer,branch,reason,status,notes) VALUES($1,$2,$3,$4,$5,$6,$7,'Pending',$8)`,
       [id, no, returnDate, invoiceRef, customer, branch, reason, notes || ""]
@@ -71495,7 +71534,7 @@ async function prepareStockTransferDraftLines(client, fromLocation, toLocation, 
   const seen = /* @__PURE__ */ new Set();
   const prepared = [];
   for (const raw of rawLines) {
-    const itemId = String(raw?.itemId ?? raw?.sourceItemId ?? "");
+    const itemId = String(raw?.itemId ?? raw?.sourceItemId ?? raw?.item_id ?? raw?.inventory_item_id ?? "");
     if (!itemId || seen.has(itemId)) throw failure(400, "Select a different inventory item for each transfer line.");
     seen.add(itemId);
     const sourceMatches = await loadInventoryItem(client, itemId, fromLocation);
@@ -72314,7 +72353,7 @@ router17.post("/wastage", async (req, res) => {
     const unitCost = Number(item.unit_cost);
     if (!Number.isFinite(Number(item.current_stock)) || Number(item.current_stock) < qty) throw httpError(409, "The wastage quantity exceeds available branch stock.");
     if (!Number.isFinite(unitCost) || unitCost <= 0) throw httpError(409, "A positive inventory unit cost is required to value this loss.");
-    const id = (await client.query("SELECT nextval(pg_get_serial_sequence('wastage','id'))::integer AS id")).rows[0].id;
+    const id = (await client.query("SELECT nextval(COALESCE(pg_get_serial_sequence('wastage','id'), 'wastage_id_seq'))::integer AS id")).rows[0].id;
     const no = `WS-${wastageDate.slice(0, 4)}-${String(id).padStart(5, "0")}`;
     const result = await client.query(
       `INSERT INTO wastage (id,no,date,branch,item,qty,unit,unit_cost,reason,approved_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'') RETURNING *`,
@@ -81398,7 +81437,8 @@ router31.put("/settings/company", async (req, res) => {
 router31.get("/settings/branches", async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT * FROM branches ORDER BY type DESC, code ASC`
+      `SELECT * FROM branches WHERE name = ANY($1::text[]) ORDER BY type DESC, code ASC`,
+      [RESTAURANT_OUTLETS]
     );
     res.json(rows);
   } catch (err) {
@@ -86127,7 +86167,6 @@ var requireAdmin = (req, res, next) => {
 };
 function createApiDocsRouter(getEndpoints) {
   const router43 = (0, import_express43.Router)();
-  router43.use(requireAdmin);
   const production = process.env.NODE_ENV === "production" && process.env.API_TEST_MODE !== "true";
   const writeTestingEnabled = !production && isIsolatedDatabaseTarget(
     process.env.API_TEST_DATABASE_URL,
@@ -86138,10 +86177,10 @@ function createApiDocsRouter(getEndpoints) {
       process.env.BACKUP_DATABASE_URL
     ]
   );
-  router43.get("/doc", (_req, res) => {
+  router43.get("/doc", requireAdmin, (_req, res) => {
     res.redirect(308, "/api/docs");
   });
-  router43.get("/docs/openapi.json", (_req, res) => {
+  router43.get("/docs/openapi.json", requireAdmin, (_req, res) => {
     res.json(buildOpenApiDocument(getEndpoints(), { production, writeTestingEnabled }));
   });
   const noStoreSwaggerAssets = import_swagger_ui_express.default.serveWithOptions({
@@ -86151,6 +86190,7 @@ function createApiDocsRouter(getEndpoints) {
   });
   router43.use(
     "/docs",
+    requireAdmin,
     (_req, res, next) => {
       res.setHeader("Cache-Control", "no-store");
       next();
