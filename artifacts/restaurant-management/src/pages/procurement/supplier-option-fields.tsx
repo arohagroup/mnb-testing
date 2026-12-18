@@ -106,8 +106,8 @@ export function SupplierOptionFields({ category, paymentTerms, onCategoryChange,
         </div>}
       </div>
     ))}
-    {options.isLoading && <p role="status" className="col-span-2 text-xs text-muted-foreground">Loading supplier options…</p>}
-    {options.isError && <div role="alert" className="col-span-2 text-sm text-destructive">
+    {options.isLoading && <p role="status" className="text-xs text-muted-foreground sm:col-span-2">Loading supplier options…</p>}
+    {options.isError && <div role="alert" className="text-sm text-destructive sm:col-span-2">
       Could not load categories and payment terms.
       <Button type="button" variant="link" onClick={() => options.refetch()}>Retry</Button>
     </div>}

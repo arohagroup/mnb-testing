@@ -307,7 +307,7 @@ export default function PurchaseOrders() {
 
       {/* View PO dialog */}
       <Dialog open={!!viewPO} onOpenChange={v => !v && setViewPO(null)}>
-        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-x-hidden overflow-y-auto">
+        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto">
           {viewPO && (
             <>
               <DialogHeader>
@@ -374,11 +374,11 @@ export default function PurchaseOrders() {
 
       {/* Create PO dialog */}
       <Dialog open={createOpen} onOpenChange={v => !v && setCreateOpen(false)}>
-        <DialogContent className="sm:max-w-[680px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="rounded-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[680px]">
           <DialogHeader><DialogTitle>New Purchase Order - LPO</DialogTitle><DialogDescription info>Create a purchase order for a vendor.</DialogDescription></DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2 col-span-2"><Label htmlFor="po-vendor">Vendor *</Label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2"><Label htmlFor="po-vendor">Vendor *</Label>
                 <SearchableSelect
                   id="po-vendor"
                   value={form.vendorId}
@@ -393,7 +393,7 @@ export default function PurchaseOrders() {
                   aria-label="Vendor"
                 />
               </div>
-              <div className="space-y-2 col-span-2"><Label htmlFor="po-branch">Branch *</Label>
+              <div className="space-y-2 sm:col-span-2"><Label htmlFor="po-branch">Branch *</Label>
                 <select id="po-branch" value={form.branch}
                   onChange={event => setForm(previous => ({ ...previous, branch: event.target.value }))}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
@@ -403,7 +403,7 @@ export default function PurchaseOrders() {
               </div>
               <div className="space-y-2"><Label>Expected Delivery</Label><Input type="date" value={form.deliveryDate} onChange={e => setForm(p => ({ ...p, deliveryDate: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Notes</Label><Input value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes…" className="rounded-xl" /></div>
-              <div className="space-y-2 col-span-2">
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="po-vat-rate">VAT Rate (estimate)</Label>
                 <select id="po-vat-rate" value={String(selectedVatRate)}
                   disabled={taxLoading || taxError || !vatRegistered}
@@ -425,8 +425,8 @@ export default function PurchaseOrders() {
               </div>
               <div className="space-y-2">
                 {form.lines.map((l, i) => (
-                  <div key={i} className="grid grid-cols-[2.5fr_0.8fr_0.8fr_1fr_0.4fr] gap-2 items-end">
-                    <div className="space-y-1">
+                  <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[2.5fr_0.8fr_0.8fr_1fr_0.4fr]">
+                    <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
                       <Label className="text-xs">Item</Label>
                       <SearchableSelect
                         value={l.catalogItemId ?? ""}

@@ -346,7 +346,7 @@ export default function Vendors() {
 
       {/* View Dialog */}
       <Dialog open={!!viewVendor} onOpenChange={v => !v && setViewVendor(null)}>
-        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-x-hidden overflow-y-auto">
+        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" />{viewVendor?.name}</DialogTitle>
             <DialogDescription>{viewVendor?.category} Supplier</DialogDescription>
@@ -377,24 +377,24 @@ export default function Vendors() {
 
       {/* Create / Edit */}
       <Dialog open={createOpen || !!editVendor} onOpenChange={v => { if (!v) { setCreateOpen(false); setEditVendor(null); } }}>
-        <DialogContent className="sm:max-w-[560px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="rounded-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[560px]">
           <DialogHeader>
             <DialogTitle>{editVendor ? "Edit Supplier" : "Add Supplier"}</DialogTitle>
             <DialogDescription info>{editVendor ? "Update vendor details." : "Register a new supplier."}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2 col-span-2"><Label>Company Name *</Label><Input value={form.name ?? ""} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Bahrain Fresh Produce Co." className="rounded-xl" /></div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2"><Label>Company Name *</Label><Input value={form.name ?? ""} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Bahrain Fresh Produce Co." className="rounded-xl" /></div>
               <SupplierOptionFields category={form.category ?? ""} paymentTerms={form.paymentTerms ?? ""}
                 onEditingChange={setEditingOption}
                 onCategoryChange={category => setForm(previous => ({ ...previous, category }))}
                 onPaymentTermsChange={paymentTerms => setForm(previous => ({ ...previous, paymentTerms }))} />
               <div className="space-y-2"><Label>Contact Person *</Label><Input value={form.contactPerson ?? ""} onChange={e => setForm(p => ({ ...p, contactPerson: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Phone</Label><Input value={form.phone ?? ""} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} className="rounded-xl" /></div>
-              <div className="space-y-2 col-span-2"><Label>Email</Label><Input type="email" value={form.email ?? ""} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="rounded-xl" /></div>
+              <div className="space-y-2 sm:col-span-2"><Label>Email</Label><Input type="email" value={form.email ?? ""} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>CR Number</Label><Input value={form.crNumber ?? ""} onChange={e => setForm(p => ({ ...p, crNumber: e.target.value }))} className="rounded-xl font-mono text-sm" /></div>
               <div className="space-y-2"><Label>VAT Number</Label><Input value={form.vatNumber ?? ""} onChange={e => setForm(p => ({ ...p, vatNumber: e.target.value }))} className="rounded-xl font-mono text-sm" /></div>
-              <div className="space-y-2 col-span-2"><Label>Address</Label><Input value={form.address ?? ""} onChange={e => setForm(p => ({ ...p, address: e.target.value }))} className="rounded-xl" /></div>
+              <div className="space-y-2 sm:col-span-2"><Label>Address</Label><Input value={form.address ?? ""} onChange={e => setForm(p => ({ ...p, address: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Status</Label>
                 <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value as Vendor["status"] }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                   <option value="Active">Active</option><option value="Inactive">Inactive</option><option value="Pending">Pending</option>

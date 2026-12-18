@@ -668,7 +668,7 @@ export default function AllCustomers() {
       </Dialog>
 
       <Dialog open={formOpen} onOpenChange={open => { if (!open) setFormOpen(false); }}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-lg border-[#d5dfd9] sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border-[#d5dfd9] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-[#263c35]">{editingCustomerId ? "Edit customer" : "Add customer"}</DialogTitle>
             <DialogDescription info className="text-xs text-[#71817b]">{editingCustomerId ? "Update the customer's contact and billing details in the shared customer master." : "Add an individual or corporate customer to the existing customer master."}</DialogDescription>

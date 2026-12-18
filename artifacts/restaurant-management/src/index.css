@@ -418,6 +418,13 @@ table :is(th, td).text-right {
   max-width: 80vw;
 }
 
+@media (max-width: 767px) {
+  .popup-detail-dialog {
+    width: calc(100vw - 2rem);
+    max-width: calc(100vw - 2rem);
+  }
+}
+
 .popup-detail-dialog > * {
   min-width: 0;
   max-width: 100%;

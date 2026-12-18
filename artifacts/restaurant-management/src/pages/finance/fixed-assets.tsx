@@ -241,7 +241,7 @@ export default function FixedAssets() {
 
       {/* History / detail dialog */}
       <Dialog open={!!viewAsset} onOpenChange={o=>!o&&setViewAsset(null)}>
-        <DialogContent className="max-w-lg rounded-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] rounded-2xl sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{viewAsset?.code} — {viewAsset?.name}</DialogTitle>
             <DialogDescription>Asset history and lifecycle events</DialogDescription>
@@ -267,7 +267,7 @@ export default function FixedAssets() {
 
       {/* Status change dialog */}
       <Dialog open={!!statusDialog} onOpenChange={o=>!o&&setStatusDialog(null)}>
-        <DialogContent className="max-w-sm rounded-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] rounded-2xl sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Change Status to "{statusDialog?.status}"</DialogTitle>
             <DialogDescription>{statusDialog?.asset?.name}</DialogDescription>
@@ -288,13 +288,13 @@ export default function FixedAssets() {
 
       {/* Add asset dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-lg rounded-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] rounded-2xl sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Register New Asset</DialogTitle>
             <DialogDescription info>Add a new fixed asset to the register.</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-4 py-2">
-            <div className="col-span-2 space-y-1.5">
+          <div className="grid grid-cols-1 gap-4 py-2 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label>Asset Name *</Label>
               <Input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Dell XPS 15 Laptop" className="rounded-xl"/>
             </div>
@@ -327,7 +327,7 @@ export default function FixedAssets() {
               <Label>Warranty Expiry</Label>
               <Input type="date" value={form.warrantyExpiry} onChange={e=>setForm(f=>({...f,warrantyExpiry:e.target.value}))} className="rounded-xl"/>
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label>Assigned To</Label>
               <Input value={form.assignedTo} onChange={e=>setForm(f=>({...f,assignedTo:e.target.value}))} placeholder="Person or department" className="rounded-xl"/>
             </div>
