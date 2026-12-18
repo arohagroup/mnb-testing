@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { fmtBHD, type VendorPayment, type PaymentMethod } from "@/data/shared-data";
 import { api } from "@/lib/api";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const METHODS: PaymentMethod[] = ["Bank Transfer", "Cheque", "Cash"];
 
@@ -153,6 +154,56 @@ export default function VendorPayments() {
       (p.paymentNo ?? "").toLowerCase().includes(q);
     return matchQ && (!statusFilter || p.status === statusFilter);
   });
+  const paymentColumns: DataTableColumn<VendorPayment>[] = [
+    {
+      field: "paymentNo",
+      headerName: "Payment No.",
+      minWidth: 140,
+      cellRenderer: params => {
+        const payment = params.data;
+        if (!payment) return null;
+        return (
+          <button type="button" className="text-left font-mono font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`View details for payment ${payment.paymentNo}`} onClick={event => { event.stopPropagation(); setViewPayment(payment); }}>
+            {payment.paymentNo}
+          </button>
+        );
+      },
+    },
+    { field: "vendorName", headerName: "Vendor", minWidth: 180, flex: 1.2 },
+    { field: "paymentDate", headerName: "Date", minWidth: 120 },
+    {
+      field: "method",
+      headerName: "Method",
+      minWidth: 140,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-[10px] font-semibold border ${METHOD_COLORS[params.data.method]}`}>{params.data.method}</Badge>
+        : null,
+    },
+    { field: "reference", headerName: "Reference", minWidth: 140, valueFormatter: params => params.value || "—", cellClass: "font-mono text-muted-foreground" },
+    { field: "amount", headerName: "Amount", minWidth: 135, dataType: "currency", cellClass: "font-semibold" },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 120,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+    {
+      colId: "actions",
+      headerName: "Action",
+      minWidth: 120,
+      maxWidth: 140,
+      sortable: false,
+      excludeFromExport: true,
+      cellRenderer: params => {
+        const payment = params.data as VendorPayment | undefined;
+        if (!payment || !["Pending", "Processed"].includes(payment.status)) return null;
+        return <Button variant="ghost" size="sm" className="h-8 rounded-lg px-2 text-xs text-emerald-600" onClick={event => { event.stopPropagation(); openCompletion(payment); }}>Complete</Button>;
+      },
+    },
+  ];
+  const paymentTotals = { paymentNo: "TOTAL", amount: filtered.reduce((sum, payment) => sum + Number(payment.amount), 0) };
 
   const totalPaid      = (payments as VendorPayment[]).filter(p => p.status === "Completed").reduce((s, p) => s + Number(p.amount), 0);
   const totalPending   = (payments as VendorPayment[]).filter(p => p.status === "Pending").reduce((s, p) => s + Number(p.amount), 0);
@@ -278,72 +329,16 @@ export default function VendorPayments() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Payment No.</span><span>Vendor</span><span>Date</span><span>Method</span><span>Reference</span><span className="text-right">Amount</span><span>Status</span><span className="text-right">Action</span>
-        </div>
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground"><CreditCard className="w-12 h-12 opacity-20" /><p className="text-sm">No payments found</p></div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(p => (
-              <div key={p.id} className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3.5 items-center hover:bg-muted/10 transition-colors">
-                <button
-                  type="button"
-                  className="w-fit text-left text-sm font-mono font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label={`View details for payment ${p.paymentNo}`}
-                  onClick={() => setViewPayment(p)}
-                >
-                  {p.paymentNo}
-                </button>
-                <span className="text-sm font-medium text-foreground">{p.vendorName}</span>
-                <span className="text-sm text-muted-foreground">{p.paymentDate}</span>
-                <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${METHOD_COLORS[p.method]}`}>{p.method}</Badge>
-                <span className="text-xs font-mono text-muted-foreground">{p.reference || "—"}</span>
-                <span className="text-sm font-semibold font-mono text-right">{fmtBHD(p.amount)}</span>
-                <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${STATUS_COLORS[p.status]}`}>{p.status}</Badge>
-                <div className="flex justify-end">
-                  {["Pending", "Processed"].includes(p.status) && (
-                    <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs px-2 text-emerald-600" onClick={() => openCompletion(p)}>Complete</Button>
-                  )}
-                </div>
-              </div>
-            ))}
-            {filtered.map(p => (
-              <div key={`m-${p.id}`} className="md:hidden px-4 py-3 space-y-1.5">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <button
-                      type="button"
-                      className="text-left text-sm font-mono font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={`View details for payment ${p.paymentNo}`}
-                      onClick={() => setViewPayment(p)}
-                    >
-                      {p.paymentNo}
-                    </button>
-                    <p className="text-xs text-muted-foreground">{p.vendorName}</p>
-                  </div>
-                  <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[p.status]}`}>{p.status}</Badge>
-                </div>
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{p.paymentDate} · {p.method}</span>
-                  <span className="font-semibold text-foreground">{fmtBHD(p.amount)}</span>
-                </div>
-                {["Pending", "Processed"].includes(p.status) && (
-                  <Button variant="outline" size="sm" className="mt-1 h-8 text-xs text-emerald-700" onClick={() => openCompletion(p)}>Complete payment</Button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        {/* Totals */}
-        <div className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/30 border-t-2 border-border font-bold text-sm">
-          <span className="col-span-5 text-primary">TOTAL</span>
-          <span className="text-right font-mono">{fmtBHD(filtered.reduce((s, p) => s + p.amount, 0))}</span>
-          <span /><span />
-        </div>
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={paymentColumns}
+        loading={paymentsLoading}
+        getRowId={payment => payment.id}
+        pinnedBottomRowData={[paymentTotals]}
+        exportFilename="vendor-payments"
+        emptyMessage="No payments found."
+        ariaLabel="Vendor payments"
+      />
 
       {/* Record Payment dialog */}
       <Dialog open={createOpen} onOpenChange={v => !v && setCreateOpen(false)}>

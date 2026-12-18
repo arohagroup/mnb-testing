@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { useLocationContext } from "@/context/location-context";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -153,6 +154,27 @@ export default function StockTransfers() {
   });
 
   const stTotal = (t: StockTransfer) => t.lines.reduce((s, l) => s + Number((l as any).transferValue ?? l.qty * l.unitCost), 0);
+  const transferColumns: DataTableColumn<StockTransfer>[] = [
+    { field: "no", headerName: "Transfer No", minWidth: 140, flex: 0.9, cellClass: "font-semibold text-primary" },
+    { field: "fromLocation", headerName: "From", minWidth: 140, flex: 1 },
+    { field: "toLocation", headerName: "To", minWidth: 140, flex: 1 },
+    { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
+    {
+      colId: "value",
+      headerName: "Value",
+      minWidth: 140,
+      dataType: "currency",
+      valueGetter: params => params.data ? stTotal(params.data) : 0,
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 120,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+  ];
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, emptyLine()] }));
   const updateLine = (i: number, f: Partial<TransferLine>) => setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, ...f } : l) }));
 
@@ -235,34 +257,16 @@ export default function StockTransfers() {
         ))}
       </div>
 
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1fr_1.5fr_1.5fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Transfer No</span><span>From</span><span>To</span><span>Date</span><span>Value</span><span className="text-right">Status</span>
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading transfers…</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center py-20 gap-3 text-muted-foreground">
-            <ArrowRightLeft className="w-12 h-12 opacity-20" /><p className="text-sm">No transfers found.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(t => (
-              <div key={t.id} onClick={() => setViewST(t)} className="grid md:grid-cols-[1fr_1.5fr_1.5fr_1fr_1fr_auto] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/20 transition-colors cursor-pointer">
-                <span className="font-semibold text-primary text-sm">{t.no}</span>
-                <span className="text-sm font-medium hidden md:block">{t.fromLocation}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">→ {t.toLocation}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(t.date)}</span>
-                <span className="text-sm font-bold hidden md:block">{fmtBHD(stTotal(t))}</span>
-                <div className="flex items-center gap-2 justify-end">
-                  <span className="md:hidden text-sm">{t.fromLocation} → {t.toLocation}</span>
-                  <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[t.status]}`}>{t.status}</Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={transferColumns}
+        loading={isLoading}
+        onRowClicked={transfer => setViewST(transfer)}
+        getRowId={transfer => transfer.id}
+        exportFilename="stock-transfers"
+        emptyMessage="No transfers found."
+        ariaLabel="Stock transfers"
+      />
 
       {/* View Dialog */}
       <Dialog open={!!viewST} onOpenChange={v => !v && setViewST(null)}>

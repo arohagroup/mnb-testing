@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/lib/api";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Wastage" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher" | "Employee Change" | "Opening Balance" | "Opening Balance Settlement";
 type ApprovalStatus = "Pending" | "Approved" | "Rejected" | "Returned";
@@ -88,6 +89,68 @@ export default function Approvals() {
     const matchType = !typeFilter || req.type === typeFilter;
     return matchSearch && matchStatus && matchType;
   });
+  const approvalColumns: DataTableColumn<ApprovalRequest>[] = [
+    { field: "id", headerName: "Request ID", minWidth: 140, flex: 0.9, cellClass: "font-semibold text-primary" },
+    {
+      field: "type",
+      headerName: "Type",
+      minWidth: 160,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-[10px] uppercase font-bold tracking-wider border ${TYPE_COLORS[params.data.type]}`}>{params.data.type}</Badge>
+        : null,
+    },
+    { field: "submittedBy", headerName: "Submitted By", minWidth: 150, flex: 1 },
+    { field: "date", headerName: "Date", minWidth: 120 },
+    {
+      field: "amount",
+      headerName: "Amount",
+      minWidth: 135,
+      dataType: "currency",
+      valueFormatter: params => params.value == null ? "—" : `BHD ${Number(params.value).toFixed(3)}`,
+    },
+    {
+      colId: "summary",
+      headerName: "Summary",
+      minWidth: 220,
+      flex: 1.4,
+      valueGetter: params => params.data ? `${params.data.supplierName ?? ""} ${params.data.description}` : "",
+      cellRenderer: params => params.data ? (
+        <div className="min-w-0">
+          {params.data.type === "Vendor Creation" && params.data.supplierName && <div className="font-semibold">{params.data.supplierName}</div>}
+          <div className="truncate text-sm text-muted-foreground" title={params.data.description}>{params.data.description}</div>
+        </div>
+      ) : null,
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 120,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      minWidth: 170,
+      sortable: false,
+      excludeFromExport: true,
+      cellRenderer: params => {
+        const request = params.data as ApprovalRequest | undefined;
+        if (!request) return null;
+        if (request.type === "Employee Change") {
+          return <a href={request.sourcePath ?? "/hr/employees"} onClick={event => event.stopPropagation()} className="text-xs font-medium text-primary hover:underline">Review in HR</a>;
+        }
+        if (request.status !== "Pending") return <span className="text-xs text-muted-foreground">—</span>;
+        return (
+          <div className="flex items-center gap-1" onClick={event => event.stopPropagation()}>
+            <Button size="sm" className="h-7 rounded-lg bg-emerald-600 px-2 text-[11px] text-white hover:bg-emerald-700" onClick={() => setActionDialog({ open: true, type: "Approve", request })}>Approve</Button>
+            <Button size="sm" variant="outline" className="h-7 rounded-lg border-red-200 px-2 text-[11px] text-red-600 hover:bg-red-50" onClick={() => setActionDialog({ open: true, type: "Reject", request })}>Reject</Button>
+          </div>
+        );
+      },
+    },
+  ];
 
   const totals = {
     pending:  approvals.filter(i => i.status === "Pending").length,
@@ -169,59 +232,17 @@ export default function Approvals() {
         ))}
       </div>
 
-      <Card className="hidden md:block rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="grid grid-cols-[1fr_1.5fr_1.5fr_1fr_minmax(8.5rem,1fr)_2fr_5rem_9rem] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Request ID</span><span>Type</span><span>Submitted By</span><span>Date</span><span>Amount</span><span>Summary</span><span className="text-right">Status</span><span className="text-right">Actions</span>
-        </div>
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
-            <FileText className="w-12 h-12 opacity-20" />
-            <p className="text-sm">{search ? "No requests match your search" : "No pending approvals"}</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(req => (
-              <div key={req.id} onClick={() => setSelected(req)} className="grid grid-cols-[1fr_1.5fr_1.5fr_1fr_minmax(8.5rem,1fr)_2fr_5rem_9rem] gap-4 px-6 py-4 items-center hover:bg-muted/30 transition-colors cursor-pointer">
-                <span className="font-semibold text-primary text-sm">{req.id}</span>
-                <span><Badge variant="outline" className={`text-[10px] uppercase font-bold tracking-wider border ${TYPE_COLORS[req.type]}`}>{req.type}</Badge></span>
-                <span className="text-sm font-medium text-foreground truncate">{req.submittedBy}</span>
-                <span className="text-sm text-muted-foreground">{req.date}</span>
-                <span className="text-left text-sm font-semibold tabular-nums text-foreground whitespace-nowrap">{req.amount !== null ? `BHD ${req.amount.toFixed(3)}` : <span className="text-muted-foreground font-normal">-</span>}</span>
-                <span className="min-w-0">
-                  {req.type === "Vendor Creation" && req.supplierName && (
-                    <span className="block text-sm font-semibold break-words">{req.supplierName}</span>
-                  )}
-                  <span className="block text-sm text-muted-foreground truncate" title={req.description}>{req.description}</span>
-                </span>
-                <span className="text-right"><Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[req.status]}`}>{req.status}</Badge></span>
-                <span className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
-                  {req.type === "Employee Change" ? (
-                    <a href={req.sourcePath ?? "/hr/employees"} onClick={event => event.stopPropagation()} className="text-xs font-medium text-primary hover:underline">Review in HR</a>
-                  ) : req.status === "Pending" ? (
-                    <>
-                      <Button
-                        size="sm"
-                        className="h-7 rounded-lg bg-emerald-600 px-2 text-[11px] text-white hover:bg-emerald-700"
-                        onClick={() => setActionDialog({ open: true, type: "Approve", request: req })}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 rounded-lg border-red-200 px-2 text-[11px] text-red-600 hover:bg-red-50"
-                        onClick={() => setActionDialog({ open: true, type: "Reject", request: req })}
-                      >
-                        Reject
-                      </Button>
-                    </>
-                  ) : <span className="text-xs text-muted-foreground">—</span>}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={approvalColumns}
+        loading={loading}
+        onRowClicked={request => setSelected(request)}
+        getRowId={request => request.id}
+        exportFilename="approval-requests"
+        emptyMessage={search ? "No requests match your search." : "No pending approvals."}
+        ariaLabel="Approval requests"
+        className="hidden md:block"
+      />
 
       <div className="md:hidden space-y-3">
         {filtered.map(req => (

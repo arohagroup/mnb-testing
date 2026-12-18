@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 
@@ -46,6 +47,48 @@ export default function StockValuation() {
 
   const totalValue   = filtered.reduce((s: number, i: any) => s + Number(i.currentStock) * Number(i.unitCost || 0), 0);
   const criticalValue = filtered.filter((i: any) => i.status === "Critical").reduce((s: number, i: any) => s + Number(i.currentStock) * Number(i.unitCost || 0), 0);
+  const valuationColumns: DataTableColumn<any>[] = [
+    { colId: "index", headerName: "#", minWidth: 65, maxWidth: 75, valueGetter: params => params.node?.rowPinned ? "" : Number(params.node?.rowIndex ?? 0) + 1 },
+    { field: "item", headerName: "Item", minWidth: 170, flex: 1.4, cellClass: "font-medium" },
+    { field: "category", headerName: "Category", minWidth: 120 },
+    { field: "location", headerName: "Location", minWidth: 140, valueFormatter: params => String(params.value ?? "").replace(" Branch", "") },
+    {
+      colId: "quantity",
+      headerName: "Qty",
+      minWidth: 100,
+      valueGetter: params => params.data?.__isTotal ? "" : `${Number(params.data?.currentStock ?? 0)} ${params.data?.unit ?? ""}`,
+    },
+    {
+      colId: "unitCost",
+      headerName: "Unit Cost",
+      minWidth: 130,
+      dataType: "currency",
+      valueGetter: params => params.data?.__isTotal ? null : Number(params.data?.unitCost || 0),
+      valueFormatter: params => params.value == null || Number(params.value) <= 0 ? "—" : fmtBHD(Number(params.value)),
+    },
+    {
+      colId: "totalValue",
+      headerName: "Total Value",
+      minWidth: 140,
+      dataType: "currency",
+      cellClass: "font-bold",
+      valueGetter: params => params.data?.__isTotal
+        ? Number(params.data.totalValue)
+        : Number(params.data?.currentStock ?? 0) * Number(params.data?.unitCost || 0),
+      valueFormatter: params => {
+        if (params.data?.__isTotal) return fmtBHD(Number(params.value ?? 0));
+        return Number(params.data?.unitCost || 0) > 0 ? fmtBHD(Number(params.value ?? 0)) : "—";
+      },
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 110,
+      cellRenderer: params => params.data?.__isTotal ? null : params.data
+        ? <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[params.data.status] ?? ""}`}>{params.data.status}</Badge>
+        : null,
+    },
+  ];
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
@@ -110,46 +153,15 @@ export default function StockValuation() {
         </div>
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[auto_2fr_1fr_1.5fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>#</span><span>Item</span><span>Category</span><span>Location</span><span>Qty</span><span>Unit Cost</span><span>Total Value</span><span>Status</span>
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading stock valuation…</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center py-20 gap-3 text-muted-foreground">
-            <Package className="w-12 h-12 opacity-20" /><p className="text-sm">No items match your filters.</p>
-          </div>
-        ) : (
-          <>
-            <div className="divide-y divide-border/50 max-h-[520px] overflow-y-auto">
-              {filtered.map((item: any, i: number) => {
-                const unitCost  = Number(item.unitCost || 0);
-                const qty       = Number(item.currentStock);
-                const lineValue = qty * unitCost;
-                return (
-                  <div key={`${item.item}::${item.location}`} className="grid md:grid-cols-[auto_2fr_1fr_1.5fr_1fr_1fr_1fr_auto] gap-4 px-4 md:px-6 py-3.5 items-center hover:bg-muted/20 transition-colors">
-                    <span className="text-xs text-muted-foreground font-mono w-6">{i + 1}</span>
-                    <span className="text-sm font-medium">{item.item}</span>
-                    <span className="text-xs text-muted-foreground hidden md:block">{item.category}</span>
-                    <span className="text-xs text-muted-foreground hidden md:block">{item.location?.replace(" Branch","")}</span>
-                    <span className="text-sm tabular-nums hidden md:block">{qty} {item.unit}</span>
-                    <span className="text-sm tabular-nums hidden md:block">{unitCost > 0 ? fmtBHD(unitCost) : "—"}</span>
-                    <span className="text-sm font-bold tabular-nums hidden md:block">{unitCost > 0 ? fmtBHD(lineValue) : "—"}</span>
-                    <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[item.status] ?? ""}`}>{item.status}</Badge>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="grid md:grid-cols-[auto_2fr_1fr_1.5fr_1fr_1fr_1fr_auto] gap-4 px-6 py-4 bg-muted/30 border-t-2 border-border font-bold text-sm">
-              <span className="col-span-6 text-right text-muted-foreground">Total Stock Value ({filtered.length} items):</span>
-              <span className="text-primary tabular-nums">{fmtBHD(totalValue)}</span>
-              <span></span>
-            </div>
-          </>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={valuationColumns}
+        loading={isLoading}
+        pinnedBottomRowData={[{ __isTotal: true, item: `Total Stock Value (${filtered.length} items)`, totalValue }]}
+        exportFilename="stock-valuation"
+        emptyMessage="No items match your filters."
+        ariaLabel="Stock valuation"
+      />
     </div>
   );
 }

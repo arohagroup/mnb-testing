@@ -18,6 +18,7 @@ import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { useLocationContext } from "@/context/location-context";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -413,6 +414,28 @@ export default function GoodsReceiving() {
   });
 
   const grnTotal = (g: GRN) => g.lines.reduce((s, l) => s + Math.round(Number(l.receivedQty) * Number(l.unitCost) * 1000), 0) / 1000;
+  const grnColumns: DataTableColumn<GRN>[] = [
+    { field: "no", headerName: "GRN No", minWidth: 130, flex: 0.9, cellClass: "font-semibold text-primary" },
+    { field: "poRef", headerName: "PO Ref", minWidth: 120, valueFormatter: params => params.value || "—" },
+    { field: "vendor", headerName: "Vendor", minWidth: 180, flex: 1.4 },
+    { field: "branch", headerName: "Branch", minWidth: 120 },
+    { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
+    {
+      colId: "total",
+      headerName: "Total",
+      minWidth: 140,
+      dataType: "currency",
+      valueGetter: params => params.data ? grnTotal(params.data) : 0,
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 110,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+  ];
   const grnPostingIssue = (g: GRN) => {
     if (g.grniFlow && !g.accountId) return "Select a receipt account before posting this GRN.";
     const lines = Array.isArray(g.lines) ? g.lines : [];
@@ -564,36 +587,16 @@ export default function GoodsReceiving() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1fr_1fr_1.5fr_1fr_1fr_1fr] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>GRN No</span><span>PO Ref</span><span>Vendor</span><span>Branch</span><span>Date</span><span className="text-right">Total / Status</span>
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading GRNs…</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center py-20 gap-3 text-muted-foreground">
-            <Package className="w-12 h-12 opacity-20" /><p className="text-sm">No GRNs found.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(g => (
-              <div key={g.id} onClick={() => setViewGRN(g)}
-                className="grid md:grid-cols-[1fr_1fr_1.5fr_1fr_1fr_1fr] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/20 transition-colors cursor-pointer">
-                <span className="font-semibold text-primary text-sm">{g.no}</span>
-                <span className="text-sm text-muted-foreground">{g.poRef || "—"}</span>
-                <span className="text-sm font-medium hidden md:block">{g.vendor}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{g.branch}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(g.date)}</span>
-                <div className="flex items-center gap-2 justify-end">
-                  <span className="text-sm font-bold hidden md:block">{fmtBHD(grnTotal(g))}</span>
-                  <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[g.status]}`}>{g.status}</Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={grnColumns}
+        loading={isLoading}
+        onRowClicked={grn => setViewGRN(grn)}
+        getRowId={grn => grn.id}
+        exportFilename="goods-receipt-notes"
+        emptyMessage="No GRNs found."
+        ariaLabel="Goods receipt notes"
+      />
 
       {/* View Dialog */}
       <Dialog open={!!viewGRN} onOpenChange={v => !v && setViewGRN(null)}>

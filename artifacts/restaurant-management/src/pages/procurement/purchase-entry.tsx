@@ -16,6 +16,7 @@ import { NavigationContextBreadcrumb } from "@/components/navigation-context-bre
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseEntryImportDefinition } from "@/lib/excel-import-transactions";
 import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 type PurchaseStatus = "Draft" | "Approved" | "Received" | "Paid";
 
@@ -166,6 +167,36 @@ export default function PurchaseEntry() {
     return (p.no.toLowerCase().includes(q) || p.vendor.toLowerCase().includes(q) || p.item.toLowerCase().includes(q) || p.invoiceNo.toLowerCase().includes(q))
       && (!statusFilter || p.status === statusFilter);
   });
+  const purchaseColumns: DataTableColumn<PurchaseEntry>[] = [
+    { field: "no", headerName: "Purchase No", minWidth: 130, flex: 0.9, cellClass: "font-semibold text-primary" },
+    {
+      colId: "vendorItem",
+      headerName: "Vendor / Item",
+      minWidth: 210,
+      flex: 1.4,
+      valueGetter: params => params.data ? `${params.data.vendor} ${params.data.item}` : "",
+      cellRenderer: params => params.data ? (
+        <div className="min-w-0">
+          <div className="truncate font-medium">{params.data.vendor}</div>
+          <div className="truncate text-xs text-muted-foreground">{params.data.item}</div>
+        </div>
+      ) : null,
+    },
+    { field: "category", headerName: "Category", minWidth: 140 },
+    { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
+    {
+      colId: "status",
+      headerName: "Status",
+      minWidth: 130,
+      cellRenderer: params => {
+        const purchase = params.data as PurchaseEntry | undefined;
+        if (!purchase) return null;
+        const label = purchase.paymentStatus || (purchase.status === "Received" ? "Posted" : purchase.status);
+        return <Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[purchase.status]}`}>{label}</Badge>;
+      },
+    },
+    { field: "total", headerName: "Total", minWidth: 140, dataType: "currency", cellClass: "font-semibold" },
+  ];
 
   const totals = {
     paid:     purchases.filter(p => p.status === "Paid").reduce((s, p) => s + Number(p.total), 0),
@@ -263,37 +294,16 @@ export default function PurchaseEntry() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1.2fr_2fr_1.5fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Purchase No</span><span>Vendor / Item</span><span>Category</span><span>Date</span><span>Status</span><span>Total</span>
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading purchases…</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
-            <FileText className="w-12 h-12 opacity-20" />
-            <p className="text-sm">{search ? "No purchases match your search" : "No purchases yet"}</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(pur => (
-              <div key={pur.id} onClick={() => setSelected(pur)}
-                className="grid md:grid-cols-[1.2fr_2fr_1.5fr_1fr_1fr_auto] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/30 transition-colors cursor-pointer">
-                <span className="font-semibold text-primary text-sm">{pur.no}</span>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-medium text-foreground truncate">{pur.vendor}</span>
-                  <span className="text-xs text-muted-foreground truncate">{pur.item}</span>
-                </div>
-                <span className="text-sm text-muted-foreground hidden md:block">{pur.category}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(pur.date)}</span>
-                <Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[pur.status]}`}>{pur.paymentStatus || (pur.status === "Received" ? "Posted" : pur.status)}</Badge>
-                <span className="text-sm font-semibold whitespace-nowrap">BHD {Number(pur.total).toFixed(3)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={purchaseColumns}
+        loading={isLoading}
+        onRowClicked={purchase => setSelected(purchase)}
+        getRowId={purchase => purchase.id}
+        exportFilename="vendor-invoices"
+        emptyMessage={search ? "No purchases match your search." : "No purchases yet."}
+        ariaLabel="Vendor invoice register"
+      />
 
       {/* Detail dialog */}
       <Dialog open={!!selected} onOpenChange={v => !v && setSelected(null)}>

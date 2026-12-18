@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { vendorImportDefinition } from "@/lib/excel-import-master-data";
 import { SupplierOptionFields, useSupplierOptions } from "./supplier-option-fields";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 const STATUS_COLORS: Record<string, string> = {
   Active:   "bg-emerald-100 text-emerald-700 border-emerald-200",
   Inactive: "bg-slate-100 text-slate-600 border-slate-200",
@@ -167,6 +168,83 @@ export default function Vendors() {
   const totalSpend = (vendors as Vendor[]).reduce((sum, supplier) => sum + getSupplierMetrics(supplier).spend, 0);
   const selectedDateFilterLabel = DATE_FILTERS.find(option => option.value === dateFilter)?.label ?? "All Time";
   const viewVendorMetrics = viewVendor ? getSupplierMetrics(viewVendor) : null;
+  const vendorColumns: DataTableColumn<Vendor>[] = [
+    {
+      field: "name",
+      headerName: "Supplier",
+      minWidth: 220,
+      flex: 1.5,
+      cellRenderer: params => params.data ? (
+        <div className="min-w-0">
+          <div className="font-semibold text-primary">{params.data.name}</div>
+          <div className="mt-1 flex items-center gap-2">
+            <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[params.data.status] ?? ""}`}>{params.data.status}</Badge>
+            <span className="text-xs text-muted-foreground">{params.data.paymentTerms}</span>
+          </div>
+        </div>
+      ) : null,
+    },
+    {
+      field: "category",
+      headerName: "Category",
+      minWidth: 140,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-[10px] font-semibold border ${CAT_COLORS[params.data.category] ?? "bg-muted"}`}>{params.data.category}</Badge>
+        : null,
+    },
+    { field: "contactPerson", headerName: "Contact", minWidth: 140 },
+    { field: "phone", headerName: "Phone", minWidth: 140 },
+    {
+      colId: "orders",
+      headerName: "Orders",
+      minWidth: 110,
+      valueGetter: params => {
+        if (!params.data) return "";
+        if (dateFilter !== "all" && purchaseOrdersLoading) return "…";
+        if (dateFilter !== "all" && purchaseOrdersError) return "—";
+        return `${getSupplierMetrics(params.data).orderCount} orders`;
+      },
+    },
+    {
+      colId: "spend",
+      headerName: "Total Spend",
+      minWidth: 140,
+      dataType: "currency",
+      valueGetter: params => {
+        if (!params.data) return 0;
+        if (dateFilter !== "all" && purchaseOrdersLoading) return null;
+        if (dateFilter !== "all" && purchaseOrdersError) return null;
+        return getSupplierMetrics(params.data).spend;
+      },
+      valueFormatter: params => {
+        if (dateFilter !== "all" && purchaseOrdersLoading) return "…";
+        if (dateFilter !== "all" && purchaseOrdersError) return "—";
+        return fmtBHD(Number(params.value ?? 0));
+      },
+    },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      minWidth: 100,
+      maxWidth: 120,
+      sortable: false,
+      excludeFromExport: true,
+      cellRenderer: params => {
+        const supplier = params.data as Vendor | undefined;
+        if (!supplier) return null;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label={`View ${supplier.name}`} onClick={event => { event.stopPropagation(); setViewVendor(supplier); }}>
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label={`Edit ${supplier.name}`} onClick={event => openEdit(supplier, event)}>
+              <Edit2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
 
   const openCreate = () => {
     setForm({ category: "Produce", status: "Active", paymentTerms: "Net 30" });
@@ -255,57 +333,15 @@ export default function Vendors() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[2fr_1.5fr_1fr_1.2fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Supplier</span><span>Category</span><span>Contact</span><span>Phone</span><span>Orders</span><span>Total Spend</span><span className="text-right">Actions</span>
-        </div>
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground"><Truck className="w-12 h-12 opacity-20" /><p className="text-sm">No suppliers found</p></div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(v => {
-              const metrics = getSupplierMetrics(v);
-              return (
-                <div key={v.id} onClick={() => setViewVendor(v)} className="hidden md:grid grid-cols-[2fr_1.5fr_1fr_1.2fr_1fr_1fr_auto] gap-4 px-6 py-3.5 items-center hover:bg-muted/20 transition-colors cursor-pointer">
-                  <div>
-                    <p className="text-sm font-semibold text-primary">{v.name}</p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <Badge variant="outline" className={`text-[9px] px-1.5 py-0 font-semibold border ${STATUS_COLORS[v.status] ?? ""}`}>{v.status}</Badge>
-                      <span className="text-xs text-muted-foreground">{v.paymentTerms}</span>
-                    </div>
-                  </div>
-                  <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${CAT_COLORS[v.category] ?? "bg-muted"}`}>{v.category}</Badge>
-                  <span className="text-sm text-muted-foreground">{v.contactPerson}</span>
-                  <span className="text-sm text-muted-foreground">{v.phone}</span>
-                  <span className="text-sm">{dateFilter !== "all" && purchaseOrdersLoading ? "…" : dateFilter !== "all" && purchaseOrdersError ? "—" : `${metrics.orderCount} orders`}</span>
-                  <span className="text-sm font-semibold">{dateFilter !== "all" && purchaseOrdersLoading ? "…" : dateFilter !== "all" && purchaseOrdersError ? "—" : fmtBHD(metrics.spend)}</span>
-                  <div className="flex items-center justify-end gap-1 opacity-60 hover:opacity-100">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={e => { e.stopPropagation(); setViewVendor(v); }}><Eye className="w-4 h-4" /></Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={e => openEdit(v, e)}><Edit2 className="w-4 h-4" /></Button>
-                  </div>
-                </div>
-              );
-            })}
-            {filtered.map(v => (
-              <div key={`m-${v.id}`} onClick={() => setViewVendor(v)} className="md:hidden px-4 py-3 cursor-pointer active:bg-muted/30 space-y-1.5">
-                <div className="flex items-start justify-between">
-                  <p className="text-sm font-semibold text-primary">{v.name}</p>
-                  <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[v.status] ?? ""}`}>{v.status}</Badge>
-                </div>
-                <div className="flex gap-2 items-center text-xs text-muted-foreground">
-                  <Badge variant="outline" className={`text-[9px] py-0 border ${CAT_COLORS[v.category] ?? ""}`}>{v.category}</Badge>
-                  <span>{v.contactPerson}</span>
-                </div>
-                <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">{dateFilter !== "all" && purchaseOrdersLoading ? "…" : dateFilter !== "all" && purchaseOrdersError ? "—" : `${getSupplierMetrics(v).orderCount} orders`}</span>
-                  <span className="font-semibold">{dateFilter !== "all" && purchaseOrdersLoading ? "…" : dateFilter !== "all" && purchaseOrdersError ? "—" : fmtBHD(getSupplierMetrics(v).spend)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={vendorColumns}
+        onRowClicked={vendor => setViewVendor(vendor)}
+        getRowId={vendor => vendor.id}
+        exportFilename="suppliers"
+        emptyMessage="No suppliers found."
+        ariaLabel="Suppliers"
+      />
 
       {/* View Dialog */}
       <Dialog open={!!viewVendor} onOpenChange={v => !v && setViewVendor(null)}>

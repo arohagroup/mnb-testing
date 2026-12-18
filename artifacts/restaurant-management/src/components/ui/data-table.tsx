@@ -30,6 +30,8 @@ export type DataTableDataType = "text" | "currency" | "number" | "percent" | "da
 export type GroupAggregationType = "sum" | "avg" | "count";
 
 export interface DataTableColumn<T = any> extends ColDef<T> {
+  /** Typed renderer props so custom cells retain row/value inference. */
+  cellRenderer?: (params: ICellRendererParams<T>) => React.ReactNode;
   /** Semantic finance type: sets alignment, formatter, and default filter type. */
   dataType?: DataTableDataType;
   /** Enable filtering only on primary columns (false by default). */

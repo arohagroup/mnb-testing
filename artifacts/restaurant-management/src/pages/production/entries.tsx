@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -108,6 +109,32 @@ export default function ProductionEntries() {
   });
 
   const rawCost = (entry: ProductionEntry) => entry.bom.reduce((s, l) => s + Number(l.qty) * Number(l.unitCost), 0);
+  const productionColumns: DataTableColumn<ProductionEntry>[] = [
+    { field: "no", headerName: "Entry No", minWidth: 140, flex: 0.9, cellClass: "font-semibold text-primary" },
+    {
+      field: "finishedProduct",
+      headerName: "Finished Product",
+      minWidth: 220,
+      flex: 1.4,
+      cellRenderer: params => params.data ? (
+        <div className="min-w-0">
+          <span className="font-medium">{params.data.finishedProduct}</span>
+          <span className="ml-1.5 text-xs text-muted-foreground">({Number(params.data.outputQty)} {params.data.outputUnit})</span>
+        </div>
+      ) : null,
+    },
+    { field: "branch", headerName: "Branch", minWidth: 130 },
+    { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
+    { colId: "rawCost", headerName: "Raw Cost", minWidth: 140, dataType: "currency", valueGetter: params => params.data ? rawCost(params.data) : 0 },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 130,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+  ];
 
   const addBOM    = () => setForm(p => ({ ...p, bom: [...p.bom, emptyBOM(firstUnit)] }));
   const removeBOM = (i: number) => setForm(p => ({ ...p, bom: p.bom.filter((_, idx) => idx !== i) }));
@@ -172,36 +199,16 @@ export default function ProductionEntries() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1fr_2fr_1.2fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Entry No</span><span>Finished Product</span><span>Branch</span><span>Date</span><span>Raw Cost</span><span className="text-right">Status</span>
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading production entries…</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center py-20 gap-3 text-muted-foreground">
-            <ChefHat className="w-12 h-12 opacity-20" /><p className="text-sm">No production entries found.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(e => (
-              <div key={e.id} onClick={() => setViewEntry(e)}
-                className="grid md:grid-cols-[1fr_2fr_1.2fr_1fr_1fr_auto] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/20 transition-colors cursor-pointer">
-                <span className="font-semibold text-primary text-sm">{e.no}</span>
-                <span className="text-sm font-medium">
-                  {e.finishedProduct}
-                  <span className="text-muted-foreground text-xs ml-1.5">({Number(e.outputQty)} {e.outputUnit})</span>
-                </span>
-                <span className="text-sm text-muted-foreground hidden md:block">{e.branch}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(e.date)}</span>
-                <span className="text-sm font-bold hidden md:block">{fmtBHD(rawCost(e))}</span>
-                <Badge variant="outline" className={`text-xs border shrink-0 ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={productionColumns}
+        loading={isLoading}
+        onRowClicked={entry => setViewEntry(entry)}
+        getRowId={entry => entry.id}
+        exportFilename="production-entries"
+        emptyMessage="No production entries found."
+        ariaLabel="Production entries"
+      />
 
       {/* View Dialog */}
       <Dialog open={!!viewEntry} onOpenChange={v => !v && setViewEntry(null)}>

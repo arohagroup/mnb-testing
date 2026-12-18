@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { useLocationContext } from "@/context/location-context";
 import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
 const fmtDate = (d: string) => {
@@ -122,6 +123,37 @@ export default function StockAdjustments() {
   });
 
   const adjVariance = (adj: StockAdjustment) => adj.lines.reduce((s, l) => s + Math.abs(l.actualQty - l.systemQty) * l.unitCost, 0);
+  const adjustmentColumns: DataTableColumn<StockAdjustment>[] = [
+    { field: "no", headerName: "Adjustment No", minWidth: 150, flex: 0.9, cellClass: "font-semibold text-primary" },
+    { field: "branch", headerName: "Branch", minWidth: 130 },
+    {
+      field: "type",
+      headerName: "Type",
+      minWidth: 150,
+      cellRenderer: params => params.data ? (
+        <span className={`inline-flex items-center gap-1 ${params.data.type === "Decrease" ? "text-red-600" : "text-emerald-600"}`}>
+          {params.data.type === "Decrease" ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />}
+          {params.data.type}
+        </span>
+      ) : null,
+    },
+    { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
+    {
+      colId: "variance",
+      headerName: "Variance",
+      minWidth: 140,
+      dataType: "currency",
+      valueGetter: params => params.data ? adjVariance(params.data) : 0,
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 120,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+  ];
   const addLine = () => setForm(p => ({ ...p, lines: [...p.lines, { itemId: "", item: "", systemQty: 0, actualQty: 0, unit: "", unitCost: 0 }] }));
   const updateLine = (i: number, f: Partial<AdjLine>) => setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, ...f } : l) }));
 
@@ -162,37 +194,16 @@ export default function StockAdjustments() {
         ))}
       </div>
 
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1fr_1.5fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Adj No</span><span>Branch</span><span>Type</span><span>Date</span><span>Variance</span><span className="text-right">Status</span>
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading adjustments…</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center py-20 gap-3 text-muted-foreground">
-            <SlidersHorizontal className="w-12 h-12 opacity-20" /><p className="text-sm">No adjustments found.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(a => (
-              <div key={a.id} onClick={() => setViewAdj(a)} className="grid md:grid-cols-[1fr_1.5fr_1fr_1fr_1fr_auto] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/20 transition-colors cursor-pointer">
-                <span className="font-semibold text-primary text-sm">{a.no}</span>
-                <span className="text-sm font-medium hidden md:block">{a.branch}</span>
-                <span className="hidden md:flex items-center gap-1 text-sm">
-                  {a.type === "Decrease" ? <TrendingDown className="w-3.5 h-3.5 text-red-600" /> : <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />}
-                  <span className={a.type === "Decrease" ? "text-red-600" : "text-emerald-600"}>{a.type}</span>
-                </span>
-                <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(a.date)}</span>
-                <span className="text-sm font-bold hidden md:block">{fmtBHD(adjVariance(a))}</span>
-                <div className="flex items-center gap-2 justify-end">
-                  <span className="md:hidden text-sm">{a.branch}</span>
-                  <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[a.status]}`}>{a.status}</Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={adjustmentColumns}
+        loading={isLoading}
+        onRowClicked={adjustment => setViewAdj(adjustment)}
+        getRowId={adjustment => adjustment.id}
+        exportFilename="stock-adjustments"
+        emptyMessage="No adjustments found."
+        ariaLabel="Stock adjustments"
+      />
 
       {/* View Dialog */}
       <Dialog open={!!viewAdj} onOpenChange={v => !v && setViewAdj(null)}>

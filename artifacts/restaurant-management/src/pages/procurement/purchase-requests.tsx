@@ -65,6 +65,7 @@ interface PurchaseRequest {
   id: string; no: string; date: string;
   requestedBy: string; branch: string; category: string;
   priority: string; status: PRStatus; notes: string; lines: PRLine[];
+  itemCount?: number; estValue?: number;
 }
 
 const fmtDate = (d: string) => {

@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const STATUS_COLORS: Record<InvoiceStatus, string> = {
   Draft:    "bg-slate-100 text-slate-600 border-slate-200",
@@ -40,7 +41,7 @@ export default function BackOfficeInvoice() {
   const [createOpen, setCreateOpen] = useState(false);
   const [viewInv, setViewInv]       = useState<BackOfficeInvoice | null>(null);
 
-  const { data: invoices = [], isError: invoicesError } = useQuery({
+  const { data: invoices = [], isError: invoicesError, isLoading: invoicesLoading } = useQuery({
     queryKey: ["invoices", "BackOffice"],
     queryFn: () => api.invoices.listByType("BackOffice"),
   });
@@ -143,6 +144,36 @@ export default function BackOfficeInvoice() {
       (inv.customerName ?? "").toLowerCase().includes(q);
     return matchQ && (!statusFilter || inv.status === statusFilter);
   });
+  const invoiceColumns: DataTableColumn<BackOfficeInvoice>[] = [
+    {
+      field: "invoiceNo",
+      headerName: "Invoice No.",
+      minWidth: 140,
+      cellRenderer: params => params.data
+        ? <span className="font-mono font-semibold text-primary">{params.data.invoiceNo ?? params.data.no}</span>
+        : null,
+    },
+    { field: "customerName", headerName: "Customer", minWidth: 180, flex: 1.3 },
+    { field: "issueDate", headerName: "Issued", minWidth: 120 },
+    { field: "dueDate", headerName: "Due", minWidth: 120, valueFormatter: params => params.value || "—" },
+    { field: "subtotal", headerName: "Subtotal", minWidth: 135, dataType: "currency" },
+    { field: "vat", headerName: "VAT", minWidth: 125, dataType: "currency" },
+    { field: "total", headerName: "Total", minWidth: 135, dataType: "currency", cellClass: "font-bold" },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 120,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+  ];
+  const invoiceTotals = {
+    invoiceNo: "TOTAL",
+    subtotal: filtered.reduce((sum, invoice) => sum + Number(invoice.subtotal), 0),
+    vat: filtered.reduce((sum, invoice) => sum + Number(invoice.vat), 0),
+    total: filtered.reduce((sum, invoice) => sum + Number(invoice.total), 0),
+  };
 
   const updateLine = (i: number, field: string, value: string | number) =>
     setForm(p => ({ ...p, lines: p.lines.map((l, idx) => idx === i ? { ...l, [field]: value } : l) }));
@@ -294,50 +325,20 @@ export default function BackOfficeInvoice() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Invoice No.</span><span>Customer</span><span>Issued</span><span>Due</span><span className="text-right">Subtotal</span><span className="text-right">VAT</span><span className="text-right">Total</span><span>Status</span>
-        </div>
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground"><FileText className="w-12 h-12 opacity-20" /><p className="text-sm">No invoices found</p></div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(inv => (
-              <div key={inv.id} onClick={() => setViewInv(inv)} className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3.5 items-center hover:bg-muted/20 transition-colors cursor-pointer">
-                <span className="text-sm font-mono font-semibold text-primary">{inv.invoiceNo}</span>
-                <span className="text-sm font-medium text-foreground">{inv.customerName}</span>
-                <span className="text-sm text-muted-foreground">{inv.issueDate}</span>
-                <span className="text-sm text-muted-foreground">{inv.dueDate || "—"}</span>
-                <span className="text-sm font-mono text-right">{fmtBHD(inv.subtotal)}</span>
-                <span className="text-sm font-mono text-right text-muted-foreground">{fmtBHD(inv.vat)}</span>
-                <span className="text-sm font-mono font-bold text-right">{fmtBHD(inv.total)}</span>
-                <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[inv.status]}`}>{inv.status}</Badge>
-              </div>
-            ))}
-            {filtered.map(inv => (
-              <div key={`m-${inv.id}`} onClick={() => setViewInv(inv)} className="md:hidden px-4 py-3 cursor-pointer active:bg-muted/30 space-y-1.5">
-                <div className="flex items-start justify-between">
-                  <div><p className="text-sm font-mono font-semibold text-primary">{inv.invoiceNo}</p><p className="text-xs text-muted-foreground">{inv.customerName}</p></div>
-                  <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[inv.status]}`}>{inv.status}</Badge>
-                </div>
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{inv.issueDate}</span>
-                  <span className="font-bold text-foreground">{fmtBHD(inv.total)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {/* Totals */}
-        <div className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/30 border-t-2 border-border font-bold text-sm">
-          <span className="col-span-4 text-primary">TOTAL</span>
-          <span className="text-right font-mono">{fmtBHD(filtered.reduce((s, inv) => s + inv.subtotal, 0))}</span>
-          <span className="text-right font-mono text-muted-foreground">{fmtBHD(filtered.reduce((s, inv) => s + inv.vat, 0))}</span>
-          <span className="text-right font-mono">{fmtBHD(filtered.reduce((s, inv) => s + inv.total, 0))}</span>
-          <span />
-        </div>
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={invoiceColumns}
+        loading={invoicesLoading}
+        onRowClicked={(invoice, event) => {
+          if (event.node.rowPinned) return;
+          setViewInv(invoice);
+        }}
+        getRowId={invoice => String(invoice.id)}
+        pinnedBottomRowData={[invoiceTotals]}
+        exportFilename="back-office-invoices"
+        emptyMessage="No invoices found."
+        ariaLabel="Back-office invoices"
+      />
 
       {/* View Invoice dialog */}
       <Dialog open={!!viewInv} onOpenChange={v => !v && setViewInv(null)}>

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { useLocationContext } from "@/context/location-context";
 
 const fmtBHD = (v: number) => `BHD ${v.toFixed(3)}`;
@@ -82,6 +83,22 @@ export default function Wastage() {
     const q = search.toLowerCase();
     return (e.no.toLowerCase().includes(q) || e.item.toLowerCase().includes(q) || e.branch.toLowerCase().includes(q)) && (!reasonFilter || e.reason === reasonFilter);
   });
+  const wastageColumns: DataTableColumn<(typeof entries)[number]>[] = [
+    { field: "no", headerName: "Entry No", minWidth: 140, flex: 0.9, cellRenderer: params => params.data ? (
+      <div className="space-y-1">
+        <span className="font-semibold text-primary">{params.data.no}</span>
+        <div><Badge variant="outline">{params.data.status ?? "Legacy"}</Badge></div>
+      </div>
+    ) : null },
+    { field: "item", headerName: "Item", minWidth: 180, flex: 1.3, cellClass: "font-medium" },
+    { field: "branch", headerName: "Branch", minWidth: 130 },
+    { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
+    { colId: "quantity", headerName: "Qty", minWidth: 100, valueGetter: params => params.data ? `${Number(params.data.qty)} ${params.data.unit}` : "" },
+    { field: "reason", headerName: "Reason", minWidth: 140, cellRenderer: params => params.data
+      ? <Badge variant="outline" className={`text-xs border ${REASON_COLORS[params.data.reason]}`}>{params.data.reason}</Badge>
+      : null },
+    { colId: "lossValue", headerName: "Loss Value", minWidth: 140, dataType: "currency", cellClass: "font-bold text-red-600", valueGetter: params => params.data ? Number(params.data.qty) * Number(params.data.unitCost) : 0 },
+  ];
 
   const postedEntries = entries.filter(entry => entry.status === "Posted");
   const totalLoss = postedEntries.reduce((s, e) => s + Number(e.qty) * Number(e.unitCost), 0);
@@ -135,32 +152,15 @@ export default function Wastage() {
         ))}
       </div>
 
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1fr_1.5fr_1.5fr_1fr_1fr_1fr_1fr] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Entry No</span><span>Item</span><span>Branch</span><span>Date</span><span>Qty</span><span>Reason</span><span className="text-right">Loss Value</span>
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">Loading wastage entries…</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center py-20 gap-3 text-muted-foreground">
-            <Trash2 className="w-12 h-12 opacity-20" /><p className="text-sm">No wastage entries found.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(e => (
-              <div key={e.id} className="grid md:grid-cols-[1fr_1.5fr_1.5fr_1fr_1fr_1fr_1fr] gap-4 px-4 md:px-6 py-4 items-center hover:bg-muted/20 transition-colors">
-                <span className="font-semibold text-primary text-sm">{e.no}<Badge variant="outline" className="block w-fit mt-1">{e.status ?? "Legacy"}</Badge></span>
-                <span className="text-sm font-medium">{e.item}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{e.branch}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{fmtDate(e.date)}</span>
-                <span className="text-sm text-muted-foreground hidden md:block">{Number(e.qty)} {e.unit}</span>
-                <span className="hidden md:block"><Badge variant="outline" className={`text-xs border ${REASON_COLORS[e.reason]}`}>{e.reason}</Badge></span>
-                <span className="text-sm font-bold text-red-600 text-right">{fmtBHD(Number(e.qty) * Number(e.unitCost))}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={wastageColumns}
+        loading={isLoading}
+        getRowId={entry => entry.id}
+        exportFilename="wastage-entries"
+        emptyMessage="No wastage entries found."
+        ariaLabel="Wastage entries"
+      />
 
       {/* Create Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

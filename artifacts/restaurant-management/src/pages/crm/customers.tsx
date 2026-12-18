@@ -15,6 +15,7 @@ import { fmtBHD, type Customer, type CustomerType } from "@/data/shared-data";
 import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { customerImportDefinition } from "@/lib/excel-import-master-data";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 export default function Customers() {
   const { toast } = useToast();
@@ -52,6 +53,55 @@ export default function Customers() {
       (c.contactPerson ?? "").toLowerCase().includes(q);
     return matchQ && (typeFilter === "All" || c.type === typeFilter);
   });
+  const customerColumns: DataTableColumn<Customer>[] = [
+    {
+      field: "type",
+      headerName: "Type",
+      minWidth: 80,
+      maxWidth: 100,
+      cellRenderer: params => params.data?.type === "Corporate"
+        ? <Building2 className="h-4 w-4 text-blue-500" aria-label="Corporate" />
+        : params.data ? <UserCircle className="h-4 w-4 text-indigo-500" aria-label="Individual" /> : null,
+    },
+    {
+      field: "name",
+      headerName: "Name",
+      minWidth: 180,
+      flex: 1.3,
+      cellRenderer: params => params.data ? (
+        <div className="min-w-0">
+          <div className="truncate font-semibold text-primary">{params.data.name}</div>
+          {params.data.contactPerson && <div className="truncate text-xs text-muted-foreground">{params.data.contactPerson}</div>}
+        </div>
+      ) : null,
+    },
+    { field: "phone", headerName: "Contact", minWidth: 140 },
+    { field: "email", headerName: "Email", minWidth: 180, flex: 1 },
+    { field: "totalOrders", headerName: "Orders", minWidth: 110, valueFormatter: params => `${Number(params.value ?? 0)} orders` },
+    { field: "totalSpend", headerName: "Total Spend", minWidth: 140, dataType: "currency" },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      minWidth: 100,
+      maxWidth: 120,
+      sortable: false,
+      excludeFromExport: true,
+      cellRenderer: params => {
+        const customer = params.data as Customer | undefined;
+        if (!customer) return null;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label={`View ${customer.name}`} onClick={event => { event.stopPropagation(); setViewCustomer(customer); }}>
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label={`Edit ${customer.name}`} onClick={event => openEdit(customer, event)}>
+              <Edit2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
 
   const openCreate = () => {
     setForm({ type: "Individual", status: "Active" });
@@ -134,46 +184,16 @@ export default function Customers() {
         </TabsList>
       </Tabs>
 
-      {/* Table — desktop */}
-      <Card className="hidden md:block rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="grid grid-cols-[0.4fr_2fr_1fr_1.5fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Type</span><span>Name</span><span>Contact</span><span>Email</span><span>Orders</span><span>Total Spend</span><span className="text-right">Actions</span>
-        </div>
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-            <Building2 className="w-12 h-12 opacity-20" />
-            <p className="text-sm">No customers found</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(c => (
-              <div
-                key={c.id}
-                onClick={() => setViewCustomer(c)}
-                className="grid grid-cols-[0.4fr_2fr_1fr_1.5fr_1fr_1fr_auto] gap-4 px-6 py-3.5 items-center hover:bg-muted/20 transition-colors cursor-pointer"
-              >
-                <span>
-                  {c.type === "Corporate"
-                    ? <Building2 className="w-4 h-4 text-blue-500" />
-                    : <UserCircle className="w-4 h-4 text-indigo-500" />}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-primary truncate">{c.name}</p>
-                  {c.contactPerson && <p className="text-xs text-muted-foreground truncate">{c.contactPerson}</p>}
-                </div>
-                <span className="text-sm text-muted-foreground">{c.phone}</span>
-                <span className="text-sm text-muted-foreground truncate">{c.email}</span>
-                <span className="text-sm font-medium">{c.totalOrders} orders</span>
-                <span className="text-sm font-semibold">{fmtBHD(c.totalSpend)}</span>
-                <div className="flex items-center justify-end gap-1 opacity-60 hover:opacity-100">
-                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={e => { e.stopPropagation(); setViewCustomer(c); }}><Eye className="w-4 h-4" /></Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={e => openEdit(c, e)}><Edit2 className="w-4 h-4" /></Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={customerColumns}
+        onRowClicked={customer => setViewCustomer(customer)}
+        getRowId={customer => customer.id}
+        exportFilename="customers"
+        emptyMessage="No customers found."
+        ariaLabel="Customers"
+        className="hidden md:block"
+      />
 
       {/* Mobile */}
       <div className="md:hidden space-y-3">

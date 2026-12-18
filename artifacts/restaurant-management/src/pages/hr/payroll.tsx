@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { netPay, fmtBHD, type PayrollEntry, type PayrollStatus } from "@/data/shared-data";
 import { api } from "@/lib/api";
 import { useStaffAuth } from "@/context/auth-context";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 function monthKey(period: string) {
   const trimmed = period.trim();
@@ -382,6 +383,65 @@ export default function Payroll() {
     const matchQ = e.name.toLowerCase().includes(q) || (e.employeeId ?? "").toLowerCase().includes(q) || e.department.toLowerCase().includes(q);
     return matchQ && (!statusFilter || e.status === statusFilter);
   });
+  const payrollColumns: DataTableColumn<PayrollEntry>[] = [
+    {
+      field: "name",
+      headerName: "Employee",
+      minWidth: 270,
+      flex: 1.7,
+      autoHeight: true,
+      wrapText: true,
+      cellRenderer: params => {
+        const entry = params.data;
+        if (!entry) return null;
+        if (params.node?.rowPinned) return <span className="font-bold text-primary">TOTAL</span>;
+        const summary = hrChecksReady ? getHrSummary(entry.employeeId) : null;
+        const warnings = summary ? payrollHrWarnings(summary) : [];
+        return (
+          <div className="min-w-0 py-1">
+            <div className="truncate font-semibold">
+              {entry.name} {entry.isDemo && <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-[9px] text-amber-800">Synthetic demo</Badge>}
+            </div>
+            <div className="truncate text-xs text-muted-foreground">{entry.employeeId} · {entry.branch}</div>
+            {summary && <div className={`truncate text-[10px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
+              {warnings.length ? "Review HR checks" : "HR checks recorded"} · Sched {summary.scheduledDays}d · Att {summary.attendanceRecords} · TS {summary.approvedTimesheetHours.toFixed(1)}h
+            </div>}
+          </div>
+        );
+      },
+    },
+    { field: "department", headerName: "Dept", minWidth: 120 },
+    { field: "basicSalary", headerName: "Basic", minWidth: 130, dataType: "currency" },
+    { field: "allowances", headerName: "Allow.", minWidth: 130, dataType: "currency" },
+    { field: "overtime", headerName: "OT", minWidth: 120, dataType: "currency", valueFormatter: params => Number(params.value ?? 0) > 0 ? fmtBHD(Number(params.value)) : "—" },
+    { field: "deductions", headerName: "Deduct.", minWidth: 135, dataType: "currency", cellClass: "text-red-600", valueFormatter: params => Number(params.value ?? 0) > 0 ? `(${fmtBHD(Number(params.value))})` : "—" },
+    { field: "socialInsurance", headerName: "SIO", minWidth: 125, dataType: "currency", cellClass: "text-amber-600" },
+    { colId: "netPay", headerName: "Net Pay", minWidth: 140, dataType: "currency", cellClass: "font-bold text-emerald-700", valueGetter: params => params.data ? netPay(params.data) : 0 },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 150,
+      cellRenderer: params => {
+        const entry = params.data;
+        if (!entry || params.node?.rowPinned) return null;
+        return (
+          <div>
+            <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[entry.status]}`}>{entry.status}</Badge>
+            {entry.status !== "Draft" && (entry as any).financePostingStatus !== "Posted" && <div className="mt-1 text-[10px] leading-tight text-amber-700">Finance review required</div>}
+          </div>
+        );
+      },
+    },
+  ];
+  const payrollTotals = {
+    name: "TOTAL",
+    basicSalary: filtered.reduce((sum, entry) => sum + Number(entry.basicSalary), 0),
+    allowances: filtered.reduce((sum, entry) => sum + Number(entry.allowances), 0),
+    overtime: filtered.reduce((sum, entry) => sum + Number(entry.overtime), 0),
+    deductions: filtered.reduce((sum, entry) => sum + Number(entry.deductions), 0),
+    socialInsurance: filtered.reduce((sum, entry) => sum + Number(entry.socialInsurance), 0),
+    netPay: filtered.reduce((sum, entry) => sum + netPay(entry), 0),
+  };
 
   const totalGross = monthRows.reduce((s, e) => s + Number(e.basicSalary) + Number(e.allowances) + Number(e.overtime), 0);
   const totalDeductions = monthRows.reduce((s, e) => s + Number(e.deductions) + Number(e.socialInsurance), 0);
@@ -570,92 +630,22 @@ export default function Payroll() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_1fr_auto] gap-3 px-5 py-3 bg-muted/40 border-b border-border text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Employee</span><span>Dept</span><span className="text-right">Basic</span>
-          <span className="text-right">Allow.</span><span className="text-right">OT</span>
-          <span className="text-right text-red-700">Deduct.</span><span className="text-right text-amber-700">SIO</span>
-          <span className="text-right text-emerald-700">Net Pay</span><span>Status</span>
-        </div>
-        <div className="divide-y divide-border/50">
-          {filtered.map(e => (
-            <div
-              key={e.id}
-              onClick={() => { setReviewConfirmed(false); setViewEntry(e); }}
-              className="hidden md:grid grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_1fr_auto] gap-3 px-5 py-3 items-center hover:bg-muted/10 transition-colors cursor-pointer"
-            >
-              <div>
-                <p className="text-sm font-semibold text-foreground">{e.name} {e.isDemo && <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-[9px] text-amber-800">Synthetic demo</Badge>}</p>
-                <p className="text-xs text-muted-foreground">{e.employeeId} · {e.branch}</p>
-                {hrChecksReady && (() => {
-                  const summary = getHrSummary(e.employeeId);
-                  const warnings = payrollHrWarnings(summary);
-                  return (
-                    <p className={`mt-1 text-[10px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
-                      {warnings.length ? "Review HR checks" : "HR checks recorded"} · Sched {summary.scheduledDays}d · Att {summary.attendanceRecords} · TS {summary.approvedTimesheetHours.toFixed(1)}h
-                    </p>
-                  );
-                })()}
-              </div>
-              <span className="text-xs text-muted-foreground">{e.department}</span>
-              <span className="text-sm font-mono text-right">{fmtBHD(e.basicSalary)}</span>
-              <span className="text-sm font-mono text-right">{fmtBHD(e.allowances)}</span>
-              <span className="text-sm font-mono text-right">{e.overtime > 0 ? fmtBHD(e.overtime) : "—"}</span>
-              <span className="text-sm font-mono text-right text-red-600">{e.deductions > 0 ? `(${fmtBHD(e.deductions)})` : "—"}</span>
-              <span className="text-sm font-mono text-right text-amber-600">{fmtBHD(e.socialInsurance)}</span>
-              <span className="text-sm font-mono text-right font-bold text-emerald-700">{fmtBHD(netPay(e))}</span>
-              <div className="space-y-1">
-                <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
-                {e.status !== "Draft" && (e as any).financePostingStatus !== "Posted" && (
-                  <p className="max-w-[120px] text-[10px] leading-tight text-amber-700">Finance review required</p>
-                )}
-              </div>
-            </div>
-          ))}
-          {/* Mobile */}
-          {filtered.map(e => (
-            <div key={`m-${e.id}`} onClick={() => { setReviewConfirmed(false); setViewEntry(e); }} className="md:hidden px-4 py-3 space-y-1.5 cursor-pointer active:bg-muted/30">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-semibold">{e.name} {e.isDemo && <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-[9px] text-amber-800">Synthetic demo</Badge>}</p>
-                  <p className="text-xs text-muted-foreground">{e.employeeId} · {e.department}</p>
-                  {hrChecksReady && (() => {
-                    const summary = getHrSummary(e.employeeId);
-                    const warnings = payrollHrWarnings(summary);
-                    return (
-                      <p className={`mt-1 text-[10px] ${warnings.length ? "text-amber-700" : "text-emerald-700"}`}>
-                      {warnings.length ? "Review HR checks" : "HR checks recorded"} · Sched {summary.scheduledDays}d · Leave {summary.leaveExcusedDays}d excused · TS {summary.approvedTimesheetHours.toFixed(1)}h
-                      </p>
-                    );
-                  })()}
-                </div>
-                <div className="text-right">
-                  <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[e.status]}`}>{e.status}</Badge>
-                  {e.status !== "Draft" && (e as any).financePostingStatus !== "Posted" && (
-                    <p className="mt-1 text-[10px] leading-tight text-amber-700">Finance review</p>
-                  )}
-                </div>
-              </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground">Net Pay</span>
-                <span className="font-bold text-emerald-700">{fmtBHD(netPay(e))}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-        {/* Totals */}
-        <div className="hidden md:grid grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_1fr_auto] gap-3 px-5 py-3 bg-muted/30 border-t-2 border-border font-bold text-sm">
-          <span className="col-span-2 text-primary">TOTAL</span>
-          <span className="text-right font-mono">{fmtBHD(filtered.reduce((s, e) => s + e.basicSalary, 0))}</span>
-          <span className="text-right font-mono">{fmtBHD(filtered.reduce((s, e) => s + e.allowances, 0))}</span>
-          <span className="text-right font-mono">{fmtBHD(filtered.reduce((s, e) => s + e.overtime, 0))}</span>
-          <span className="text-right font-mono text-red-600">{fmtBHD(filtered.reduce((s, e) => s + e.deductions, 0))}</span>
-          <span className="text-right font-mono text-amber-600">{fmtBHD(filtered.reduce((s, e) => s + e.socialInsurance, 0))}</span>
-          <span className="text-right font-mono text-emerald-700">{fmtBHD(filtered.reduce((s, e) => s + netPay(e), 0))}</span>
-          <span />
-        </div>
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={payrollColumns}
+        density="comfortable"
+        onRowClicked={(entry, event) => {
+          if (event.node.rowPinned) return;
+          setReviewConfirmed(false);
+          setViewEntry(entry);
+        }}
+        getRowId={entry => entry.id}
+        pinnedBottomRowData={[payrollTotals]}
+        exportFilename="payroll-register"
+        emptyMessage="No payroll records match these filters."
+        ariaLabel="Payroll register"
+        className="hidden md:block"
+      />
 
       <Dialog open={generateOpen} onOpenChange={open => !generationPending && setGenerateOpen(open)}>
         <DialogContent className="sm:max-w-[760px] rounded-2xl">

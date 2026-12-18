@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import api from "@/lib/api";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 type TimesheetStatus = "Draft" | "Submitted" | "Approved" | "Rejected";
 
@@ -76,6 +77,32 @@ export default function Timesheets() {
     const matchFilter = !statusFilter || t.status === statusFilter;
     return matchSearch && matchFilter;
   });
+  const timesheetColumns: DataTableColumn<Timesheet>[] = [
+    {
+      field: "employee",
+      headerName: "Employee / Role",
+      minWidth: 190,
+      flex: 1.2,
+      cellRenderer: params => params.data ? (
+        <div className="min-w-0">
+          <div className="truncate font-semibold">{params.data.employee}</div>
+          <div className="truncate text-xs text-muted-foreground">{params.data.role}</div>
+        </div>
+      ) : null,
+    },
+    { field: "department", headerName: "Department", minWidth: 140 },
+    { field: "date", headerName: "Date", minWidth: 120 },
+    { colId: "time", headerName: "Time", minWidth: 150, valueGetter: params => params.data ? `${params.data.startTime} - ${params.data.endTime}` : "" },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 120,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[params.data.status]}`}>{params.data.status}</Badge>
+        : null,
+    },
+    { field: "totalHours", headerName: "Total Hrs", minWidth: 110, dataType: "number", decimals: 2, valueFormatter: params => `${Number(params.value ?? 0)}h` },
+  ];
 
   const calcHours = (start: string, end: string) => {
     if (!start || !end) return 0;
@@ -186,33 +213,17 @@ export default function Timesheets() {
             ))}
           </div>
 
-          <Card className="hidden md:block rounded-2xl border-border/50 shadow-sm overflow-hidden">
-            <div className="grid grid-cols-[2fr_1.5fr_1fr_1.5fr_1fr_1fr] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-              <span>Employee / Role</span><span>Department</span><span>Date</span><span>Time</span><span>Status</span><span className="text-right">Total Hrs</span>
-            </div>
-            {filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
-                <Clock className="w-12 h-12 opacity-20" />
-                <p className="text-sm">{search ? "No timesheets match your search" : "No timesheets logged"}</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/50">
-                {filtered.map(entry => (
-                  <div key={entry.id} onClick={() => setSelected(entry)} className="grid grid-cols-[2fr_1.5fr_1fr_1.5fr_1fr_1fr] gap-4 px-6 py-4 items-center hover:bg-muted/30 transition-colors cursor-pointer">
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-semibold text-foreground text-sm">{entry.employee}</span>
-                      <span className="text-xs text-muted-foreground truncate">{entry.role}</span>
-                    </div>
-                    <span className="text-sm font-medium">{entry.department}</span>
-                    <span className="text-sm text-muted-foreground">{entry.date}</span>
-                    <span className="text-sm font-medium tabular-nums">{entry.startTime} - {entry.endTime}</span>
-                    <span><Badge variant="outline" className={`text-xs font-semibold border ${STATUS_COLORS[entry.status]}`}>{entry.status}</Badge></span>
-                    <span className="text-sm font-bold text-foreground text-right tabular-nums">{entry.totalHours}h</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+          <DataTable
+            data={filtered}
+            columns={timesheetColumns}
+            loading={loading}
+            onRowClicked={entry => setSelected(entry)}
+            getRowId={entry => entry.id}
+            exportFilename="timesheets"
+            emptyMessage={search ? "No timesheets match your search." : "No timesheets logged."}
+            ariaLabel="Timesheets"
+            className="hidden md:block"
+          />
 
           <div className="md:hidden space-y-3">
             {filtered.map(entry => (

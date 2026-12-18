@@ -18,6 +18,7 @@ import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseOrderImportDefinition } from "@/lib/excel-import-transactions";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { getGetInventoryCatalogQueryKey, useGetInventoryCatalog } from "@workspace/api-client-react";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 const STATUS_COLORS: Record<POStatus, string> = {
   Draft:     "bg-slate-100 text-slate-600 border-slate-200",
@@ -123,6 +124,58 @@ export default function PurchaseOrders() {
     const matchQ = (o.poNumber ?? "").toLowerCase().includes(q) || (o.vendorName ?? "").toLowerCase().includes(q);
     return matchQ && (!statusFilter || o.status === statusFilter);
   });
+  const purchaseOrderColumns: DataTableColumn<PurchaseOrder>[] = [
+    { field: "poNumber", headerName: "PO No.", minWidth: 130, flex: 0.9, cellClass: "font-mono font-semibold text-primary" },
+    { field: "vendorName", headerName: "Vendor", minWidth: 200, flex: 1.4 },
+    { field: "issueDate", headerName: "Issued", minWidth: 125 },
+    { field: "deliveryDate", headerName: "Delivery", minWidth: 125, valueFormatter: params => params.value || "—" },
+    {
+      field: "total",
+      headerName: "Goods Value",
+      minWidth: 150,
+      dataType: "currency",
+      cellRenderer: params => params.data ? (
+        <div className="text-right">
+          <div className="font-semibold">{fmtBHD(Number(params.data.total))}</div>
+          {params.data.estimatedGrossTotal != null && (
+            <div className="text-[10px] font-normal text-muted-foreground">Est. incl. VAT {fmtBHD(Number(params.data.estimatedGrossTotal))}</div>
+          )}
+        </div>
+      ) : null,
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 150,
+      cellRenderer: params => params.data
+        ? <Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[params.data.status as POStatus] ?? ""}`}>{receiptStatusLabel(params.data.status)}</Badge>
+        : null,
+    },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      minWidth: 130,
+      maxWidth: 160,
+      sortable: false,
+      excludeFromExport: true,
+      cellRenderer: params => {
+        const order = params.data as PurchaseOrder | undefined;
+        if (!order) return null;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label={`View ${order.poNumber}`} onClick={event => { event.stopPropagation(); setViewPO(order); }}>
+              <Eye className="h-4 w-4" />
+            </Button>
+            {(["Draft", "Approved"] as POStatus[]).includes(order.status as POStatus) && (
+              <Button variant="ghost" size="sm" className="h-8 rounded-lg px-2 text-xs" onClick={event => { event.stopPropagation(); advanceStatus(order.id); }}>
+                {order.status === "Draft" ? "Submit →" : "Advance →"}
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   const updateLine = (i: number, field: string, value: string | number) => {
     setForm(p => ({
@@ -240,51 +293,16 @@ export default function PurchaseOrders() {
         ))}
       </div>
 
-      {/* Table */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <div className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>PO No.</span><span>Vendor</span><span>Issued</span><span>Delivery</span><span className="text-right">Goods Value</span><span>Status</span><span className="text-right">Actions</span>
-        </div>
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground"><ShoppingCart className="w-12 h-12 opacity-20" /><p className="text-sm">No purchase orders found</p></div>
-        ) : (
-          <div className="divide-y divide-border/50">
-            {filtered.map(o => (
-              <div key={o.id} onClick={() => setViewPO(o)} className="hidden md:grid grid-cols-[1.2fr_2fr_1fr_1fr_1fr_1fr_auto] gap-4 px-6 py-3.5 items-center hover:bg-muted/20 transition-colors cursor-pointer">
-                <span className="text-sm font-mono font-semibold text-primary">{o.poNumber}</span>
-                <span className="text-sm font-medium text-foreground">{o.vendorName}</span>
-                <span className="text-sm text-muted-foreground">{o.issueDate}</span>
-                <span className="text-sm text-muted-foreground">{o.deliveryDate || "—"}</span>
-                <span className="text-sm font-semibold font-mono text-right">{fmtBHD(o.total)}
-                  {o.estimatedGrossTotal != null && <span className="block text-[10px] text-muted-foreground font-normal">Est. incl. VAT {fmtBHD(o.estimatedGrossTotal)}</span>}
-                </span>
-                <Badge variant="outline" className={`text-[10px] font-semibold border w-fit ${STATUS_COLORS[o.status as POStatus] ?? ""}`}>{receiptStatusLabel(o.status)}</Badge>
-                <div className="flex items-center justify-end gap-1 opacity-60 hover:opacity-100">
-                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={ev => { ev.stopPropagation(); setViewPO(o); }}><Eye className="w-4 h-4" /></Button>
-                  {(["Draft","Approved"] as POStatus[]).includes(o.status as POStatus) && (
-                    <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs px-2" onClick={ev => { ev.stopPropagation(); advanceStatus(o.id); }}>
-                      {o.status === "Draft" ? "Submit →" : "Advance →"}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-            {filtered.map(o => (
-              <div key={`m-${o.id}`} onClick={() => setViewPO(o)} className="md:hidden px-4 py-3 cursor-pointer active:bg-muted/30 space-y-1.5">
-                <div className="flex items-start justify-between">
-                  <div><p className="text-sm font-mono font-semibold text-primary">{o.poNumber}</p><p className="text-xs text-muted-foreground">{o.vendorName}</p></div>
-                  <Badge variant="outline" className={`text-[9px] font-semibold border ${STATUS_COLORS[o.status as POStatus] ?? ""}`}>{receiptStatusLabel(o.status)}</Badge>
-                </div>
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{o.issueDate}</span>
-                  <span className="font-semibold text-foreground">{fmtBHD(o.total)}</span>
-                </div>
-                {o.estimatedGrossTotal != null && <p className="text-xs text-muted-foreground text-right">Est. incl. VAT {fmtBHD(o.estimatedGrossTotal)}</p>}
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={filtered}
+        columns={purchaseOrderColumns}
+        loading={ordersLoading}
+        onRowClicked={order => setViewPO(order)}
+        getRowId={order => String(order.id)}
+        exportFilename="purchase-orders"
+        emptyMessage="No purchase orders found."
+        ariaLabel="Purchase orders"
+      />
 
       {/* View PO dialog */}
       <Dialog open={!!viewPO} onOpenChange={v => !v && setViewPO(null)}>

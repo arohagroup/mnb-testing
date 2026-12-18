@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { LOCATION_NAMES } from "@/context/location-context";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 
 type BranchStatus = "Active" | "Inactive";
 type BranchType = "Restaurant";
@@ -97,6 +98,69 @@ export default function CompanyBranches() {
     b.code.toLowerCase().includes(search.toLowerCase()) ||
     b.manager.toLowerCase().includes(search.toLowerCase())
   );
+  const branchColumns: DataTableColumn<Branch>[] = [
+    { field: "code", headerName: "Code", minWidth: 100, maxWidth: 130, cellClass: "font-mono font-semibold text-muted-foreground" },
+    {
+      field: "name",
+      headerName: "Branch Name",
+      minWidth: 190,
+      flex: 1.3,
+      cellRenderer: params => params.data ? (
+        <div className="min-w-0">
+          <div className="truncate font-bold">{params.data.name}</div>
+          <div className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+            <MapPin className="h-3 w-3 shrink-0" /> {params.data.address}
+          </div>
+        </div>
+      ) : null,
+    },
+    { field: "manager", headerName: "Manager", minWidth: 140 },
+    {
+      field: "contact",
+      headerName: "Contact",
+      minWidth: 150,
+      cellRenderer: params => params.data ? (
+        <div>
+          <div>{params.data.contact}</div>
+          {params.data.vat !== "-" && <div className="text-xs text-muted-foreground">VAT: {params.data.vat}</div>}
+        </div>
+      ) : null,
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 110,
+      cellRenderer: params => params.data ? (
+        <Badge variant="outline" className={`text-[10px] font-semibold uppercase tracking-wider border ${params.data.status === "Active"
+          ? "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400"
+          : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400"}`}>
+          {params.data.status}
+        </Badge>
+      ) : null,
+    },
+    {
+      colId: "actions",
+      headerName: "Actions",
+      minWidth: 100,
+      maxWidth: 120,
+      sortable: false,
+      excludeFromExport: true,
+      cellRenderer: params => {
+        const branch = params.data as Branch | undefined;
+        if (!branch) return null;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" title={branch.status === "Active" ? "Deactivate" : "Activate"} aria-label={branch.status === "Active" ? `Deactivate ${branch.name}` : `Activate ${branch.name}`} onClick={event => { event.stopPropagation(); toggleStatus(branch.id); }}>
+              <Power className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" title="Edit" aria-label={`Edit ${branch.name}`} onClick={event => { event.stopPropagation(); openEdit(branch); }}>
+              <Edit2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
 
   // ── Company save ─────────────────────────────────────────────────────────────
   const handleSaveCompany = async () => {
@@ -316,70 +380,16 @@ export default function CompanyBranches() {
             </Button>
           </div>
 
-          {/* Table — desktop */}
-          <Card className="hidden md:block rounded-2xl border-border/50 shadow-sm overflow-hidden">
-            <div className="grid grid-cols-[1fr_2fr_1.5fr_1.5fr_1fr_auto] gap-4 px-6 py-3 bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-              <span>Code</span>
-              <span>Branch Name</span>
-              <span>Manager</span>
-              <span>Contact</span>
-              <span>Status</span>
-              <span className="text-right">Actions</span>
-            </div>
-            {branchesLoading ? (
-              <div className="flex items-center justify-center py-20">
-                <Loader2 className="w-7 h-7 animate-spin text-muted-foreground" />
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
-                <Store className="w-12 h-12 opacity-20" />
-                <p className="text-sm">No branches found</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border/50">
-                {filtered.map(branch => (
-                  <div
-                    key={branch.id}
-                    className={`grid grid-cols-[1fr_2fr_1.5fr_1.5fr_1fr_auto] gap-4 px-6 py-4 items-center hover:bg-muted/20 transition-colors ${branch.status === "Inactive" ? "opacity-60 grayscale-[0.3]" : ""}`}
-                  >
-                    <span className="font-mono text-xs font-semibold text-muted-foreground bg-muted/50 px-2 py-1 rounded-md w-fit">
-                      {branch.code}
-                    </span>
-                    <div className="flex flex-col min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-foreground truncate">{branch.name}</span>
-                      </div>
-                      <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
-                        <MapPin className="w-3 h-3" /> {branch.address}
-                      </span>
-                    </div>
-                    <span className="text-sm font-medium">{branch.manager}</span>
-                    <div className="flex flex-col">
-                      <span className="text-sm">{branch.contact}</span>
-                      {branch.vat !== "-" && <span className="text-xs text-muted-foreground">VAT: {branch.vat}</span>}
-                    </div>
-                    <span>
-                      <Badge variant="outline" className={`text-[10px] font-semibold uppercase tracking-wider border ${
-                        branch.status === "Active"
-                          ? "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400"
-                          : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400"
-                      }`}>
-                        {branch.status}
-                      </Badge>
-                    </span>
-                    <div className="flex items-center justify-end gap-1 opacity-80 hover:opacity-100 transition-opacity">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={() => toggleStatus(branch.id)} title={branch.status === "Active" ? "Deactivate" : "Activate"}>
-                        <Power className="w-4 h-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={() => openEdit(branch)} title="Edit">
-                        <Edit2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+          <DataTable
+            data={filtered}
+            columns={branchColumns}
+            loading={branchesLoading}
+            getRowId={branch => branch.id}
+            exportFilename="company-branches"
+            emptyMessage="No branches found."
+            ariaLabel="Company branches"
+            className="hidden md:block"
+          />
 
           {/* List — mobile */}
           <div className="md:hidden space-y-3">
