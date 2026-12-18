@@ -395,3 +395,20 @@ table :is(th, td).text-right {
   height: 12px;
   flex: 0 0 auto;
 }
+
+.popup-detail-dialog {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+button:not(:disabled):not([aria-disabled="true"]),
+a[href]:not([aria-disabled="true"]),
+[role="button"]:not(:disabled):not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"]:disabled,
+[role="button"][aria-disabled="true"] {
+  cursor: not-allowed;
+}

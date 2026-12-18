@@ -312,7 +312,7 @@ export default function PurchaseRequests() {
       {/* View Dialog */}
       {viewPR && (
         <Dialog open onOpenChange={() => setViewPR(null)}>
-          <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-x-hidden overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 flex-wrap">
                 <ClipboardList className="h-5 w-5" /> {viewPR.no}

@@ -220,7 +220,7 @@ export default function Customers() {
 
       {/* View Dialog */}
       <Dialog open={!!viewCustomer} onOpenChange={v => !v && setViewCustomer(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-x-hidden overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               {viewCustomer?.type === "Corporate" ? <Building2 className="w-5 h-5 text-blue-500" /> : <UserCircle className="w-5 h-5 text-indigo-500" />}

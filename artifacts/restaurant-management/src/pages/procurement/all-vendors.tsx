@@ -708,7 +708,7 @@ export default function AllVendors() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
-        <DialogContent className="flex max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-full">
+        <DialogContent className="popup-detail-dialog min-w-0 flex max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-full">
           {selected && (() => {
             const payment = paymentByActivityId.get(selected.id);
             const invoice = invoiceByActivityId.get(selected.id);

@@ -492,7 +492,7 @@ export default function GoodsReceiptNoteReturn() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!selectedReturn} onOpenChange={open => { if (!open) setSelectedReturn(null); }}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
+        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-x-hidden overflow-y-auto rounded-2xl">
           <DialogHeader>
             <NavigationContextBreadcrumb destination="Goods Receipt Note Return" />
             <DialogTitle>{selectedReturn?.no}</DialogTitle>

@@ -346,7 +346,7 @@ export default function Vendors() {
 
       {/* View Dialog */}
       <Dialog open={!!viewVendor} onOpenChange={v => !v && setViewVendor(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-x-hidden overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" />{viewVendor?.name}</DialogTitle>
             <DialogDescription>{viewVendor?.category} Supplier</DialogDescription>

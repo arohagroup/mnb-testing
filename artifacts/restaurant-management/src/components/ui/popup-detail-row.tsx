@@ -22,7 +22,17 @@ export function PopupDetailRow({ fields, ariaLabel, className }: PopupDetailRowP
     <div
       role="region"
       aria-label={ariaLabel}
-      className={cn("w-full overflow-x-auto rounded-xl border border-border/70 bg-background", className)}
+      tabIndex={0}
+      onWheel={event => {
+        const strip = event.currentTarget;
+        if (strip.scrollWidth <= strip.clientWidth) return;
+        const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+        if (delta === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        strip.scrollLeft += delta;
+      }}
+      className={cn("popup-detail-row min-w-0 max-w-full w-full overscroll-x-contain overflow-x-auto rounded-xl border border-border/70 bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
     >
       <dl className="flex w-max min-w-full divide-x divide-border/70">
         {fields.map(({ label, value, valueClassName }, index) => (

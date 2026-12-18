@@ -343,7 +343,7 @@ export default function BackOfficeInvoice() {
 
       {/* View Invoice dialog */}
       <Dialog open={!!viewInv} onOpenChange={v => !v && setViewInv(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-x-hidden overflow-y-auto">
           {viewInv && (
             <>
               <DialogHeader>

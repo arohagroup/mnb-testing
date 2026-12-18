@@ -182,7 +182,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
 
   return (
     <Dialog open={!!account} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="flex w-[calc(100vw-2rem)] max-h-[90vh] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-border/80 bg-background p-0 shadow-xl">
+      <DialogContent className="popup-detail-dialog min-w-0 flex w-[calc(100vw-2rem)] max-h-[90vh] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-border/80 bg-background p-0 shadow-xl">
         <DialogHeader>
           <div className="border-b bg-muted/20 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
             <div className="flex flex-wrap items-start justify-between gap-4">

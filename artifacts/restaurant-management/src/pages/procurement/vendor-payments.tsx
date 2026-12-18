@@ -461,7 +461,7 @@ export default function VendorPayments() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!viewPayment} onOpenChange={open => !open && setViewPayment(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
+        <DialogContent className="popup-detail-dialog min-w-0 w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-x-hidden overflow-y-auto rounded-2xl">
           <DialogHeader>
             <NavigationContextBreadcrumb destination="Vendor Payment" />
             <DialogTitle>{viewPayment?.paymentNo}</DialogTitle>
