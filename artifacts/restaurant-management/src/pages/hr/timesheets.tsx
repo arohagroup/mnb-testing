@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import api from "@/lib/api";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 type TimesheetStatus = "Draft" | "Submitted" | "Approved" | "Rejected";
 
@@ -280,7 +281,7 @@ export default function Timesheets() {
 
       {/* Review Dialog */}
       <Dialog open={!!selected} onOpenChange={v => !v && setSelected(null)}>
-        <DialogContent className="sm:max-w-[460px] rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
               <span>Timesheet Review</span>
@@ -298,18 +299,16 @@ export default function Timesheets() {
                   <p className="text-sm text-muted-foreground">{selected.role} · {selected.department}</p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-y-4 gap-x-3 text-sm">
-                <div><p className="text-xs text-muted-foreground mb-0.5">Date</p><p className="font-medium">{selected.date}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Project/Task</p><p className="font-medium">{selected.project}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Shift</p><p className="font-medium">{selected.startTime} - {selected.endTime}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Total Hours</p><p className="font-bold text-primary text-base">{selected.totalHours}h</p></div>
-                {selected.description && (
-                  <div className="col-span-2">
-                    <p className="text-xs text-muted-foreground mb-0.5">Description</p>
-                    <p className="text-sm bg-muted/30 p-3 rounded-lg border">{selected.description}</p>
-                  </div>
-                )}
-              </div>
+              <PopupDetailRow
+                ariaLabel="Timesheet details"
+                fields={[
+                  { label: "Date", value: selected.date },
+                  { label: "Project/Task", value: selected.project },
+                  { label: "Shift", value: `${selected.startTime} - ${selected.endTime}` },
+                  { label: "Total Hours", value: `${selected.totalHours}h`, valueClassName: "font-bold text-primary" },
+                  ...(selected.description ? [{ label: "Description", value: selected.description }] : []),
+                ]}
+              />
               <div className="border-t border-border pt-4 space-y-2">
                 <Label className="text-sm font-semibold">Change Status</Label>
                 <div className="grid grid-cols-2 gap-2">

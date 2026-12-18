@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -900,7 +901,7 @@ export default function EInvoices() {
       </Dialog>
 
       <Dialog open={!!selectedInvoice} onOpenChange={open => !open && setSelectedInvoice(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-[700px]">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
           {selectedInvoice && (
             <>
               <DialogHeader>
@@ -911,14 +912,15 @@ export default function EInvoices() {
                 </DialogTitle>
                 <DialogDescription>{selectedInvoice.customerName} · {selectedInvoice.branch}</DialogDescription>
               </DialogHeader>
-              <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                {[
-                  ["Issue date", fmtDate(selectedInvoice.issueDate)],
-                  ["Due date", fmtDate(selectedInvoice.dueDate)],
-                  ["Outstanding", fmtBHD(Number(selectedInvoice.amountDue))],
-                  ["Total", fmtBHD(Number(selectedInvoice.total))],
-                ].map(([label, value]) => <div key={label} className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>)}
-              </div>
+              <PopupDetailRow
+                ariaLabel="E-invoice details"
+                fields={[
+                  { label: "Issue Date", value: fmtDate(selectedInvoice.issueDate) },
+                  { label: "Due Date", value: fmtDate(selectedInvoice.dueDate) },
+                  { label: "Outstanding", value: fmtBHD(Number(selectedInvoice.amountDue)) },
+                  { label: "Total", value: fmtBHD(Number(selectedInvoice.total)) },
+                ]}
+              />
               <DataTable
                 data={(selectedInvoice.items ?? []) as any[]}
                 columns={[

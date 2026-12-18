@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatFinanceCreator } from "@/lib/finance-display";
@@ -283,36 +284,32 @@ export default function GeneralLedger() {
         <p role="status" className="text-sm text-amber-700">Could not refresh the general ledger. Showing the last loaded data.</p>
       )}
       <Dialog open={!!selectedLine} onOpenChange={(open) => { if (!open) setSelectedLine(null); }}>
-        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{selectedLine ? `Journal ${selectedLine.voucher}` : "Journal details"}</DialogTitle>
           </DialogHeader>
           {selectedLine && (
             <div className="space-y-5">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                {[
-                  ["Voucher Type", voucherTypeLabel(String(selectedLine.voucher_type ?? selectedLine.voucherType ?? ""))],
+              <PopupDetailRow
+                ariaLabel="Journal details"
+                fields={[
+                  { label: "Voucher Type", value: voucherTypeLabel(String(selectedLine.voucher_type ?? selectedLine.voucherType ?? "")) },
                   ...(selectedLine.stored_voucher_type && selectedLine.stored_voucher_type !== selectedLine.voucher_type
-                    ? [["Originally stored type", voucherTypeLabel(String(selectedLine.stored_voucher_type))]]
+                    ? [{ label: "Originally stored type", value: voucherTypeLabel(String(selectedLine.stored_voucher_type)) }]
                     : []),
                   ...(financeSourceLabel(String(selectedLine.source_type ?? ""), String(selectedLine.source_event_type ?? ""))
-                    ? [["Auto-posted from", financeSourceLabel(String(selectedLine.source_type ?? ""), String(selectedLine.source_event_type ?? ""))]]
+                    ? [{ label: "Auto-posted from", value: financeSourceLabel(String(selectedLine.source_type ?? ""), String(selectedLine.source_event_type ?? "")) }]
                     : []),
-                  ["Date", selectedLine.date],
-                  ["Reference", selectedLine.reference_no || "—"],
-                  ["Status", selectedLine.status || "—"],
-                  ["Branch", selectedLine.branch || "—"],
-                  ["Created By", formatFinanceCreator(selectedLine.created_by)],
-                  ["Created At", selectedLine.created_at ? new Date(selectedLine.created_at).toLocaleString() : "—"],
-                  ["Account", `${selectedLine.account_new_code || selectedLine.account_code || ""} ${selectedLine.account_name ?? ""}`.trim()],
-                  ["Opening Balance", fmtBHD(Number(selectedLine.opening_balance ?? 0))],
-                ].map(([label, value]) => (
-                  <div key={String(label)} className="rounded-lg border p-3">
-                    <p className="text-xs text-muted-foreground">{label}</p>
-                    <p className="mt-1 font-medium break-words">{String(value ?? "—")}</p>
-                  </div>
-                ))}
-              </div>
+                  { label: "Date", value: selectedLine.date },
+                  { label: "Reference", value: selectedLine.reference_no || "—" },
+                  { label: "Status", value: selectedLine.status || "—" },
+                  { label: "Branch", value: selectedLine.branch || "—" },
+                  { label: "Created By", value: formatFinanceCreator(selectedLine.created_by) },
+                  { label: "Created At", value: selectedLine.created_at ? new Date(selectedLine.created_at).toLocaleString() : "—" },
+                  { label: "Account", value: `${selectedLine.account_new_code || selectedLine.account_code || ""} ${selectedLine.account_name ?? ""}`.trim() },
+                  { label: "Opening Balance", value: fmtBHD(Number(selectedLine.opening_balance ?? 0)) },
+                ]}
+              />
               {selectedLine.source_id && (
                 <div className="rounded-lg border p-3 text-sm">
                   <h3 className="font-semibold">Related source record</h3>

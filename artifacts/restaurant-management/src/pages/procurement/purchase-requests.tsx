@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -311,7 +312,7 @@ export default function PurchaseRequests() {
       {/* View Dialog */}
       {viewPR && (
         <Dialog open onOpenChange={() => setViewPR(null)}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 flex-wrap">
                 <ClipboardList className="h-5 w-5" /> {viewPR.no}
@@ -323,25 +324,16 @@ export default function PurchaseRequests() {
                 </Badge>
               </DialogTitle>
             </DialogHeader>
-            <div className="grid grid-cols-2 gap-3 text-sm py-2">
-              {[
-                ["Date",         fmtDate(viewPR.date)],
-                ["Requested By", viewPR.requestedBy],
-                ["Branch",       viewPR.branch],
-                ["Category",     viewPR.category],
-              ].map(([k,v]) => (
-                <div key={k}>
-                  <span className="text-muted-foreground text-xs">{k}</span>
-                  <p className="font-medium">{v}</p>
-                </div>
-              ))}
-              {viewPR.notes && (
-                <div className="col-span-2">
-                  <span className="text-muted-foreground text-xs">Notes</span>
-                  <p className="text-sm mt-0.5">{viewPR.notes}</p>
-                </div>
-              )}
-            </div>
+            <PopupDetailRow
+              ariaLabel="Purchase request details"
+              fields={[
+                { label: "Date", value: fmtDate(viewPR.date) },
+                { label: "Requested By", value: viewPR.requestedBy },
+                { label: "Branch", value: viewPR.branch },
+                { label: "Category", value: viewPR.category },
+                ...(viewPR.notes ? [{ label: "Notes", value: viewPR.notes }] : []),
+              ]}
+            />
             <DataTable
               data={(viewPR.lines ?? []).map((l, i) => ({
                 id: i,

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -465,13 +466,14 @@ export default function Employees() {
 
       {/* View */}
       <Dialog open={!!viewEmp} onOpenChange={v => !v && setViewEmp(null)}>
-        <DialogContent className="sm:max-w-[560px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{viewEmp?.name}</DialogTitle><DialogDescription>{viewEmp?.employeeId} · {viewEmp?.position}</DialogDescription></DialogHeader>
           {viewEmp && (
             <>
             {viewEmp.isDemo && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Synthetic demo employee — excluded from payroll preparation unless an administrator opts in.</p>}
-            <div className="grid grid-cols-2 gap-3 text-sm py-2">
-              {[
+            <PopupDetailRow
+              ariaLabel="Employee details"
+              fields={[
                 { label: "Department",    value: viewEmp.department },
                 { label: "Branch",        value: viewEmp.branch },
                 { label: "Employment",    value: viewEmp.employmentType },
@@ -506,13 +508,8 @@ export default function Employees() {
                 { label: "Probation Confirmed", value: viewEmp.hrDetails?.probationConfirmed ? "Yes" : "No" },
                 ...(viewEmp.hrDetails?.probationConfirmedDate ? [{ label: "Probation Confirm Date", value: viewEmp.hrDetails.probationConfirmedDate }] : []),
                 ...(viewEmp.hrDetails?.passportReference ? [{ label: "Passport Ref #", value: viewEmp.hrDetails.passportReference }] : []),
-              ].map(f => (
-                <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
-                  <p className="text-xs text-muted-foreground">{f.label}</p>
-                  <p className="font-semibold mt-0.5 text-sm">{f.value}</p>
-                </div>
-              ))}
-            </div>
+              ]}
+            />
             {viewEmp.hrDetails?.documents?.length ? (
               <DataTable
                 data={viewEmp.hrDetails.documents}
@@ -536,10 +533,13 @@ export default function Employees() {
                 <span className="font-semibold">Salary details</span>
                 <span className="text-muted-foreground">{viewEmp.hrDetails?.emailPayroll ? "Email Payroll enabled" : "Email Payroll disabled"}</span>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">On Cost</p><p className="font-semibold">{Number(viewEmp.hrDetails?.onCostPercent ?? 0)}%</p></div>
-                <div className="rounded-xl bg-muted/30 px-3 py-2"><p className="text-xs text-muted-foreground">Internal Cost</p><p className="font-semibold">{fmtBHD(Number(viewEmp.hrDetails?.internalCost ?? 0))}</p></div>
-              </div>
+              <PopupDetailRow
+                ariaLabel="Employee salary details"
+                fields={[
+                  { label: "On Cost", value: `${Number(viewEmp.hrDetails?.onCostPercent ?? 0)}%` },
+                  { label: "Internal Cost", value: fmtBHD(Number(viewEmp.hrDetails?.internalCost ?? 0)) },
+                ]}
+              />
               {viewSalaryComponents.length > 0 && (
                 <DataTable
                   data={viewSalaryComponents}

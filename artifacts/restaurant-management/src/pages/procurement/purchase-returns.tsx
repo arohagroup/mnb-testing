@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { Input } from "@/components/ui/input";
@@ -282,26 +283,34 @@ export default function PurchaseReturns() {
 
       {/* Details */}
       <Dialog open={!!detail && !decision} onOpenChange={o => { if (!o) setDetail(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
           {detail && <>
             <DialogHeader>
               <NavigationContextBreadcrumb destination="Purchase Return" />
               <DialogTitle>{detail.no}</DialogTitle>
               <DialogDescription>{detail.vendorName} - {detail.branch}</DialogDescription>
             </DialogHeader>
-            <dl className="grid grid-cols-3 gap-y-2 text-sm">
-              {([
-                ["Status", `${detail.status} (v${detail.version})`], ["Date", fmtDate(detail.date)],
-                ["Invoice", detail.sourceInvoiceNo], ["LPO", detail.purchaseOrderNo],
-                ["GRN return", detail.receiptReturnId ? `#${detail.receiptReturnId}` : "None"],
-                ["Item", `${detail.item} x ${fmtQty(detail.quantity)}`], ["Unit price", fmtBHD(detail.unitPrice)],
-                ["Net", fmtBHD(detail.netAmount)], [`VAT (${detail.vatRate.toFixed(1)}%)`, fmtBHD(detail.vatAmount)],
-                ["Total", fmtBHD(detail.total)], ["Reason", detail.reason], ["Notes", detail.notes || "-"],
-                ["Created", `${detail.createdBy} ${detail.createdAt ? new Date(detail.createdAt).toLocaleString() : ""}`],
-                ["Confirmed", detail.confirmedBy ? `${detail.confirmedBy} ${new Date(detail.confirmedAt).toLocaleString()}` : "-"],
-                ["Finance status", detail.financeStatus || "-"], ["Finance reason", detail.financeReason || "-"],
-              ] as const).map(([k, val]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="col-span-2">{val}</dd></div>)}
-            </dl>
+            <PopupDetailRow
+              ariaLabel="Purchase return details"
+              fields={[
+                { label: "Status", value: `${detail.status} (v${detail.version})` },
+                { label: "Date", value: fmtDate(detail.date) },
+                { label: "Invoice", value: detail.sourceInvoiceNo },
+                { label: "LPO", value: detail.purchaseOrderNo },
+                { label: "GRN Return", value: detail.receiptReturnId ? `#${detail.receiptReturnId}` : "None" },
+                { label: "Item", value: `${detail.item} x ${fmtQty(detail.quantity)}` },
+                { label: "Unit Price", value: fmtBHD(detail.unitPrice) },
+                { label: "Net", value: fmtBHD(detail.netAmount) },
+                { label: `VAT (${detail.vatRate.toFixed(1)}%)`, value: fmtBHD(detail.vatAmount) },
+                { label: "Total", value: fmtBHD(detail.total), valueClassName: "text-primary" },
+                { label: "Reason", value: detail.reason },
+                { label: "Notes", value: detail.notes || "-" },
+                { label: "Created", value: `${detail.createdBy} ${detail.createdAt ? new Date(detail.createdAt).toLocaleString() : ""}` },
+                { label: "Confirmed", value: detail.confirmedBy ? `${detail.confirmedBy} ${new Date(detail.confirmedAt).toLocaleString()}` : "-" },
+                { label: "Finance Status", value: detail.financeStatus || "-" },
+                { label: "Finance Reason", value: detail.financeReason || "-" },
+              ]}
+            />
             {detail.financeStatus === "NeedsReview" && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">Finance needs review: the original GL posting is missing.</p>}
             {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
             {detail.status === "Draft" && (

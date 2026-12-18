@@ -14,6 +14,7 @@ import { netPay, fmtBHD, type PayrollEntry, type PayrollStatus } from "@/data/sh
 import { api } from "@/lib/api";
 import { useStaffAuth } from "@/context/auth-context";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 function monthKey(period: string) {
   const trimmed = period.trim();
@@ -740,28 +741,24 @@ export default function Payroll() {
           setReviewConfirmed(false);
         }
       }}>
-        <DialogContent className="sm:max-w-[500px] rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           {viewEntry && (
             <>
               <DialogHeader>
                 <DialogTitle>{viewEntry.name} {viewEntry.isDemo && <Badge variant="outline" className="ml-1 align-middle border-amber-300 bg-amber-50 text-[10px] text-amber-800">Synthetic demo</Badge>}</DialogTitle>
                 <DialogDescription>{viewEntry.employeeId} · {viewEntry.department} · {viewEntry.branch} · {viewEntry.period}</DialogDescription>
               </DialogHeader>
-              <div className="grid grid-cols-2 gap-3 text-sm py-2">
-                {[
+              <PopupDetailRow
+                ariaLabel="Payroll details"
+                fields={[
                   { label: "Basic Salary",    value: fmtBHD(viewEntry.basicSalary)    },
                   { label: "Allowances",      value: fmtBHD(viewEntry.allowances)     },
                   { label: "Overtime",        value: fmtBHD(viewEntry.overtime)       },
                   { label: "Deductions",      value: `(${fmtBHD(viewEntry.deductions)})` },
                   { label: "Social Insurance",value: `(${fmtBHD(viewEntry.socialInsurance)})` },
-                  { label: "Net Pay",         value: fmtBHD(netPay(viewEntry))        },
-                ].map(f => (
-                  <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
-                    <p className="text-xs text-muted-foreground">{f.label}</p>
-                    <p className={`font-bold mt-0.5 ${f.label === "Net Pay" ? "text-emerald-700 text-base" : ""}`}>{f.value}</p>
-                  </div>
-                ))}
-              </div>
+                  { label: "Net Pay",         value: fmtBHD(netPay(viewEntry)), valueClassName: "font-bold text-emerald-700 text-lg" },
+                ]}
+              />
               <section className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="text-sm font-semibold">Schedule, leave, attendance & timesheet checks</h3>

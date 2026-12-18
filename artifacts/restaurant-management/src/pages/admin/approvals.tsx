@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/lib/api";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 type ApprovalType = "Purchase Request" | "Purchase Order" | "Expense" | "Leave Request" | "Stock Adjustment" | "Wastage" | "Vendor Creation" | "Asset Purchase" | "Journal Entry" | "Petty Cash Voucher" | "Employee Change" | "Opening Balance" | "Opening Balance Settlement";
 type ApprovalStatus = "Pending" | "Approved" | "Rejected" | "Returned";
@@ -285,7 +286,7 @@ export default function Approvals() {
 
       {/* Details & Actions Dialog */}
       <Dialog open={!!selected} onOpenChange={v => !v && setSelected(null)}>
-        <DialogContent className="sm:max-w-[500px] rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between mr-4">
               <span>{selected?.id}</span>
@@ -294,43 +295,28 @@ export default function Approvals() {
           </DialogHeader>
           {selected && (
             <div className="space-y-5 py-2">
-              <div className="grid grid-cols-2 gap-y-4 gap-x-3 text-sm bg-muted/30 p-4 rounded-xl border border-border/50">
-                <div className="col-span-2">
-                  <p className="text-xs text-muted-foreground mb-1 uppercase font-bold tracking-wider">Request Type</p>
-                  <Badge variant="outline" className={`text-xs font-semibold border ${TYPE_COLORS[selected.type]}`}>{selected.type}</Badge>
-                </div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Submitted By</p><p className="font-medium text-base">{selected.submittedBy}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Date Submitted</p><p className="font-medium text-base">{selected.date}</p></div>
-                {selected.type === "Vendor Creation" && (
-                  <div className="col-span-2">
-                    <p className="text-xs text-muted-foreground mb-0.5">Supplier Name</p>
-                    <p className="font-semibold text-base break-words">
-                      {selected.supplierName || "Supplier not linked or no longer available"}
-                    </p>
-                  </div>
-                )}
-                <div className="col-span-2">
-                  <p className="text-xs text-muted-foreground mb-0.5">Summary / Description</p>
-                  <p className="font-medium">{selected.description}</p>
-                </div>
-                {selected.amount !== null && (
-                  <div className="col-span-2 pt-2 border-t border-border/50">
-                    <p className="text-xs text-muted-foreground mb-0.5">Amount</p>
-                    <p className="text-2xl font-bold text-primary">BHD {selected.amount.toFixed(3)}</p>
-                  </div>
-                )}
-                {selected.sourcePath && (
-                  <div className="col-span-2 pt-2 border-t border-border/50">
-                    <a href={selected.sourcePath} className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">
-                      <ExternalLink className="h-4 w-4" />
-                      Open {selected.sourceNo || "source record"}
-                    </a>
-                  </div>
-                )}
-                {selected.decidedBy && (
-                  <div className="col-span-2 text-xs text-muted-foreground">Decision by {selected.decidedBy}</div>
-                )}
-              </div>
+              <PopupDetailRow
+                ariaLabel="Approval request details"
+                fields={[
+                  { label: "Request Type", value: <Badge variant="outline" className={`text-xs font-semibold border ${TYPE_COLORS[selected.type]}`}>{selected.type}</Badge> },
+                  { label: "Submitted By", value: selected.submittedBy },
+                  { label: "Date Submitted", value: selected.date },
+                  ...(selected.type === "Vendor Creation"
+                    ? [{ label: "Supplier Name", value: selected.supplierName || "Supplier not linked or no longer available" }]
+                    : []),
+                  { label: "Summary / Description", value: selected.description },
+                  ...(selected.amount !== null
+                    ? [{ label: "Amount", value: `BHD ${selected.amount.toFixed(3)}`, valueClassName: "text-lg text-primary" }]
+                    : []),
+                  ...(selected.sourcePath
+                    ? [{
+                        label: "Source Record",
+                        value: <a href={selected.sourcePath} className="inline-flex items-center gap-2 text-primary hover:underline"><ExternalLink className="h-4 w-4" />Open {selected.sourceNo || "source record"}</a>,
+                      }]
+                    : []),
+                  ...(selected.decidedBy ? [{ label: "Decision By", value: selected.decidedBy }] : []),
+                ]}
+              />
               {selected.status === "Pending" && selected.type !== "Employee Change" && (
                 <div className="border-t border-border pt-4 space-y-3">
                   <Label className="text-sm font-semibold">Take Action</Label>

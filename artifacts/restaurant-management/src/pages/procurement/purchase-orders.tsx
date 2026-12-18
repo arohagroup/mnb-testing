@@ -19,6 +19,7 @@ import { purchaseOrderImportDefinition } from "@/lib/excel-import-transactions";
 import { RESTAURANT_BRANCH_OPTIONS } from "@/lib/restaurant-branches";
 import { getGetInventoryCatalogQueryKey, useGetInventoryCatalog } from "@workspace/api-client-react";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 const STATUS_COLORS: Record<POStatus, string> = {
   Draft:     "bg-slate-100 text-slate-600 border-slate-200",
@@ -306,7 +307,7 @@ export default function PurchaseOrders() {
 
       {/* View PO dialog */}
       <Dialog open={!!viewPO} onOpenChange={v => !v && setViewPO(null)}>
-        <DialogContent className="sm:max-w-[660px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           {viewPO && (
             <>
               <DialogHeader>
@@ -314,8 +315,9 @@ export default function PurchaseOrders() {
                 <DialogTitle className="flex items-center gap-3">{viewPO.poNumber}<Badge variant="outline" className={`text-[10px] font-semibold border ${STATUS_COLORS[viewPO.status as POStatus] ?? ""}`}>{receiptStatusLabel(viewPO.status)}</Badge></DialogTitle>
                 <DialogDescription>{viewPO.vendorName} · Issued {viewPO.issueDate}</DialogDescription>
               </DialogHeader>
-              <div className="grid grid-cols-2 gap-3 text-sm py-2">
-                {[
+              <PopupDetailRow
+                ariaLabel="Purchase order details"
+                fields={[
                   { label: "Vendor",        value: viewPO.vendorName      },
                   { label: "Receiving Branch", value: "branch" in viewPO ? String(viewPO.branch || "Unassigned") : "Unassigned" },
                   { label: "Issue Date",    value: viewPO.issueDate       },
@@ -323,13 +325,8 @@ export default function PurchaseOrders() {
                   { label: "Total",         value: fmtBHD(viewPO.total)   },
                   { label: "Received at PO prices", value: viewPO.receivedAmount == null ? "Needs review" : fmtBHD(viewPO.receivedAmount) },
                   { label: "Unreceived commitment", value: viewPO.remainingCommitment == null ? "Needs review" : fmtBHD(viewPO.remainingCommitment) },
-                ].map(f => (
-                  <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
-                    <p className="text-xs text-muted-foreground">{f.label}</p>
-                    <p className="font-semibold mt-0.5">{f.value}</p>
-                  </div>
-                ))}
-              </div>
+                ]}
+              />
               {viewPO.recordedStatus && viewPO.recordedStatus !== viewPO.status && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 Receipt-derived status shown. The saved historical status is {viewPO.recordedStatus}; it has not been overwritten.
               </p>}

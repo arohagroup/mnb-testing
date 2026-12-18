@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -181,7 +182,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
 
   return (
     <Dialog open={!!account} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden rounded-2xl border-border/80 bg-background p-0 shadow-xl sm:max-w-5xl">
+      <DialogContent className="flex w-[calc(100vw-2rem)] max-h-[90vh] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-border/80 bg-background p-0 shadow-xl">
         <DialogHeader>
           <div className="border-b bg-muted/20 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -463,11 +464,14 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                           </div>
                           {hasDisplayValue(note.status) && <Badge variant="outline">{readableText(note.status)}</Badge>}
                         </div>
-                        <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-                          <p><span className="text-muted-foreground">Vendor: </span>{readableText(note.vendor)}</p>
-                          <p><span className="text-muted-foreground">Branch: </span>{readableText(note.branch)}</p>
-                          <p><span className="text-muted-foreground">PO Ref: </span>{readableIdentifier(note.poRef)}</p>
-                        </div>
+                        <PopupDetailRow
+                          ariaLabel={`${receiptLabel} details`}
+                          fields={[
+                            { label: "Vendor", value: readableText(note.vendor) },
+                            { label: "Branch", value: readableText(note.branch) },
+                            { label: "PO Ref", value: readableIdentifier(note.poRef) },
+                          ]}
+                        />
                         {lines.length > 0 ? (
                           <DataTable
                             data={lines.map((line, index) => {

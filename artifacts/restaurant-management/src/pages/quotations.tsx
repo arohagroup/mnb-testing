@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 
@@ -143,7 +144,7 @@ export default function Quotations() {
 
       {/* Detail dialog */}
       <Dialog open={!!selected} onOpenChange={v => !v && setSelected(null)}>
-        <DialogContent className="sm:max-w-[420px] rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <span>{selected?.no}</span>
@@ -152,12 +153,15 @@ export default function Quotations() {
           </DialogHeader>
           {selected && (
             <div className="space-y-4 py-1">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><p className="text-xs text-muted-foreground mb-0.5">Customer</p><p className="font-medium">{selected.customer}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Date</p><p className="font-medium">{selected.date}</p></div>
-                <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Subject</p><p className="font-medium">{selected.subject}</p></div>
-                <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Amount</p><p className="text-xl font-bold text-primary">BHD {Number(selected.amount).toFixed(3)}</p></div>
-              </div>
+              <PopupDetailRow
+                ariaLabel="Quotation details"
+                fields={[
+                  { label: "Customer", value: selected.customer },
+                  { label: "Date", value: selected.date },
+                  { label: "Subject", value: selected.subject },
+                  { label: "Amount", value: `BHD ${Number(selected.amount).toFixed(3)}`, valueClassName: "text-primary text-lg" },
+                ]}
+              />
               <div className="border-t border-border pt-4 space-y-2">
                 <Label className="text-sm font-semibold">Change Status</Label>
                 <div className="grid grid-cols-2 gap-2">

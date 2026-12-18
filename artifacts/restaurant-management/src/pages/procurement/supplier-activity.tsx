@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -146,19 +147,21 @@ export default function SupplierActivity() {
         </div>
       </ReportShell>
       <Dialog open={!!sel} onOpenChange={o => { if (!o) setSel(null); }}>
-        <DialogContent className="rounded-2xl sm:max-w-lg">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader><DialogTitle>{sel?.reference}</DialogTitle><DialogDescription>{sel?.kind} - {sel?.vendorName}</DialogDescription></DialogHeader>
-          {sel && <dl className="grid grid-cols-3 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Date</dt><dd className="col-span-2">{fmtDate(sel.date)}</dd>
-            <dt className="text-muted-foreground">Branch</dt><dd className="col-span-2">{sel.branch}</dd>
-            <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{sel.status}</dd>
-            <dt className="text-muted-foreground">Description</dt><dd className="col-span-2">{sel.description || "-"}</dd>
-            <dt className="text-muted-foreground">Amount</dt><dd className="col-span-2">{sel.currency} {sel.amount.toFixed(3)}</dd>
-            <dt className="text-muted-foreground">Balance impact</dt><dd className="col-span-2">{fmtBHD(sel.balanceImpact)}</dd>
-            <dt className="text-muted-foreground">Running</dt><dd className="col-span-2">{fmtBHD(sel.running)}</dd>
-            <dt className="text-muted-foreground">Source</dt>
-            <dd className="col-span-2">{sel.sourcePath ? <Link href={sel.sourcePath} className="text-primary hover:underline">Open source document</Link> : "-"}</dd>
-          </dl>}
+          {sel && <PopupDetailRow
+            ariaLabel="Supplier activity details"
+            fields={[
+              { label: "Date", value: fmtDate(sel.date) },
+              { label: "Branch", value: sel.branch },
+              { label: "Status", value: sel.status },
+              { label: "Description", value: sel.description || "-" },
+              { label: "Amount", value: `${sel.currency} ${sel.amount.toFixed(3)}` },
+              { label: "Balance Impact", value: fmtBHD(sel.balanceImpact) },
+              { label: "Running Balance", value: fmtBHD(sel.running) },
+              { label: "Source", value: sel.sourcePath ? <Link href={sel.sourcePath} className="text-primary hover:underline">Open source document</Link> : "-" },
+            ]}
+          />}
         </DialogContent>
       </Dialog>
     </>

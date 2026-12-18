@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -491,7 +492,7 @@ export default function GoodsReceiptNoteReturn() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!selectedReturn} onOpenChange={open => { if (!open) setSelectedReturn(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <NavigationContextBreadcrumb destination="Goods Receipt Note Return" />
             <DialogTitle>{selectedReturn?.no}</DialogTitle>
@@ -499,14 +500,17 @@ export default function GoodsReceiptNoteReturn() {
           </DialogHeader>
           {selectedReturn && (
             <div className="space-y-4 py-2">
-              <dl className="grid grid-cols-3 gap-y-2 text-sm">
-                <dt className="text-muted-foreground">Source GRN</dt><dd className="col-span-2">{selectedReturn.sourceGrnNo}</dd>
-                <dt className="text-muted-foreground">Branch</dt><dd className="col-span-2">{selectedReturn.branch}</dd>
-                <dt className="text-muted-foreground">Date</dt><dd className="col-span-2">{fmtDate(selectedReturn.date)}</dd>
-                <dt className="text-muted-foreground">Reason</dt><dd className="col-span-2">{selectedReturn.reason || "—"}</dd>
-                <dt className="text-muted-foreground">Notes</dt><dd className="col-span-2">{selectedReturn.remarks || "—"}</dd>
-                <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{selectedReturn.status}</dd>
-              </dl>
+              <PopupDetailRow
+                ariaLabel="Goods receipt return details"
+                fields={[
+                  { label: "Source GRN", value: selectedReturn.sourceGrnNo },
+                  { label: "Branch", value: selectedReturn.branch },
+                  { label: "Date", value: fmtDate(selectedReturn.date) },
+                  { label: "Reason", value: selectedReturn.reason || "—" },
+                  { label: "Notes", value: selectedReturn.remarks || "—" },
+                  { label: "Status", value: selectedReturn.status },
+                ]}
+              />
               <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-left"><tr>

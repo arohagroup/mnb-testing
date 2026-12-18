@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { customerImportDefinition } from "@/lib/excel-import-master-data";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 export default function Customers() {
   const { toast } = useToast();
@@ -219,7 +220,7 @@ export default function Customers() {
 
       {/* View Dialog */}
       <Dialog open={!!viewCustomer} onOpenChange={v => !v && setViewCustomer(null)}>
-        <DialogContent className="sm:max-w-[540px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               {viewCustomer?.type === "Corporate" ? <Building2 className="w-5 h-5 text-blue-500" /> : <UserCircle className="w-5 h-5 text-indigo-500" />}
@@ -229,8 +230,9 @@ export default function Customers() {
           </DialogHeader>
           {viewCustomer && (
             <div className="space-y-4 py-2">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                {[
+              <PopupDetailRow
+                ariaLabel="Customer details"
+                fields={[
                   { label: "Phone",    value: viewCustomer.phone },
                   { label: "Email",    value: viewCustomer.email },
                   { label: "Orders",   value: String(viewCustomer.totalOrders) },
@@ -239,13 +241,8 @@ export default function Customers() {
                   ...(viewCustomer.crNumber     ? [{ label: "CR No.",    value: viewCustomer.crNumber }]     : []),
                   ...(viewCustomer.vatNumber    ? [{ label: "VAT No.",   value: viewCustomer.vatNumber }]    : []),
                   ...(viewCustomer.billingAddress ? [{ label: "Address", value: viewCustomer.billingAddress }] : []),
-                ].map(f => (
-                  <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
-                    <p className="text-xs text-muted-foreground">{f.label}</p>
-                    <p className="font-semibold mt-0.5 text-sm">{f.value}</p>
-                  </div>
-                ))}
-              </div>
+                ]}
+              />
             </div>
           )}
           <DialogFooter className="gap-2 border-t pt-4">

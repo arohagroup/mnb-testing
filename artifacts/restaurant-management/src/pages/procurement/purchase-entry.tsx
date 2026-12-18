@@ -17,6 +17,7 @@ import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { purchaseEntryImportDefinition } from "@/lib/excel-import-transactions";
 import { accountDisplayLabel } from "@/lib/account-hierarchy";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 type PurchaseStatus = "Draft" | "Approved" | "Received" | "Paid";
 
@@ -307,7 +308,7 @@ export default function PurchaseEntry() {
 
       {/* Detail dialog */}
       <Dialog open={!!selected} onOpenChange={v => !v && setSelected(null)}>
-          <DialogContent className="sm:max-w-[460px] rounded-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <NavigationContextBreadcrumb destination="Vendor Invoice" />
             <DialogTitle className="flex items-center justify-between gap-2">
@@ -317,21 +318,21 @@ export default function PurchaseEntry() {
           </DialogHeader>
           {selected && (
             <div className="space-y-4 py-1">
-              <div className="grid grid-cols-2 gap-y-4 gap-x-3 text-sm">
-                <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Vendor</p><p className="font-medium text-base">{selected.vendor}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Item</p><p className="font-medium">{selected.item}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Category</p><p className="font-medium">{selected.category}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Account</p><p className="font-medium">
-                  {selected.accountId ? accountById.get(selected.accountId)?.name ?? "Account not found in chart" : "Not selected"}
-                </p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Invoice Date</p><p className="font-medium">{fmtDate(selected.date)}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Invoice No</p><p className="font-medium">{selected.invoiceNo || "—"}</p></div>
-                <div className="col-span-2 text-xs text-muted-foreground">
-                  <p>GRN match: {selected.goodsReceiptNo || (selected.goodsReceiptId ? `GRN #${selected.goodsReceiptId}` : "Direct invoice — no GRN match")}</p>
-                  <p>Finance: {selected.financeStatus ?? "Not posted"}{selected.financeReason ? ` — ${selected.financeReason}` : ""}</p>
-                  {selected.goodsReceiptId && <p>Receiving this invoice clears GRNI; it does not add stock again.</p>}
-                </div>
-                <div className="col-span-2 border-t border-border pt-3 mt-1">
+              <PopupDetailRow
+                ariaLabel="Vendor invoice details"
+                fields={[
+                  { label: "Vendor", value: selected.vendor },
+                  { label: "Item", value: selected.item },
+                  { label: "Category", value: selected.category },
+                  { label: "Account", value: selected.accountId ? accountById.get(selected.accountId)?.name ?? "Account not found in chart" : "Not selected" },
+                  { label: "Invoice Date", value: fmtDate(selected.date) },
+                  { label: "Invoice No", value: selected.invoiceNo || "—" },
+                  { label: "GRN Match", value: selected.goodsReceiptNo || (selected.goodsReceiptId ? `GRN #${selected.goodsReceiptId}` : "Direct invoice — no GRN match") },
+                  { label: "Finance", value: `${selected.financeStatus ?? "Not posted"}${selected.financeReason ? ` — ${selected.financeReason}` : ""}` },
+                  ...(selected.goodsReceiptId ? [{ label: "Stock Effect", value: "Receiving this invoice clears GRNI; it does not add stock again." }] : []),
+                ]}
+              />
+              <div className="border-t border-border pt-3 mt-1">
                   <div className="flex justify-between mb-1 text-xs text-muted-foreground">
                     <span>{Number(selected.quantity)} × BHD {Number(selected.unitPrice).toFixed(3)}</span>
                     <span>BHD {(Number(selected.quantity) * Number(selected.unitPrice)).toFixed(3)}</span>
@@ -345,7 +346,6 @@ export default function PurchaseEntry() {
                     <span>BHD {Number(selected.total).toFixed(3)}</span>
                   </div>
                 </div>
-              </div>
               <div className="border-t border-border pt-4 space-y-2">
                 <Label className="text-sm font-semibold">Change Status</Label>
                 <div className="grid grid-cols-2 gap-2">

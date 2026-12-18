@@ -17,6 +17,7 @@ import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { vendorImportDefinition } from "@/lib/excel-import-master-data";
 import { SupplierOptionFields, useSupplierOptions } from "./supplier-option-fields";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 const STATUS_COLORS: Record<string, string> = {
   Active:   "bg-emerald-100 text-emerald-700 border-emerald-200",
   Inactive: "bg-slate-100 text-slate-600 border-slate-200",
@@ -345,14 +346,15 @@ export default function Vendors() {
 
       {/* View Dialog */}
       <Dialog open={!!viewVendor} onOpenChange={v => !v && setViewVendor(null)}>
-        <DialogContent className="sm:max-w-[540px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" />{viewVendor?.name}</DialogTitle>
             <DialogDescription>{viewVendor?.category} Supplier</DialogDescription>
           </DialogHeader>
           {viewVendor && (
-            <div className="grid grid-cols-2 gap-3 text-sm py-2">
-              {[
+            <PopupDetailRow
+              ariaLabel="Supplier details"
+              fields={[
                 { label: "Contact Person",  value: viewVendor.contactPerson },
                 { label: "Phone",           value: viewVendor.phone },
                 { label: "Email",           value: viewVendor.email },
@@ -363,13 +365,8 @@ export default function Vendors() {
                 ...(viewVendor.crNumber  ? [{ label: "CR No.", value: viewVendor.crNumber }]  : []),
                 ...(viewVendor.vatNumber ? [{ label: "VAT No.", value: viewVendor.vatNumber }] : []),
                 ...(viewVendor.address   ? [{ label: "Address", value: viewVendor.address }]  : []),
-              ].map(f => (
-                <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
-                  <p className="text-xs text-muted-foreground">{f.label}</p>
-                  <p className="font-semibold mt-0.5 text-sm">{f.value}</p>
-                </div>
-              ))}
-            </div>
+              ]}
+            />
           )}
           <DialogFooter className="gap-2 border-t pt-4">
             <Button variant="outline" onClick={() => setViewVendor(null)} className="rounded-xl">Close</Button>

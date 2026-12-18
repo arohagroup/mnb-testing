@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import SalesReturnRefundDialog from "@/components/sales-return-refund-dialog";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Search, Plus, RotateCcw, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -157,7 +158,7 @@ export default function SalesReturns() {
 
       {/* View dialog */}
       <Dialog open={!!viewReturn} onOpenChange={v => !v && setViewReturn(null)}>
-        <DialogContent className="sm:max-w-[480px] rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {viewReturn?.no}
@@ -167,12 +168,15 @@ export default function SalesReturns() {
           </DialogHeader>
           {viewReturn && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><p className="text-xs text-muted-foreground mb-0.5">Invoice / POS receipt reference</p><p className="font-medium">{viewReturn.invoiceRef}</p></div>
-                <div><p className="text-xs text-muted-foreground mb-0.5">Date</p><p className="font-medium">{viewReturn.date}</p></div>
-                <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Reason</p><p className="font-medium">{viewReturn.reason}</p></div>
-                {viewReturn.notes && <div className="col-span-2"><p className="text-xs text-muted-foreground mb-0.5">Notes</p><p className="text-sm text-muted-foreground">{viewReturn.notes}</p></div>}
-              </div>
+              <PopupDetailRow
+                ariaLabel="Sales return details"
+                fields={[
+                  { label: "Invoice / POS Receipt", value: viewReturn.invoiceRef },
+                  { label: "Date", value: viewReturn.date },
+                  { label: "Reason", value: viewReturn.reason },
+                  ...(viewReturn.notes ? [{ label: "Notes", value: viewReturn.notes }] : []),
+                ]}
+              />
               {viewReturn.lines?.length > 0 && (
                 <Card className="rounded-xl overflow-hidden border-border/50">
                   <div className="grid grid-cols-[3fr_1fr_1.5fr] gap-2 px-3 py-2 bg-muted/40 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">

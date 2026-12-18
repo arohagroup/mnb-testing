@@ -19,6 +19,7 @@ import { ExcelBulkImport } from "@/components/excel-bulk-import";
 import { invoiceImportDefinition } from "@/lib/excel-import-transactions";
 import { LOCATION_NAMES, useLocationContext } from "@/context/location-context";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 const STATUS_COLORS: Record<InvoiceStatus, string> = {
   Draft:    "bg-slate-100 text-slate-600 border-slate-200",
@@ -342,7 +343,7 @@ export default function BackOfficeInvoice() {
 
       {/* View Invoice dialog */}
       <Dialog open={!!viewInv} onOpenChange={v => !v && setViewInv(null)}>
-        <DialogContent className="sm:max-w-[680px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl rounded-2xl max-h-[90vh] overflow-y-auto">
           {viewInv && (
             <>
               <DialogHeader>
@@ -353,19 +354,15 @@ export default function BackOfficeInvoice() {
                 </DialogTitle>
                 <DialogDescription>{viewInv.customerName}</DialogDescription>
               </DialogHeader>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm py-2">
-                {[
+              <PopupDetailRow
+                ariaLabel="Back-office invoice details"
+                fields={[
                   { label: "Customer",   value: viewInv.customerName },
                   { label: "Issue Date", value: viewInv.issueDate    },
                   { label: "Due Date",   value: viewInv.dueDate || "—" },
                   { label: "Amount Due", value: fmtBHD(viewInv.amountDue) },
-                ].map(f => (
-                  <div key={f.label} className="bg-muted/30 rounded-xl px-3 py-2">
-                    <p className="text-xs text-muted-foreground">{f.label}</p>
-                    <p className="font-semibold mt-0.5 text-sm">{f.value}</p>
-                  </div>
-                ))}
-              </div>
+                ]}
+              />
               {/* Items */}
               <div>
                 <div className="grid grid-cols-[3fr_1fr_1fr_1fr] gap-3 px-3 py-2 bg-muted/40 rounded-t-xl text-[11px] font-bold uppercase tracking-widest text-muted-foreground">

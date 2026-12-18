@@ -4,6 +4,7 @@ import { ExternalLink, Eye, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -718,12 +719,9 @@ export default function AllVendors() {
             const currency = selected.currency || "BHD";
             const money = (value: number) => currency === "BHD" ? fmtBHD(value) : `${currency} ${value.toFixed(3)}`;
             const sectionTitle = "mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground";
-            const field = (label: string, value: string | number | null | undefined) => value !== undefined && value !== null && value !== "" && (
-              <div key={label} className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
-              </div>
-            );
+            const field = (label: string, value: string | number | null | undefined) =>
+              value !== undefined && value !== null && value !== "" ? { label, value: String(value) } : null;
+            const fields = (items: Array<ReturnType<typeof field>>) => items.filter((item): item is NonNullable<typeof item> => item !== null);
             const itemRows = order?.lines.map(line => ({
               item: line.item, quantity: `${line.qty} ${line.unit}`, unitPrice: money(line.unitPrice), total: money(line.total),
             })) ?? receipt?.lines.map(line => ({
@@ -745,87 +743,96 @@ export default function AllVendors() {
               <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5 sm:px-8">
                 <section aria-labelledby="transaction-summary-heading" className="rounded-xl border bg-card p-4 sm:p-5">
                   <h3 id="transaction-summary-heading" className={sectionTitle}>Transaction summary</h3>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
-                    {field("Reference", selected.reference)}
-                    {field("Vendor", selected.vendorName)}
-                    {field("Vendor ID", selected.vendorId)}
-                    {field("Date", fmtDate(selected.date))}
-                    {field("Branch / Division", selected.branch || undefined)}
-                    {field("Activity", ACTIVITY_LABELS[selected.kind] ?? selected.kind)}
-                    {field("Status", selected.status)}
-                    {field("Linked documents", linkedReferences(selected) === "—" ? undefined : linkedReferences(selected))}
-                    {field("Description", selected.description)}
-                  </dl>
+                  <PopupDetailRow
+                    ariaLabel="Vendor transaction summary"
+                    fields={fields([
+                      field("Reference", selected.reference),
+                      field("Vendor", selected.vendorName),
+                      field("Vendor ID", selected.vendorId),
+                      field("Date", fmtDate(selected.date)),
+                      field("Branch / Division", selected.branch || undefined),
+                      field("Activity", ACTIVITY_LABELS[selected.kind] ?? selected.kind),
+                      field("Status", selected.status),
+                      field("Linked documents", linkedReferences(selected) === "—" ? undefined : linkedReferences(selected)),
+                      field("Description", selected.description),
+                    ])}
+                  />
                 </section>
 
                 <section aria-labelledby="financial-impact-heading" className="rounded-xl border bg-muted/20 p-4 sm:p-5">
                   <h3 id="financial-impact-heading" className={sectionTitle}>Financial impact</h3>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-                    {field("Document amount", money(selected.amount))}
-                    {field("Currency", currency)}
-                    {field("Debit impact", selected.balanceImpact < 0 ? money(Math.abs(selected.balanceImpact)) : "—")}
-                    {field("Credit impact", selected.balanceImpact > 0 ? money(selected.balanceImpact) : "—")}
-                    {field("Running balance", fmtBHD(selected.running))}
-                  </dl>
+                  <PopupDetailRow
+                    ariaLabel="Transaction financial impact"
+                    fields={fields([
+                      field("Document amount", money(selected.amount)),
+                      field("Currency", currency),
+                      field("Debit impact", selected.balanceImpact < 0 ? money(Math.abs(selected.balanceImpact)) : "—"),
+                      field("Credit impact", selected.balanceImpact > 0 ? money(selected.balanceImpact) : "—"),
+                      field("Running balance", fmtBHD(selected.running)),
+                    ])}
+                  />
                 </section>
 
                 {(payment || invoice || receipt || credit || goodsReturn || order) && <section aria-labelledby="linked-record-heading" className="rounded-xl border p-4 sm:p-5">
                   <h3 id="linked-record-heading" className={sectionTitle}>Linked record details</h3>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
-                    {order && <>
-                      {field("Purchase order", order.no)}
-                      {field("Order date", fmtDate(order.date))}
-                      {field("Delivery date", order.deliveryDate ? fmtDate(order.deliveryDate) : undefined)}
-                      {field("Order status", order.status)}
-                      {field("Order total", money(order.total))}
-                      {field("Order notes", order.notes)}
-                    </>}
-                    {invoice && <>
-                      {field("Invoice number", invoice.invoiceNo || invoice.no)}
-                      {field("Invoice status", invoice.status)}
-                      {field("Category", invoice.category)}
-                      {field("Quantity", invoice.quantity)}
-                      {field("Unit price", money(invoice.unitPrice))}
-                      {field("VAT rate", `${invoice.vat}%`)}
-                      {field("Invoice total", money(invoice.total))}
-                    </>}
-                    {receipt && <>
-                      {field("Goods receipt note", receipt.no)}
-                      {field("PO reference", receipt.poRef)}
-                      {field("Receipt status", receipt.status)}
-                      {field("Remarks", receipt.remarks)}
-                    </>}
-                    {goodsReturn && <>
-                      {field("Goods return", goodsReturn.no)}
-                      {field("Source GRN", goodsReturn.sourceGrnNo)}
-                      {field("Return reason", goodsReturn.reason)}
-                      {field("Return value", money(goodsReturn.totalValue))}
-                    </>}
-                    {payment && <>
-                      {field("Payment number", payment.no)}
-                      {field("Payment method", payment.method)}
-                      {field("Payment reference", payment.reference)}
-                      {field("Payment status", payment.status)}
-                      {field("PO reference", payment.poRef)}
-                      {field("Payment amount", money(payment.amount))}
-                    </>}
-                    {credit && <>
-                      {field("Credit note", credit.no)}
-                      {field("Source invoice", credit.sourceInvoiceNo)}
-                      {field("Purchase order", credit.purchaseOrderNo)}
-                      {field("Credit status", credit.status)}
-                      {field("Finance status", credit.financeStatus)}
-                      {field("Quantity", credit.quantity)}
-                      {field("Unit price", money(credit.unitPrice))}
-                      {field("VAT rate", `${credit.vatRate}%`)}
-                      {field("Net amount", money(credit.netAmount))}
-                      {field("VAT amount", money(credit.vatAmount))}
-                      {field("Credit total", money(credit.total))}
-                      {field("Reason", credit.reason)}
-                      {field("Notes", credit.notes)}
-                      {field("Finance reason", credit.financeReason)}
-                    </>}
-                  </dl>
+                  <PopupDetailRow
+                    ariaLabel="Linked transaction details"
+                    fields={fields([
+                      ...(order ? [
+                        field("Purchase order", order.no),
+                        field("Order date", fmtDate(order.date)),
+                        field("Delivery date", order.deliveryDate ? fmtDate(order.deliveryDate) : undefined),
+                        field("Order status", order.status),
+                        field("Order total", money(order.total)),
+                        field("Order notes", order.notes),
+                      ] : []),
+                      ...(invoice ? [
+                        field("Invoice number", invoice.invoiceNo || invoice.no),
+                        field("Invoice status", invoice.status),
+                        field("Category", invoice.category),
+                        field("Quantity", invoice.quantity),
+                        field("Unit price", money(invoice.unitPrice)),
+                        field("VAT rate", `${invoice.vat}%`),
+                        field("Invoice total", money(invoice.total)),
+                      ] : []),
+                      ...(receipt ? [
+                        field("Goods receipt note", receipt.no),
+                        field("PO reference", receipt.poRef),
+                        field("Receipt status", receipt.status),
+                        field("Remarks", receipt.remarks),
+                      ] : []),
+                      ...(goodsReturn ? [
+                        field("Goods return", goodsReturn.no),
+                        field("Source GRN", goodsReturn.sourceGrnNo),
+                        field("Return reason", goodsReturn.reason),
+                        field("Return value", money(goodsReturn.totalValue)),
+                      ] : []),
+                      ...(payment ? [
+                        field("Payment number", payment.no),
+                        field("Payment method", payment.method),
+                        field("Payment reference", payment.reference),
+                        field("Payment status", payment.status),
+                        field("PO reference", payment.poRef),
+                        field("Payment amount", money(payment.amount)),
+                      ] : []),
+                      ...(credit ? [
+                        field("Credit note", credit.no),
+                        field("Source invoice", credit.sourceInvoiceNo),
+                        field("Purchase order", credit.purchaseOrderNo),
+                        field("Credit status", credit.status),
+                        field("Finance status", credit.financeStatus),
+                        field("Quantity", credit.quantity),
+                        field("Unit price", money(credit.unitPrice)),
+                        field("VAT rate", `${credit.vatRate}%`),
+                        field("Net amount", money(credit.netAmount)),
+                        field("VAT amount", money(credit.vatAmount)),
+                        field("Credit total", money(credit.total)),
+                        field("Reason", credit.reason),
+                        field("Notes", credit.notes),
+                        field("Finance reason", credit.financeReason),
+                      ] : []),
+                    ])}
+                  />
                 </section>}
 
                 {(itemRows.length > 0 || (credit?.item || invoice?.item)) && <section aria-labelledby="line-items-heading" className="overflow-hidden rounded-xl border">

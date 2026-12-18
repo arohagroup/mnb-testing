@@ -14,6 +14,7 @@ import { fmtBHD, type VendorPayment, type PaymentMethod } from "@/data/shared-da
 import { api } from "@/lib/api";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 
 const METHODS: PaymentMethod[] = ["Bank Transfer", "Cheque", "Cash"];
 
@@ -460,34 +461,37 @@ export default function VendorPayments() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!viewPayment} onOpenChange={open => !open && setViewPayment(null)}>
-        <DialogContent className="rounded-2xl sm:max-w-lg">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <NavigationContextBreadcrumb destination="Vendor Payment" />
             <DialogTitle>{viewPayment?.paymentNo}</DialogTitle>
             <DialogDescription>Vendor payment · {viewPayment?.vendorName}</DialogDescription>
           </DialogHeader>
           {viewPayment && (
-            <dl className="grid grid-cols-3 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">Date</dt><dd className="col-span-2">{viewPayment.paymentDate}</dd>
-              <dt className="text-muted-foreground">Status</dt><dd className="col-span-2">{viewPayment.status}</dd>
-              <dt className="text-muted-foreground">Amount</dt><dd className="col-span-2">{viewPayment.currency || "BHD"} {Number(viewPayment.amount).toFixed(3)}</dd>
-              <dt className="text-muted-foreground">Method</dt><dd className="col-span-2">{viewPayment.method}</dd>
-              <dt className="text-muted-foreground">Paid from</dt><dd className="col-span-2">{paymentAccountLabel(viewPayment, paymentOptions?.banks ?? [])}</dd>
-              <dt className="text-muted-foreground">Payment reference</dt><dd className="col-span-2">{viewPayment.reference || "—"}</dd>
-              <dt className="text-muted-foreground">Purchase order</dt>
-              <dd className="col-span-2">
-                {supplierPurchaseOrderHref
-                  ? <a className="text-primary underline-offset-2 hover:underline" href={supplierPurchaseOrderHref}>{supplierPurchaseOrderNo || "Open purchase order"}</a>
-                  : "Not linked"}
-              </dd>
-              <dt className="text-muted-foreground">Supplier invoice</dt>
-              <dd className="col-span-2">
-                {supplierInvoiceHref
-                  ? <a className="text-primary underline-offset-2 hover:underline" href={supplierInvoiceHref}>{supplierInvoiceNo || "Open supplier invoice"}</a>
-                  : "Not linked"}
-              </dd>
-              <dt className="text-muted-foreground">Notes</dt><dd className="col-span-2">{viewPayment.notes || "—"}</dd>
-            </dl>
+            <PopupDetailRow
+              ariaLabel="Vendor payment details"
+              fields={[
+                { label: "Date", value: viewPayment.paymentDate },
+                { label: "Status", value: viewPayment.status },
+                { label: "Amount", value: `${viewPayment.currency || "BHD"} ${Number(viewPayment.amount).toFixed(3)}` },
+                { label: "Method", value: viewPayment.method },
+                { label: "Paid From", value: paymentAccountLabel(viewPayment, paymentOptions?.banks ?? []) },
+                { label: "Payment Reference", value: viewPayment.reference || "—" },
+                {
+                  label: "Purchase Order",
+                  value: supplierPurchaseOrderHref
+                    ? <a className="text-primary underline-offset-2 hover:underline" href={supplierPurchaseOrderHref}>{supplierPurchaseOrderNo || "Open purchase order"}</a>
+                    : "Not linked",
+                },
+                {
+                  label: "Supplier Invoice",
+                  value: supplierInvoiceHref
+                    ? <a className="text-primary underline-offset-2 hover:underline" href={supplierInvoiceHref}>{supplierInvoiceNo || "Open supplier invoice"}</a>
+                    : "Not linked",
+                },
+                { label: "Notes", value: viewPayment.notes || "—" },
+              ]}
+            />
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setViewPayment(null)}>Close</Button>
