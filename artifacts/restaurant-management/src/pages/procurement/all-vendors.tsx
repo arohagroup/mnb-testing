@@ -677,7 +677,7 @@ export default function AllVendors() {
                                 cellRenderer: ({ data: row }: { data?: any }) =>
                                   row ? (
                                     <div className="flex items-center gap-1 h-full">
-                                      <Button type="button" size="sm" variant="outline" className="h-6 px-2" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
+                                      <Button type="button" size="sm" variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-primary" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
                                         <Eye className="h-3.5 w-3.5" /><span className="sr-only">Details</span>
                                       </Button>
                                       {row.sourcePath && (
