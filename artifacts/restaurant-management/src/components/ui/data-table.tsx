@@ -9,6 +9,9 @@ import {
   type GridApi,
   type GridReadyEvent,
   type ICellRendererParams,
+  type GetRowHeight,
+  type IsFullWidthRow,
+  type PostSortRows,
   type RowClickedEvent,
   type ValueFormatterParams,
 } from "ag-grid-community";
@@ -77,6 +80,16 @@ export interface DataTableProps<T extends Record<string, any> = Record<string, a
   pinnedBottomRowData?: Record<string, any>[];
   /** Enable floating filter inputs under primary column headers (default: false). */
   floatingFilter?: boolean;
+  /** AG Grid quick filter text for the current row set. */
+  quickFilterText?: string;
+  /** Render selected rows as Community-compatible full-width rows. */
+  isFullWidthRow?: IsFullWidthRow<T>;
+  /** Custom renderer used for rows accepted by isFullWidthRow. */
+  fullWidthCellRenderer?: React.ComponentType<ICellRendererParams<T>>;
+  /** Optional variable row height callback. */
+  getRowHeight?: GetRowHeight<T>;
+  /** Optional post-sort ordering, for example keeping detail rows with their parent. */
+  postSortRows?: PostSortRows<T>;
   /** Loading indicator state. */
   loading?: boolean;
   /** Message shown when data is empty. */
@@ -280,6 +293,11 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
   defaultGroupsExpanded = true,
   pinnedBottomRowData,
   floatingFilter = false,
+  quickFilterText,
+  isFullWidthRow,
+  fullWidthCellRenderer,
+  getRowHeight,
+  postSortRows,
   loading = false,
   emptyMessage = "No records found.",
   ariaLabel = "Data table",
@@ -624,6 +642,11 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
           rowData={rowData}
           columnDefs={normalizedColumns}
           defaultColDef={defaultColDef}
+          quickFilterText={quickFilterText}
+          isFullWidthRow={isFullWidthRow}
+          fullWidthCellRenderer={fullWidthCellRenderer}
+          getRowHeight={getRowHeight}
+          postSortRows={postSortRows}
           domLayout={useAutoHeight ? "autoHeight" : "normal"}
           rowHeight={rowHeight}
           headerHeight={headerHeight}

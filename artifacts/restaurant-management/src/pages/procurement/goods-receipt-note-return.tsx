@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileCheck, Package, Plus, RotateCcw, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, FileCheck, Package, Plus, RotateCcw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DataTable } from "@/components/ui/data-table";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { PopupDetailRow } from "@/components/ui/popup-detail-row";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
 import type { GoodsReceiptReturn, GoodsReceiptReturnInput } from "@workspace/api-client-react";
+import type { ICellRendererParams, PostSortRowsParams } from "ag-grid-community";
 
 interface GRNLine {
   item: string;
@@ -44,6 +45,31 @@ interface ReturnDraftLine extends GRNLine {
   returnQty: number;
 }
 
+interface GRNGridLine extends GRNLine {
+  previouslyReturnedQty: number;
+  returnableQty: number;
+  receivedValue: number;
+}
+
+type GRNGridRow = Record<string, any> & {
+  gridId: string;
+  grnId: number | string;
+  no: string;
+  status: string;
+  vendor: string;
+  branch: string;
+  date: string;
+  poRef: string;
+  lineItemCount: number;
+  returnableCount: number;
+  receivedValue: number;
+  searchText: string;
+  grn: GRN;
+  detailLines: GRNGridLine[];
+  isDetailRow?: boolean;
+  parentGridId?: string;
+};
+
 const fmtBHD = (value: number) => `BHD ${Number(value || 0).toFixed(3)}`;
 const fmtQty = (value: number) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
 
@@ -68,10 +94,56 @@ function returnLineKey(grnId: number | string, lineIndex: number) {
   return `${grnId}:${lineIndex}`;
 }
 
+function GRNDetailRowRenderer({ data }: ICellRendererParams<GRNGridRow>) {
+  if (!data?.isDetailRow || !data.grn) return null;
+  const { grn, detailLines } = data;
+  const receivedValue = detailLines.reduce((total, line) => total + line.receivedValue, 0);
+
+  return (
+    <div className="w-full min-w-0 bg-muted/10 px-4 py-3 pl-8">
+      <div className="overflow-x-auto rounded-lg border border-border/70 bg-card">
+        <table className="w-full min-w-[900px] border-collapse text-xs">
+          <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <tr className="border-b border-border/70">
+              <th className="w-[24%] px-3 py-2 text-left">Item</th>
+              <th className="px-2 py-2 text-right">Ordered</th>
+              <th className="px-2 py-2 text-right">Received</th>
+              <th className="px-2 py-2 text-right">Returned</th>
+              <th className="px-2 py-2 text-right">Returnable</th>
+              <th className="px-2 py-2 text-left">Unit</th>
+              <th className="px-2 py-2 text-right">Unit Cost</th>
+              <th className="px-3 py-2 text-right">Received Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {detailLines.map((line, index) => (
+              <tr key={`${grn.id}-${index}`} className="border-b border-border/50 last:border-b-0">
+                <td className="whitespace-nowrap px-3 py-2 font-medium">{line.item || "—"}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{fmtQty(line.orderedQty)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums">{fmtQty(line.receivedQty)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{fmtQty(line.previouslyReturnedQty)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right font-semibold text-emerald-700 tabular-nums">{fmtQty(line.returnableQty)}</td>
+                <td className="whitespace-nowrap px-2 py-2">{line.unit || "—"}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{fmtBHD(line.unitCost)}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{fmtBHD(line.receivedValue)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-1 pt-2 text-xs text-muted-foreground">
+        <span>{grn.poRef ? `PO: ${grn.poRef}` : "No purchase order reference"}</span>
+        <span>{detailLines.length} item line{detailLines.length === 1 ? "" : "s"} · Received value {fmtBHD(receivedValue)}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function GoodsReceiptNoteReturn() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [expandedGrnIds, setExpandedGrnIds] = useState<Set<string>>(() => new Set());
   const [selectedGrn, setSelectedGrn] = useState<GRN | null>(null);
   const [selectedReturn, setSelectedReturn] = useState<GoodsReceiptReturn | null>(null);
   const [returnDate, setReturnDate] = useState(todayDate());
@@ -130,15 +202,63 @@ export default function GoodsReceiptNoteReturn() {
       numeric(line.receivedQty) - (returnedByLine.get(returnLineKey(grn.id, index)) ?? 0) > 0.000001,
     ),
   ).length;
-  const normalizedSearch = search.trim().toLowerCase();
-  const filteredGrns = grns.filter(grn => {
-    if (!normalizedSearch) return true;
-    const haystack = [
-      grn.no, grn.vendor, grn.branch, grn.poRef,
-      ...(grn.lines ?? []).map(line => line.item),
-    ].join(" ").toLowerCase();
-    return haystack.includes(normalizedSearch);
-  });
+  const gridRows = useMemo<GRNGridRow[]>(() => {
+    const rows: GRNGridRow[] = [];
+    for (const grn of grns) {
+      const detailLines = (grn.lines ?? []).map((line, index) => {
+        const receivedQty = numeric(line.receivedQty);
+        const previouslyReturnedQty = returnedByLine.get(returnLineKey(grn.id, index)) ?? 0;
+        const unitCost = numeric(line.unitCost);
+        return {
+          ...line,
+          item: line.item || "—",
+          orderedQty: numeric(line.orderedQty),
+          receivedQty,
+          previouslyReturnedQty,
+          returnableQty: Math.max(0, receivedQty - previouslyReturnedQty),
+          unit: line.unit || "—",
+          unitCost,
+          receivedValue: receivedQty * unitCost,
+        };
+      });
+      const gridId = `grn-${grn.id}`;
+      const row: GRNGridRow = {
+        gridId,
+        grnId: grn.id,
+        no: grn.no,
+        status: grn.status,
+        vendor: grn.vendor,
+        branch: grn.branch,
+        date: grn.date,
+        poRef: grn.poRef ?? "",
+        lineItemCount: detailLines.length,
+        returnableCount: detailLines.filter(line => line.returnableQty > 0.000001).length,
+        receivedValue: detailLines.reduce((total, line) => total + line.receivedValue, 0),
+        searchText: [
+          grn.no,
+          grn.status,
+          grn.vendor,
+          grn.branch,
+          grn.date,
+          fmtDate(grn.date),
+          grn.poRef,
+          ...detailLines.map(line => line.item),
+        ].filter(Boolean).join(" "),
+        grn,
+        detailLines,
+      };
+      rows.push(row);
+      if (expandedGrnIds.has(String(grn.id))) {
+        rows.push({
+          ...row,
+          gridId: `detail-${grn.id}`,
+          isDetailRow: true,
+          parentGridId: row.gridId,
+        });
+      }
+    }
+    return rows;
+  }, [expandedGrnIds, grns, returnedByLine]);
 
   const createMutation = useMutation({
     mutationFn: (data: GoodsReceiptReturnInput) => api.goodsReceiving.returns.create(data),
@@ -156,7 +276,7 @@ export default function GoodsReceiptNoteReturn() {
     },
   });
 
-  const openReturnDialog = (grn: GRN) => {
+  const openReturnDialog = useCallback((grn: GRN) => {
     setSelectedGrn(grn);
     setReturnDate(todayDate());
     setReason("");
@@ -175,7 +295,190 @@ export default function GoodsReceiptNoteReturn() {
         returnQty: 0,
       };
     }));
-  };
+  }, [returnedByLine]);
+
+  const toggleExpandedGrn = useCallback((grnId: number | string) => {
+    const id = String(grnId);
+    setExpandedGrnIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const parentColumns = useMemo<DataTableColumn<GRNGridRow>[]>(() => [
+    {
+      colId: "expand",
+      headerName: "",
+      pinned: "left",
+      width: 48,
+      minWidth: 48,
+      maxWidth: 48,
+      sortable: false,
+      filter: false,
+      cellRenderer: ({ data }) => {
+        if (!data || data.isDetailRow) return null;
+        const expanded = expandedGrnIds.has(String(data.grnId));
+        return (
+          <button
+            type="button"
+            aria-label={`${expanded ? "Collapse" : "Expand"} ${data.no}`}
+            aria-expanded={expanded}
+            data-testid={`button-toggle-grn-${data.grnId}`}
+            onClick={event => {
+              event.stopPropagation();
+              toggleExpandedGrn(data.grnId);
+            }}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          </button>
+        );
+      },
+      getQuickFilterText: () => "",
+    },
+    {
+      field: "no",
+      headerName: "GRN #",
+      minWidth: 135,
+      filterable: true,
+      cellClass: "font-semibold text-primary",
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      field: "status",
+      headerName: "Status",
+      minWidth: 110,
+      filterable: "text",
+      cellRenderer: ({ value, data }) => data?.isDetailRow ? null : (
+        <Badge
+          variant="outline"
+          className={value === "Posted"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+            : "border-slate-200 bg-slate-50 text-slate-600"}
+        >
+          {value}
+        </Badge>
+      ),
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      field: "vendor",
+      headerName: "Vendor",
+      minWidth: 165,
+      flex: 1.1,
+      filterable: true,
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      field: "branch",
+      headerName: "Branch",
+      minWidth: 110,
+      filterable: true,
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      field: "date",
+      headerName: "Date",
+      minWidth: 125,
+      dataType: "date",
+      filterable: "date",
+      valueFormatter: params => fmtDate(String(params.value ?? "")),
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      field: "poRef",
+      headerName: "PO #",
+      minWidth: 135,
+      filterable: true,
+      valueFormatter: params => params.value || "—",
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      field: "lineItemCount",
+      headerName: "Line Items",
+      minWidth: 105,
+      dataType: "number",
+      decimals: 0,
+      filterable: "number",
+      valueFormatter: params => `${Number(params.value) || 0} item${Number(params.value) === 1 ? "" : "s"}`,
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      field: "receivedValue",
+      headerName: "Received Value",
+      minWidth: 150,
+      dataType: "currency",
+      decimals: 3,
+      filterable: "number",
+      cellClass: "font-semibold",
+      getQuickFilterText: params => params.data?.searchText ?? "",
+    },
+    {
+      colId: "actions",
+      headerName: "Action",
+      pinned: "right",
+      width: 176,
+      minWidth: 176,
+      maxWidth: 176,
+      sortable: false,
+      filter: false,
+      cellRenderer: ({ data }) => {
+        if (!data || data.isDetailRow) return null;
+        const canReturn = data.status === "Posted" && data.returnableCount > 0;
+        const label = data.status !== "Posted"
+          ? "Post receipt first"
+          : data.returnableCount === 0
+            ? "Fully returned"
+            : "Record Return";
+        return (
+          <Button
+            size="sm"
+            className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
+            disabled={!canReturn}
+            data-testid={`button-record-return-${data.grnId}`}
+            onClick={event => {
+              event.stopPropagation();
+              openReturnDialog(data.grn);
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {label}
+          </Button>
+        );
+      },
+      getQuickFilterText: () => "",
+    },
+  ], [expandedGrnIds, openReturnDialog, toggleExpandedGrn]);
+
+  const isFullWidthRow = useCallback(
+    (params: { rowNode: { data?: GRNGridRow } }) => Boolean(params.rowNode.data?.isDetailRow),
+    [],
+  );
+  const getGrnRowHeight = useCallback((params: { data?: GRNGridRow }) => {
+    if (!params.data?.isDetailRow) return undefined;
+    return 78 + Math.max(1, params.data.detailLines.length) * 32;
+  }, []);
+  const keepDetailsWithParents = useCallback((params: PostSortRowsParams<GRNGridRow>) => {
+    const detailByParent = new Map<string, (typeof params.nodes)[number]>();
+    const parentRows: typeof params.nodes = [];
+    const orphanDetails: typeof params.nodes = [];
+    for (const node of params.nodes) {
+      const row = node.data;
+      if (row?.isDetailRow && row.parentGridId) detailByParent.set(row.parentGridId, node);
+      else if (!row?.isDetailRow) parentRows.push(node);
+      else orphanDetails.push(node);
+    }
+    const ordered: typeof params.nodes = [];
+    for (const parent of parentRows) {
+      ordered.push(parent);
+      const detail = parent.data?.gridId ? detailByParent.get(parent.data.gridId) : undefined;
+      if (detail) ordered.push(detail);
+    }
+    ordered.push(...orphanDetails);
+    params.nodes.splice(0, params.nodes.length, ...ordered);
+  }, []);
 
   const updateDraftLine = (sourceLineIndex: number, returnQty: number) => {
     setDraftLines(current => current.map(line => line.sourceLineIndex === sourceLineIndex
@@ -253,6 +556,7 @@ export default function GoodsReceiptNoteReturn() {
             onChange={event => setSearch(event.target.value)}
             placeholder="Search receipt, supplier, or item…"
             className="h-10 rounded-xl pl-9"
+            data-testid="input-grn-search"
           />
         </div>
       </div>
@@ -261,90 +565,27 @@ export default function GoodsReceiptNoteReturn() {
         <Card className="p-8 text-center text-sm text-muted-foreground">Loading goods receipt notes…</Card>
       ) : grnQuery.isError ? (
         <Card className="p-8 text-center text-sm text-destructive">Could not load goods receipt notes. Refresh the page and try again.</Card>
-      ) : filteredGrns.length === 0 ? (
+      ) : grns.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          {search ? "No receipt notes match your search." : "No goods receipt notes found."}
+          No goods receipt notes found.
         </Card>
       ) : (
-        <div className="space-y-4">
-          {filteredGrns.map(grn => {
-            const lines = grn.lines ?? [];
-            const receiptValue = lines.reduce(
-              (total, line) => total + numeric(line.receivedQty) * numeric(line.unitCost),
-              0,
-            );
-            const returnableCount = lines.filter((line, index) =>
-              numeric(line.receivedQty) - (returnedByLine.get(returnLineKey(grn.id, index)) ?? 0) > 0.000001,
-            ).length;
-            const canReturn = grn.status === "Posted" && returnableCount > 0;
-            return (
-              <Card key={grn.id} className="overflow-hidden">
-                <div className="flex flex-col gap-3 border-b border-border/60 p-4 md:flex-row md:items-center md:justify-between">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-semibold text-primary">{grn.no}</span>
-                    <Badge variant="outline" className={grn.status === "Posted"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "border-slate-200 bg-slate-50 text-slate-600"}>
-                      {grn.status}
-                    </Badge>
-                    <span className="text-sm text-muted-foreground">{grn.vendor}</span>
-                    <span className="text-sm text-muted-foreground">{grn.branch}</span>
-                    <span className="text-sm text-muted-foreground">{fmtDate(grn.date)}</span>
-                  </div>
-                  <Button
-                    size="sm"
-                    className="gap-2 rounded-lg"
-                    disabled={!canReturn}
-                    onClick={() => openReturnDialog(grn)}
-                  >
-                    <Plus className="h-4 w-4" />
-                    {grn.status !== "Posted" ? "Post receipt first" : returnableCount === 0 ? "Fully returned" : "Record Return"}
-                  </Button>
-                </div>
-
-                <div className="p-3">
-                  <DataTable
-                    data={lines.map((line, index) => {
-                      const previouslyReturned = returnedByLine.get(returnLineKey(grn.id, index)) ?? 0;
-                      const received = numeric(line.receivedQty);
-                      const returnable = Math.max(0, received - previouslyReturned);
-                      return {
-                        id: `${grn.id}-${index}`,
-                        item: line.item || "—",
-                        orderedQty: numeric(line.orderedQty),
-                        receivedQty: received,
-                        previouslyReturned,
-                        returnable,
-                        unit: line.unit || "—",
-                        unitCost: numeric(line.unitCost),
-                        receivedValue: received * numeric(line.unitCost),
-                      };
-                    })}
-                    columns={[
-                      { field: "item", headerName: "Item", filterable: true, minWidth: 155, flex: 1.4, cellClass: "font-medium" },
-                      { field: "orderedQty", headerName: "Ordered", dataType: "number", decimals: 3, minWidth: 90 },
-                      { field: "receivedQty", headerName: "Received", dataType: "number", decimals: 3, minWidth: 90, cellClass: "font-semibold" },
-                      { field: "previouslyReturned", headerName: "Returned", dataType: "number", decimals: 3, minWidth: 90 },
-                      { field: "returnable", headerName: "Returnable", dataType: "number", decimals: 3, minWidth: 95, cellClass: "font-semibold text-emerald-700" },
-                      { field: "unit", headerName: "Unit", minWidth: 70 },
-                      { field: "unitCost", headerName: "Unit Cost", dataType: "currency", minWidth: 110 },
-                      { field: "receivedValue", headerName: "Received Value", dataType: "currency", minWidth: 120, cellClass: "font-medium" },
-                    ]}
-                    enableExport={false}
-                    showToolbar={false}
-                    emptyMessage="This receipt has no item lines."
-                    ariaLabel={`Lines for ${grn.no}`}
-                    getRowId={(row) => String(row.id)}
-                  />
-                </div>
-                <div className="flex flex-wrap justify-between gap-2 border-t border-border/50 bg-muted/20 px-4 py-2 text-xs text-muted-foreground">
-                  <span>{grn.poRef ? `PO: ${grn.poRef}` : "No purchase order reference"}</span>
-                  <span>{lines.length} item line{lines.length === 1 ? "" : "s"} · Received value {fmtBHD(receiptValue)}</span>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        <DataTable
+          data={gridRows}
+          columns={parentColumns}
+          quickFilterText={search.trim()}
+          floatingFilter
+          showToolbar={false}
+          enableExport={false}
+          emptyMessage={search.trim() ? "No receipt notes match your search." : "No goods receipt notes found."}
+          ariaLabel="Goods receipt notes"
+          data-testid="table-goods-receipt-notes"
+          getRowId={row => row.gridId}
+          isFullWidthRow={isFullWidthRow}
+          fullWidthCellRenderer={GRNDetailRowRenderer}
+          getRowHeight={getGrnRowHeight}
+          postSortRows={keepDetailsWithParents}
+        />
       )}
 
       <div className="space-y-3 pt-2">
