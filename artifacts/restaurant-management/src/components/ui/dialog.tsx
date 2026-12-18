@@ -1,7 +1,11 @@
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { Info, X } from "lucide-react"
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 
 import { cn } from "@/lib/utils"
 
@@ -106,6 +110,7 @@ function DialogInfoTip({ children }: { children: React.ReactNode }) {
   const [pinned, setPinned] = React.useState(false)
   const [focused, setFocused] = React.useState(false)
   const closeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const keyboardNavigation = React.useRef(false)
   const contentId = React.useId()
 
   const clearCloseTimer = () => {
@@ -126,7 +131,22 @@ function DialogInfoTip({ children }: { children: React.ReactNode }) {
     closeTimer.current = setTimeout(() => setOpen(false), 150)
   }
 
-  React.useEffect(() => () => clearCloseTimer(), [])
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") keyboardNavigation.current = true
+    }
+    const handlePointerDown = () => {
+      keyboardNavigation.current = false
+    }
+    document.addEventListener("keydown", handleKeyDown, true)
+    document.addEventListener("pointerdown", handlePointerDown, true)
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown, true)
+      document.removeEventListener("pointerdown", handlePointerDown, true)
+      clearCloseTimer()
+    }
+  }, [])
 
   return (
     <Popover
@@ -136,7 +156,7 @@ function DialogInfoTip({ children }: { children: React.ReactNode }) {
         if (!nextOpen) setPinned(false)
       }}
     >
-      <PopoverAnchor asChild>
+      <PopoverTrigger asChild>
         <button
           type="button"
           aria-label="More information"
@@ -144,15 +164,22 @@ function DialogInfoTip({ children }: { children: React.ReactNode }) {
           aria-expanded={open}
           onPointerEnter={openTip}
           onPointerLeave={() => !focused && closeTipSoon()}
+          onPointerDown={() => {
+            keyboardNavigation.current = false
+            setFocused(false)
+          }}
           onFocus={() => {
-            setFocused(true)
-            openTip()
+            if (keyboardNavigation.current) {
+              setFocused(true)
+              openTip()
+            }
           }}
           onBlur={() => {
             setFocused(false)
             closeTipSoon()
           }}
-          onClick={() => {
+          onClick={(event) => {
+            event.preventDefault()
             clearCloseTimer()
             setPinned((current) => {
               const nextPinned = !current
@@ -164,12 +191,13 @@ function DialogInfoTip({ children }: { children: React.ReactNode }) {
         >
           <Info aria-hidden="true" className="h-4 w-4" />
         </button>
-      </PopoverAnchor>
+      </PopoverTrigger>
       <PopoverContent
         id={contentId}
         aria-label="More information"
         align="start"
         sideOffset={6}
+        onOpenAutoFocus={(event) => event.preventDefault()}
         onPointerEnter={openTip}
         onPointerLeave={() => !focused && closeTipSoon()}
         className="w-72 max-w-[calc(100vw-2rem)] text-sm leading-relaxed"
