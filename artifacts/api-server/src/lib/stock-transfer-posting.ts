@@ -105,8 +105,8 @@ async function accountMappingProblem(
   for (const expected of required) {
     const account = accounts.find((row: any) => String(row.id) === String(expected.id));
     if (!account || account.status !== "Active" || account.type !== expected.type || isGroup(account, accounts) ||
-        account.branch !== branch) {
-      return { reason: `${expected.role} account is missing or invalid for ${branch}; select an active, branch-specific posting account in Chart of Accounts.` };
+        ![branch, "All Branches"].includes(String(account.branch))) {
+      return { reason: `${expected.role} account is missing or invalid for ${branch}; select an active posting account assigned to this branch or All Branches.` };
     }
   }
   if (stage === "dispatched") {

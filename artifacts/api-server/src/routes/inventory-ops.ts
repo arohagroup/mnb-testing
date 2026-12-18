@@ -485,11 +485,12 @@ router.post("/stock-transfers", async (req, res): Promise<void> => {
     if (notes.length > 1000) throw httpError(400, "Transfer notes are too long.");
     const lines = await prepareStockTransferDraftLines(client, fromLocation, toLocation, req.body.lines);
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["stock_transfer_number"]);
-    const countRes = await client.query(
-      "SELECT COUNT(*) FROM stock_transfers WHERE no LIKE $1",
-      [`ST-${txDate.slice(0, 4)}-%`],
+    const numberPattern = `^ST-${txDate.slice(0, 4)}-(\\d+)$`;
+    const sequenceRes = await client.query(
+      "SELECT COALESCE(MAX((regexp_match(no, $1))[1]::integer), 0) + 1 AS next_number FROM stock_transfers WHERE no ~ $1",
+      [numberPattern],
     );
-    const no = `ST-${txDate.slice(0, 4)}-${String(Number(countRes.rows[0].count) + 1).padStart(3, "0")}`;
+    const no = `ST-${txDate.slice(0, 4)}-${String(Number(sequenceRes.rows[0].next_number)).padStart(3, "0")}`;
     const result = await client.query(
       `INSERT INTO stock_transfers (no,date,from_location,to_location,status,notes,lines)
        VALUES ($1,$2,$3,$4,'Draft',$5,$6) RETURNING *`,

@@ -1,5 +1,4 @@
-// Populate deliverables/MNB_ERP_Manual_QA_Test_Plan.xlsx with factual QA execution results
-// Preserves all 6 sheet names, columns, original steps/expected results, and live formulas WITH cached values.
+// Create a new completed QA workbook with the original six sheets plus a before/after comparison.
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -8,14 +7,36 @@ const XLSX = createRequire(
   new URL("../artifacts/restaurant-management/package.json", import.meta.url),
 )("xlsx");
 
-const WORKBOOK_PATH = "deliverables/MNB_ERP_Manual_QA_Test_Plan.xlsx";
+const BASELINE_PATH = "deliverables/MNB_ERP_Manual_QA_Test_Plan.xlsx";
+const WORKBOOK_PATH = "deliverables/MNB_ERP_Manual_QA_Test_Plan_After_Fixes_2026-12-18.xlsx";
 const RESULTS_PATH = "/tmp/qa-results.json";
 const TESTER = "Senior QA Lead";
+const EXECUTION_DATE = "2026-12-18";
 
-// Start from clean original template so formatting/columns/original steps are 100% untouched
+const baseline = XLSX.readFile(BASELINE_PATH, { cellFormula: true });
+const baselineStatuses = new Map();
+const baselineDefects = [];
+
+for (const row of XLSX.utils.sheet_to_json(baseline.Sheets["E2E Test Cases"], { header: 1, defval: "" }).slice(1)) {
+  if (row[0]) baselineStatuses.set(String(row[0]), { module: row[1], status: row[9], actual: row[10] });
+}
+for (const row of XLSX.utils.sheet_to_json(baseline.Sheets["Reconciliation Checks"], { header: 1, defval: "" }).slice(1)) {
+  if (row[0]) baselineStatuses.set(String(row[0]), { module: "G. Cross-Module Reconciliation", status: row[5], actual: row[6] });
+}
+for (const row of XLSX.utils.sheet_to_json(baseline.Sheets["Negative & Multi-Outlet"], { header: 1, defval: "" }).slice(1)) {
+  if (row[0]) baselineStatuses.set(String(row[0]), { module: "H. Negative & Multi-Outlet", status: row[5], actual: row[4] });
+}
+for (const row of XLSX.utils.sheet_to_json(baseline.Sheets["Defect Log"], { header: 1, defval: "" }).slice(1)) {
+  if (row[0] && row[1]) baselineDefects.push({
+    defectId: row[0], testId: row[1], module: row[2], outlet: row[3], step: row[4],
+    expected: row[5], actual: row[6], severity: row[8], assignedTo: row[9], evidence: row[10],
+  });
+}
+
+// Start from the original template but write to a new file.
 execFileSync("node", ["scripts/export-qa-manual-test-plan.mjs", WORKBOOK_PATH], { stdio: "inherit" });
 
-const { results, defects, date } = JSON.parse(await readFile(RESULTS_PATH, "utf8"));
+const { results, defects = [] } = JSON.parse(await readFile(RESULTS_PATH, "utf8"));
 const wb = XLSX.readFile(WORKBOOK_PATH, { cellFormula: true, cellNF: true });
 
 function setStr(ws, r, c, value) {
@@ -60,8 +81,10 @@ function tally(mod, status) {
     setStr(ws, r, 9, entry.status);
     setStr(ws, r, 10, entry.actual);
     setStr(ws, r, 11, TESTER);
-    setStr(ws, r, 12, date);
-    setStr(ws, r, 13, entry.defectId ? `${entry.defectId} (Isolated Staging API ${date})` : `Verified — Isolated Staging API ${date}`);
+    setStr(ws, r, 12, EXECUTION_DATE);
+    const prior = baselineStatuses.get(String(testId));
+    const priorLabel = prior ? `; prior status ${prior.status}` : "";
+    setStr(ws, r, 13, `${entry.defectId ? `${entry.defectId}; ` : ""}Retested through NEON_DATABASE_URL ${EXECUTION_DATE}${priorLabel}`);
     tally(mod, entry.status);
   }
 }
@@ -76,7 +99,7 @@ function tally(mod, status) {
     const entry = results[testId];
     setStr(ws, r, 4, entry.status === "Pass" ? "BHD 0.000" : entry.status === "Blocked" ? "N/A (Blocked)" : "Variance / Failed");
     setStr(ws, r, 5, entry.status);
-    setStr(ws, r, 6, `${entry.actual} [Tester: ${TESTER}, Date: ${date}]`);
+    setStr(ws, r, 6, `${entry.actual} [Tester: ${TESTER}, Date: ${EXECUTION_DATE}]`);
     tally("G. Cross-Module Reconciliation", entry.status);
   }
 }
@@ -91,16 +114,35 @@ function tally(mod, status) {
     const entry = results[testId];
     setStr(ws, r, 4, entry.actual);
     setStr(ws, r, 5, entry.status);
-    setStr(ws, r, 7, entry.defectId ? `${entry.defectId} (${TESTER}, ${date})` : `Verified (${TESTER}, ${date})`);
+    setStr(ws, r, 7, entry.defectId ? `${entry.defectId} (${TESTER}, ${EXECUTION_DATE})` : `Verified via NEON_DATABASE_URL (${TESTER}, ${EXECUTION_DATE})`);
     tally("H. Negative & Multi-Outlet", entry.status);
   }
 }
 
-// 4. Defect Log (Sheet 6)
+// 4. Defect Log (Sheet 6): preserve and close prior defects when their rerun passes.
 {
   const ws = wb.Sheets["Defect Log"];
-  defects.forEach((d, idx) => {
+  const closedIds = new Set();
+  baselineDefects.forEach((d, idx) => {
     const r = idx + 1;
+    const retest = results[d.testId];
+    const verified = retest?.status === "Pass";
+    if (verified) closedIds.add(String(d.defectId));
+    setStr(ws, r, 0, d.defectId);
+    setStr(ws, r, 1, d.testId);
+    setStr(ws, r, 2, d.module);
+    setStr(ws, r, 3, d.outlet);
+    setStr(ws, r, 4, d.step);
+    setStr(ws, r, 5, d.expected);
+    setStr(ws, r, 6, `Prior failure: ${d.actual}\nRerun: ${retest?.actual ?? "Not rerun"}`);
+    setStr(ws, r, 7, verified ? "Verified/Closed" : "Open");
+    setStr(ws, r, 8, d.severity);
+    setStr(ws, r, 9, d.assignedTo || "Engineering Team");
+    setStr(ws, r, 10, `Prior evidence: ${d.evidence}\nRerun evidence: full suite via NEON_DATABASE_URL on ${EXECUTION_DATE}; ${d.testId} ${retest?.status ?? "Not rerun"}.`);
+    setStr(ws, r, 11, verified ? `Verified (${EXECUTION_DATE})` : "Pending Fix");
+  });
+  defects.forEach((d, idx) => {
+    const r = baselineDefects.length + idx + 1;
     setStr(ws, r, 0, d.defectId);
     setStr(ws, r, 1, d.testId);
     setStr(ws, r, 2, d.module);
@@ -114,6 +156,34 @@ function tally(mod, status) {
     setStr(ws, r, 10, d.evidence);
     setStr(ws, r, 11, "Pending Fix");
   });
+  for (let r = baselineDefects.length + defects.length + 1; r <= 15; r++) {
+    for (let c = 0; c < 12; c++) setStr(ws, r, c, "");
+  }
+}
+
+// Before/After comparison sheet. Original six sheets retain the same names and columns.
+{
+  const rows = [
+    ["Before vs After QA Status", "", "", "", `Rerun date: ${EXECUTION_DATE}`, `Tester: ${TESTER}`],
+    ["Test ID", "Module", "Before Fixes", "After Fixes", "Result", "Rerun Evidence"],
+  ];
+  for (const [testId, current] of Object.entries(results)) {
+    const prior = baselineStatuses.get(testId) ?? {};
+    const wasFailed = prior.status === "Fail" || prior.status === "Blocked";
+    rows.push([
+      testId,
+      current.module ?? prior.module ?? "",
+      prior.status || "Not Run",
+      current.status,
+      wasFailed && current.status === "Pass" ? "Fixed and verified" : current.status === "Pass" ? "Passed" : current.status,
+      current.actual,
+    ]);
+  }
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{ wch: 14 }, { wch: 34 }, { wch: 16 }, { wch: 16 }, { wch: 22 }, { wch: 90 }];
+  ws["!autofilter"] = { ref: ws["!ref"] };
+  ws["!freeze"] = { xSplit: 0, ySplit: 2 };
+  XLSX.utils.book_append_sheet(wb, ws, "Before vs After");
 }
 
 // 5. Execution Summary (Sheet 2) — restore ALL live dynamic formulas + cached numeric values
@@ -156,10 +226,12 @@ function tally(mod, status) {
   // Open Defects by Severity (Excel rows 16-20 => 0-based 15-19)
   const sevs = ["Sev-1", "Sev-2", "Sev-3", "Sev-4"];
   sevs.forEach((s, idx) => {
-    const cnt = defects.filter(d => d.status === "Open" && d.severity === s).length;
+    const priorOpen = baselineDefects.filter(d => results[d.testId]?.status !== "Pass" && d.severity === s).length;
+    const cnt = priorOpen + defects.filter(d => d.status === "Open" && d.severity === s).length;
     setFormula(ws, 15 + idx, 1, `COUNTIFS('Defect Log'!H2:H200,"Open",'Defect Log'!I2:I200,"${s}")`, cnt);
   });
-  setFormula(ws, 19, 1, "SUM(B16:B19)", defects.filter(d => d.status === "Open").length);
+  const openPrior = baselineDefects.filter(d => results[d.testId]?.status !== "Pass").length;
+  setFormula(ws, 19, 1, "SUM(B16:B19)", openPrior + defects.filter(d => d.status === "Open").length);
 }
 
 XLSX.writeFile(wb, WORKBOOK_PATH);
@@ -177,4 +249,7 @@ console.log("VERIFIED SUMMARY TOTAL:", {
   sev1: { f: s.B16?.f, v: s.B16?.v },
   sev3: { f: s.B18?.f, v: s.B18?.v },
   totalDefects: { f: s.B20?.f, v: s.B20?.v },
+  sheets: verify.SheetNames,
+  closedPriorDefects: baselineDefects.filter(d => results[d.testId]?.status === "Pass").length,
+  output: WORKBOOK_PATH,
 });

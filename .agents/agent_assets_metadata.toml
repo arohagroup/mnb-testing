@@ -387,3 +387,17 @@ mtime_ms = 1797420381571
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/0fd22c47-c0f2-48a0-8e7c-979ab36eba16/f0cb0baa-ccfd-4b11-8169-13ccb47c3eee"
 storage_version_token = "1797420394786159"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "S1rfa-O4IJo_Suc_YpwYj"
+uri = "file://deliverables/MNB_ERP_Manual_QA_Test_Plan_After_Fixes_2026-12-18.xlsx"
+type = "table"
+title = "MNB ERP QA Results After Fixes"
+description = "Updated QA workbook: 33 of 33 cases passed, all six prior defects verified closed, and before/after statuses included."
+logical_id = "2d415bf3-f8e2-4980-bd99-dc3e268bec4e"
+content_hash = "sha256:e2ccf7ff531aa9928ac06966d7cde9fb97f472e9b8004a4194cfbd9d125dbdd4"
+size = 98422
+mtime_ms = 1797579636722
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/2d415bf3-f8e2-4980-bd99-dc3e268bec4e/0d36fb3f-f01a-4091-8235-f770ccac8a25"
+storage_version_token = "1797579677057513"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

@@ -49,7 +49,7 @@ export async function postApprovedWastage(client: Client, sourceId: string, acto
   for (const [id, type] of [[debit, "Other Expenses"], [credit, "Assets"]]) {
     const account = accounts.rows.find(row => row.id === id);
     if (!account || account.status !== "Active" || account.is_group_account || account.has_children ||
-        account.type !== type || account.branch !== source.branch) {
+        account.type !== type || ![source.branch, "All Branches"].includes(String(account.branch))) {
       throw blocked(`The ${source.branch} inventory-loss and inventory accounts must be active, correctly classified branch leaf accounts.`);
     }
   }

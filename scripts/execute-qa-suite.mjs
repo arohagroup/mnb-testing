@@ -2,7 +2,7 @@
 // Uses exact UI/API contracts and records factual Pass / Fail / Blocked outcomes and defects for all 33 test cases.
 import { writeFile } from "node:fs/promises";
 
-const BASE = "http://localhost:8099/api";
+const BASE = process.env.QA_API_BASE || "http://localhost:8099/api";
 const TODAY = "2026-12-16";
 
 async function login(username, password) {
@@ -62,7 +62,9 @@ function logResult(id, status, actual, defect = null) {
 const r3 = (n) => Number(Number(n || 0).toFixed(3));
 
 // Sign in as Admin
-const adminLogin = await login("admin_mnb", "QaPass#2026!");
+const qaAdminPassword = process.env.QA_ADMIN_PASSWORD;
+if (!qaAdminPassword) throw new Error("Set QA_ADMIN_PASSWORD from an authorized QA account before running the suite.");
+const adminLogin = await login("admin_mnb", qaAdminPassword);
 if (adminLogin.status !== 200) throw new Error("Admin login failed: " + JSON.stringify(adminLogin));
 const admin = makeClient(adminLogin.cookie);
 
@@ -215,7 +217,7 @@ let qaItem = null, qaMenu = null, qaRecipe = null, qaVendor = null, qaCustomer =
       prep_time_mins: 15,
       yield_portions: 1,
       selling_price: 2.5,
-      ingredients: [{ item: "QA Basmati Rice 10kg", qty: 0.25, unit: "kg", unitCost: 0.8 }],
+      ingredients: [{ name: "QA Basmati Rice 10kg", quantity: 0.25, unit: "kg", unitCost: 0.8, stockOnHand: 50 }],
     }),
   });
   qaRecipe = recipeRes.data;
