@@ -415,12 +415,7 @@ table :is(th, td).text-right {
   min-width: 0;
   overflow-x: hidden;
   width: fit-content;
-}
-
-@media (max-width: 639px) {
-  .popup-detail-dialog {
-    max-width: calc(100vw - 2rem);
-  }
+  max-width: 80vw;
 }
 
 .popup-detail-dialog > * {

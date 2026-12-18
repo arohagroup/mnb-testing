@@ -84,12 +84,7 @@ export default function Wastage() {
     return (e.no.toLowerCase().includes(q) || e.item.toLowerCase().includes(q) || e.branch.toLowerCase().includes(q)) && (!reasonFilter || e.reason === reasonFilter);
   });
   const wastageColumns: DataTableColumn<(typeof entries)[number]>[] = [
-    { field: "no", headerName: "Entry No", minWidth: 140, flex: 0.9, cellRenderer: params => params.data ? (
-      <div className="space-y-1">
-        <span className="font-semibold text-primary">{params.data.no}</span>
-        <div><Badge variant="outline">{params.data.status ?? "Legacy"}</Badge></div>
-      </div>
-    ) : null },
+    { field: "no", headerName: "Entry No", minWidth: 140, flex: 0.9, cellClass: "font-semibold text-primary" },
     { field: "item", headerName: "Item", minWidth: 180, flex: 1.3, cellClass: "font-medium" },
     { field: "branch", headerName: "Branch", minWidth: 130 },
     { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
@@ -98,6 +93,9 @@ export default function Wastage() {
       ? <Badge variant="outline" className={`text-xs border ${REASON_COLORS[params.data.reason]}`}>{params.data.reason}</Badge>
       : null },
     { colId: "lossValue", headerName: "Loss Value", minWidth: 140, dataType: "currency", cellClass: "font-bold text-red-600", valueGetter: params => params.data ? Number(params.data.qty) * Number(params.data.unitCost) : 0 },
+    { field: "status", headerName: "Status", minWidth: 120, cellRenderer: params => params.data
+      ? <Badge variant="outline">{params.data.status ?? "Legacy"}</Badge>
+      : null },
   ];
 
   const postedEntries = entries.filter(entry => entry.status === "Posted");
