@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/dialog"
 
 const helpText = "Explains how this setting affects future reports."
+const firstHelpText = "Explains which report settings apply to new reports."
+const secondHelpText = "Explains when saved reports become available."
 
 function renderDialog() {
   return render(
@@ -28,7 +30,87 @@ function renderDialog() {
   )
 }
 
+function renderDialogWithMultipleHelpDescriptions() {
+  return render(
+    <Dialog open>
+      <DialogContent>
+        <DialogTitle>Report settings</DialogTitle>
+        <DialogDescription info>{firstHelpText}</DialogDescription>
+        <DialogDescription info>{secondHelpText}</DialogDescription>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 describe("dialog help description", () => {
+  it("keeps multiple help explanations matched to their own triggers", async () => {
+    renderDialogWithMultipleHelpDescriptions()
+    const dialog = screen.getByRole("dialog", { name: "Report settings" })
+    const descriptionIds = dialog.getAttribute("aria-describedby")?.split(" ")
+    expect(descriptionIds).toHaveLength(2)
+    expect(new Set(descriptionIds).size).toBe(2)
+
+    const helpButtons = screen.getAllByRole("button", {
+      name: "More information",
+    })
+
+    fireEvent.pointerEnter(helpButtons[0], { pointerType: "mouse" })
+    let popovers = await screen.findAllByRole("dialog", {
+      name: "More information",
+    })
+    expect(within(popovers[0]).getByText(firstHelpText)).toBeTruthy()
+    expect(within(popovers[0]).queryByText(secondHelpText)).toBeNull()
+
+    fireEvent.pointerLeave(helpButtons[0], { pointerType: "mouse" })
+    fireEvent.pointerEnter(helpButtons[1], { pointerType: "mouse" })
+    await waitFor(() => {
+      popovers = screen.getAllByRole("dialog", { name: "More information" })
+      expect(popovers.some((popover) =>
+        within(popover).queryByText(secondHelpText)
+      )).toBe(true)
+    })
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("dialog", { name: "More information" })
+      ).toHaveLength(1)
+    )
+    popovers = screen.getAllByRole("dialog", { name: "More information" })
+    expect(within(popovers[0]).getByText(secondHelpText)).toBeTruthy()
+    expect(within(popovers[0]).queryByText(firstHelpText)).toBeNull()
+  })
+
+  it("does not open or restore a sibling when a help popover closes", async () => {
+    const user = userEvent.setup()
+    renderDialogWithMultipleHelpDescriptions()
+    const helpButtons = screen.getAllByRole("button", {
+      name: "More information",
+    })
+
+    await user.click(helpButtons[0])
+    let popovers = await screen.findAllByRole("dialog", {
+      name: "More information",
+    })
+    expect(within(popovers[0]).getByText(firstHelpText)).toBeTruthy()
+
+    await user.click(helpButtons[1])
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("dialog", { name: "More information" })
+      ).toHaveLength(1)
+    )
+    popovers = screen.getAllByRole("dialog", { name: "More information" })
+    expect(within(popovers[0]).getByText(secondHelpText)).toBeTruthy()
+
+    await user.click(helpButtons[1])
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "More information" })
+      ).toBeNull()
+    )
+    expect(screen.getByRole("dialog", { name: "Report settings" })).toBeTruthy()
+    expect(helpButtons[0].getAttribute("aria-expanded")).toBe("false")
+  })
+
   it("opens on hover and keyboard focus, then closes when those interactions end", async () => {
     renderDialog()
     const helpButton = screen.getByRole("button", { name: "More information" })
