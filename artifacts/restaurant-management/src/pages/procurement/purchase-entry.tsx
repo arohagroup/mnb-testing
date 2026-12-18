@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, FileText, Printer } from "lucide-react";
+import { Search, Plus, FileText, Printer, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -171,20 +171,52 @@ export default function PurchaseEntry() {
   const purchaseColumns: DataTableColumn<PurchaseEntry>[] = [
     { field: "no", headerName: "Purchase No", minWidth: 130, flex: 0.9, cellClass: "font-semibold text-primary" },
     {
-      colId: "vendorItem",
-      headerName: "Vendor / Item",
-      minWidth: 210,
+      field: "invoiceNo",
+      headerName: "Supplier Invoice No",
+      minWidth: 155,
+      valueFormatter: params => params.value || "—",
+    },
+    { field: "vendor", headerName: "Vendor", minWidth: 190, flex: 1.1 },
+    {
+      field: "item",
+      headerName: "Item",
+      minWidth: 220,
       flex: 1.4,
-      valueGetter: params => params.data ? `${params.data.vendor} ${params.data.item}` : "",
-      cellRenderer: params => params.data ? (
-        <div className="min-w-0">
-          <div className="truncate font-medium">{params.data.vendor}</div>
-          <div className="truncate text-xs text-muted-foreground">{params.data.item}</div>
-        </div>
-      ) : null,
+      cellRenderer: params => {
+        const purchase = params.data as PurchaseEntry | undefined;
+        if (!purchase) return null;
+        return (
+          <div className="flex min-w-0 items-center gap-1">
+            <span className="min-w-0 flex-1 truncate" title={purchase.item}>{purchase.item || "—"}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0"
+              aria-label={`More details for ${purchase.no}`}
+              title="View full invoice details"
+              onClick={event => {
+                event.stopPropagation();
+                setSelected(purchase);
+              }}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
     },
     { field: "category", headerName: "Category", minWidth: 140 },
     { field: "date", headerName: "Date", minWidth: 130, valueFormatter: params => fmtDate(String(params.value ?? "")) },
+    {
+      field: "goodsReceiptNo",
+      headerName: "GRN Match",
+      minWidth: 135,
+      valueFormatter: params => params.value || "—",
+    },
+    { field: "quantity", headerName: "Quantity", minWidth: 105, dataType: "number", decimals: 3 },
+    { field: "unitPrice", headerName: "Unit Price", minWidth: 125, dataType: "currency" },
+    { field: "vat", headerName: "VAT %", minWidth: 90, dataType: "percent", decimals: 1 },
     {
       colId: "status",
       headerName: "Status",
@@ -322,7 +354,6 @@ export default function PurchaseEntry() {
                 ariaLabel="Vendor invoice details"
                 fields={[
                   { label: "Vendor", value: selected.vendor },
-                  { label: "Item", value: selected.item },
                   { label: "Category", value: selected.category },
                   { label: "Account", value: selected.accountId ? accountById.get(selected.accountId)?.name ?? "Account not found in chart" : "Not selected" },
                   { label: "Invoice Date", value: fmtDate(selected.date) },
@@ -332,6 +363,10 @@ export default function PurchaseEntry() {
                   ...(selected.goodsReceiptId ? [{ label: "Stock Effect", value: "Receiving this invoice clears GRNI; it does not add stock again." }] : []),
                 ]}
               />
+              <section className="rounded-xl border border-border/70 bg-background px-3 py-2.5">
+                <h3 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Item description</h3>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium text-foreground">{selected.item || "—"}</p>
+              </section>
               <div className="border-t border-border pt-3 mt-1">
                   <div className="flex justify-between mb-1 text-xs text-muted-foreground">
                     <span>{Number(selected.quantity)} × BHD {Number(selected.unitPrice).toFixed(3)}</span>

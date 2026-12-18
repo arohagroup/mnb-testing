@@ -68,17 +68,15 @@ describe("Vendor Invoice account selector", () => {
 
   it("lists Chart of Accounts names and saves the chosen account with the invoice", async () => {
     renderPage();
+    const user = userEvent.setup();
     const newPurchaseButton = screen.getByRole("button", { name: /New Purchase/ }) as HTMLButtonElement;
     await waitFor(() => expect(newPurchaseButton.disabled).toBe(false));
-    fireEvent.click(newPurchaseButton);
+    await user.click(newPurchaseButton);
 
-    const accountSelect = await screen.findByRole("combobox", { name: "Account" }) as HTMLSelectElement;
-    expect(Array.from(accountSelect.options).map(option => option.textContent)).toEqual([
-      "No account selected",
-      "12000 — Cash in Hand",
-      "13000 — Old Bank Account (Inactive, Group)",
-    ]);
-    fireEvent.change(accountSelect, { target: { value: "acct-cash" } });
+    await user.click(await screen.findByRole("combobox", { name: "Account" }));
+    expect(await screen.findByRole("option", { name: "12000 — Cash in Hand" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "13000 — Old Bank Account (Inactive, Group)" })).toBeTruthy();
+    await user.click(screen.getByRole("option", { name: "12000 — Cash in Hand" }));
 
     fireEvent.change(screen.getByPlaceholderText("e.g. Gulf Fresh Produce"), { target: { value: "Test Vendor" } });
     fireEvent.change(screen.getByPlaceholderText("e.g. Tomatoes & Cucumbers"), { target: { value: "Tomatoes" } });
@@ -137,5 +135,23 @@ describe("Vendor Invoice account selector", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("PUR-2026-042");
     expect(dialog.textContent).toContain("SUP-INV-42");
+  });
+
+  it("shows vendor and item in separate columns and opens full details from the more button", async () => {
+    mocks.purchaseEntriesList.mockResolvedValue([{
+      id: "invoice-43", no: "PUR-2026-043", vendor: "Test Vendor", date: "2026-11-04",
+      invoiceNo: "SUP-INV-43", item: "Rice\nLong-grain basmati", category: "Dry Goods",
+      quantity: 2, unitPrice: 25, vat: 10, total: 55, status: "Received",
+    }]);
+
+    renderPage();
+
+    expect(await screen.findByRole("columnheader", { name: "Vendor" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Item" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Vendor / Item" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "More details for PUR-2026-043" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Rice\nLong-grain basmati");
   });
 });

@@ -186,12 +186,14 @@ export function CoaTreeTable(props: Props) {
       colId: "actions",
       pinned: "right",
       width: 196,
+      headerClass: "ag-right-aligned-header",
+      cellClass: "ag-right-aligned-cell",
       cellRenderer: ({ data }: ICellRendererParams<TreeRow>) => {
         if (!data) return null;
         const { account: acc, group, level } = data;
         const childLabel = LEVEL_NAMES[level + 1]?.toLowerCase() ?? "account";
         return (
-          <div className="flex h-full items-center gap-1">
+          <div className="flex h-full w-full items-center justify-end gap-1">
             {group && level < 4 && (
               <Button size="icon" variant="ghost" title={`Add ${childLabel}`} aria-label={`Add account under ${acc.name}`} onClick={() => props.onAddChild(acc)} className="h-7 w-7"><Plus className="w-3.5 h-3.5" /></Button>
             )}

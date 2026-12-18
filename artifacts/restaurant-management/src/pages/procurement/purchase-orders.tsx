@@ -127,7 +127,8 @@ export default function PurchaseOrders() {
   });
   const purchaseOrderColumns: DataTableColumn<PurchaseOrder>[] = [
     { field: "poNumber", headerName: "PO No.", minWidth: 130, flex: 0.9, cellClass: "font-mono font-semibold text-primary" },
-    { field: "vendorName", headerName: "Vendor", minWidth: 200, flex: 1.4 },
+    { field: "vendorName", headerName: "Vendor", minWidth: 190, flex: 1.3 },
+    { field: "branch", headerName: "Branch", minWidth: 125, valueFormatter: params => params.value || "—" },
     { field: "issueDate", headerName: "Issued", minWidth: 125 },
     { field: "deliveryDate", headerName: "Delivery", minWidth: 125, valueFormatter: params => params.value || "—" },
     {
@@ -135,14 +136,16 @@ export default function PurchaseOrders() {
       headerName: "Goods Value",
       minWidth: 150,
       dataType: "currency",
-      cellRenderer: params => params.data ? (
-        <div className="text-right">
-          <div className="font-semibold">{fmtBHD(Number(params.data.total))}</div>
-          {params.data.estimatedGrossTotal != null && (
-            <div className="text-[10px] font-normal text-muted-foreground">Est. incl. VAT {fmtBHD(Number(params.data.estimatedGrossTotal))}</div>
-          )}
-        </div>
-      ) : null,
+      cellClass: "font-semibold",
+    },
+    {
+      field: "estimatedGrossTotal",
+      headerName: "Est. incl. VAT",
+      minWidth: 155,
+      dataType: "currency",
+      cellRenderer: params => params.data?.estimatedGrossTotal == null
+        ? <span className="text-muted-foreground">—</span>
+        : fmtBHD(Number(params.data.estimatedGrossTotal)),
     },
     {
       field: "status",

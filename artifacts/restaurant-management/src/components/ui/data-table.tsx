@@ -374,6 +374,19 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
       } = col;
 
       const isNumeric = dataType === "currency" || dataType === "number" || dataType === "percent";
+      const isActionColumn = ["action", "actions"].includes(String(rest.colId ?? "").toLowerCase());
+      const cellClassNames = Array.isArray(cellClass) ? cellClass.join(" ") : String(cellClass ?? "");
+      const headerClassNames = Array.isArray(headerClass) ? headerClass.join(" ") : String(headerClass ?? "");
+      const hasRightAlignedCellClass =
+        /\btext-right\b|\bag-right-aligned-cell\b/.test(cellClassNames);
+      const hasRightAlignedHeaderClass =
+        /\bag-right-aligned-header\b/.test(headerClassNames);
+      const isRightAligned =
+        isNumeric ||
+        rest.type === "rightAligned" ||
+        rest.type === "numericColumn" ||
+        hasRightAlignedCellClass ||
+        hasRightAlignedHeaderClass;
       const filterConfig = resolveFilterConfig(col);
 
       let resolvedFormatter = valueFormatter;
@@ -424,18 +437,33 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
             }
           : resolvedFormatter;
 
+      const resolvedCellRenderer = isActionColumn && typeof wrappedRenderer === "function"
+        ? (params: ICellRendererParams) => {
+            const content = wrappedRenderer(params);
+            return content == null ? null : (
+              <div className="flex h-full w-full min-w-0 items-center justify-end">
+                {content}
+              </div>
+            );
+          }
+        : wrappedRenderer;
+
       return {
         ...rest,
         ...filterConfig,
         sortable: rest.sortable ?? !groupBy,
         valueFormatter: wrappedFormatter,
-        cellRenderer: wrappedRenderer,
+        cellRenderer: resolvedCellRenderer,
         type: isNumeric ? "numericColumn" : rest.type,
-        headerClass: cn(isNumeric && "ag-right-aligned-header", typeof headerClass === "string" ? headerClass : ""),
+        headerClass: cn(
+          (isRightAligned || isActionColumn) && "ag-right-aligned-header",
+          headerClassNames,
+        ),
         cellClass: (params) => {
           const base = typeof cellClass === "function" ? cellClass(params) : cellClass;
           return cn(
             isNumeric && "text-right font-mono tabular-nums",
+            (isRightAligned || isActionColumn) && "ag-right-aligned-cell",
             isGroupRow(params.data) && "font-semibold",
             Array.isArray(base) ? base.join(" ") : base,
           );
