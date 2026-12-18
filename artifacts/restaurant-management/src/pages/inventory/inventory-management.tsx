@@ -1236,7 +1236,7 @@ export default function InventoryManagement() {
         </Dialog>
       )}
       <Dialog open={Boolean(historyItem)} onOpenChange={open => !open && setHistoryItem(null)}>
-        <DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-6xl h-[90vh] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Stock History{historyItem ? ` — ${historyItem.item}` : ""}</DialogTitle>
           </DialogHeader>

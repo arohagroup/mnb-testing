@@ -600,7 +600,7 @@ export default function GoodsReceiving() {
 
       {/* View Dialog */}
       <Dialog open={!!viewGRN} onOpenChange={v => !v && setViewGRN(null)}>
-        <DialogContent className="sm:max-w-[640px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-5xl h-[90vh] max-h-[90vh] rounded-2xl overflow-y-auto">
           <DialogHeader>
             <NavigationContextBreadcrumb
               destination="Goods Receipt Note"

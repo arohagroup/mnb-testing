@@ -207,7 +207,7 @@ export default function StockAdjustments() {
 
       {/* View Dialog */}
       <Dialog open={!!viewAdj} onOpenChange={v => !v && setViewAdj(null)}>
-        <DialogContent className="sm:max-w-[640px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-5xl h-[90vh] max-h-[90vh] rounded-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{viewAdj?.no}</DialogTitle>
             <DialogDescription>{viewAdj?.branch} · {fmtDate(viewAdj?.date ?? "")}</DialogDescription>
