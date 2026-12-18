@@ -18,13 +18,17 @@ describe("PopupDetailRow layout toggle", () => {
 
     const region = screen.getByRole("region", { name: "Supplier details" });
     const details = region.querySelector("dl")!;
+    const fieldsViewport = within(region).getByTestId("popup-detail-fields");
     const showSingleRow = within(region).getByRole("button", { name: "Show fields in one row" });
 
+    expect(fieldsViewport.contains(showSingleRow)).toBe(false);
     expect(details.className).toContain("grid");
     expect(details.style.gridTemplateColumns).toContain("auto-fit");
 
     await user.click(showSingleRow);
-    expect(within(region).getByRole("button", { name: "Wrap fields into multiple rows" })).toBeTruthy();
+    const wrapFields = within(region).getByRole("button", { name: "Wrap fields into multiple rows" });
+    expect(wrapFields).toBeTruthy();
+    expect(fieldsViewport.contains(wrapFields)).toBe(false);
     expect(region.querySelector("dl")?.className).toContain("w-max");
 
     await user.click(within(region).getByRole("button", { name: "Wrap fields into multiple rows" }));
