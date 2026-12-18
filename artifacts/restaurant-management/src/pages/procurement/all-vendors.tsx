@@ -502,7 +502,7 @@ export default function AllVendors() {
         </div>}
       </ReportShell>
       <Dialog open={!!selectedVendor} onOpenChange={open => { if (!open) setSelectedVendorKey(""); }}>
-        <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-7xl">
+        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-7xl">
           <DialogHeader className="shrink-0 border-b px-5 py-4 pr-14 sm:px-7">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -708,7 +708,7 @@ export default function AllVendors() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}>
-        <DialogContent className="popup-detail-dialog min-w-0 flex max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-full">
+        <DialogContent className="popup-detail-dialog min-w-0 flex max-h-[90dvh] w-fit max-w-[calc(100vw-2rem)] sm:max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl p-0">
           {selected && (() => {
             const payment = paymentByActivityId.get(selected.id);
             const invoice = invoiceByActivityId.get(selected.id);

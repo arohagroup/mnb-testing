@@ -270,7 +270,7 @@ export default function StockTransfers() {
 
       {/* View Dialog */}
       <Dialog open={!!viewST} onOpenChange={v => !v && setViewST(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-5xl h-[90vh] max-h-[90vh] rounded-2xl overflow-y-auto">
+        <DialogContent className="popup-detail-dialog w-fit max-w-[calc(100vw-2rem)] sm:max-w-5xl max-h-[90dvh] rounded-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{viewST?.no}</DialogTitle>
             <DialogDescription>{viewST?.fromLocation} → {viewST?.toLocation} · {fmtDate(viewST?.date ?? "")}</DialogDescription>

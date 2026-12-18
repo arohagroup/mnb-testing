@@ -220,7 +220,7 @@ function Numpad({ value, onChange }: { value: string; onChange: (v: string) => v
 function OverlayPanel({ title, icon: Icon, iconColor = "text-gray-600", onClose, children, maxW = "max-w-xl" }:
   { title: string; icon: any; iconColor?: string; onClose: () => void; children: React.ReactNode; maxW?: string }) {
   return (
-    <div className={`bg-white rounded-3xl border border-gray-200 shadow-2xl w-full ${maxW} flex flex-col max-h-[92vh] min-h-0 overflow-hidden`}>
+    <div className={`bg-white rounded-3xl border border-gray-200 shadow-2xl w-full ${maxW} flex flex-col max-h-[90dvh] min-h-0 overflow-hidden`}>
       <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
         <div className="flex items-center gap-2.5">
           <Icon className={`w-5 h-5 ${iconColor}`} />

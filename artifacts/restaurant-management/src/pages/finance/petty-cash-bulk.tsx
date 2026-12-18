@@ -644,7 +644,7 @@ export default function PettyCashBulk() {
           setEditingVoucherNo(null);
         }
       }}>
-        <DialogContent className="max-h-[94vh] max-w-[1450px] overflow-y-auto p-0">
+        <DialogContent className="max-h-[90dvh] max-w-[1450px] overflow-y-auto p-0">
           <DialogHeader className="sticky top-0 z-20 flex flex-col gap-4 border-b bg-background px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-7">
             <div>
                 <DialogTitle className="flex items-center gap-2 text-xl">

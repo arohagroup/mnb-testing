@@ -241,7 +241,7 @@ describe("E-Invoices", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog.className).toContain("w-[calc(100vw-1.5rem)]");
     expect(dialog.className).toContain("overflow-x-hidden");
-    expect(dialog.className).toContain("max-h-[calc(100dvh-1.5rem)]");
+    expect(dialog.className).toContain("max-h-[90dvh]");
     const customerLink = await screen.findByRole("link", { name: /add or activate one in Customer Management/i });
     expect(customerLink.getAttribute("href")).toBe("/crm/customers");
     expect(customerLink.getAttribute("target")).toBe("_blank");

@@ -81,6 +81,10 @@
 .overview-kpi .kpi-foot { margin-top: 6px; }
 .overview-kpi .kpi-compare { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; opacity: 1; font-size: 10px; font-variant-numeric: tabular-nums; }
 .overview-kpi .kpi-compare em { color: var(--exec-muted); font-style: normal; opacity: 1; min-width: 0; }
+.overview-kpi-purple .kpi-foot,
+.overview-kpi-purple .kpi-compare em,
+.overview-kpi-blue .kpi-foot,
+.overview-kpi-blue .kpi-compare em { color: #f8fafc; opacity: 1; }
 .overview-kpi .kpi-chip { font-weight: 400; flex: 0 0 auto; }
 .dash-panel { min-width: 0; }
 

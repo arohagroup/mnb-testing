@@ -717,7 +717,7 @@ export default function EInvoices() {
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-x-hidden overflow-y-auto rounded-2xl p-4 sm:max-w-[760px] sm:p-6">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[90dvh] overflow-x-hidden overflow-y-auto rounded-2xl p-4 sm:max-w-[760px] sm:p-6">
           <DialogHeader>
             <DialogTitle>New Customer Invoice</DialogTitle>
             <DialogDescription>

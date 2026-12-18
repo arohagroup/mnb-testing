@@ -352,7 +352,7 @@ export default function UserManagement() {
 
       {/* Add/Edit Dialog */}
       <Dialog open={open} onOpenChange={v => { setOpen(v); if (!v) { setEditing(null); setForm(EMPTY); } }}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] !flex flex-col gap-3 overflow-hidden p-5 sm:p-6">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[90dvh] !flex flex-col gap-3 overflow-hidden p-5 sm:p-6">
           <DialogHeader className="shrink-0 pr-6"><DialogTitle>{editing ? "Edit User" : "Add New User"}</DialogTitle></DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             <div className="space-y-3 pt-1">
@@ -494,7 +494,7 @@ export default function UserManagement() {
       </Dialog>
 
       <Dialog open={roleOpen} onOpenChange={v => { setRoleOpen(v); if (!v) setRoleForm(EMPTY_ROLE); }}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2rem)] !flex flex-col gap-3 overflow-hidden p-5 sm:p-6">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[90dvh] !flex flex-col gap-3 overflow-hidden p-5 sm:p-6">
           <DialogHeader className="shrink-0 pr-6">
             <DialogTitle>Add New Role</DialogTitle>
             <DialogDescription className="text-gray-500">Create a role and choose the modules it can access.</DialogDescription>

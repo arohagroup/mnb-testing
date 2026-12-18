@@ -319,7 +319,7 @@ export default function ReceiptVoucher() {
       </Card>
 
       <Dialog open={createOpen} onOpenChange={open => { if (!createMutation.isPending) setCreateOpen(open); }}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-[1100px]">
+      <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-[1100px]">
           <DialogHeader>
             <DialogTitle>Receipt Voucher</DialogTitle>
             <DialogDescription>Enter a customer receipt and allocate it to one existing open invoice.</DialogDescription>

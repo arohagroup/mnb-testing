@@ -317,7 +317,7 @@ export default function RolesPermissions() {
       </div>
 
       <Dialog open={roleOpen} onOpenChange={value => { setRoleOpen(value); if (!value) { setRoleForm(EMPTY_ROLE); setEditingRole(null); } }}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2rem)] !flex flex-col gap-3 overflow-hidden p-5 sm:p-6">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[90dvh] !flex flex-col gap-3 overflow-hidden p-5 sm:p-6">
           <DialogHeader className="shrink-0 pr-6">
             <DialogTitle>{editingRole ? "Edit Role" : "Add New Role"}</DialogTitle>
             <DialogDescription className="text-gray-500">{editingRole ? "Update the role details and module access." : "Create a role and choose the modules it can access."}</DialogDescription>

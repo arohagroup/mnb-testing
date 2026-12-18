@@ -573,7 +573,7 @@ export default function AllCustomers() {
       </div>
 
       <Dialog open={!!selectedId} onOpenChange={open => { if (!open) setSelectedId(""); }}>
-        <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden rounded-lg border-[#d5dfd9] p-0 sm:max-w-6xl">
+        <DialogContent className="popup-detail-dialog min-w-0 flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-lg border-[#d5dfd9] p-0 sm:max-w-6xl">
           <DialogHeader className="shrink-0 border-b border-[#e0e7e2] bg-[#f8faf8] px-5 py-4 pr-14 sm:px-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -668,7 +668,7 @@ export default function AllCustomers() {
       </Dialog>
 
       <Dialog open={formOpen} onOpenChange={open => { if (!open) setFormOpen(false); }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-lg border-[#d5dfd9] sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-lg border-[#d5dfd9] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-[#263c35]">{editingCustomerId ? "Edit customer" : "Add customer"}</DialogTitle>
             <DialogDescription className="text-xs text-[#71817b]">{editingCustomerId ? "Update the customer's contact and billing details in the shared customer master." : "Add an individual or corporate customer to the existing customer master."}</DialogDescription>
