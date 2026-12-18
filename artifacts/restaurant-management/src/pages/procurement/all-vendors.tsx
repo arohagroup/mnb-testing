@@ -504,8 +504,8 @@ export default function AllVendors() {
       <Dialog open={!!selectedVendor} onOpenChange={open => { if (!open) setSelectedVendorKey(""); }}>
         <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-7xl">
           <DialogHeader className="shrink-0 border-b px-5 py-4 pr-14 sm:px-7">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+            <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:justify-between">
+              <div className="min-w-0 flex-1">
                 <DialogTitle>{selectedVendor?.vendorName} — Activity</DialogTitle>
                 <DialogDescription className="mt-1">
                   Vendor ID: {selectedVendorId} · balances recalculate for the selected date and branch filters.
@@ -515,7 +515,7 @@ export default function AllVendors() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="print-hide gap-2"
+                className="print-hide max-w-full shrink-0 gap-2"
                 onClick={() => window.print()}
                 disabled={!selectedVendor}
                 data-testid="button-print-vendor-activity"
