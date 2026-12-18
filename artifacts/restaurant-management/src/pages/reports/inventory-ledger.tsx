@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useLocationContext } from "@/context/location-context";
@@ -26,11 +26,18 @@ export default function InventoryLedger() {
   const { selectedLocation } = useLocationContext();
   const [search, setSearch] = useState("");
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const detailPanelRef = useRef<HTMLDivElement>(null);
+  const selectedItemKey = selectedItem ? `${selectedItem.item}::${selectedItem.location}` : null;
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedItem(null);
   }, [selectedLocation]);
+
+  useEffect(() => {
+    if (!selectedItemKey) return;
+    detailPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selectedItemKey]);
 
   const { data: items = [], isLoading, isError } = useQuery({
     queryKey: ["inventory-ledger", selectedLocation],
@@ -126,7 +133,7 @@ export default function InventoryLedger() {
         </div>
 
         {/* Right: Item detail */}
-        <div className="lg:col-span-2">
+        <div ref={detailPanelRef} className="lg:col-span-2 min-w-0 scroll-mt-4">
           {selectedItem ? (
             <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200">
               <div className="p-6 border-b border-border/50 bg-muted/20">
@@ -194,7 +201,7 @@ export default function InventoryLedger() {
               </div>
             </Card>
           ) : (
-            <div className="h-full min-h-[300px] flex flex-col items-center justify-center border-2 border-dashed border-border/50 rounded-2xl bg-muted/10 text-muted-foreground p-8">
+            <div className="min-h-[300px] flex flex-col items-center justify-center border-2 border-dashed border-border/50 rounded-2xl bg-muted/10 text-muted-foreground p-8 lg:sticky lg:top-6 lg:self-start">
               <Package className="w-16 h-16 opacity-20 mb-4" />
               <p className="font-medium text-lg text-foreground mb-1">Select an item</p>
               <p className="text-sm text-center max-w-sm">Click on any inventory item in the list to view its stock details.</p>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, ChefHat, Activity, Calculator, Beaker, Play, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ export default function Recipes() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const detailPanelRef = useRef<HTMLDivElement>(null);
+  const selectedRecipeId = selectedRecipe?.id;
   const [editorOpen, setEditorOpen] = useState(false);
   const [simQty, setSimQty] = useState("1");
   const [form, setForm] = useState<Recipe>({
@@ -37,6 +39,11 @@ export default function Recipes() {
     queryKey: ["recipes"],
     queryFn: () => api.recipes.list(),
   });
+
+  useEffect(() => {
+    if (!selectedRecipeId) return;
+    detailPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selectedRecipeId]);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => api.recipes.create(data),
@@ -160,7 +167,7 @@ export default function Recipes() {
         </div>
 
         {/* Right: Recipe Detail */}
-        <div className="lg:col-span-2">
+        <div ref={detailPanelRef} className="lg:col-span-2 min-w-0 scroll-mt-4">
           {selectedRecipe ? (
             <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
               <Card className="rounded-2xl border border-border/50 overflow-hidden shadow-sm">
@@ -262,7 +269,7 @@ export default function Recipes() {
               </Card>
             </div>
           ) : (
-            <div className="h-full min-h-[400px] flex flex-col items-center justify-center border-2 border-dashed border-border/50 rounded-2xl bg-muted/10 text-muted-foreground p-8">
+            <div className="min-h-[320px] flex flex-col items-center justify-center border-2 border-dashed border-border/50 rounded-2xl bg-muted/10 text-muted-foreground p-8 lg:sticky lg:top-6 lg:self-start">
               <Calculator className="w-16 h-16 opacity-20 mb-4" />
               <p className="font-medium text-lg text-foreground mb-1">No Recipe Selected</p>
               <p className="text-sm text-center max-w-sm mb-6">Select a recipe from the list to view costing and simulate inventory consumption, or create a new one.</p>
