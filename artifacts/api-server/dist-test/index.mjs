@@ -57322,7 +57322,7 @@ async function postApprovedWastage(client, sourceId, actor) {
   );
   for (const [id, type] of [[debit, "Other Expenses"], [credit, "Assets"]]) {
     const account = accounts2.rows.find((row) => row.id === id);
-    if (!account || account.status !== "Active" || account.is_group_account || account.has_children || account.type !== type || account.branch !== source.branch) {
+    if (!account || account.status !== "Active" || account.is_group_account || account.has_children || account.type !== type || ![source.branch, "All Branches"].includes(String(account.branch))) {
       throw blocked(`The ${source.branch} inventory-loss and inventory accounts must be active, correctly classified branch leaf accounts.`);
     }
   }
@@ -71472,8 +71472,8 @@ async function accountMappingProblem(client, branch, stage, amount2, inventoryIn
   ];
   for (const expected of required2) {
     const account = accounts2.find((row) => String(row.id) === String(expected.id));
-    if (!account || account.status !== "Active" || account.type !== expected.type || isGroup(account, accounts2) || account.branch !== branch) {
-      return { reason: `${expected.role} account is missing or invalid for ${branch}; select an active, branch-specific posting account in Chart of Accounts.` };
+    if (!account || account.status !== "Active" || account.type !== expected.type || isGroup(account, accounts2) || ![branch, "All Branches"].includes(String(account.branch))) {
+      return { reason: `${expected.role} account is missing or invalid for ${branch}; select an active posting account assigned to this branch or All Branches.` };
     }
   }
   if (stage === "dispatched") {
@@ -72212,11 +72212,12 @@ router17.post("/stock-transfers", async (req, res) => {
     if (notes.length > 1e3) throw httpError(400, "Transfer notes are too long.");
     const lines = await prepareStockTransferDraftLines(client, fromLocation, toLocation, req.body.lines);
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["stock_transfer_number"]);
-    const countRes = await client.query(
-      "SELECT COUNT(*) FROM stock_transfers WHERE no LIKE $1",
-      [`ST-${txDate.slice(0, 4)}-%`]
+    const numberPattern = `^ST-${txDate.slice(0, 4)}-(\\d+)$`;
+    const sequenceRes = await client.query(
+      "SELECT COALESCE(MAX((regexp_match(no, $1))[1]::integer), 0) + 1 AS next_number FROM stock_transfers WHERE no ~ $1",
+      [numberPattern]
     );
-    const no = `ST-${txDate.slice(0, 4)}-${String(Number(countRes.rows[0].count) + 1).padStart(3, "0")}`;
+    const no = `ST-${txDate.slice(0, 4)}-${String(Number(sequenceRes.rows[0].next_number)).padStart(3, "0")}`;
     const result = await client.query(
       `INSERT INTO stock_transfers (no,date,from_location,to_location,status,notes,lines)
        VALUES ($1,$2,$3,$4,'Draft',$5,$6) RETURNING *`,
