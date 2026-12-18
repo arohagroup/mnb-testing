@@ -752,7 +752,7 @@ export default function PettyCashBulk() {
 
             {activeTab === "details" ? (
               <div className="space-y-4">
-                <div className="overflow-x-auto rounded-lg border">
+                <div className="native-table-scroll overflow-x-auto rounded-lg border">
                   <table className="w-full min-w-[1500px] text-xs">
                     <thead className="bg-muted/50">
                       <tr>

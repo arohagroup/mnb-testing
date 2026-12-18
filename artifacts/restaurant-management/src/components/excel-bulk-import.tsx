@@ -296,7 +296,7 @@ export function ExcelBulkImport<T>({
               {blockedCount > 0 && (
                 <p className="text-xs text-muted-foreground">Blocked records will be skipped. Correct the listed problems in Excel and upload again.</p>
               )}
-              <div className="overflow-x-auto rounded-xl border">
+              <div className="native-table-scroll overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-[520px] text-left text-xs">
                   <thead className="bg-muted/50">
                     <tr>

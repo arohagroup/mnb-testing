@@ -418,8 +418,8 @@ export default function PurchaseRequests() {
                   <Plus className="h-3 w-3" /> Add Item
                 </Button>
               </div>
-              <div className="rounded-lg border overflow-hidden">
-                <table className="w-full text-xs">
+              <div className="native-table-scroll max-w-full overflow-x-auto rounded-lg border overscroll-contain">
+                <table className="w-full min-w-[560px] text-xs">
                   <thead>
                     <tr className="border-b bg-muted/40">
                       {["Item Name","Unit","Qty","Est. Cost (BHD)",""].map(h =>

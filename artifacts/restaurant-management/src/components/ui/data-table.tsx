@@ -121,6 +121,7 @@ export const financeLightTheme = themeQuartz.withParams({
   rowHoverColor: "#f1f5f9",
   selectedRowBackgroundColor: "#eff6ff",
   accentColor: "#2563eb",
+  autoHeightMinBodyHeight: "0px",
   spacing: 4,
   cellHorizontalPaddingScale: 0.75,
   wrapperBorderRadius: 10,
@@ -142,6 +143,7 @@ export const financeDarkTheme = themeQuartz.withPart(colorSchemeDark).withParams
   rowHoverColor: "#1e293b",
   selectedRowBackgroundColor: "#1e3a5f",
   accentColor: "#60a5fa",
+  autoHeightMinBodyHeight: "0px",
   spacing: 4,
   cellHorizontalPaddingScale: 0.75,
   wrapperBorderRadius: 10,
@@ -324,6 +326,13 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
     if (!groupBy) return data;
     return buildGroupedRows(data, groupBy, expandedGroups, defaultGroupsExpanded, groupAggregations);
   }, [data, groupBy, expandedGroups, defaultGroupsExpanded, groupAggregations]);
+
+  const gridTheme = useMemo(() => {
+    const baseTheme = isDark ? financeDarkTheme : financeLightTheme;
+    return rowData.length === 0
+      ? baseTheme.withParams({ autoHeightMinBodyHeight: "48px" })
+      : baseTheme;
+  }, [isDark, rowData.length]);
 
   useEffect(() => {
     if (!gridApiRef.current) {
@@ -607,11 +616,11 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
       )}
 
       <div
-        className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-border bg-card"
+        className="data-table-scroll-region w-full min-w-0 max-w-full overflow-auto overscroll-contain rounded-xl border border-border bg-card"
         style={resolvedHeight ? { height: resolvedHeight } : undefined}
       >
         <AgGridReact
-          theme={isDark ? financeDarkTheme : financeLightTheme}
+          theme={gridTheme}
           rowData={rowData}
           columnDefs={normalizedColumns}
           defaultColDef={defaultColDef}

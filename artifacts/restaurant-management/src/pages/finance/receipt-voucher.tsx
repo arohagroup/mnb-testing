@@ -397,7 +397,7 @@ export default function ReceiptVoucher() {
                 <h3 className="text-sm font-semibold">Details · Invoice allocation</h3>
                 <span className="text-xs text-muted-foreground">One invoice per voucher in the current workflow</span>
               </div>
-              <div className="overflow-x-auto rounded-lg border">
+              <div className="native-table-scroll overflow-x-auto rounded-lg border">
                 <table className="w-full min-w-[760px] text-sm">
                   <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                     <tr>
@@ -442,7 +442,7 @@ export default function ReceiptVoucher() {
                 >
                   {accountingPreviewMessage}
                 </p>
-                <div className="overflow-x-auto rounded-lg border">
+                <div className="native-table-scroll overflow-x-auto rounded-lg border">
                   <table aria-label="Receipt accounting entry preview" className="w-full min-w-[760px] text-sm">
                     <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                       <tr>

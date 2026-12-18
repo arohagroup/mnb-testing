@@ -268,7 +268,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                     <p className="mb-3 mt-2 max-w-4xl text-[11px] leading-relaxed text-muted-foreground">
                       Opening balance is derived from the current chart balance less all posted movements. Draft and unposted entries are excluded. Filters below narrow the history list; these reconciliation totals remain account-wide.
                     </p>
-                    <div className="overflow-x-auto rounded-lg border">
+                    <div className="native-table-scroll overflow-x-auto rounded-lg border">
                       <table className="w-full text-sm" aria-label="Balance reconciliation totals">
                         <thead className="bg-muted/40 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                           <tr><th scope="col" className="px-4 py-2.5 font-semibold">Reconciliation item</th><th scope="col" className="px-4 py-2.5 text-right font-semibold">Account-wide total · BHD</th></tr>

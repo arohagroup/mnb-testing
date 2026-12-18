@@ -349,7 +349,7 @@ export function EmployeeMasterForm({ form, setForm, errors = {} }: Props) {
                 <Plus className="h-4 w-4" /> Add document
               </Button>
             </div>
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="native-table-scroll overflow-x-auto rounded-lg border">
               <table className="w-full min-w-[1060px] text-xs">
                 <thead className="bg-muted/50 text-muted-foreground">
                   <tr>
@@ -424,7 +424,7 @@ export function EmployeeMasterForm({ form, setForm, errors = {} }: Props) {
             </Button>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="native-table-scroll overflow-x-auto rounded-xl border">
             <table className="w-full min-w-[790px] text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr>

@@ -444,7 +444,7 @@ export default function JournalEntries() {
               <Label>Journal Lines</Label>
               <Button size="sm" variant="outline" onClick={addLine} className="rounded-lg gap-1 text-xs"><Plus className="w-3.5 h-3.5"/>Add Line</Button>
             </div>
-            <div className="rounded-xl border overflow-hidden overflow-x-auto">
+            <div className="native-table-scroll rounded-xl border overflow-hidden overflow-x-auto">
               <table className="w-full text-sm min-w-[700px]">
                 <thead className="bg-muted/40 border-b"><tr>
                   {["Account","Description","Branch","Debit (BHD)","Credit (BHD)",""].map(h=>(

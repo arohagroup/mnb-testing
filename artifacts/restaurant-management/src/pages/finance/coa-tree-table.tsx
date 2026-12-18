@@ -217,17 +217,29 @@ export function CoaTreeTable(props: Props) {
     const dark: Record<number, string> = { 1: "#1e1b4b", 2: "#1e293b", 3: "#172033" };
     return { backgroundColor: (isDark ? dark : light)[data.level] };
   };
+  const useAutoHeight = rows.length <= 15;
+  const gridTheme = useMemo(() => {
+    const baseTheme = isDark ? financeDarkTheme : financeLightTheme;
+    return rows.length === 0
+      ? baseTheme.withParams({ autoHeightMinBodyHeight: "48px" })
+      : baseTheme;
+  }, [isDark, rows.length]);
 
   return (
-    <div className="w-full" role="region" aria-label="Chart of accounts hierarchy">
+    <div
+      className="w-full min-w-0 max-w-full overflow-auto overscroll-contain"
+      role="region"
+      aria-label="Chart of accounts hierarchy"
+      style={useAutoHeight ? undefined : { height: "min(70vh, 560px)" }}
+    >
       <AgGridReact
-        theme={isDark ? financeDarkTheme : financeLightTheme}
+        theme={gridTheme}
         rowData={rows}
         columnDefs={columns}
         defaultColDef={{ sortable: false, resizable: true, suppressMovable: true, suppressHeaderMenuButton: true }}
         getRowId={params => (params.data as TreeRow).id}
         getRowStyle={rowStyle}
-        domLayout="autoHeight"
+        domLayout={useAutoHeight ? "autoHeight" : "normal"}
         rowHeight={44}
         headerHeight={38}
         suppressColumnVirtualisation

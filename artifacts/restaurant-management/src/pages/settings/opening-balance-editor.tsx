@@ -127,7 +127,7 @@ export function BatchEditor({
         </div>
       )}
 
-      <div className="overflow-x-auto border-t">
+      <div className="native-table-scroll overflow-x-auto border-t">
         <table className="w-full text-xs min-w-[1180px]">
           <thead className="bg-muted/40 border-b">
             <tr>

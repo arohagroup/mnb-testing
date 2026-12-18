@@ -428,7 +428,7 @@ export default function GoodsReceiptNoteReturn() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="native-table-scroll overflow-x-auto rounded-xl border">
             <table className="w-full min-w-[840px] text-sm">
               <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 <tr>
@@ -511,7 +511,7 @@ export default function GoodsReceiptNoteReturn() {
                   { label: "Status", value: selectedReturn.status },
                 ]}
               />
-              <div className="overflow-x-auto rounded-lg border">
+              <div className="native-table-scroll overflow-x-auto rounded-lg border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-left"><tr>
                     <th className="px-3 py-2">Item</th>

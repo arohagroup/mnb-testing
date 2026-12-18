@@ -340,6 +340,14 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
+.native-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 table th,
 table td {
   padding: 0.5rem 0.625rem;
@@ -416,6 +424,11 @@ table :is(th, td).text-right {
 }
 
 .popup-detail-dialog > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+[role="dialog"] > :not(button) {
   min-width: 0;
   max-width: 100%;
 }
