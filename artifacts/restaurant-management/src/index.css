@@ -418,10 +418,24 @@ table :is(th, td).text-right {
   max-width: 80vw;
 }
 
+.popup-detail-dialog:has(.popup-detail-row) {
+  width: min(80vw, 72rem);
+  max-width: min(80vw, 72rem);
+  height: min(90dvh, 56rem);
+  max-height: min(90dvh, 56rem);
+}
+
 @media (max-width: 767px) {
   .popup-detail-dialog {
     width: calc(100vw - 2rem);
     max-width: calc(100vw - 2rem);
+  }
+
+  .popup-detail-dialog:has(.popup-detail-row) {
+    width: calc(100vw - 2rem);
+    max-width: calc(100vw - 2rem);
+    height: calc(100dvh - 2rem);
+    max-height: calc(100dvh - 2rem);
   }
 }
 
