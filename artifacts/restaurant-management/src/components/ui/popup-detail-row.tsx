@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Columns3, Rows3 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export type PopupDetailField = {
   label: string;
@@ -14,16 +16,20 @@ type PopupDetailRowProps = {
 };
 
 /**
- * A compact, spreadsheet-style metadata strip for detail popups.
- * Fields stay on one row; narrow viewports can scroll horizontally.
+ * A compact metadata panel for detail popups.
+ * Fields wrap into responsive rows by default; users can switch to a
+ * horizontally scrollable single row when they prefer the spreadsheet view.
  */
 export function PopupDetailRow({ fields, ariaLabel, className }: PopupDetailRowProps) {
+  const [isWrapped, setIsWrapped] = useState(true);
+
   return (
     <div
       role="region"
       aria-label={ariaLabel}
       tabIndex={0}
       onWheel={event => {
+        if (isWrapped) return;
         const strip = event.currentTarget;
         if (strip.scrollWidth <= strip.clientWidth) return;
         const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
@@ -34,17 +40,48 @@ export function PopupDetailRow({ fields, ariaLabel, className }: PopupDetailRowP
       }}
       className={cn("popup-detail-row min-w-0 max-w-full w-full overscroll-x-contain overflow-x-auto rounded-xl border border-border/70 bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
     >
-      <dl className="flex w-max min-w-full divide-x divide-border/70">
+      <div className="flex justify-end border-b border-border/70 px-1 py-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          aria-label={isWrapped ? "Show fields in one row" : "Wrap fields into multiple rows"}
+          title={isWrapped ? "Show fields in one row" : "Wrap fields into multiple rows"}
+          aria-pressed={!isWrapped}
+          onClick={() => setIsWrapped(current => !current)}
+        >
+          {isWrapped
+            ? <Columns3 aria-hidden="true" className="h-4 w-4" />
+            : <Rows3 aria-hidden="true" className="h-4 w-4" />}
+        </Button>
+      </div>
+      <dl
+        className={cn(
+          isWrapped
+            ? "grid divide-y divide-border/70 sm:divide-y-0"
+            : "flex w-max min-w-full divide-x divide-border/70",
+        )}
+        style={isWrapped ? { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 11rem), 1fr))" } : undefined}
+      >
         {fields.map(({ label, value, valueClassName }, index) => (
           <div
             key={`${label}-${index}`}
-            className="min-w-[11rem] max-w-[18rem] flex-1 px-3 py-2.5 even:bg-muted/10"
+            className={cn(
+              isWrapped
+                ? "min-w-0 px-3 py-2.5 even:bg-muted/10"
+                : "min-w-[11rem] max-w-[18rem] flex-1 px-3 py-2.5 even:bg-muted/10",
+            )}
           >
-            <dt className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <dt className="break-words text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {label}
             </dt>
             <dd
-              className={cn("mt-1 block truncate whitespace-nowrap text-sm font-semibold text-foreground", valueClassName)}
+              className={cn(
+                "mt-1 block text-sm font-semibold text-foreground",
+                isWrapped ? "break-words" : "truncate whitespace-nowrap",
+                valueClassName,
+              )}
               title={typeof value === "string" || typeof value === "number" ? String(value) : undefined}
             >
               {value ?? "—"}
