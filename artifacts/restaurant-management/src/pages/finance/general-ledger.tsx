@@ -289,7 +289,7 @@ export default function GeneralLedger() {
             <DialogTitle>{selectedLine ? `Journal ${selectedLine.voucher}` : "Journal details"}</DialogTitle>
           </DialogHeader>
           {selectedLine && (
-            <div className="space-y-5">
+            <div className="min-w-0 max-w-full space-y-5">
               <PopupDetailRow
                 ariaLabel="Journal details"
                 fields={[

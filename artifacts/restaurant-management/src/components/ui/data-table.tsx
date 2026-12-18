@@ -560,7 +560,7 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
   return (
     <div
       ref={containerRef}
-      className={cn("w-full space-y-2", className)}
+      className={cn("w-full min-w-0 max-w-full space-y-2", className)}
       data-testid={testId}
       aria-label={ariaLabel}
     >
@@ -607,7 +607,7 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
       )}
 
       <div
-        className="w-full overflow-x-auto rounded-xl border border-border bg-card"
+        className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-border bg-card"
         style={resolvedHeight ? { height: resolvedHeight } : undefined}
       >
         <AgGridReact

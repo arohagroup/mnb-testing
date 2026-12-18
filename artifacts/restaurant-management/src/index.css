@@ -374,6 +374,13 @@ table :is(th, td).text-right {
 :is(.ag-cell, td) :is(
   [class~="inline-flex"][class~="items-center"][class*="rounded-"],
   [class*="rounded-full"][class*="px-"][class*="py-"]
+):empty {
+  display: none !important;
+}
+
+:is(.ag-cell, td) :is(
+  [class~="inline-flex"][class~="items-center"][class*="rounded-"],
+  [class*="rounded-full"][class*="px-"][class*="py-"]
 ) {
   box-sizing: border-box;
   height: 20px;
@@ -399,6 +406,11 @@ table :is(th, td).text-right {
 .popup-detail-dialog {
   min-width: 0;
   overflow-x: hidden;
+}
+
+.popup-detail-dialog > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 button:not(:disabled):not([aria-disabled="true"]),
