@@ -164,9 +164,11 @@ export function CoaTreeTable(props: Props) {
       colId: "balance",
       width: 140,
       type: "rightAligned",
+      headerClass: "ag-right-aligned-header",
       valueGetter: params => params.data?.balance ?? 0,
       valueFormatter: params => formatBalance(Number(params.value ?? 0)),
       cellClass: params => params.data?.group ? "font-bold" : "font-semibold",
+      cellStyle: { justifyContent: "flex-end", textAlign: "right" },
     },
     {
       headerName: "Status",
