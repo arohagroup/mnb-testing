@@ -214,7 +214,7 @@ export default function DeliverySettings() {
             <DialogTitle className="flex items-center gap-2">
               <LinkIcon className="w-5 h-5 text-primary" /> Add Delivery Platform
             </DialogTitle>
-            <DialogDescription>Configure API credentials for a new third-party delivery provider.</DialogDescription>
+            <DialogDescription info>Configure API credentials for a new third-party delivery provider.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-3">
             <div className="space-y-2">

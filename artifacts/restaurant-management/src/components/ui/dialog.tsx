@@ -1,6 +1,7 @@
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { X } from "lucide-react"
+import { Info, X } from "lucide-react"
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 
 import { cn } from "@/lib/utils"
 
@@ -36,7 +37,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid h-auto max-h-[90dvh] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
+        "fixed left-[50%] top-[50%] z-50 grid h-auto max-h-[90dvh] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-3 overflow-y-auto border bg-background p-5 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
         className
       )}
       {...props}
@@ -56,8 +57,9 @@ const DialogHeader = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
+    data-dialog-header
     className={cn(
-      "flex flex-col space-y-1.5 text-center sm:text-left",
+      "flex flex-col space-y-1 text-left",
       className
     )}
     {...props}
@@ -85,6 +87,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
+    data-dialog-title
     className={cn(
       "text-lg font-semibold leading-none tracking-tight",
       className
@@ -94,15 +97,109 @@ const DialogTitle = React.forwardRef<
 ))
 DialogTitle.displayName = DialogPrimitive.Title.displayName
 
+type DialogDescriptionProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description> & {
+  info?: boolean
+}
+
+function DialogInfoTip({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false)
+  const [pinned, setPinned] = React.useState(false)
+  const [focused, setFocused] = React.useState(false)
+  const closeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const contentId = React.useId()
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+  }
+
+  const openTip = () => {
+    clearCloseTimer()
+    setOpen(true)
+  }
+
+  const closeTipSoon = () => {
+    if (pinned) return
+    clearCloseTimer()
+    closeTimer.current = setTimeout(() => setOpen(false), 150)
+  }
+
+  React.useEffect(() => () => clearCloseTimer(), [])
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) setPinned(false)
+      }}
+    >
+      <PopoverAnchor asChild>
+        <button
+          type="button"
+          aria-label="More information"
+          aria-controls={contentId}
+          aria-expanded={open}
+          onPointerEnter={openTip}
+          onPointerLeave={() => !focused && closeTipSoon()}
+          onFocus={() => {
+            setFocused(true)
+            openTip()
+          }}
+          onBlur={() => {
+            setFocused(false)
+            closeTipSoon()
+          }}
+          onClick={() => {
+            clearCloseTimer()
+            setPinned((current) => {
+              const nextPinned = !current
+              setOpen(nextPinned)
+              return nextPinned
+            })
+          }}
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Info aria-hidden="true" className="h-4 w-4" />
+        </button>
+      </PopoverAnchor>
+      <PopoverContent
+        id={contentId}
+        aria-label="More information"
+        align="start"
+        sideOffset={6}
+        onPointerEnter={openTip}
+        onPointerLeave={() => !focused && closeTipSoon()}
+        className="w-72 max-w-[calc(100vw-2rem)] text-sm leading-relaxed"
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 const DialogDescription = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Description
-    ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
-    {...props}
-  />
+  DialogDescriptionProps
+>(({ className, children, info = false, ...props }, ref) => (
+  info ? (
+    <div className={cn("inline-flex min-w-0 items-center", className)} data-dialog-info>
+      <DialogPrimitive.Description ref={ref} className="sr-only" {...props}>
+        {children}
+      </DialogPrimitive.Description>
+      <DialogInfoTip>{children}</DialogInfoTip>
+    </div>
+  ) : (
+    <DialogPrimitive.Description
+      ref={ref}
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    >
+      {children}
+    </DialogPrimitive.Description>
+  )
 ))
 DialogDescription.displayName = DialogPrimitive.Description.displayName
 

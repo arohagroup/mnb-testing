@@ -399,7 +399,7 @@ export default function BackOfficeInvoice() {
       {/* Create Invoice dialog */}
       <Dialog open={createOpen} onOpenChange={v => !v && setCreateOpen(false)}>
         <DialogContent className="sm:max-w-[680px] rounded-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>New Back-Office Invoice</DialogTitle><DialogDescription>Create an invoice for a corporate or catering customer.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>New Back-Office Invoice</DialogTitle><DialogDescription info>Create an invoice for a corporate or catering customer.</DialogDescription></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2"><Label htmlFor="boi-customer">Customer *</Label>

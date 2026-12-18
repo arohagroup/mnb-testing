@@ -99,7 +99,7 @@ export function AccountDimensionsDialog({ account, onClose }: { account: any | n
       <DialogContent className="max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Financial dimensions</DialogTitle>
-          <DialogDescription>
+          <DialogDescription info>
             {account ? `${newCodeLabel(account)} — ${account.name}. ` : ""}
             Dimensions are kept separate from the main account code. Choose which ones this account requires or allows.
           </DialogDescription>
@@ -173,7 +173,7 @@ export function FinancialDimensionsDialog({ open, onClose }: { open: boolean; on
       <DialogContent className="max-w-3xl rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Financial dimensions</DialogTitle>
-          <DialogDescription>Department, Cost Center, Business Unit and Purpose values are maintained here, separately from main account codes.</DialogDescription>
+          <DialogDescription info>Department, Cost Center, Business Unit and Purpose values are maintained here, separately from main account codes.</DialogDescription>
         </DialogHeader>
         <div className="max-h-[65vh] overflow-y-auto grid gap-3 sm:grid-cols-2">
           {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : data.map((dimension: any) => {

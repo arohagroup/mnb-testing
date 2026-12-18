@@ -344,7 +344,7 @@ export default function VendorPayments() {
       {/* Record Payment dialog */}
       <Dialog open={createOpen} onOpenChange={v => !v && setCreateOpen(false)}>
         <DialogContent className="sm:max-w-[540px] rounded-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Record Payment</DialogTitle><DialogDescription>Log a new payment made to a supplier.</DialogDescription></DialogHeader>
+            <DialogHeader><DialogTitle>Record Payment</DialogTitle><DialogDescription info>Log a new payment made to a supplier.</DialogDescription></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2"><Label>Vendor *</Label>

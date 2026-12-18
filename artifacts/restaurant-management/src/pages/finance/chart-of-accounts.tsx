@@ -1195,7 +1195,7 @@ export default function ChartOfAccounts() {
         <DialogContent className="max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editAccount ? "Edit Account" : "Add Account"}</DialogTitle>
-            <DialogDescription>{editAccount ? `Editing ${accountDisplayLabel(editAccount)}` : "Create a class, group, account head or posting account in the chart of accounts."}</DialogDescription>
+            <DialogDescription info={!editAccount}>{editAccount ? `Editing ${accountDisplayLabel(editAccount)}` : "Create a class, group, account head or posting account in the chart of accounts."}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">

@@ -285,7 +285,7 @@ export default function Recipes() {
           <div className="p-6 pb-4 border-b border-border/50 sticky top-0 bg-background/95 backdrop-blur z-10">
             <DialogHeader>
               <DialogTitle>{form.id ? "Edit Recipe" : "New Recipe"}</DialogTitle>
-              <DialogDescription>Define recipe ingredients and yield for accurate costing.</DialogDescription>
+              <DialogDescription info>Define recipe ingredients and yield for accurate costing.</DialogDescription>
             </DialogHeader>
           </div>
           <div className="p-6 space-y-6">

@@ -375,7 +375,7 @@ export default function PurchaseOrders() {
       {/* Create PO dialog */}
       <Dialog open={createOpen} onOpenChange={v => !v && setCreateOpen(false)}>
         <DialogContent className="sm:max-w-[680px] rounded-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>New Purchase Order - LPO</DialogTitle><DialogDescription>Create a purchase order for a vendor.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>New Purchase Order - LPO</DialogTitle><DialogDescription info>Create a purchase order for a vendor.</DialogDescription></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2 col-span-2"><Label htmlFor="po-vendor">Vendor *</Label>

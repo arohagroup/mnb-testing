@@ -291,7 +291,7 @@ export default function FixedAssets() {
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle>Register New Asset</DialogTitle>
-            <DialogDescription>Add a new fixed asset to the register.</DialogDescription>
+            <DialogDescription info>Add a new fixed asset to the register.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="col-span-2 space-y-1.5">

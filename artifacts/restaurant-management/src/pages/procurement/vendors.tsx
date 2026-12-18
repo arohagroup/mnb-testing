@@ -380,7 +380,7 @@ export default function Vendors() {
         <DialogContent className="sm:max-w-[560px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editVendor ? "Edit Supplier" : "Add Supplier"}</DialogTitle>
-            <DialogDescription>{editVendor ? "Update vendor details." : "Register a new supplier."}</DialogDescription>
+            <DialogDescription info>{editVendor ? "Update vendor details." : "Register a new supplier."}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">

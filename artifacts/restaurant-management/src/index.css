@@ -428,6 +428,42 @@ table :is(th, td).text-right {
   max-width: 100%;
 }
 
+[role="dialog"] .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  margin-block-start: 0.75rem;
+}
+
+[role="dialog"] .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+  margin-block-start: 1rem;
+}
+
+[role="dialog"] .grid.gap-4 {
+  gap: 0.75rem;
+}
+
+[role="dialog"] .grid.gap-5 {
+  gap: 1rem;
+}
+
+[data-dialog-header]:has(> [data-dialog-info]) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  padding-right: 2rem;
+}
+
+[data-dialog-header]:has(> [data-dialog-info]) > * {
+  margin-block-start: 0;
+}
+
+[data-dialog-header]:has(> [data-dialog-info]) > [data-dialog-title] {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-dialog-header]:has(> [data-dialog-info]) > [data-dialog-info] {
+  margin-left: auto;
+}
+
 button:not(:disabled):not([aria-disabled="true"]),
 a[href]:not([aria-disabled="true"]),
 [role="button"]:not(:disabled):not([aria-disabled="true"]) {

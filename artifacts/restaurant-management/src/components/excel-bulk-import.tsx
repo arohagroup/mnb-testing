@@ -245,7 +245,7 @@ export function ExcelBulkImport<T>({
         <DialogContent className="sm:max-w-[860px] max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+            <DialogDescription info>{description}</DialogDescription>
           </DialogHeader>
 
           {notice && (

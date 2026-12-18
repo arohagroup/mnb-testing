@@ -257,7 +257,7 @@ export default function Customers() {
         <DialogContent className="sm:max-w-[540px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editCustomer ? "Edit Customer" : "Add Customer"}</DialogTitle>
-            <DialogDescription>{editCustomer ? "Update customer details." : "Enter new customer information."}</DialogDescription>
+            <DialogDescription info>{editCustomer ? "Update customer details." : "Enter new customer information."}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">

@@ -671,7 +671,7 @@ export default function AllCustomers() {
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-lg border-[#d5dfd9] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-[#263c35]">{editingCustomerId ? "Edit customer" : "Add customer"}</DialogTitle>
-            <DialogDescription className="text-xs text-[#71817b]">{editingCustomerId ? "Update the customer's contact and billing details in the shared customer master." : "Add an individual or corporate customer to the existing customer master."}</DialogDescription>
+            <DialogDescription info className="text-xs text-[#71817b]">{editingCustomerId ? "Update the customer's contact and billing details in the shared customer master." : "Add an individual or corporate customer to the existing customer master."}</DialogDescription>
           </DialogHeader>
           <form onSubmit={saveCustomer} className="space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

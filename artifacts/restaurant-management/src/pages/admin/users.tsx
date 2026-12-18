@@ -497,7 +497,7 @@ export default function UserManagement() {
         <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[90dvh] !flex flex-col gap-3 overflow-hidden p-5 sm:p-6">
           <DialogHeader className="shrink-0 pr-6">
             <DialogTitle>Add New Role</DialogTitle>
-            <DialogDescription className="text-gray-500">Create a role and choose the modules it can access.</DialogDescription>
+            <DialogDescription info className="text-gray-500">Create a role and choose the modules it can access.</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             <div className="space-y-4 pt-1">

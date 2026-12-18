@@ -834,7 +834,7 @@ export default function GoodsReceiving() {
           <div className="p-6 pb-4 border-b border-border/50 sticky top-0 bg-background/95 backdrop-blur z-10">
             <DialogHeader>
               <DialogTitle>New Goods Receipt Note</DialogTitle>
-              <DialogDescription>Record goods received against a purchase order.</DialogDescription>
+              <DialogDescription info>Record goods received against a purchase order.</DialogDescription>
             </DialogHeader>
           </div>
           <div className="p-6 space-y-5">

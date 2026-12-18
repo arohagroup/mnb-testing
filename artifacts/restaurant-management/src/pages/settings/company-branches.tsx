@@ -448,7 +448,7 @@ export default function CompanyBranches() {
               <Store className="w-5 h-5 text-primary" />
               {editBranch ? "Edit Branch" : "Add New Branch"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription info>
               {editBranch ? "Update details for this restaurant outlet." : "Create a restaurant outlet record."}
             </DialogDescription>
           </DialogHeader>

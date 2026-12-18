@@ -259,7 +259,7 @@ export default function CashClosing() {
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Calculator className="w-5 h-5"/>New Cash Closing</DialogTitle>
-            <DialogDescription>Compare saved POS tenders with declared method totals and counted cash.</DialogDescription>
+            <DialogDescription info>Compare saved POS tenders with declared method totals and counted cash.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-1.5">
