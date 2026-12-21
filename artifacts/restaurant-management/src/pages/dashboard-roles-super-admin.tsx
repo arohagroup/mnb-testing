@@ -1,3 +1,4 @@
+import { CashAlerts } from "@/components/finance/cash-reconciliation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -321,6 +322,7 @@ export default function SuperAdminRoleDashboards() {
         {role === "fm" && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="col-span-full"><CashAlerts /></div>
               <KpiCard title="Total Invoiced" value={bhd(totalRevenue)} trend={`${unpaidInvoices.length} unpaid`} icon={<Wallet className="w-5 h-5 text-emerald-500" />} />
               <KpiCard title="A/R Outstanding" value={bhd(totalAR)} sub={overdueAR > 0 ? `${bhd(overdueAR)} overdue` : "No overdue"} icon={<span className="text-xs font-black text-amber-500">BHD</span>} />
               <KpiCard title="A/P (Open POs)" value={bhd(totalAP)} sub={`${openPOs.length} open orders`} icon={<FileText className="w-5 h-5 text-blue-500" />} />

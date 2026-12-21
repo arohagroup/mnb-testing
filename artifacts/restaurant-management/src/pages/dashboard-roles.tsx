@@ -1,3 +1,4 @@
+import { CashAlerts } from "@/components/finance/cash-reconciliation";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -128,7 +129,7 @@ function getScopeLocations(
 
 export default function RoleDashboards() {
   const [, setLocation] = useLocation();
-  const { staff, can } = useStaffAuth();
+  const { staff, can, canPath } = useStaffAuth();
   const { selectedLocation } = useLocationContext();
 
   const isGlobalStaff = Boolean(
@@ -511,6 +512,7 @@ export default function RoleDashboards() {
           </div>
         </header>
 
+        {canViewFinance && canPath?.("/finance/cash-bank-ledger") && <CashAlerts scope={scopedLocations}/>}
         <section aria-label="Dashboard summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {kpis.map((kpi) => (
             <KpiCard key={kpi.title} {...kpi} />

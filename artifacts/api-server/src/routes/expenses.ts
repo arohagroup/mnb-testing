@@ -1,3 +1,4 @@
+import { rejectTraining } from "../lib/cash-controls";
 import { Router } from "express";
 import { db, pool } from "@workspace/db";
 import { expenses } from "@workspace/db";
@@ -369,6 +370,8 @@ router.post("/expenses/:id/payment", async (req, res): Promise<void> => {
     if (existingPayment.rows[0]?.status === "Posted") {
       throw Object.assign(new Error("A payment journal already exists for this expense."), { statusCode: 409 });
     }
+    rejectTraining(expense.description, expense.reference, paymentReference);
+    if (method === "Cash" && paymentBankAccountId) throw Object.assign(new Error("Cash payments cannot have a bank account."), { statusCode: 400 });
     const destination = await resolvePaymentAccount(
       client, String(expense.branch), method as ExpensePaymentMethod, paymentBankAccountId || null,
     );

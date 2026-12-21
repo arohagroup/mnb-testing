@@ -1,3 +1,4 @@
+import { CashHandover } from "@/components/finance/cash-handover";
 import { useState, useEffect } from "react";
 import { Plus, FileText, Check, Save, ArrowLeft, Trash2, Search, AlertCircle, Eye, Edit2, Copy, ChevronDown, ChevronUp, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -137,6 +138,21 @@ export default function JournalEntries() {
     onError: (e:any) => toast({ title: "Reversal error", description: e.message, variant: "destructive" }),
   });
 
+  const reverseDialog = (
+      <Dialog open={!!reverseTarget} onOpenChange={(open)=>{ if (!open) { setReverseTarget(null); setReverseReason(""); } }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Reverse {reverseTarget?.no}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">For manual journals only. Correct source-linked payments through their source workflow. This creates a balanced draft with debits and credits swapped. It must pass normal approval before posting.</p>
+          <Textarea value={reverseReason} onChange={e=>setReverseReason(e.target.value)} placeholder="Reason for reversal (required)" />
+          <DialogFooter>
+            <Button variant="outline" onClick={()=>setReverseTarget(null)}>Cancel</Button>
+            <Button disabled={reverseMutation.isPending || !reverseReason.trim()} onClick={()=>{
+              if (reverseTarget) reverseMutation.mutate({ id: reverseTarget.id, reason: reverseReason.trim() });
+            }}>{reverseMutation.isPending ? "Creating…" : "Create reversal draft"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+  );
   const pageData = raw as any;
   const entries: any[] = Array.isArray(pageData?.entries) ? pageData.entries : Array.isArray(raw) ? raw : [];
   useEffect(() => {
@@ -396,6 +412,7 @@ export default function JournalEntries() {
             </Button>
           </div>
         )}
+        {reverseDialog}
         {selectedEntry.status === "Posted" && (
           <Button variant="outline" onClick={()=>setReverseTarget(selectedEntry)} className="rounded-xl">Reverse posted entry</Button>
         )}
@@ -438,8 +455,11 @@ export default function JournalEntries() {
               <Input value={formRef} onChange={e=>setFormRef(e.target.value)} placeholder="REF-XXXX" className="rounded-xl"/>
             </div>
             <div className="col-span-2 md:col-span-4 space-y-1.5">
-              <Label>Description *</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2"><Label>Description *</Label>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={formDesc.startsWith("[TEST] ")} onChange={e=>setFormDesc(e.target.checked?`[TEST] ${formDesc}`:formDesc.slice(7))}/>Training only · draft</label>
+              </div>
               <Input value={formDesc} onChange={e=>setFormDesc(e.target.value)} placeholder="Describe this journal entry…" className="rounded-xl"/>
+              <p className="text-xs text-muted-foreground">Cash funding needs a supporting reference. Payments are checked against posted outlet funds. Training drafts cannot be approved or posted.</p>
             </div>
           </div>
 
@@ -517,7 +537,7 @@ export default function JournalEntries() {
           <Button variant="outline" onClick={()=>handleSave("Draft")} disabled={createMutation.isPending||updateMutation.isPending} className="rounded-xl gap-2">
             <Save className="w-4 h-4"/>Save as Draft
           </Button>
-          <Button onClick={()=>handleSave("Pending Approval")} disabled={createMutation.isPending||updateMutation.isPending} className="rounded-xl gap-2">
+          <Button onClick={()=>handleSave("Pending Approval")} disabled={formDesc.startsWith("[TEST]")||createMutation.isPending||updateMutation.isPending} className="rounded-xl gap-2">
             <Check className="w-4 h-4"/>Submit for Approval
           </Button>
         </div>
@@ -554,6 +574,7 @@ export default function JournalEntries() {
             <Download className="h-4 w-4" />
             {exporting ? "Preparing Excel…" : "Download Excel"}
           </Button>
+          <CashHandover accounts={accs} branches={branchOptions.filter(b=>staff?.role==="Super Admin" || staff?.branch==="All Branches" || staff?.branch===b || staff?.outlets?.includes(b))}/>
           <Button onClick={()=>openCreate()} className="rounded-xl gap-2"><Plus className="w-4 h-4"/>New Entry</Button>
         </div>
       </div>
@@ -692,7 +713,7 @@ export default function JournalEntries() {
                   return (
                     <div className="flex items-center gap-1 h-full" onClick={(event) => event.stopPropagation()}>
                       <Button size="icon" variant="ghost" onClick={() => openEntryDetail(e)} className="h-6 w-6" aria-label={`View ${e.no}`}><Eye className="w-3.5 h-3.5" /></Button>
-                      {["Draft", "Returned"].includes(e.status) && (
+                      {["Draft", "Returned"].includes(e.status) && !e.reference_no?.startsWith("REVERSAL:") && (
                         <Button size="icon" variant="ghost" onClick={() => openEdit(e)} className="h-6 w-6" aria-label={`Edit ${e.no}`}><Edit2 className="w-3.5 h-3.5" /></Button>
                       )}
                       <Button size="icon" variant="ghost" onClick={() => openCreate(e)} className="h-6 w-6" aria-label={`Copy ${e.no}`}><Copy className="w-3.5 h-3.5" /></Button>
@@ -737,19 +758,7 @@ export default function JournalEntries() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!reverseTarget} onOpenChange={(open)=>{ if (!open) { setReverseTarget(null); setReverseReason(""); } }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Reverse {reverseTarget?.no}</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">This creates a new balanced Draft with debits and credits swapped. It must pass normal approval before posting.</p>
-          <Textarea value={reverseReason} onChange={e=>setReverseReason(e.target.value)} placeholder="Reason for reversal (required)" />
-          <DialogFooter>
-            <Button variant="outline" onClick={()=>setReverseTarget(null)}>Cancel</Button>
-            <Button disabled={reverseMutation.isPending || !reverseReason.trim()} onClick={()=>{
-              if (reverseTarget) reverseMutation.mutate({ id: reverseTarget.id, reason: reverseReason.trim() });
-            }}>{reverseMutation.isPending ? "Creating…" : "Create reversal draft"}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {reverseDialog}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { protectCash, checkJournalPurpose, rejectTraining } from "./cash-controls";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { resolveFinanceMappings } from "./finance-account-mappings";
@@ -309,6 +310,7 @@ export async function postJournalEntry(client: JournalClient, journalId: string,
       throw Object.assign(new Error(`Account ${account.code} is not available to branch ${journal.branch}`), { statusCode: 400 });
     }
   }
+  await protectCash(client, journal, validation.lines, accounts.rows);
   const originalReference = journal.reference_no || "";
   const history = Array.isArray(journal.approval_history)
     ? journal.approval_history
@@ -402,6 +404,7 @@ export async function submitForApprovalInTransaction(
     const accounts = await client.query("SELECT * FROM accounts");
     const validation = validateJournalLines(journal.lines, accounts.rows);
     if (!validation.ok) throw Object.assign(new Error(validation.error), { statusCode: 400 });
+    checkJournalPurpose(journal, validation.lines);
     input.amount = validation.debitTotal;
     input.description = journal.description;
   }
@@ -567,6 +570,7 @@ async function createApprovedSourcePosting(
     const row = source.rows[0];
     if (!row) return;
     mappings = resolveFinanceMappings(mappings, row.branch);
+    rejectTraining(row.description, row.reference);
     const accountId = mappings.expenseCategoryAccounts?.[row.category];
     const amount = Number(row.amount);
     const expenseEvent = await createFinancePostingEvent(client, {

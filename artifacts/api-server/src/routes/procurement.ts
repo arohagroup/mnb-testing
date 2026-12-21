@@ -1,3 +1,4 @@
+import { rejectTraining } from "../lib/cash-controls";
 import { Router } from "express";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { randomUUID } from "node:crypto";
@@ -82,6 +83,7 @@ async function validatePaymentAllocation(
 
 async function postVendorPayment(client: any, row: any) {
   if (row.status !== "Completed") return;
+  rejectTraining(row.notes, row.reference);
   const [{ rows: settings }, { rows: banks }] = await Promise.all([
     client.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]),
     client.query(`SELECT * FROM bank_accounts`),
@@ -320,7 +322,7 @@ router.post("/vendor-payments", async (req, res) => {
   try {
     await client.query("BEGIN");
     transactionOpen = true;
-    await assertUniquePaymentReference(client, { reference: body.reference, vendorName, bank: body.bank, method, status });
+    await assertUniquePaymentReference(client, { reference: body.reference, vendorName, bank: method === "Cash" ? null : body.bank, method, status });
     let order: any;
     let invoice: any;
     if (invoiceId) {
@@ -346,7 +348,7 @@ router.post("/vendor-payments", async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [
         id, no, date, vendorId, vendorName, order?.id ?? null,
-        amount.toFixed(3), method, body.bank || null, String(body.reference ?? ""),
+        amount.toFixed(3), method, method === "Cash" ? null : body.bank || null, String(body.reference ?? ""),
         status, currency, String(body.notes ?? ""), invoice?.id ?? null,
       ],
     );
@@ -434,8 +436,9 @@ router.put("/vendor-payments/:id", async (req, res) => {
         && (!(body.bank ?? current.bank) || !String(body.reference ?? current.reference ?? "").trim()))) {
       throw Object.assign(new Error("Select a supported method, bank account and payment reference."), { statusCode: 400 });
     }
+    const bank = method === "Cash" ? null : body.bank ?? current.bank;
     await assertUniquePaymentReference(client, {
-      reference: body.reference ?? current.reference, vendorName, bank: body.bank ?? current.bank, method, status,
+      reference: body.reference ?? current.reference, vendorName, bank, method, status,
     }, String(current.id));
     const { rows } = await client.query(
       `UPDATE vendor_payments SET
@@ -445,7 +448,7 @@ router.put("/vendor-payments/:id", async (req, res) => {
        WHERE id=$12 RETURNING *`,
       [
         date, vendorId, vendorName, invoice ? (rawPoRef || null) : (order?.id ?? null), amount.toFixed(3),
-        body.method ?? current.method, body.bank ?? current.bank,
+        method, bank,
         body.reference ?? current.reference, status, currency,
         body.notes ?? current.notes, current.id, invoice?.id ?? null,
       ],

@@ -1,3 +1,4 @@
+import { CashReconciliation } from "@/components/finance/cash-reconciliation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -30,6 +31,7 @@ export default function CashBankLedger() {
 
   return (<>
     <PostedCashBankLedger />
+    <CashReconciliation />
     <details className="mx-4 md:mx-8 mb-8 rounded-xl border">
       <summary className="cursor-pointer p-4 font-medium">Bank-statement history — separate from posted accounting</summary>
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">

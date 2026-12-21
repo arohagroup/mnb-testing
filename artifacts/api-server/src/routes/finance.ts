@@ -39,7 +39,6 @@ import {
 import {
   buildInvoiceReceiptLines,
   createFinancePostingEvent,
-  createFinancePostingEventTransactionally,
   isFinancePostingEventRetryable,
   retryFinancePostingEvent,
 } from "../lib/finance-posting";
@@ -1063,6 +1062,7 @@ router.post("/journal-entries", async (req, res) => {
     const accounts = await client.query(`SELECT * FROM accounts`);
     const validation = validateJournalLines(b.lines, accounts.rows, true);
     if (!validation.ok) { const error = new Error(validation.error); (error as any).statusCode = 400; throw error; }
+    assertJournalScope(actor, b);
     await validateJournalHeader(client, {...b, lines:validation.lines}, accounts.rows);
     const no = await nextVoucherNumber(client,b.voucherType || "JV",b.date);
     const history = [{ date: new Date().toISOString(), action: "Saved", by: actor.name, actorId: actor.id }];
@@ -1097,9 +1097,9 @@ router.put("/journal-entries/:id", async (req, res) => {
       await client.query("ROLLBACK");
       res.status(409).json({ error: "Only draft or returned journal entries can be edited" }); return;
     }
-    if (String(current.rows[0].reference_no ?? "").startsWith("REVERSAL:cashier_adjustment:") &&
-        b.referenceNo !== current.rows[0].reference_no) {
-      throw Object.assign(new Error("The reference on a cashier-adjustment reversal draft cannot be changed."), { statusCode: 400 });
+    assertJournalScope(actor, b);
+    if (String(current.rows[0].reference_no ?? "").startsWith("REVERSAL:")) {
+      throw Object.assign(new Error("Linked reversal lines and references cannot be edited. Submit the original reversal for review."), { statusCode: 409 });
     }
     const accounts = await client.query(`SELECT * FROM accounts`);
     const validation = validateJournalLines(b.lines, accounts.rows, true);
@@ -1205,6 +1205,11 @@ router.post("/journal-entries/:id/reverse", async (req, res) => {
     if (openingSource.rows.length) {
       await client.query("ROLLBACK");
       res.status(409).json({ error: "This journal is linked to approved opening balances. A standalone reversal would desynchronize the subledger; request a reviewed opening-balance correction instead." }); return;
+    }
+    const source = await client.query(`SELECT source_type FROM finance_posting_events WHERE journal_id=$1 AND status='Posted'
+      UNION ALL SELECT 'cashier_adjustment' AS source_type FROM cashier_adjustments WHERE posted_journal_id=$1 LIMIT 1`, [original.id]);
+    if (source.rows.length) {
+      throw Object.assign(new Error("This voucher is linked to a source transaction. Use its source correction workflow or request Finance review to avoid changing only the ledger."), { statusCode: 409 });
     }
     const marker = `Reversal of journal ${original.id} (${original.no})`;
     const existing = await client.query(
@@ -2904,6 +2909,7 @@ router.get("/cash-closings", async (_req, res) => {
 });
 
 router.post("/cash-closings", async (req, res) => {
+  let client: any;
   try {
     const b = req.body;
     const validDate = (value: unknown) => {
@@ -2914,6 +2920,10 @@ router.post("/cash-closings", async (req, res) => {
     if (!validDate(b.date) || !String(b.cashier ?? "").trim() || !String(b.branch ?? "").trim()) {
       res.status(400).json({ error: "A valid date, cashier, and branch are required." });
       return;
+    }
+    if (req.staff) assertJournalScope(req.staff, b);
+    if ([b.openingCash ?? 0, b.closingCash].some(v => v == null || String(v).trim() === '' || !Number.isFinite(Number(v)) || Number(v) < 0 || Math.abs(Number(v)*1000 - Math.round(Number(v)*1000)) > 1e-7)) {
+      res.status(400).json({ error: "Enter non-negative opening and counted cash with up to three decimal places." }); return;
     }
     const posTotals = await getPosPaymentTotals(b.date, b.date, b.branch);
     let declaredPaymentTotals: Array<{
@@ -2955,7 +2965,10 @@ router.post("/cash-closings", async (req, res) => {
     const cashSales = salesByType("cash");
     const cardSales = salesByType("card");
     const benefitPaySales = salesByType("benefit");
-    const { rows: cnt } = await q(`SELECT COUNT(*) FROM cash_closings`);
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('cash-closing-number'))");
+    const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM cash_closings`);
     const no = `CC-${new Date().getFullYear()}-${String(Number(cnt[0].count)+1).padStart(3,"0")}`;
     const id = `cc-${Date.now()}`;
     const total = declaredPaymentTotals.reduce((sum, method) => sum + method.amount, 0);
@@ -2968,7 +2981,7 @@ router.post("/cash-closings", async (req, res) => {
       unrecorded_order_count: posTotals.unrecorded_order_count,
       unrecorded_amount: posTotals.unrecorded_amount,
     };
-    const { rows } = await q(
+    const { rows } = await client.query(
       `INSERT INTO cash_closings (
          id,no,date,cashier,branch,shift,opening_cash,cash_sales,card_sales,benefit_pay_sales,
          total_sales,expected_cash,closing_cash,difference,status,notes,payment_totals_snapshot,declared_payment_totals
@@ -2987,22 +3000,23 @@ router.post("/cash-closings", async (req, res) => {
          : diff < 0 && mappings.cashShortage && mappings.cashOnHand
            ? [{ accountId: mappings.cashShortage, debit: amount, credit: 0 }, { accountId: mappings.cashOnHand, debit: 0, credit: amount }]
            : undefined;
-       await createFinancePostingEventTransactionally(pool, {
+       await createFinancePostingEvent(client, {
          sourceType: "cash_closing", sourceId: id, eventType: "variance",
          sourcePayload: { difference: rows[0].difference }, lines, date: b.date, branch: b.branch,
          description: `Cash closing variance ${no}`,
          reason: lines ? undefined : "Cash variance overage/shortage mappings are required",
        });
      }
+     await client.query("COMMIT");
      res.status(201).json(rows[0]);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) {
+    if (client) await client.query("ROLLBACK").catch(() => undefined);
+    res.status(e.statusCode ?? 500).json({ error: e.message });
+  } finally { client?.release(); }
 });
 
-router.delete("/cash-closings/:id", async (req, res) => {
-  try {
-    await q(`DELETE FROM cash_closings WHERE id=$1`, [req.params.id]);
-    res.json({ ok: true });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+router.delete("/cash-closings/:id", async (_req, res) => {
+  res.status(409).json({ error: "Cash counts are audit records. Record a reviewed cashier adjustment instead of deleting a closing." });
 });
 
 // ══════════════════════════════════════════════════════════════════════════════

@@ -258,6 +258,7 @@ export default function VendorPayments() {
     }
     createMutation.mutate({
       ...form,
+      bank: form.method === "Cash" ? undefined : form.bank,
       vendorName: vendor?.name ?? "",
       currency: "BHD",
     });
@@ -355,10 +356,11 @@ export default function VendorPayments() {
               </div>
               <div className="space-y-2"><Label>Amount (BHD) *</Label><Input type="number" min="0" step="0.001" value={form.amount ?? ""} onChange={e => setForm(p => ({ ...p, amount: Number(e.target.value) }))} placeholder="0.000" className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Payment Method</Label>
-                <select value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value as PaymentMethod }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                <select value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value as PaymentMethod, bank: e.target.value === "Cash" ? undefined : p.bank }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
                   {METHODS.map(m => <option key={m}>{m}</option>)}
                 </select>
               </div>
+              {form.method === "Cash" && <p className="col-span-2 text-xs text-muted-foreground">Cash uses only this outlet’s posted funds. Bank details are cleared and an unfunded payment cannot be completed.</p>}
               <div className="space-y-2"><Label>Payment Date</Label><Input type="date" value={form.paymentDate ?? ""} onChange={e => setForm(p => ({ ...p, paymentDate: e.target.value }))} className="rounded-xl" /></div>
               <div className="space-y-2"><Label>Status</Label>
                 <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value as VendorPayment["status"] }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">

@@ -95,6 +95,7 @@ export default function CashClosing() {
     mutationFn: api.cashClosings.create,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cash-closings"] });
+      for (const key of ["general-ledger", "trial-balance", "accounts", "journal-entries", "journal-register", "pnl", "balance-sheet"]) qc.invalidateQueries({ queryKey: [key] });
       toast({ title: "Closing Recorded", description: "Daily cash closing saved." });
       setCreateOpen(false);
       setForm({
@@ -148,7 +149,7 @@ export default function CashClosing() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Daily Cash Closing</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">End-of-shift cash reconciliation by branch</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Shift counts and POS tenders. For payments, deposits and owner handovers, compare the final count in Cash & Bank Ledger.</p>
         </div>
         <div className="flex gap-2">
           <div className="relative w-64">
