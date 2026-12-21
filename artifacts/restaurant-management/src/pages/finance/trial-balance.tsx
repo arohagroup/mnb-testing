@@ -228,45 +228,47 @@ export default function TrialBalance() {
         </Card>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            aria-label="Search accounts"
-            data-testid="input-trial-balance-search"
-            placeholder="Search by account code, name, category…"
-            value={accountSearch}
-            onChange={(event) => {
-              setAccountSearch(event.target.value);
-              setExpandedTypes({});
-            }}
-            className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
+      <div className="space-y-3 rounded-xl border bg-background p-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              aria-label="Search accounts"
+              data-testid="input-trial-balance-search"
+              placeholder="Search by account code, name, category…"
+              value={accountSearch}
+              onChange={(event) => {
+                setAccountSearch(event.target.value);
+                setExpandedTypes({});
+              }}
+              className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+          <p aria-live="polite" className="text-xs text-muted-foreground">
+            {hasSearch
+              ? `${visibleAccountCount} matching account${visibleAccountCount === 1 ? "" : "s"}`
+              : `${items.length} accounts`}
+          </p>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <select aria-label="Filter account group" className="h-9 max-w-full rounded-lg border bg-background px-2 text-sm sm:max-w-56" value={group} onChange={e => { setGroup(e.target.value); showLevel(4); }}>
+        <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+          <select aria-label="Filter account group" className="h-9 w-full rounded-lg border bg-background px-2 text-sm sm:w-56 md:shrink-0" value={group} onChange={e => { setGroup(e.target.value); showLevel(4); }}>
             <option value="">All groups</option>
             {options.map(o => <option key={o.key} value={o.key}>{o.code} {o.name}</option>)}
           </select>
-          <select aria-label="Show through level" className="h-9 rounded-lg border bg-background px-2 text-sm" value="" onChange={e => showLevel(Number(e.target.value))}>
+          <select aria-label="Show through level" className="h-9 w-full rounded-lg border bg-background px-2 text-sm sm:w-48 md:shrink-0" value="" onChange={e => showLevel(Number(e.target.value))}>
             <option value="" disabled>Show through…</option>
             {["Class", "Group", "Account head", "Posting account"].map((name,i) => <option key={name} value={i+1}>L{i+1} · {name}</option>)}
           </select>
-          <Button type="button" variant="outline" size="sm" className="h-8"
+          <Button type="button" variant="outline" size="sm" className="h-8 shrink-0"
             onClick={() => showLevel(4)}>
             Expand all
           </Button>
-          <Button type="button" variant="outline" size="sm" className="h-8"
+          <Button type="button" variant="outline" size="sm" className="h-8 shrink-0"
             onClick={() => showLevel(1)}>
             Collapse all
           </Button>
         </div>
-        <p aria-live="polite" className="text-xs text-muted-foreground">
-          {hasSearch
-            ? `${visibleAccountCount} matching account${visibleAccountCount === 1 ? "" : "s"}`
-            : `${items.length} accounts`}
-        </p>
       </div>
 
       </>}

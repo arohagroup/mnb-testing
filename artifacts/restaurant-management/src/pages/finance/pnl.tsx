@@ -275,7 +275,7 @@ export default function PnL() {
         </details>
       </Card>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="rounded-2xl border p-5 bg-emerald-50 dark:bg-emerald-900/20">
           <p className="text-sm text-muted-foreground">Total Revenue</p>
           <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">{fmtBHD(totalRevenue)}</p>
@@ -322,7 +322,7 @@ export default function PnL() {
           Unable to load the Profit &amp; Loss report. Please try again.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-6">
           {/* Income */}
           <Card className="rounded-2xl border overflow-hidden">
             <div className="px-6 py-4 border-b bg-emerald-50 dark:bg-emerald-900/20">

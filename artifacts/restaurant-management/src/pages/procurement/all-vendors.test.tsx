@@ -168,27 +168,39 @@ describe("All Vendors report", () => {
     expect(screen.getByLabelText("Invoice / PO / reference")).toBeTruthy();
     expect(screen.getByTestId("button-print-vendor-activity")).toBeTruthy();
     const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
-    const purchaseFlow = within(activityFlows).getByTestId("vendor-flow-po-PO-A-01");
-    expect(within(purchaseFlow).getByText("Purchase flow")).toBeTruthy();
-    expect(within(purchaseFlow).getByRole("heading", { name: "PO-A-01" })).toBeTruthy();
-    const purchaseTable = await within(purchaseFlow).findByRole("grid", { name: "PO-A-01 transactions" });
+    const flowsGrid = within(activityFlows).getByTestId("table-purchase-flows");
+    const flowToggle = await within(flowsGrid).findByRole("button", { name: "Collapse PO-A-01" });
+    expect(flowToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(await within(flowsGrid).findByText("PURCHASE FLOW · PO-A-01")).toBeTruthy();
+    const purchaseFlow = await within(activityFlows).findByTestId("vendor-flow-po-PO-A-01");
+    const purchaseTable = await within(purchaseFlow).findByRole("table", { name: "PO-A-01 transactions" });
+    expect(within(purchaseFlow).queryByRole("grid")).toBeNull();
     expect(within(purchaseTable).getAllByRole("columnheader").map(header => header.textContent?.trim())).toEqual([
       "Step", "Date", "Reference / description", "Status / posting", "Amount", "Journal debit", "Journal credit", "PO open", "GRNI balance", "AP balance", "Cash / bank paid", "Journal", "Actions",
     ]);
-    expect(purchaseTable.querySelector('[row-id="PurchaseOrder:po-a"]')?.textContent).toContain("Purchase order");
-    expect(purchaseTable.querySelector('[row-id="Receipt:grn-a"]')?.textContent).toContain("Goods receipt (GRN)");
-    expect(purchaseTable.querySelector('[row-id="Invoice:inv-a"]')?.textContent).toContain("Supplier invoice");
-    expect(purchaseTable.querySelector('[row-id="Payment:pay-a"]')?.textContent).toContain("Vendor payment");
+    expect(purchaseTable.querySelector('[data-testid="row-vendor-flow-transaction-PurchaseOrder-po-a"]')?.textContent).toContain("Purchase order");
+    expect(purchaseTable.querySelector('[data-testid="row-vendor-flow-transaction-Receipt-grn-a"]')?.textContent).toContain("Goods receipt (GRN)");
+    expect(purchaseTable.querySelector('[data-testid="row-vendor-flow-transaction-Invoice-inv-a"]')?.textContent).toContain("Supplier invoice");
+    expect(purchaseTable.querySelector('[data-testid="row-vendor-flow-transaction-Payment-pay-a"]')?.textContent).toContain("Vendor payment");
     expect(await within(purchaseFlow).findByRole("button", { name: "INV-A-01" })).toBeTruthy();
     expect(await within(purchaseFlow).findByRole("button", { name: "GRN-A-01" })).toBeTruthy();
     expect(await within(purchaseFlow).findByRole("button", { name: "PO-A-01" })).toBeTruthy();
-    const invoiceRow = purchaseTable.querySelector('[row-id="Invoice:inv-a"]') as HTMLElement;
+    const invoiceRow = purchaseTable.querySelector('[data-testid="row-vendor-flow-transaction-Invoice-inv-a"]') as HTMLElement;
     const invoiceSourceLink = await within(invoiceRow).findByRole("link", { name: /Source/ });
     expect(invoiceSourceLink.getAttribute("href")).toContain("/procurement/purchase-entry?purchaseId=inv-a");
     expect(invoiceSourceLink.getAttribute("href")).toContain("from=all-vendors");
     expect(invoiceSourceLink.getAttribute("target")).toBe("_blank");
     expect(invoiceSourceLink.getAttribute("rel")).toContain("noopener");
-    fireEvent.click(within(purchaseFlow).getByRole("button", { name: "INV-A-01" }));
+    fireEvent.change(within(activityFlows).getByRole("textbox", { name: "Search purchase flows" }), {
+      target: { value: "Supplier invoice INV-A-01" },
+    });
+    expect(await within(purchaseTable).findByTestId("row-vendor-flow-transaction-Payment-pay-a")).toBeTruthy();
+    fireEvent.click(within(flowsGrid).getByRole("button", { name: "Collapse PO-A-01" }));
+    const collapsedFlowToggle = await within(flowsGrid).findByRole("button", { name: "Expand PO-A-01" });
+    expect(collapsedFlowToggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(collapsedFlowToggle);
+    const expandedPurchaseFlow = await within(activityFlows).findByTestId("vendor-flow-po-PO-A-01");
+    fireEvent.click(within(expandedPurchaseFlow).getByRole("button", { name: "INV-A-01" }));
     const transactionDialog = screen.getByRole("dialog", { name: "INV-A-01" });
     expect(transactionDialog.textContent).toContain("Supplier invoice INV-A-01");
     expect(transactionDialog.getAttribute("class")).toContain("max-w-5xl");
@@ -261,15 +273,16 @@ describe("All Vendors report", () => {
     fireEvent.click(await screen.findByRole("button", { name: "View activity for Alpha Vendor" }));
     const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
     const journal = await within(activityFlows).findByRole("link", { name: "JV-GRN-01" });
-    const grnRow = journal.closest('[role="row"]') as HTMLElement;
-    const cells = within(grnRow).getAllByRole("gridcell").map(c => c.textContent);
+    const grnRow = journal.closest("tr") as HTMLTableRowElement;
+    const cells = Array.from(grnRow.querySelectorAll("td")).map(cell => cell.textContent);
     expect(cells.slice(5, 11)).toEqual(["BHD 100.000", "BHD 100.000", "BHD 0.000", "BHD 100.000", "BHD 0.000", "BHD 0.000"]);
     expect(journal.getAttribute("href")).toContain("/finance/journal-entries?journal=");
     expect(grnRow.textContent).not.toContain("8ac448f2");
     fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-03-02" } });
     fireEvent.change(screen.getByLabelText("Activity type"), { target: { value: "Payment" } });
     const payBtn = await within(activityFlows).findByRole("button", { name: "PAY-A-01" });
-    const paid = within(payBtn.closest('[role="row"]') as HTMLElement).getAllByRole("gridcell").map(c => c.textContent);
+    const paidRow = payBtn.closest("tr") as HTMLTableRowElement;
+    const paid = Array.from(paidRow.querySelectorAll("td")).map(cell => cell.textContent);
     expect(paid.slice(7, 11)).toEqual(["BHD 0.000", "BHD 0.000", "BHD 0.000", "BHD 100.000"]);
   });
 
@@ -330,7 +343,9 @@ describe("All Vendors report", () => {
     render(<AllVendors />);
     fireEvent.click(await screen.findByRole("button", { name: "View activity for Alpha Vendor" }));
     const activityFlows = screen.getByRole("region", { name: "Alpha Vendor transactions" });
+    const search = screen.getByRole("textbox", { name: "Search purchase flows" });
     for (const [, id, reference, path, idKey, numberKey] of sources) {
+      fireEvent.change(search, { target: { value: reference } });
       const sourceLink = await within(activityFlows).findByRole("link", { name: `Source for ${reference}` });
       expect(sourceLink.getAttribute("target")).toBe("_blank");
       expect(sourceLink.getAttribute("href")).toBe(

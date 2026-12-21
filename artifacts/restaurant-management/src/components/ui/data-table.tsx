@@ -100,6 +100,8 @@ export interface DataTableProps<T extends Record<string, any> = Record<string, a
   onRowClicked?: (row: T, event: RowClickedEvent<any>) => void;
   /** Optional stable row ID extractor. */
   getRowId?: (row: T) => string;
+  /** Expose the Community Grid API for page-specific filtered exports. */
+  onGridApiReady?: (api: GridApi<T>) => void;
   /** Additional CSS class on the outer container. */
   className?: string;
   /** Optional test ID on the outer container. */
@@ -303,6 +305,7 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
   ariaLabel = "Data table",
   onRowClicked,
   getRowId,
+  onGridApiReady,
   className,
   "data-testid": testId,
 }: DataTableProps<T>) {
@@ -547,12 +550,13 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
     (event: GridReadyEvent) => {
       gridApiRef.current = event.api;
       syncVisibleCount(event.api);
+      onGridApiReady?.(event.api as GridApi<T>);
       if (ariaLabel && containerRef.current) {
         const gridEl = containerRef.current.querySelector('[role="grid"]');
         if (gridEl) gridEl.setAttribute("aria-label", ariaLabel);
       }
     },
-    [syncVisibleCount, ariaLabel],
+    [syncVisibleCount, ariaLabel, onGridApiReady],
   );
 
   const handleExportCsv = useCallback(() => {
@@ -662,7 +666,7 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
       )}
 
       <div
-        className="data-table-scroll-region w-full min-w-0 max-w-full overflow-auto overscroll-contain rounded-xl border border-border bg-card"
+        className="data-table-scroll-region ag-row-scroll-region w-full min-w-0 max-w-full overscroll-contain rounded-xl border border-border bg-card"
         style={resolvedHeight ? { height: resolvedHeight } : undefined}
       >
         <AgGridReact

@@ -229,7 +229,7 @@ export function CoaTreeTable(props: Props) {
 
   return (
     <div
-      className="w-full min-w-0 max-w-full overflow-auto overscroll-contain"
+      className="ag-row-scroll-region w-full min-w-0 max-w-full overscroll-contain"
       role="region"
       aria-label="Chart of accounts hierarchy"
       style={useAutoHeight ? undefined : { height: "min(70vh, 560px)" }}

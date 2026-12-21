@@ -226,6 +226,12 @@
   :where(.ag-root-wrapper) {
     border-color: hsl(var(--border)) !important;
   }
+
+  /* Let AG Grid's body viewport handle vertical scrolling so headers and pinned totals stay visible. */
+  .ag-row-scroll-region {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
 }
 
 @layer utilities {

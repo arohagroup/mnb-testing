@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ExternalLink, Eye, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
@@ -11,16 +11,9 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Field, ReportShell, Stat, selectCls, thCls } from "@/components/procurement/report-shell";
 import { useWorkspace } from "@/hooks/use-procurement";
 import { buildLedger, buildP2PPositions, compareActivity, ctx, day, downloadCsv, fmtBHD, fmtDate, statusClass, supplierKey, type LedgerRow } from "@/lib/procurement-utils";
+import { ACTIVITY_LABELS, PurchaseFlowGrid, type VendorFlow } from "./vendor-purchase-flow-grid";
 
 const ACTIVITY_KINDS = ["PurchaseOrder", "Receipt", "GoodsReturn", "Invoice", "Payment", "PurchaseReturn"];
-const ACTIVITY_LABELS: Record<string, string> = {
-  PurchaseOrder: "Purchase order",
-  Receipt: "Goods receipt (GRN)",
-  GoodsReturn: "Goods return",
-  Invoice: "Supplier invoice",
-  Payment: "Vendor payment",
-  PurchaseReturn: "Purchase return / credit",
-};
 const initialFilters = {
   supplier: "",
   branch: "",
@@ -40,14 +33,6 @@ type VendorLedger = {
   debitTotal: number;
   creditTotal: number;
   closing: number;
-  rows: LedgerRow[];
-};
-
-type VendorFlow = {
-  key: string;
-  label: string;
-  type: "Purchase flow" | "Receipt flow" | "Invoice flow" | "Standalone activity";
-  branch: string;
   rows: LedgerRow[];
 };
 
@@ -573,130 +558,32 @@ export default function AllVendors() {
                     <div className="rounded-xl border px-4 py-10 text-center text-sm text-muted-foreground">
                       No transactions match these filters.
                     </div>
-                  ) : flowGroups.map(flow => {
-                    const flowImpact = flow.rows.reduce((sum, row) => sum + row.balanceImpact, 0);
-                    const safeFlowKey = flow.key.replace(/[^a-zA-Z0-9_-]/g, "-");
-                    return (
-                      <section key={flow.key} className="overflow-hidden rounded-xl border bg-card" data-testid={`vendor-flow-${safeFlowKey}`}>
-                        <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3 sm:px-5">
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{flow.type}</p>
-                            <h3 className="mt-0.5 break-words text-base font-semibold">{flow.label}</h3>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {flow.branch || "Branch not assigned"} · {flow.rows.length} {flow.rows.length === 1 ? "transaction" : "transactions"}
-                            </p>
-                          </div>
-                          <div className="rounded-lg border bg-background px-3 py-2 text-right">
-                            <p className="text-[10px] text-muted-foreground">Document AP impact</p>
-                            <p className={`text-sm font-semibold tabular-nums ${flowImpact < 0 ? "text-emerald-700" : flowImpact > 0 ? "text-amber-700" : ""}`}>
-                              {flowImpact > 0 ? "+" : flowImpact < 0 ? "−" : ""}{fmtBHD(Math.abs(flowImpact))}
-                            </p>
-                          </div>
-                        </header>
-                        <div className="p-3">
-                          <DataTable
-                            data={flow.rows.map((row, index) => {
-                              const position = p2pPositions.get(row.id);
-                              const posted = row.postingStatus === "Posted";
-                              return {
-                                ...row,
-                                stepLabel: `Step ${index + 1} · ${ACTIVITY_LABELS[row.kind] ?? row.kind}`,
-                                refDisplay: readable(row.reference),
-                                statusDisplay: row.displayStatus || row.status,
-                                journalDebitVal: posted ? (row.journalDebit ?? 0) : null,
-                                journalCreditVal: posted ? (row.journalCredit ?? 0) : null,
-                                poOpen: position?.commitment ?? null,
-                                grniVal: position ? position.grni : null,
-                                apVal: position ? position.ap : null,
-                                paidVal: position ? position.paid : null,
-                              };
-                            })}
-                            columns={[
-                              { field: "stepLabel", headerName: "Step", minWidth: 150, cellClass: "font-medium" },
-                              { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
-                              {
-                                field: "refDisplay",
-                                headerName: "Reference / description",
-                                filterable: true,
-                                minWidth: 200,
-                                flex: 1.5,
-                                cellRenderer: ({ data: row }: { data?: any }) =>
-                                  row ? (
-                                    <button
-                                      type="button"
-                                      className="text-left font-semibold text-primary hover:underline"
-                                      onClick={() => setSelected(row)}
-                                      data-testid={`button-transaction-details-${row.id}`}
-                                    >
-                                      {row.refDisplay}
-                                    </button>
-                                  ) : null,
-                              },
-                              {
-                                field: "statusDisplay",
-                                headerName: "Status / posting",
-                                filterable: true,
-                                minWidth: 120,
-                                cellRenderer: ({ data: row }: { data?: any }) =>
-                                  row ? <Badge variant="outline" className={statusClass(row.statusDisplay)}>{row.statusDisplay}</Badge> : null,
-                              },
-                              {
-                                field: "amount",
-                                headerName: "Amount",
-                                dataType: "currency",
-                                minWidth: 115,
-                                valueFormatter: ({ data: row, value }) =>
-                                  row?.currency && row.currency !== "BHD" ? `${row.currency} ${Number(value ?? 0).toFixed(3)}` : fmtBHD(Number(value ?? 0)),
-                              },
-                              { field: "journalDebitVal", headerName: "Journal debit", dataType: "currency", minWidth: 115, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
-                              { field: "journalCreditVal", headerName: "Journal credit", dataType: "currency", minWidth: 115, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
-                              { field: "poOpen", headerName: "PO open", dataType: "currency", minWidth: 110, valueFormatter: ({ value }) => (value == null ? "Review" : fmtBHD(Number(value))) },
-                              { field: "grniVal", headerName: "GRNI balance", dataType: "currency", minWidth: 115, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
-                              { field: "apVal", headerName: "AP balance", dataType: "currency", minWidth: 115, cellClass: "font-semibold", valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
-                              { field: "paidVal", headerName: "Cash / bank paid", dataType: "currency", minWidth: 120, valueFormatter: ({ value }) => (value == null ? "—" : fmtBHD(Number(value))) },
-                              {
-                                colId: "journal",
-                                headerName: "Journal",
-                                minWidth: 110,
-                                excludeFromExport: true,
-                                cellRenderer: ({ data: row }: { data?: any }) =>
-                                  row?.journalId && row?.journalNo ? (
-                                    <a href={`/finance/journal-entries?journal=${encodeURIComponent(row.journalId)}&from=all-vendors`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                      {readable(row.journalNo)}
-                                    </a>
-                                  ) : (
-                                    <span className="text-muted-foreground">{row?.kind === "PurchaseOrder" ? "No GL entry" : "—"}</span>
-                                  ),
-                              },
-                              {
-                                colId: "actions",
-                                headerName: "Actions",
-                                sortable: false,
-                                excludeFromExport: true,
-                                maxWidth: 95,
-                                cellRenderer: ({ data: row }: { data?: any }) =>
-                                  row ? (
-                                    <div className="flex items-center gap-1 h-full">
-                                      <Button type="button" size="sm" variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-primary" onClick={() => setSelected(row)} aria-label={`Details for ${row.reference}`}>
-                                        <Eye className="h-3.5 w-3.5" /><span className="sr-only">Details</span>
-                                      </Button>
-                                      {row.sourcePath && (
-                                        <a href={sourceHref(row)} target="_blank" rel="noopener noreferrer" aria-label={`Source for ${row.reference}`} title="Open source" className="inline-flex h-6 items-center rounded-md px-1.5 text-primary hover:bg-primary/5 hover:underline">
-                                          <ExternalLink className="h-3.5 w-3.5" />
-                                        </a>
-                                      )}
-                                    </div>
-                                  ) : null,
-                              },
-                            ]}
-                            exportFilename={`vendor_flow_${flow.label.replace(/[^a-zA-Z0-9_-]/g, "_")}`}
-                            ariaLabel={`${flow.label} transactions`}
-                            getRowId={(row) => String(row.id)}
-                          />
-                        </div>
-                      </section>
-                    );
-                  })}
+                  ) : (
+                    <PurchaseFlowGrid
+                      key={selectedVendorKey}
+                      flows={flowGroups}
+                      positions={p2pPositions}
+                      onSelect={setSelected}
+                      readable={readable}
+                      sourceHref={sourceHref}
+                      linkedReferences={linkedReferences}
+                      searchTextForRow={row => {
+                        const payment = paymentByActivityId.get(row.id);
+                        return [
+                          row.reference,
+                          row.description,
+                          row.status,
+                          row.displayStatus,
+                          ACTIVITY_LABELS[row.kind],
+                          row.vendorName,
+                          row.branch,
+                          linkedReferences(row),
+                          payment?.reference,
+                          payment?.method,
+                        ].join(" ");
+                      }}
+                    />
+                  )}
                   <div className="flex flex-wrap justify-between gap-2 rounded-xl border bg-muted/20 px-4 py-3 text-sm">
                     <span className="text-muted-foreground">Opening balance: <strong className="text-foreground">{fmtBHD(detailLedger.opening)}</strong></span>
                     <span className="font-semibold">Closing balance: {fmtBHD(detailLedger.closing)}</span>
