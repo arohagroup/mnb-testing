@@ -37,14 +37,11 @@ export const accountParentId = (account: any): string | null =>
 
 export const isGroupNode = (account: any) => Boolean(account?.is_group_account ?? account?.isGroupAccount);
 
-/** Group nodes have generated internal codes; show only the stored legacy code for posting accounts. */
-export const existingCodeLabel = (account: any) => isGroupNode(account) ? "" : String(account?.code ?? "");
-
 export const newCodeLabel = (account: any) => String(account?.new_code ?? account?.newCode ?? "");
 
-/** "110000 — Cash In Hand" once migrated; falls back to the legacy code. */
+/** Display the current chart code only; legacy codes remain stored for history and imports. */
 export function accountDisplayLabel(account: any) {
-  const code = newCodeLabel(account) || String(account?.code ?? "");
+  const code = newCodeLabel(account);
   return code ? `${code} — ${account?.name ?? ""}` : String(account?.name ?? "");
 }
 
@@ -135,7 +132,7 @@ export function ledgerOptions(accounts: any[], postingBranch?: string) {
     .sort(compareAccounts).map(a => ({
       value: String(a.id), label: accountDisplayLabel(a),
       description: paths.get(String(a.id)),
-      searchText: `${a.code ?? ""} ${paths.get(String(a.id)) ?? ""}`,
+      searchText: `${newCodeLabel(a)} ${paths.get(String(a.id)) ?? ""}`,
     }));
 }
 

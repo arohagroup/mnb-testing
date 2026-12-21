@@ -60,7 +60,7 @@ export function PostedCashBankLedger() {
             value: String(a.id),
             label: `${accountDisplayLabel(a)}`,
             description: paths.get(String(a.id)),
-            searchText: `${a.new_code ?? ""} ${a.code} ${a.name}`,
+            searchText: `${a.new_code ?? a.newCode ?? ""} ${a.name}`,
           }))}
           placeholder="Select payment account"
           searchPlaceholder="Search account code or name…"
@@ -88,7 +88,7 @@ export function PostedCashBankLedger() {
             { field: "credit", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115 },
             { field: "balance", headerName: "Running balance", dataType: "currency", minWidth: 130, cellClass: "font-semibold" },
           ]}
-          exportFilename={`posted_cash_bank_ledger_${active?.new_code ?? active?.code ?? "account"}`}
+          exportFilename={`posted_cash_bank_ledger_${active?.new_code ?? active?.name ?? "account"}`}
           emptyMessage="No posted entries for this account."
           ariaLabel="Posted cash and bank ledger"
           getRowId={(row: any) => String(row.id)}

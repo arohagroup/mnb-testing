@@ -689,7 +689,7 @@ export default function PettyCashBulk() {
                   onValueChange={(value) => updateHeader("pettyCashAccountId", value)}
                   options={[
                     { value: "", label: "Select petty-cash account..." },
-                    ...pettyCashAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                    ...pettyCashAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? account.newCode ?? ""} ${account.name ?? ""}` })),
                   ]}
                   placeholder="Select petty-cash account..."
                   searchPlaceholder="Search petty-cash accounts…"
@@ -781,7 +781,7 @@ export default function PettyCashBulk() {
                                 onValueChange={(value) => updateLine(line.id, "expenseAccountId", value)}
                                 options={[
                                   { value: "", label: "Choose expense account..." },
-                                  ...expenseAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                                  ...expenseAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? account.newCode ?? ""} ${account.name ?? ""}` })),
                                 ]}
                                 placeholder="Choose expense account..."
                                 searchPlaceholder="Search expense accounts…"
@@ -950,7 +950,7 @@ export default function PettyCashBulk() {
                   onValueChange={(value) => setRefillForm((current) => ({ ...current, pettyCashAccountId: value }))}
                   options={[
                     { value: "", label: "Select petty-cash account..." },
-                    ...refillPettyCashAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                    ...refillPettyCashAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? account.newCode ?? ""} ${account.name ?? ""}` })),
                   ]}
                   placeholder="Select petty-cash account..."
                   searchPlaceholder="Search petty-cash accounts…"
@@ -966,7 +966,7 @@ export default function PettyCashBulk() {
                   onValueChange={(value) => setRefillForm((current) => ({ ...current, fundingAccountId: value }))}
                   options={[
                     { value: "", label: "Select mapped cash/bank account..." },
-                    ...refillSourceAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.code ?? ""} ${account.name ?? ""}` })),
+                    ...refillSourceAccounts.map((account: any) => ({ value: String(account.id), label: accountName(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? account.newCode ?? ""} ${account.name ?? ""}` })),
                   ]}
                   placeholder="Select mapped cash/bank account..."
                   searchPlaceholder="Search cash/bank accounts…"

@@ -3,8 +3,8 @@ import { chartOfAccountsPdfFilename, createChartOfAccountsPdf } from "./chart-of
 
 describe("Chart of Accounts PDF export", () => {
   it("creates a paginated PDF with account details and readable parent names", () => {
-    const doc = createChartOfAccountsPdf([
-      {
+    const doc = createChartOfAccountsPdf([{
+        accountCode: "110101",
         code: "12120",
         name: "Inventory",
         type: "Assets",
@@ -15,11 +15,12 @@ describe("Chart of Accounts PDF export", () => {
         status: "Active",
         role: "Posting account",
         level: 2,
-      },
-    ], "Filters: All account types · Active", new Date("2026-12-02T10:00:00Z"));
+      } as any], "Filters: All account types · Active", new Date("2026-12-02T10:00:00Z"));
     const pdf = doc.output();
     expect(pdf.startsWith("%PDF-")).toBe(true);
     expect(pdf).toContain("Chart of Accounts");
+    expect(pdf).toContain("110101");
+    expect(pdf).not.toContain("12120");
     expect(pdf).toContain("Inventory");
     expect(pdf).toContain("Current Assets");
     expect(pdf).toContain("369.077");

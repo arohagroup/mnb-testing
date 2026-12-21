@@ -64,7 +64,7 @@ export default function TrialBalance() {
   const allGroups = groupReportRows(items, TYPE_ORDER);
   const visibleRows = hasSearch
     ? items.filter((account) =>
-        [account.code, account.new_code, account.name, account.branch, account.type, account.category_code, account.category_name, account.classification_group_code, account.classification_group_name, account.account_head_code, account.account_head_name]
+        [account.new_code, account.name, account.branch, account.type, account.category_code, account.category_name, account.classification_group_code, account.classification_group_name, account.account_head_code, account.account_head_name]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(searchQuery)))
     : items;
@@ -105,8 +105,7 @@ export default function TrialBalance() {
       [
         "Category",
         "Classification",
-        "New Code",
-        "Existing Code",
+        "Account Code",
         "Account Name",
         "Branch",
         "Type",
@@ -123,7 +122,6 @@ export default function TrialBalance() {
         row.category_name ?? row.type ?? "",
         row.classification_group_name ?? row.classification ?? "",
         row.new_code ?? "",
-        row.code ?? "",
         row.name ?? "",
         row.branch ?? "All Branches",
         row.type ?? "",
@@ -143,7 +141,6 @@ export default function TrialBalance() {
         "",
         "",
         "",
-        "",
         exportOpeningDebit,
         exportOpeningCredit,
         exportPeriodDebit,
@@ -155,10 +152,10 @@ export default function TrialBalance() {
       ],
     ]);
     worksheet["!cols"] = [
-      { wch: 22 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 34 }, { wch: 20 }, { wch: 22 },
+      { wch: 22 }, { wch: 24 }, { wch: 12 }, { wch: 34 }, { wch: 20 }, { wch: 22 },
       ...Array.from({ length: 8 }, () => ({ wch: 20 })), { wch: 34 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
     ];
-    worksheet["!autofilter"] = { ref: `A6:S${6 + exportAccounts.length}` };
+    worksheet["!autofilter"] = { ref: `A6:R${6 + exportAccounts.length}` };
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Trial Balance");
     XLSX.writeFile(workbook, `trial-balance-${reportMonth}.xlsx`);
@@ -238,7 +235,7 @@ export default function TrialBalance() {
             type="search"
             aria-label="Search accounts"
             data-testid="input-trial-balance-search"
-            placeholder="Search by new or existing code, name, category…"
+            placeholder="Search by account code, name, category…"
             value={accountSearch}
             onChange={(event) => {
               setAccountSearch(event.target.value);
@@ -289,7 +286,7 @@ export default function TrialBalance() {
             <table className="w-full text-sm">
               <thead className="bg-muted/40 border-b">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">New Code</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Account Code</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Account Name</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Branch</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Type</th>
@@ -342,14 +339,13 @@ export default function TrialBalance() {
                             {headOpen && head.rows.map((r: any) => (
                             <tr key={r.id} className="hover:bg-muted/10">
                               <td className="py-2.5 pl-20 pr-4 font-mono text-xs">
-                                <span className="font-semibold text-foreground">{r.new_code || r.code}</span>
-                                {r.new_code && <span className="block text-[11px] text-muted-foreground">Old {r.code}</span>}
+                                {r.new_code && <span className="font-semibold text-foreground">{r.new_code}</span>}
                               </td>
                               <td className="px-4 py-2.5 font-medium">
                                 <a
                                   href={`${basePath}/finance/general-ledger?accountId=${encodeURIComponent(String(r.id))}${ledgerFilters.size ? `&${ledgerFilters}` : ""}`}
                                   className="inline-flex items-center gap-1.5 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                                  aria-label={`Open general ledger for ${r.new_code || r.code} ${r.name}`}
+                                  aria-label={`Open general ledger for ${r.new_code || ""} ${r.name}`}
                                 >
                                   {r.name}<ExternalLink className="h-3.5 w-3.5" />
                                 </a>

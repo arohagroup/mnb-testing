@@ -12,7 +12,7 @@ import { formatFinanceCreator } from "@/lib/finance-display";
 import { financeSourceLabel, voucherTypeLabel } from "@/lib/finance-voucher-label";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { accountPaths, ledgerOptions } from "@/lib/account-hierarchy";
+import { accountPaths, ledgerOptions, newCodeLabel } from "@/lib/account-hierarchy";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -55,6 +55,9 @@ export default function GeneralLedger() {
 
   const accounts: any[] = (data as any)?.accounts ?? [];
   const paths = accountPaths(accounts);
+  const accountById = new Map(accounts.map(account => [String(account.id), account]));
+  const accountCodeFor = (id: unknown, line?: any) =>
+    newCodeLabel(accountById.get(String(id))) || String(line?.account_new_code ?? line?.accountNewCode ?? "");
   const allLines: any[] = (data as any)?.lines ?? [];
   const filtered = allLines;
   const voucherTypes: string[] = (data as any)?.voucherTypes ?? SUPPORTED_VOUCHER_TYPES;
@@ -103,23 +106,23 @@ export default function GeneralLedger() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid w-40 gap-1.5 text-xs font-medium text-muted-foreground">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-10">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
           <span>From date</span>
           <Input aria-label="From date" type="date" value={dateFrom} onChange={e=>{setPage(1);setDateFrom(e.target.value);}} className="h-9 w-full rounded-xl"/>
         </label>
-        <label className="grid w-40 gap-1.5 text-xs font-medium text-muted-foreground">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
           <span>To date</span>
           <Input aria-label="To date" type="date" min={dateFrom} value={dateTo} onChange={e=>{setPage(1);setDateTo(e.target.value);}} className="h-9 w-full rounded-xl"/>
         </label>
-        <label className="grid min-w-[220px] flex-1 gap-1.5 text-xs font-medium text-muted-foreground">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 xl:col-span-4">
           <span>Search</span>
           <span className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
             <Input aria-label="Search General Ledger" value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search voucher, reference, account, description…" className="h-9 w-full rounded-xl pl-9"/>
           </span>
         </label>
-        <label className="grid w-[190px] gap-1.5 text-xs font-medium text-muted-foreground">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
           <span>Voucher type</span>
           <select aria-label="Filter by voucher type" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterVoucherType} onChange={e=>{setPage(1);setFilterVoucherType(e.target.value);}}>
             <option value="">All Types</option>
@@ -129,7 +132,7 @@ export default function GeneralLedger() {
             )}
           </select>
         </label>
-        <label className="grid w-[220px] gap-1.5 text-xs font-medium text-muted-foreground">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 xl:col-span-3">
           <span>Account</span>
           <SearchableSelect
             aria-label="Filter by account"
@@ -144,7 +147,7 @@ export default function GeneralLedger() {
             className="h-9 rounded-xl font-normal"
           />
         </label>
-        <label className="grid w-[170px] gap-1.5 text-xs font-medium text-muted-foreground">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
           <span>Branch</span>
           <select aria-label="Filter by branch" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterBranch} onChange={e=>{setPage(1);setFilterBranch(e.target.value);}}>
             <option value="">All Branches</option>
@@ -152,7 +155,7 @@ export default function GeneralLedger() {
           </select>
         </label>
         {(search||filterAccount||filterBranch||filterVoucherType||dateFrom||dateTo) && (
-          <button onClick={()=>{setPage(1);setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");setDateFrom("");setDateTo("");}} className="self-end pb-2 text-sm text-muted-foreground underline">Clear filters</button>
+          <button onClick={()=>{setPage(1);setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");setDateFrom("");setDateTo("");}} className="justify-self-start self-end pb-2 text-sm text-muted-foreground underline xl:col-span-1">Clear filters</button>
         )}
       </div>
 
@@ -209,7 +212,8 @@ export default function GeneralLedger() {
               relatedDisplay: l.source_reference || l.source_id || "—",
               refDisplay: l.source_related_reference || l.reference_no || "—",
               hierarchy: paths.get(String(l.accountId ?? l.account_id)),
-              accountDisplay: `${l.accountName ?? l.account_name ?? ""} (${l.account_new_code ?? l.accountCode ?? l.account_code ?? ""})`,
+              accountDisplay: [accountCodeFor(l.accountId ?? l.account_id, l), l.accountName ?? l.account_name]
+                .filter(Boolean).join(" — "),
               costCenterDisplay: l.cost_center || l.costCenter || "Not specified",
               debitNum: Number(l.debit ?? 0),
               creditNum: Number(l.credit ?? 0),
@@ -314,7 +318,7 @@ export default function GeneralLedger() {
                   { label: "Branch", value: selectedLine.branch || "—" },
                   { label: "Created By", value: formatFinanceCreator(selectedLine.created_by) },
                   { label: "Created At", value: selectedLine.created_at ? new Date(selectedLine.created_at).toLocaleString() : "—" },
-                  { label: "Account", value: `${selectedLine.account_new_code || selectedLine.account_code || ""} ${selectedLine.account_name ?? ""}`.trim() },
+                  { label: "Account", value: [accountCodeFor(selectedLine.account_id ?? selectedLine.accountId, selectedLine), selectedLine.account_name ?? selectedLine.accountName].filter(Boolean).join(" — ") },
                   { label: "Opening Balance", value: fmtBHD(Number(selectedLine.opening_balance ?? 0)) },
                 ]}
               />
@@ -359,7 +363,10 @@ export default function GeneralLedger() {
                 <DataTable
                   data={journalLines.map((line, index) => ({
                     id: `${line.accountId}:${index}`,
-                    account: `${line.accountName} (${line.accountCode})`,
+                    account: [
+                      accountCodeFor(line.accountId ?? line.account_id, line),
+                      line.accountName ?? line.account_name,
+                    ].filter(Boolean).join(" — "),
                     description: line.description || selectedLine.source_description || "Not specified",
                     branch: line.branch || selectedLine.branch || "Not specified",
                     costCenter: line.costCenter || line.cost_center || "Not specified",

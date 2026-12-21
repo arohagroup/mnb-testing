@@ -36,7 +36,7 @@ const reportData = {
     no: "AUTO-001",
     description: "POS order ORD-00001",
     branch: "Hoora",
-    accountSummary: "1000 Cash, 4000 Sales",
+    accountSummary: "Cash, Sales",
     debit: 12,
     credit: 12,
     status: "Posted",
@@ -68,7 +68,7 @@ describe("Financial Reports", () => {
     renderReport();
 
     expect(await screen.findByText("AUTO-001")).toBeTruthy();
-    expect(screen.getByText("1000 Cash, 4000 Sales")).toBeTruthy();
+    expect(screen.getByText("Cash, Sales")).toBeTruthy();
     expect(screen.getAllByText("BHD 12.000")).toHaveLength(2);
 
     fireEvent.change(screen.getByRole("combobox", { name: "Filter financial report by location" }), {

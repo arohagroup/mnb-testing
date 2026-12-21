@@ -35,8 +35,8 @@ describe("Journal Register account display", () => {
       ],
     }] as any);
     vi.mocked(api.accounts.list).mockResolvedValue([
-      { id: "52f55e02-0651-45c5-97a5-6d935ca724f9", code: "16350", name: "Staff Flat rent" },
-      { id: "cash-account-id", code: "11000", name: "Cash on Hand" },
+      { id: "52f55e02-0651-45c5-97a5-6d935ca724f9", code: "16350", new_code: "610101", name: "Staff Flat rent" },
+      { id: "cash-account-id", code: "11000", new_code: "110101", name: "Cash on Hand" },
     ] as any);
   });
 
@@ -51,8 +51,10 @@ describe("Journal Register account display", () => {
     const voucher = await screen.findByText("JV-2026-005");
     fireEvent.click(voucher.closest('[role="row"]')!);
 
-    expect(await screen.findByText("16350 — Staff Flat rent")).toBeTruthy();
-    expect(screen.getByText("11000 — Cash on Hand")).toBeTruthy();
+    expect(await screen.findByText("610101 — Staff Flat rent")).toBeTruthy();
+    expect(screen.getByText("110101 — Cash on Hand")).toBeTruthy();
+    expect(screen.queryByText("16350 — Staff Flat rent")).toBeNull();
+    expect(screen.queryByText("11000 — Cash on Hand")).toBeNull();
     expect(screen.queryByText("52f55e02-0651-45c5-97a5-6d935ca724f9")).toBeNull();
     const lineRows = within(screen.getAllByRole("grid")[1]).getAllByRole("row");
     expect(lineRows[1].textContent).toContain("Staff flat rent");
@@ -73,8 +75,8 @@ describe("Journal Register account display", () => {
       lines: [{ accountId: "12000", debit: 10, credit: 0 }],
     }] as any);
     vi.mocked(api.accounts.list).mockResolvedValue([
-      { id: "budaiya-cash", code: "12000", name: "Petty Cash — Budaiya", branch: "Budaiya" },
-      { id: "hoora-cash", code: "12000", name: "Petty Cash — Hoora", branch: "Hoora" },
+      { id: "budaiya-cash", code: "12000", new_code: "110201", name: "Petty Cash — Budaiya", branch: "Budaiya" },
+      { id: "hoora-cash", code: "12000", new_code: "110202", name: "Petty Cash — Hoora", branch: "Hoora" },
     ] as any);
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -85,8 +87,9 @@ describe("Journal Register account display", () => {
     );
 
     fireEvent.click((await screen.findByText("JV-2026-006")).closest('[role="row"]')!);
-    expect(await screen.findByText("12000 — Petty Cash — Hoora")).toBeTruthy();
-    expect(screen.queryByText("12000 — Petty Cash — Budaiya")).toBeNull();
+    expect(await screen.findByText("110202 — Petty Cash — Hoora")).toBeTruthy();
+    expect(screen.queryByText("110201 — Petty Cash — Budaiya")).toBeNull();
+    expect(screen.queryByText("12000 — Petty Cash — Hoora")).toBeNull();
   });
 
   it("shows the source expense description instead of the generated journal description", async () => {

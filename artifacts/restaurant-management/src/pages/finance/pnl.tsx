@@ -86,7 +86,7 @@ export default function PnL() {
   const expenses = items.filter(r => EXPENSE_TYPES.includes(r.type));
   const searchTerm = accountSearch.trim().toLocaleLowerCase();
   const matchesAccountSearch = (row: any) =>
-    !searchTerm || [row.name, row.code, row.new_code, row.type, row.category_name, row.classification_group_name, row.account_head_name, row.account_head_code].some(value => String(value ?? "").toLocaleLowerCase().includes(searchTerm));
+    !searchTerm || [row.name, row.new_code, row.type, row.category_name, row.classification_group_name, row.account_head_name, row.account_head_code].some(value => String(value ?? "").toLocaleLowerCase().includes(searchTerm));
   const visibleIncome = income.filter(matchesAccountSearch);
   const visibleExpenses = expenses.filter(matchesAccountSearch);
 
@@ -234,7 +234,7 @@ export default function PnL() {
                 }}
                 options={[
                   { value: "", label: "Select an equity account…" },
-                  ...equityAccounts.map((account: any) => ({ value: String(account.id), label: `${accountDisplayLabel(account)}`, searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
+                  ...equityAccounts.map((account: any) => ({ value: String(account.id), label: `${accountDisplayLabel(account)}`, searchText: `${account.new_code ?? account.newCode ?? ""} ${account.name}` })),
                 ]}
                 placeholder="Select an equity account…"
                 searchPlaceholder="Search account code or name…"

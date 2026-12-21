@@ -23,6 +23,7 @@ vi.mock("@workspace/api-client-react", async importOriginal => {
 vi.mock("@/lib/api", () => ({
   api: {
     accounts: {
+      list: vi.fn(),
       goodsReceipts: vi.fn(),
     },
   },
@@ -44,6 +45,9 @@ describe("Chart of Accounts account activity detail", () => {
     const journalUuid = "2a5d894f-8f54-405b-a0b5-df65d8b40112";
     const sourceUuid = "8dbbf8de-e187-4b60-83c3-f6298f9b1dd4";
     const postingEventUuid = "1d47042f-d8f4-4c40-90fb-57d3f022ca9c";
+    vi.mocked(api.accounts.list).mockResolvedValue([{
+      id: accountUuid, code: "10030", new_code: "110101", name: "Computers & Accessories",
+    }] as any);
     vi.mocked(api.accounts.goodsReceipts).mockResolvedValue([{
       id: "grn-1",
       no: "GRN-2026-005",
@@ -157,7 +161,7 @@ describe("Chart of Accounts account activity detail", () => {
 
     renderWithQuery(
       <AccountGoodsReceiptsDialog
-        account={{ id: accountUuid, code: "10030", name: "Computers & Accessories" }}
+        account={{ id: accountUuid, code: "10030", new_code: "110101", name: "Computers & Accessories" }}
         onClose={vi.fn()}
       />,
     );
@@ -180,7 +184,8 @@ describe("Chart of Accounts account activity detail", () => {
     expect(screen.queryByText("Journal line ID:")).toBeNull();
     expect(screen.queryByText("Source record ID:")).toBeNull();
     expect(screen.queryByText("Posting event ID:")).toBeNull();
-    expect(screen.getByText(/10030 · Computers & Accessories/)).toBeTruthy();
+    expect(screen.getAllByText(/110101 · Computers & Accessories/).length).toBe(2);
+    expect(screen.queryByText(/10030 · Computers & Accessories/)).toBeNull();
     expect(screen.queryByText(accountUuid)).toBeNull();
     expect(screen.queryByText(journalUuid)).toBeNull();
     expect(screen.queryByText(sourceUuid)).toBeNull();

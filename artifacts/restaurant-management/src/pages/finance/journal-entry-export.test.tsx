@@ -12,8 +12,8 @@ describe("buildJournalEntryExportSheets", () => {
         branch: "Hoora",
         status: "Posted",
         lines: [
-          { accountId: "cash", debit: 12, credit: 0, description: "Cash received" },
-          { accountId: "sales", debit: 0, credit: 12, description: "Sale" },
+          { accountId: "cash", accountCode: "1000", debit: 12, credit: 0, description: "Cash received" },
+          { accountId: "sales", accountCode: "4000", debit: 0, credit: 12, description: "Sale" },
         ],
       },
       {
@@ -26,16 +26,18 @@ describe("buildJournalEntryExportSheets", () => {
         lines: JSON.stringify([{ accountId: "cash", debit: 3, credit: 3 }]),
       },
     ], [
-      { id: "cash", code: "1000", name: "Cash" },
-      { id: "sales", code: "4000", name: "Sales" },
+      { id: "cash", code: "1000", new_code: "110101", name: "Cash" },
+      { id: "sales", code: "4000", new_code: "410101", name: "Sales" },
     ]);
 
     expect(sheets.entries).toHaveLength(3);
     expect(sheets.entries[1]).toContain("JV-001");
     expect(sheets.entries[2]).toContain("JV-002");
     expect(sheets.lines).toHaveLength(4);
-    expect(sheets.lines[1]).toContain("1000");
-    expect(sheets.lines[2]).toContain("4000");
+    expect(sheets.lines[1]).toContain("110101");
+    expect(sheets.lines[2]).toContain("410101");
+    expect(sheets.lines.flat()).not.toContain("1000");
+    expect(sheets.lines.flat()).not.toContain("4000");
   });
 
   it("exports approval history and tolerates malformed optional JSON", () => {

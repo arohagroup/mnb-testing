@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { financeSourceLabel, voucherTypeLabel } from "@/lib/finance-voucher-label";
+import { newCodeLabel } from "@/lib/account-hierarchy";
 
 interface GoodsReceiptLine {
   item?: string;
@@ -37,7 +38,7 @@ interface GoodsReceiptNote {
 }
 
 interface Props {
-  account: { id: string | number; code: string; name: string } | null;
+  account: { id: string | number; code: string; new_code?: string; newCode?: string; name: string } | null;
   onClose: () => void;
 }
 
@@ -103,6 +104,12 @@ function readableIdentifier(value?: string | null): string {
 
 export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
   const accountId = account ? String(account.id) : "";
+  const { data: accounts = [] } = useQuery({
+    queryKey: ["accounts"],
+    queryFn: api.accounts.list,
+    enabled: Boolean(account),
+  });
+  const accountCodeById = new Map((accounts as any[]).map(item => [String(item.id), newCodeLabel(item)]));
   const [page, setPage] = useState(1);
   const [activeTab, setActiveTab] = useState<DetailsTab>("activity");
   const [search, setSearch] = useState("");
@@ -192,7 +199,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                   Finance audit trail <span aria-hidden="true" className="text-border">/</span> Read only
                 </div>
                 <DialogTitle className="text-xl tracking-tight sm:text-2xl" data-testid="account-detail-title">
-                  <span className="font-mono text-primary">{readableIdentifier(account?.code)}</span>
+                  {newCodeLabel(account) && <span className="font-mono text-primary">{newCodeLabel(account)}</span>}
                   <span className="mx-2 font-normal text-muted-foreground">·</span>
                   {readableText(account?.name)}
                 </DialogTitle>
@@ -368,7 +375,8 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                     ) : (
                       <DataTable
                         data={activity.lines.map(line => {
-                          const lineAccount = [readableIdentifier(line.accountCode), readableText(line.accountName)].filter(value => value !== "—").join(" · ");
+                          const currentCode = accountCodeById.get(String(line.accountId)) || (String(line.accountId) === accountId ? newCodeLabel(account) : "");
+                          const lineAccount = [readableIdentifier(currentCode), readableText(line.accountName)].filter(value => value !== "—").join(" · ");
                           return {
                             ...line,
                             voucherLabel: readableIdentifier(line.voucher) === "—" ? "Voucher not assigned" : readableIdentifier(line.voucher),
@@ -421,7 +429,7 @@ export function AccountGoodsReceiptsDialog({ account, onClose }: Props) {
                           { field: "creditNum", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 110 },
                           { field: "balanceNum", headerName: "Running balance", dataType: "currency", minWidth: 120, cellClass: "font-semibold" },
                         ]}
-                        exportFilename={`account_${account?.code ?? "activity"}_movements`}
+                        exportFilename={`account_${account?.new_code ?? account?.name ?? "activity"}_movements`}
                         ariaLabel="Posted movements and account lines"
                         getRowId={(row) => String(row.id)}
                       />

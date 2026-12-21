@@ -276,8 +276,8 @@ export function journalImportDefinition(accounts: any[], branches: string[]): Ex
   return {
     columns,
     exampleRows: [
-      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "1000", debit: 100, credit: "", lineDescription: "Cash" },
-      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "3000", debit: "", credit: 100, lineDescription: "Capital" },
+      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "110101", debit: 100, credit: "", lineDescription: "Cash" },
+      { group: "JV-BATCH-001", date: "2026-01-15", branch: branches[0] ?? "", description: "Sample balanced journal", voucherType: "JV", referenceNo: "IMP-001", accountCode: "310101", debit: "", credit: 100, lineDescription: "Capital" },
     ],
     buildCandidates: rows => groupBy(rows, "group").map(group => {
       const errors: string[] = [];
@@ -305,6 +305,7 @@ export function journalImportDefinition(accounts: any[], branches: string[]): Ex
         const credit = row.values.credit === "" ? 0 : excelNumber(row.values.credit);
         const lineDescription = excelText(row.values.lineDescription) || description;
         const codeMatches = accounts.filter(account =>
+          normalized(account.new_code ?? account.newCode) === normalized(code) ||
           normalized(account.code ?? account.accountCode ?? account.account_code) === normalized(code),
         );
         const branchMatches = codeMatches.filter(account =>

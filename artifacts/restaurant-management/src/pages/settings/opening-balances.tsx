@@ -26,7 +26,7 @@ import {
   settlementLabel, toInput, type DraftHeader,
 } from "@/lib/opening-balance-validation";
 import { BatchEditor } from "./opening-balance-editor";
-import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { accountDisplayLabel, newCodeLabel } from "@/lib/account-hierarchy";
 
 const KINDS: OpeningBalanceKind[] = ["vendor", "customer", "gl"];
 export const STATUS_STYLE: Record<string, string> = {
@@ -284,6 +284,10 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
   onSettle: (l: OpeningBalanceLine) => void;
 }) {
   const lines = linesOf(batch);
+  const displayLines: Array<OpeningBalanceLine & { currentAccountCode: string }> = lines.map(line => ({
+    ...line,
+    currentAccountCode: newCodeLabel(ws.accounts.find(account => String(account.id) === String(line.ledgerAccountId))),
+  }));
   const debit = sum(lines, "debit"), credit = sum(lines, "credit");
   const lineById = new Map(lines.map(l => [l.id, l]));
   const settleable = batch.status === "Posted" && batch.kind !== "gl";
@@ -305,11 +309,11 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
       </div>
       <div className="p-4">
         <DataTable
-          data={lines}
+          data={displayLines as any[]}
           columns={[
             { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
             { field: "division", headerName: "Div.", minWidth: 80 },
-            { field: "accountCode", headerName: "A/C Code", filterable: true, minWidth: 105, cellClass: "font-mono" },
+            { field: "currentAccountCode", headerName: "Account Code", filterable: true, minWidth: 105, cellClass: "font-mono" },
             { field: "accountName", headerName: "Account Name", filterable: true, minWidth: 165, flex: 1.4, cellClass: "font-medium" },
             { field: "transactionNo", headerName: "Trans#", filterable: true, minWidth: 105, cellClass: "font-mono" },
             { field: "reference", headerName: "Ref", minWidth: 100, valueFormatter: ({ value }) => value || "-" },
@@ -369,7 +373,7 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
                     flex: 1.5,
                     valueGetter: ({ data: s }) => {
                       const l = s ? lineById.get(s.lineId) : undefined;
-                      return l ? `${l.transactionNo} · ${l.accountCode} - ${l.accountName}` : s?.lineId ?? "";
+                      return l ? `${l.transactionNo} · ${newCodeLabel(ws.accounts.find(account => String(account.id) === String(l.ledgerAccountId)))} - ${l.accountName}` : s?.lineId ?? "";
                     },
                   },
                   { colId: "type", headerName: "Type", minWidth: 95, valueGetter: ({ data: s }) => { const l = s ? lineById.get(s.lineId) : undefined; return l ? settlementLabel(batch.kind, l) : "-"; } },
@@ -434,6 +438,7 @@ function SettlementDialog({ ws, batch, line, saving, onClose, onSubmit }: {
   const [form, setForm] = useState({ date: "", amount: "", cashAccountId: "", reference: "" });
   const [err, setErr] = useState<string[]>([]);
   const cashAccounts = accountsForBranch(ws.accounts, batch.branch).filter(a => a.type === "Assets" && a.id !== batch.controlAccountId && a.id !== line.ledgerAccountId);
+  const currentAccountCode = newCodeLabel(ws.accounts.find(account => String(account.id) === String(line.ledgerAccountId)));
   const label = settlementLabel(batch.kind, line);
   const save = () => {
     const e: string[] = [];
@@ -452,7 +457,7 @@ function SettlementDialog({ ws, batch, line, saving, onClose, onSubmit }: {
       <DialogContent className="rounded-2xl sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{label}</DialogTitle>
-          <DialogDescription>Against opening row {line.transactionNo} ({line.accountCode} - {line.accountName}), {line.debit > 0 ? "debit" : "credit"} position. Outstanding {fmtBHD(line.outstandingAmount)}. This is an opening balance settlement, not an invoice; it posts only after independent approval.</DialogDescription>
+          <DialogDescription>Against opening row {line.transactionNo} ({currentAccountCode ? `${currentAccountCode} - ` : ""}{line.accountName}), {line.debit > 0 ? "debit" : "credit"} position. Outstanding {fmtBHD(line.outstandingAmount)}. This is an opening balance settlement, not an invoice; it posts only after independent approval.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
           <div><Label htmlFor="settle-date">Date</Label><Input id="settle-date" type="date" min={line.date} value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} data-testid="input-settle-date" /></div>
@@ -464,7 +469,7 @@ function SettlementDialog({ ws, batch, line, saving, onClose, onSubmit }: {
               onValueChange={value => setForm(f => ({ ...f, cashAccountId: value }))}
               options={[
                 { value: "", label: "Select account" },
-                ...cashAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? ""} ${a.code} ${a.name}` })),
+                ...cashAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? (a as any).newCode ?? ""} ${a.name}` })),
               ]}
               placeholder="Select account"
               searchPlaceholder="Search account code or name…"

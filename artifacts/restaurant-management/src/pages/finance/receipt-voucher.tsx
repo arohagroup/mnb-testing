@@ -1,4 +1,4 @@
-import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { accountDisplayLabel, newCodeLabel } from "@/lib/account-hierarchy";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Plus, Search, ExternalLink, AlertTriangle, RotateCcw } from "lucide-react";
@@ -455,7 +455,7 @@ export default function ReceiptVoucher() {
                     <tbody className="divide-y">
                       <tr data-testid="receipt-accounting-deposit-row">
                         <td className="px-3 py-3 font-medium">Deposit</td>
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{selectedInvoice ? depositAccount?.code ?? "—" : "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{selectedInvoice ? newCodeLabel(depositAccount) || "—" : "—"}</td>
                         <td data-testid="receipt-account-deposit-name" className="px-3 py-3">
                           {selectedInvoice
                             ? accountName(depositAccount) || (form.paymentMethodId ? "Mapping required" : "Select pay type")
@@ -471,7 +471,7 @@ export default function ReceiptVoucher() {
                       </tr>
                       <tr data-testid="receipt-accounting-receivable-row">
                         <td className="px-3 py-3 font-medium">Receivable</td>
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{selectedInvoice ? receivableAccount?.code ?? "—" : "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{selectedInvoice ? newCodeLabel(receivableAccount) || "—" : "—"}</td>
                         <td data-testid="receipt-account-credit-name" className="px-3 py-3">
                           {selectedInvoice ? accountName(receivableAccount) || "Mapping required" : "Select invoice"}
                         </td>

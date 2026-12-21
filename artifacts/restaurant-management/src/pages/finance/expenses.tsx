@@ -12,6 +12,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { newCodeLabel } from "@/lib/account-hierarchy";
 import { useQuery as useBranchQuery } from "@tanstack/react-query";
 import { getGetBankReconciliationHomeQueryKey } from "@workspace/api-client-react";
 
@@ -462,7 +463,7 @@ export default function Expenses() {
                   <option value="">Select mapped bank account…</option>
                   {expenseToPay && bankOptionsFor(expenseToPay.branch).map((bank: any) => (
                     <option key={bank.id} value={bank.id}>
-                      {bank.code} — {bank.name} · {bank.ledgerAccountCode} — {bank.ledgerAccountName}
+                      {bank.code} — {bank.name} · {newCodeLabel(chartAccounts.find((account: any) => String(account.id) === String(bank.ledgerAccountId))) || "—"} — {bank.ledgerAccountName}
                     </option>
                   ))}
                 </select>
@@ -474,7 +475,7 @@ export default function Expenses() {
               <div className="col-span-2 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
                 Paid from this branch’s mapped Cash on hand account
                 {expenseToPay && cashAccountFor(expenseToPay.branch)
-                  ? ` (${cashAccountFor(expenseToPay.branch).code} — ${cashAccountFor(expenseToPay.branch).name})`
+                  ? ` (${newCodeLabel(cashAccountFor(expenseToPay.branch)) || "—"} — ${cashAccountFor(expenseToPay.branch).name})`
                   : "."}
               </div>
             )}

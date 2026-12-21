@@ -72,8 +72,8 @@ describe("Receipt Voucher entry form", () => {
     });
     mocks.paymentMethodsList.mockResolvedValue([{ id: "cash", name: "Cash", enabled: true }]);
     mocks.accountsList.mockResolvedValue([
-      { id: "cash-account", code: "1000", name: "Cash on Hand" },
-      { id: "ar-account", code: "1100", name: "Accounts Receivable" },
+      { id: "cash-account", code: "1000", new_code: "110101", name: "Cash on Hand" },
+      { id: "ar-account", code: "1100", new_code: "110201", name: "Accounts Receivable" },
     ]);
     mocks.accountMappings.mockResolvedValue({
       branchMappings: {
@@ -95,11 +95,15 @@ describe("Receipt Voucher entry form", () => {
       target: { value: "back_office:invoice-1" },
     });
 
-    expect(await screen.findByDisplayValue("1000 — Cash on Hand")).toBeTruthy();
+    expect(await screen.findByDisplayValue("110101 — Cash on Hand")).toBeTruthy();
     expect((screen.getByLabelText("Division / Branch") as HTMLInputElement).value).toBe("Hoora");
     expect((screen.getByLabelText("Received From") as HTMLInputElement).value).toBe("Sample Customer");
     expect((screen.getByLabelText("Receipt amount") as HTMLInputElement).value).toBe("75.000");
     expect(screen.getByText("Accounting Entry Preview")).toBeTruthy();
+    expect(screen.getByTestId("receipt-accounting-deposit-row").textContent).toContain("110101");
+    expect(screen.getByTestId("receipt-accounting-receivable-row").textContent).toContain("110201");
+    expect(screen.getByTestId("receipt-accounting-deposit-row").textContent).not.toContain("1000");
+    expect(screen.getByTestId("receipt-accounting-receivable-row").textContent).not.toContain("1100");
     expect(screen.getByTestId("receipt-account-deposit-name").textContent).toBe("Cash on Hand");
     expect(screen.getByTestId("receipt-account-credit-name").textContent).toBe("Accounts Receivable");
     expect(screen.getByTestId("receipt-accounting-debit").textContent).toContain("BHD 75.000");

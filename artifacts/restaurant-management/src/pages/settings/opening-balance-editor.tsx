@@ -95,7 +95,7 @@ export function BatchEditor({
               onValueChange={value => setDraft(d => ({ ...d, controlAccountId: value }))}
               options={[
                 { value: "", label: branch ? "Select control account" : "Select branch first" },
-                ...controlAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? ""} ${a.code} ${a.name}` })),
+                ...controlAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? (a as any).newCode ?? ""} ${a.name}` })),
               ]}
               placeholder={branch ? "Select control account" : "Select branch first"}
               searchPlaceholder="Search account code or name…"
@@ -112,7 +112,7 @@ export function BatchEditor({
             onValueChange={setOffset}
             options={[
               { value: "", label: branch ? "Select equity account" : "Select branch first" },
-              ...equityAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? ""} ${a.code} ${a.name}` })),
+              ...equityAccounts.map(a => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${(a as any).new_code ?? (a as any).newCode ?? ""} ${a.name}` })),
             ]}
             placeholder={branch ? "Select equity account" : "Select branch first"}
             searchPlaceholder="Search account code or name…"

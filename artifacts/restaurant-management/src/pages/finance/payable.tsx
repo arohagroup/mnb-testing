@@ -31,7 +31,7 @@ export default function Payable() {
   const q = search.trim().toLowerCase();
   const containsSearch = (...values: unknown[]) => !q || values.some(value => String(value ?? "").toLowerCase().includes(q));
   const filteredOpenings = openingRows.filter(row =>
-    containsSearch(row.code, row.name, row.transactionNo, row.batchNo, row.reference, row.branch));
+    containsSearch(row.name, row.transactionNo, row.batchNo, row.reference, row.branch));
   const filtered = pos.filter(p => containsSearch(
     p.no, p.id, p.invoiceNo, p.invoice_no, p.vendor, p.branch,
     p.purchaseOrderNo, p.poRef, p.goodsReceiptNo, p.goods_receipt_no,

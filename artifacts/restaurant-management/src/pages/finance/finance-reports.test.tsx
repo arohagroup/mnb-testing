@@ -69,8 +69,8 @@ vi.mock("@/context/auth-context", () => ({
 }));
 
 const accounts = [
-  { id: "cash", code: "1000", name: "Cash", branch: "Main", opening_balance: 100, closing_balance: 200 },
-  { id: "sales", code: "4000", name: "Sales", branch: "Main", opening_balance: 0, closing_balance: 100 },
+  { id: "cash", code: "1000", new_code: "110101", name: "Cash", branch: "Main", opening_balance: 100, closing_balance: 200 },
+  { id: "sales", code: "4000", new_code: "410101", name: "Sales", branch: "Main", opening_balance: 0, closing_balance: 100 },
 ];
 
 const journalLines = [
@@ -174,6 +174,7 @@ const trialBalanceRows = [
   {
     id: "cash",
     code: "1000",
+    new_code: "110101",
     name: "Cash",
     type: "Assets",
     opening_debit: 100,
@@ -188,6 +189,7 @@ const trialBalanceRows = [
   {
     id: "bank",
     code: "1010",
+    new_code: "110201",
     name: "Bank",
     type: "Assets",
     opening_debit: 50,
@@ -202,6 +204,7 @@ const trialBalanceRows = [
   {
     id: "sales",
     code: "4000",
+    new_code: "410101",
     name: "Sales",
     type: "Revenue",
     opening_debit: 0,
@@ -216,6 +219,7 @@ const trialBalanceRows = [
   {
     id: "expense-zero",
     code: "5000",
+    new_code: "610101",
     name: "Zero Balance Expense",
     type: "Expenses",
     opening_debit: 0,
@@ -230,10 +234,10 @@ const trialBalanceRows = [
 ];
 
 const balanceSheetRows = [
-  { id: "asset", code: "12047", name: "Al Salam Bank", type: "Assets", statementBalance: -389721 },
-  { id: "payable", code: "13000", name: "Salary Payable", type: "Liabilities", statementBalance: -5750 },
-  { id: "capital", code: "14012", name: "Owner Current Account", type: "Equity", statementBalance: -1000 },
-  { id: "calculated-unclosed-pnl", code: "", name: "Unclosed Profit & Loss balance", type: "Equity", statementBalance: -382971 },
+  { id: "asset", code: "12047", new_code: "110101", name: "Al Salam Bank", type: "Assets", statementBalance: -389721 },
+  { id: "payable", code: "13000", new_code: "210101", name: "Salary Payable", type: "Liabilities", statementBalance: -5750 },
+  { id: "capital", code: "14012", new_code: "310101", name: "Owner Current Account", type: "Equity", statementBalance: -1000 },
+  { id: "calculated-unclosed-pnl", code: "", new_code: "", name: "Unclosed Profit & Loss balance", type: "Equity", statementBalance: -382971 },
 ];
 
 const journalEntryRows = [
@@ -341,7 +345,7 @@ describe("finance report interactions", () => {
     vi.mocked(api.finance.createYearEndCloseDraft).mockResolvedValue({ no: "JV-CLOSE-001", branch: "Main" });
     vi.mocked(api.finance.journalApprovals).mockResolvedValue([]);
     vi.mocked(api.accounts.list).mockResolvedValue([
-      { id: "equity-main", code: "3000", name: "Retained Earnings", type: "Equity", status: "Active", branch: "Main", isGroupAccount: false },
+      { id: "equity-main", code: "3000", new_code: "310101", name: "Retained Earnings", type: "Equity", status: "Active", branch: "Main", isGroupAccount: false },
     ]);
     vi.mocked(api.finance.balanceSheet).mockResolvedValue(balanceSheetRows as Awaited<ReturnType<typeof api.finance.balanceSheet>>);
   });
@@ -424,7 +428,7 @@ describe("finance report interactions", () => {
     const user = userEvent.setup();
     renderWithQuery(<GeneralLedger />);
     await user.click(screen.getByRole("combobox", { name: "Filter by account" }));
-    await user.click(await screen.findByRole("option", { name: "1000 — Cash" }));
+    await user.click(await screen.findByRole("option", { name: "110101 — Cash" }));
     await screen.findByRole("option", { name: "Main" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by voucher type" }), "BPV");
@@ -454,7 +458,7 @@ describe("finance report interactions", () => {
     try {
       renderWithQuery(<GeneralLedger />);
       await user.click(screen.getByRole("combobox", { name: "Filter by account" }));
-      await user.click(await screen.findByRole("option", { name: "1000 — Cash" }));
+      await user.click(await screen.findByRole("option", { name: "110101 — Cash" }));
       await screen.findByRole("option", { name: "Main" });
       await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
       fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-09-02" } });
@@ -476,7 +480,7 @@ describe("finance report interactions", () => {
 
     const assets = await screen.findByRole("button", { name: /Assets \(2 accounts\)/ });
     expect(assets.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open general ledger for 110101 Cash" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeNull();
     const collapsedAssetsRow = assets.closest("tr")!;
     expect(within(collapsedAssetsRow).getByText("150.000")).toBeTruthy();
@@ -487,12 +491,12 @@ describe("finance report interactions", () => {
 
     await user.click(assets);
     expect(assets.getAttribute("aria-expanded")).toBe("true");
-    const cashLink = screen.getByRole("link", { name: "Open general ledger for 1000 Cash" });
+    const cashLink = screen.getByRole("link", { name: "Open general ledger for 110101 Cash" });
     expect(cashLink.getAttribute("href")).toBe("/finance/general-ledger?accountId=cash");
 
     await user.click(assets);
     expect(assets.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open general ledger for 110101 Cash" })).toBeNull();
   });
 
   it("searches trial balance accounts but exports every account", async () => {
@@ -507,19 +511,21 @@ describe("finance report interactions", () => {
 
     const expenses = await screen.findByRole("button", { name: /Expenses \(1 account\)/ });
     expect(expenses.getAttribute("aria-expanded")).toBe("true");
-    expect(await screen.findByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Open general ledger for 1000 Cash" })).toBeNull();
+    expect(await screen.findByRole("link", { name: "Open general ledger for 610101 Zero Balance Expense" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open general ledger for 110101 Cash" })).toBeNull();
     expect(screen.getByText("1 matching account")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Download Excel/ }));
     expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `trial-balance-${reportMonth}.xlsx`);
     const searchExport = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
-    expect(searchExport.some((row) => row[3] === "5000")).toBe(true);
-    expect(searchExport.some((row) => row[3] === "1000")).toBe(true);
+    expect(searchExport.some((row) => row[2] === "610101")).toBe(true);
+    expect(searchExport.some((row) => row[2] === "110101")).toBe(true);
+    expect(searchExport.flat()).not.toContain("5000");
+    expect(searchExport.flat()).not.toContain("1000");
 
     await user.clear(search);
     expect(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Open general ledger for 5000 Zero Balance Expense" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open general ledger for 610101 Zero Balance Expense" })).toBeNull();
   });
 
   it("downloads all accounts and totals even when the account groups are collapsed", async () => {
@@ -533,8 +539,10 @@ describe("finance report interactions", () => {
 
     expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `trial-balance-${reportMonth}.xlsx`);
     const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
-    expect(rows.some((row) => row[3] === "1000")).toBe(true);
-    expect(rows.some((row) => row[3] === "5000")).toBe(true);
+    expect(rows.some((row) => row[2] === "110101")).toBe(true);
+    expect(rows.some((row) => row[2] === "610101")).toBe(true);
+    expect(rows.flat()).not.toContain("1000");
+    expect(rows.flat()).not.toContain("5000");
     expect(rows.at(-1)?.[0]).toBe("TOTAL");
   });
 
@@ -546,7 +554,7 @@ describe("finance report interactions", () => {
     expect(await screen.findByRole("columnheader", { name: "PTD" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "YTD" })).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: /Assets \(2 accounts\)/ }));
-    const cashRow = screen.getByRole("row", { name: /1000 Cash All Branches Assets/ });
+    const cashRow = screen.getByRole("row", { name: /110101 Cash All Branches Assets/ });
     expect(within(cashRow).getByText("100.000 Dr")).toBeTruthy();
     expect(within(cashRow).getByText("200.000 Dr")).toBeTruthy();
 
@@ -586,15 +594,15 @@ describe("finance report interactions", () => {
 
   it("searches P&L accounts without changing the report totals", async () => {
     vi.mocked(api.finance.pnl).mockResolvedValue([
-      { id: "sales", code: "4000", name: "Sales Revenue", type: "Revenue", periodAmount: 100 },
-      { id: "service", code: "4010", name: "Service Charge", type: "Other Income", periodAmount: 10 },
-      { id: "food-cost", code: "5000", name: "Food Cost", type: "Cost of Goods Sold", periodAmount: 20 },
-      { id: "rent", code: "5010", name: "Rent", type: "Expenses", periodAmount: 3 },
+      { id: "sales", code: "4000", new_code: "410101", name: "Sales Revenue", type: "Revenue", periodAmount: 100 },
+      { id: "service", code: "4010", new_code: "410201", name: "Service Charge", type: "Other Income", periodAmount: 10 },
+      { id: "food-cost", code: "5000", new_code: "610101", name: "Food Cost", type: "Cost of Goods Sold", periodAmount: 20 },
+      { id: "rent", code: "5010", new_code: "610201", name: "Rent", type: "Expenses", periodAmount: 3 },
     ] as Awaited<ReturnType<typeof api.finance.pnl>>);
 
     renderWithQuery(<PnL />);
     expect(await screen.findByText("Sales Revenue")).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search P&L accounts" }), { target: { value: "4010" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search P&L accounts" }), { target: { value: "410201" } });
 
     expect(screen.getByText("Service Charge")).toBeTruthy();
     expect(screen.queryByText("Sales Revenue")).toBeNull();
@@ -641,11 +649,12 @@ describe("finance report interactions", () => {
     const dateInput = screen.getByLabelText("Balance sheet as-of date") as HTMLInputElement;
     expect(xlsxMocks.writeFile).toHaveBeenCalledWith(expect.anything(), `balance-sheet-as-of-${dateInput.value}.xlsx`);
     const rows = xlsxMocks.aoaToSheet.mock.calls[0]?.[0] ?? [];
-    expect(rows.some((row) => row[3] === "12047" && row[4] === "Al Salam Bank" && row[6] === -389721)).toBe(true);
+    expect(rows.some((row) => row[2] === "110101" && row[3] === "Al Salam Bank" && row[5] === -389721)).toBe(true);
+    expect(rows.flat()).not.toContain("12047");
     expect(rows.some((row) => row[0] === "As of date" && row[1] === dateInput.value)).toBe(true);
-    expect(rows.some((row) => row[4] === "Unclosed Profit & Loss balance" && row[6] === -382971)).toBe(true);
-    expect(rows.some((row) => row[0] === "Total Assets" && row[6] === -389721)).toBe(true);
-    expect(rows.some((row) => row[0] === "Difference" && row[6] === 0)).toBe(true);
+    expect(rows.some((row) => row[3] === "Unclosed Profit & Loss balance" && row[5] === -382971)).toBe(true);
+    expect(rows.some((row) => row[0] === "Total Assets" && row[5] === -389721)).toBe(true);
+    expect(rows.some((row) => row[0] === "Difference" && row[5] === 0)).toBe(true);
   });
 
   it("opens the selected account's filtered General Ledger from its URL", async () => {
@@ -657,7 +666,7 @@ describe("finance report interactions", () => {
     expect(screen.getByRole("button", { name: "RV-200" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "JV-101" })).toBeNull();
     expect(screen.getByRole("button", { name: "BPV-300" })).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "Filter by account" }).textContent).toContain("1000 — Cash");
+    expect(screen.getByRole("combobox", { name: "Filter by account" }).textContent).toContain("110101 — Cash");
   });
 
   it("clears General Ledger date filters with the other filters", async () => {
@@ -738,7 +747,7 @@ describe("finance report interactions", () => {
     const expenseLink = await screen.findByRole("link", { name: "EXP-2026-004" });
     expect(expenseLink.getAttribute("href")).toContain("/finance/expenses?search=EXP-2026-004");
     expect(screen.getByRole("link", { name: "UTIL-INV-004" }).getAttribute("href")).toContain("/finance/expenses?search=UTIL-INV-004");
-    const ledgerRow = expenseLink.closest("tr");
+    const ledgerRow = expenseLink.closest('[role="row"]');
     expect(ledgerRow?.textContent).toContain("October Electricity Retest");
     expect(ledgerRow?.textContent).toContain("Hoora");
     expect(ledgerRow?.textContent).toContain("Head Office");
@@ -746,15 +755,15 @@ describe("finance report interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: "JV-EXP-004" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("expense-id-004");
-    expect(dialog.textContent).toContain("October Electricity Retest");
+    expect(dialog.textContent).toContain("Journal voucher header");
     expect(dialog.textContent).toContain("Hoora");
     expect(dialog.textContent).toContain("Not specified");
   });
 
-  it("labels journal accounts with only code and name while preserving branch filtering", async () => {
+  it("labels journal accounts with current code and name while preserving branch filtering", async () => {
     vi.mocked(api.accounts.list).mockResolvedValue([
-      { id: "shared-label", code: "10000", name: "Furniture & Fixtures", branch: "All Branches", status: "Active", is_group_account: false },
-      { id: "main-label", code: "12000", name: "Cash", branch: "Main", status: "Active", is_group_account: false },
+      { id: "shared-label", code: "10000", new_code: "120101", name: "Furniture & Fixtures", branch: "All Branches", status: "Active", is_group_account: false },
+      { id: "main-label", code: "12000", new_code: "110101", name: "Cash", branch: "Main", status: "Active", is_group_account: false },
       { id: "other-label", code: "13000", name: "Other outlet cash", branch: "Another outlet", status: "Active", is_group_account: false },
     ] as any);
     renderWithQuery(<JournalEntries />);
@@ -767,8 +776,8 @@ describe("finance report interactions", () => {
     fireEvent.change(branchSelect!, { target: { value: "Main" } });
     const accountSelect = (await screen.findAllByRole("combobox", { name: "Journal line account" }))[0];
     await userEvent.setup().click(accountSelect);
-    expect(await screen.findByRole("option", { name: "10000 — Furniture & Fixtures" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "12000 — Cash" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "120101 — Furniture & Fixtures" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "110101 — Cash" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "13000 — Other outlet cash" })).toBeNull();
   });
 
@@ -821,7 +830,7 @@ describe("finance report interactions", () => {
       renderWithQuery(<JournalEntries />);
       await screen.findByText("AUTO-EXPENSE-001");
 
-      const rows = within(screen.getByRole("table")).getAllByRole("row");
+      const rows = within(screen.getByLabelText("Journal lines")).getAllByRole("row");
       expect(rows[1].textContent).toContain("October Electricity Retest");
       expect(rows[1].textContent).not.toContain("Expense EXP-2026-002");
       expect(rows[1].textContent).toContain("Hoora");

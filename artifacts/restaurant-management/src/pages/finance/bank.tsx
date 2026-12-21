@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { newCodeLabel } from "@/lib/account-hierarchy";
 import { LOCATION_NAMES } from "@/context/location-context";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 
@@ -140,6 +141,9 @@ export default function BankReconciliation() {
   const home = homeQuery.data;
   const accounts = home?.accounts ?? accountsQuery.data ?? [];
   const sessions = home?.sessions ?? [];
+  const currentLedgerCode = (account: any) => newCodeLabel(
+    chartAccounts.find((ledger: any) => String(ledger.id) === String(account?.ledgerAccountId)),
+  );
   const activeAccountId = accountId || accounts[0]?.id || "";
   const activeAccount = accounts.find(item => item.id === activeAccountId);
   const accountSessions = sessions.filter(item => item.bankAccountId === activeAccountId);
@@ -382,7 +386,7 @@ export default function BankReconciliation() {
                 </div>
                 <div className="mt-2.5 flex items-center justify-between text-[11px]">
                   <span className="font-mono text-[#778179]">{account.accountNumberMasked || "••••••••"}</span>
-                  <span className="font-semibold text-[#67746b]">{account.ledgerAccountCode ? `${account.ledgerAccountCode} · ` : ""}{account.currency}</span>
+                  <span className="font-semibold text-[#67746b]">{currentLedgerCode(account) ? `${currentLedgerCode(account)} · ` : ""}{account.currency}</span>
                 </div>
               </button>
             ))}
@@ -410,7 +414,7 @@ export default function BankReconciliation() {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h2 className="font-display text-xl font-semibold tracking-[-.03em] text-[#34443a]">{activeAccount.name}</h2>
                 <span className="rounded bg-[#e9eee7] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#617268]">{activeAccount.branch}</span>
-                {activeAccount.ledgerAccountName && <span className="text-xs text-[#869087]">Mapped to {activeAccount.ledgerAccountCode} · {activeAccount.ledgerAccountName}</span>}
+                {activeAccount.ledgerAccountName && <span className="text-xs text-[#869087]">Mapped to {currentLedgerCode(activeAccount) || "—"} · {activeAccount.ledgerAccountName}</span>}
               </div>
               <p className="mt-1 text-xs text-[#838c84]">{activeAccount.bankName} <span className="px-1">·</span> {activeAccount.accountNumberMasked || "Account number masked"} <span className="px-1">·</span> BHD only</p>
             </div>

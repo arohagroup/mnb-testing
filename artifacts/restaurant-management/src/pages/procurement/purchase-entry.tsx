@@ -540,7 +540,7 @@ export default function PurchaseEntry() {
                      return {
                        value: String(account.id),
                        label: `${accountDisplayLabel(account)}${flags.length ? ` (${flags.join(", ")})` : ""}`,
-                       searchText: `${(account as any).new_code ?? ""} ${account.code} ${account.name}`,
+                       searchText: `${(account as any).new_code ?? (account as any).newCode ?? ""} ${account.name}`,
                      };
                    }),
                    ]}

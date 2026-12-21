@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
 export type ChartOfAccountsPdfRow = {
-  code: string;
+  accountCode: string;
   name: string;
   type: string;
   classification: string;
@@ -36,9 +36,9 @@ export function createChartOfAccountsPdf(
 
   autoTable(doc, {
     startY: 72,
-    head: [["Code", "Account name", "Type", "Classification", "Parent account", "Branch", "Balance (BHD)", "Status"]],
+    head: [["Account code", "Account name", "Type", "Classification", "Parent account", "Branch", "Balance (BHD)", "Status"]],
     body: rows.map(row => [
-      row.code || "—",
+      row.accountCode || "—",
       `${"  ".repeat(Math.max(0, row.level - 1))}${row.name || "Unnamed account"}\n${row.role} · Level ${row.level}`,
       row.type || "—",
       row.classification || "Needs classification review",

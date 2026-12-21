@@ -7,10 +7,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { newCodeLabel } from "@/lib/account-hierarchy";
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 
 const FIELD_LABELS: Record<string, string> = {
-  code: "Client current code", newCode: "Account code", name: "Name", type: "Type", classification: "Classification",
+  newCode: "Account code", name: "Name", type: "Type", classification: "Classification",
   parentId: "Parent", branch: "Branch", status: "Status", isGroupAccount: "Group account",
   hierarchyLevel: "Level", displayOrder: "Display order", dimensionRules: "Dimension rules",
 };
@@ -31,7 +31,7 @@ export function AccountHistoryDialog({ account, accounts, onClose }: { account: 
       <DialogContent className="max-w-2xl rounded-2xl">
         <DialogHeader>
           <DialogTitle>Change history</DialogTitle>
-          <DialogDescription>{account ? `${newCodeLabel(account) || account.code} — ${account.name}` : ""}</DialogDescription>
+        <DialogDescription>{account ? accountDisplayLabel(account) : ""}</DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto space-y-2">
           {isLoading ? <p className="text-sm text-muted-foreground">Loading history…</p>
@@ -44,7 +44,7 @@ export function AccountHistoryDialog({ account, accounts, onClose }: { account: 
                   <span className="text-xs text-muted-foreground">{new Date(entry.created_at).toLocaleString()} · {entry.actor_name || "System"}</span>
                 </div>
                 <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                  {Object.entries(entry.changes ?? {}).map(([field, change]: [string, any]) => (
+                  {Object.entries(entry.changes ?? {}).filter(([field]) => field !== "code").map(([field, change]: [string, any]) => (
                     <li key={field}>
                       <span className="font-medium text-foreground">{FIELD_LABELS[field] ?? field}:</span>{" "}
                       {field === "parentId" ? `${nameFor(change?.from)} → ${nameFor(change?.to)}`
@@ -100,7 +100,7 @@ export function AccountDimensionsDialog({ account, onClose }: { account: any | n
         <DialogHeader>
           <DialogTitle>Financial dimensions</DialogTitle>
           <DialogDescription info>
-            {account ? `${newCodeLabel(account)} — ${account.name}. ` : ""}
+            {account ? `${accountDisplayLabel(account)}. ` : ""}
             Dimensions are kept separate from the main account code. Choose which ones this account requires or allows.
           </DialogDescription>
         </DialogHeader>

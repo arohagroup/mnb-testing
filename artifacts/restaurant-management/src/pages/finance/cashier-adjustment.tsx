@@ -385,7 +385,7 @@ export default function CashierAdjustment() {
                 onValueChange={value => setForm(f=>({...f,debitAccountId:value}))}
                 options={[
                   { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…" },
-                  ...branchAccounts.map(account => ({ value: String(account.id), label: accountDisplayLabel(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: accountDisplayLabel(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? account.newCode ?? ""} ${account.name}` })),
                 ]}
                 placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…"}
                 searchPlaceholder="Search account code or name…"
@@ -405,7 +405,7 @@ export default function CashierAdjustment() {
                 onValueChange={value => setForm(f=>({...f,creditAccountId:value}))}
                 options={[
                   { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…" },
-                  ...branchAccounts.map(account => ({ value: String(account.id), label: accountDisplayLabel(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: accountDisplayLabel(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? account.newCode ?? ""} ${account.name}` })),
                 ]}
                 placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…"}
                 searchPlaceholder="Search account code or name…"

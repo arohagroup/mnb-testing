@@ -385,7 +385,7 @@ export default function ChartOfAccounts() {
     if (!hasTreeFilter) return accountTree;
     const q = search.trim().toLowerCase();
     return filterAccountTree(accountTree, a => {
-      if (q && ![a.code, a.new_code, a.name, a.classification].some(value => String(value ?? "").toLowerCase().includes(q))) return false;
+      if (q && ![a.new_code, a.name, a.classification].some(value => String(value ?? "").toLowerCase().includes(q))) return false;
       if (typeCardFilter && a.type !== typeCardFilter) return false;
       if (filterType   && a.type   !== filterType)   return false;
       if (filterStatus && a.status !== filterStatus) return false;
@@ -408,7 +408,7 @@ export default function ChartOfAccounts() {
           ? accounts.find(candidate => String(candidate.id) === String(parentId))?.name ?? "Parent account unavailable"
           : "—";
         return {
-          code: newCodeLabel(account) ? `${newCodeLabel(account)}${isGroupNode(account) ? "" : ` (${account.code})`}` : String(account.code ?? ""),
+          accountCode: newCodeLabel(account),
           name: String(account.name ?? ""),
           type: String(account.type ?? ""),
           classification: String(account.classification ?? ""),
@@ -554,7 +554,7 @@ export default function ChartOfAccounts() {
     options.push(...eligibleAccounts.map(account => ({
       value: String(account.id),
       label: `${accountDisplayLabel(account)}`,
-      searchText: `${account.new_code ?? ""} ${account.code} ${account.name}`,
+      searchText: `${account.new_code ?? ""} ${account.name}`,
     })));
     return options;
   };
@@ -930,7 +930,6 @@ export default function ChartOfAccounts() {
                         <div className="rounded-lg border px-3 py-2 text-sm">
                           <span className="text-muted-foreground">{details.accountCorrection ? "Finance posting account: " : "Receipt account: "}</span>
                           <strong>{details.account.name || "Unnamed account"}</strong>
-                          {details.account.code && <span> · {details.account.code}</span>}
                           {details.account.type && <span> · {details.account.type}</span>}
                           <span> · {details.account.isGroup ? "Group account" : "Posting account"}</span>
                           {details.account.status && <span> · {details.account.status}</span>}
@@ -940,7 +939,6 @@ export default function ChartOfAccounts() {
                         <div className="rounded-lg border border-muted px-3 py-2 text-sm">
                           <span className="text-muted-foreground">Original GRN account: </span>
                           <strong>{details.originalAccount.name || "Unnamed account"}</strong>
-                          {details.originalAccount.code && <span> · {details.originalAccount.code}</span>}
                           {details.originalAccount.type && <span> · {details.originalAccount.type}</span>}
                           <span> · {details.originalAccount.isGroup ? "Group account" : "Posting account"}</span>
                         </div>
@@ -1018,7 +1016,7 @@ export default function ChartOfAccounts() {
                   ...receiptCorrectionAccounts.map(account => ({
                     value: String(account.id),
                     label: `${accountDisplayLabel(account)}`,
-                    searchText: `${account.new_code ?? ""} ${account.code} ${account.name}`,
+                    searchText: `${account.new_code ?? ""} ${account.name}`,
                   })),
                 ]}
                 placeholder="Select a posting account…"

@@ -72,7 +72,7 @@ export default function JournalRegister() {
     const sharedMatches = codeMatches.filter(account => String(account.branch).toLowerCase() === "all branches");
     const account = accountById.get(reference) ??
       (branchMatches.length === 1 ? branchMatches[0] : branchMatches.length === 0 && sharedMatches.length === 1 ? sharedMatches[0] : undefined);
-    const code = account?.newCode ?? account?.new_code ?? account?.code ?? line.accountCode ?? line.account_code;
+    const code = account?.newCode ?? account?.new_code;
     const name = account?.name ?? line.accountName ?? line.account_name;
     const label = [code, name]
       .filter(value => value !== undefined && value !== null && String(value).trim() !== "")

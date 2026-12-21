@@ -34,7 +34,7 @@ export default function BalanceSheet() {
   const equity      = items.filter(r => r.type === "Equity");
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const matchesSearch = (row: any) => !normalizedSearch ||
-    `${row.code ?? ""} ${row.new_code ?? ""} ${row.name ?? ""} ${row.branch ?? ""} ${row.category_name ?? ""} ${row.classification_group_name ?? ""} ${row.account_head_name ?? ""} ${row.account_head_code ?? ""}`.toLocaleLowerCase().includes(normalizedSearch);
+    `${row.new_code ?? ""} ${row.name ?? ""} ${row.branch ?? ""} ${row.category_name ?? ""} ${row.classification_group_name ?? ""} ${row.account_head_name ?? ""} ${row.account_head_code ?? ""}`.toLocaleLowerCase().includes(normalizedSearch);
   const visibleAssets = assets.filter(matchesSearch);
   const visibleLiabilities = liabilities.filter(matchesSearch);
   const visibleEquity = equity.filter(matchesSearch);
@@ -57,29 +57,31 @@ export default function BalanceSheet() {
       ["As of date", asOfDate],
       ["Balance Check", isBalanced ? "Balanced" : "Check figures"],
       [],
-      ["Section", "Classification", "New Code", "Existing Code", "Account Name", "Branch", "Balance (BHD)", "Class", "Account Head", "Head Code"],
+      ["Section", "Classification", "Account Code", "Account Name", "Branch", "Balance (BHD)", "Class", "Account Head", "Head Code"],
       ...sections.flatMap((section) => [
         [section.title],
         ...section.rows.map((row) => [
           section.title,
           row.classification_group_name ?? row.classification ?? "",
           row.new_code ?? "",
-          row.code ?? "",
           row.name ?? "",
           row.branch ?? "All Branches",
           statementBalance(row), row.category_name ?? "", row.account_head_name ?? "", row.account_head_code ?? "",
         ]),
-        [`Total ${section.title}`, "", "", "", "", "", section.total],
+        [`Total ${section.title}`, "", "", "", "", section.total],
         [],
       ]),
-      ["Balance Check", "", "", "", "", "", isBalanced ? "Balanced" : "Check figures"],
-      ["Total Assets", "", "", "", "", "", totalAssets],
-      ["Total Liabilities", "", "", "", "", "", totalLiabilities],
-      ["Total Equity", "", "", "", "", "", totalEquity],
-      ["Liabilities + Equity", "", "", "", "", "", totalLiabilities + totalEquity],
-      ["Difference", "", "", "", "", "", totalAssets - totalLiabilities - totalEquity],
+      ["Balance Check", "", "", "", "", isBalanced ? "Balanced" : "Check figures"],
+      ["Total Assets", "", "", "", "", totalAssets],
+      ["Total Liabilities", "", "", "", "", totalLiabilities],
+      ["Total Equity", "", "", "", "", totalEquity],
+      ["Liabilities + Equity", "", "", "", "", totalLiabilities + totalEquity],
+      ["Difference", "", "", "", "", totalAssets - totalLiabilities - totalEquity],
     ]);
-    worksheet["!cols"] = [{ wch: 22 }, { wch: 26 }, { wch: 12 }, { wch: 18 }, { wch: 48 }, { wch: 22 }, { wch: 22 }];
+    worksheet["!cols"] = [
+      { wch: 22 }, { wch: 26 }, { wch: 14 }, { wch: 48 }, { wch: 22 },
+      { wch: 22 }, { wch: 22 }, { wch: 28 }, { wch: 16 },
+    ];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Balance Sheet");
     XLSX.writeFile(workbook, `balance-sheet-as-of-${asOfDate}.xlsx`);

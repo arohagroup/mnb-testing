@@ -1,10 +1,14 @@
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
+import { api } from "@/lib/api";
+import { newCodeLabel } from "@/lib/account-hierarchy";
 import { fmtBHD } from "@/lib/opening-balance-validation";
 
 export type OpeningBalanceSummaryLine = {
   id: string; batchId: string; batchNo: string; branch: string; division: string; code: string; name: string;
+  currentAccountCode?: string;
   date: string; transactionNo: string; reference?: string | null; description?: string | null;
   debit: number; credit: number; settledAmount: number; outstandingAmount: number; netBalance: number;
   ledgerAccountId?: string | null; journalId?: string | null;
@@ -12,8 +16,11 @@ export type OpeningBalanceSummaryLine = {
 
 /** Opening balances shown separately from invoices. Positive net = debt owed, negative = credit position. */
 export function OpeningBalanceSummary({ lines, party, search = "" }: { lines: OpeningBalanceSummaryLine[] | undefined | null; party: "vendor" | "customer"; search?: string }) {
+  const { data: accounts = [] } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
+  const accountCodeById = new Map((accounts as any[]).map(account => [String(account.id), newCodeLabel(account)]));
   const q = search.trim().toLowerCase();
-  const rows = (lines ?? []).filter(l => !q || `${l.code} ${l.name} ${l.transactionNo} ${l.batchNo}`.toLowerCase().includes(q));
+  const rows = (lines ?? []).filter(l => !q || `${l.name} ${l.transactionNo} ${l.batchNo} ${l.reference ?? ""} ${l.branch}`.toLowerCase().includes(q))
+    .map(line => ({ ...line, currentAccountCode: accountCodeById.get(String(line.ledgerAccountId ?? "")) ?? "" }));
   const debt = rows.filter(l => Number(l.netBalance) > 0).reduce((s, l) => s + Number(l.netBalance), 0);
   const creditPos = rows.filter(l => Number(l.netBalance) < 0).reduce((s, l) => s + Math.abs(Number(l.netBalance)), 0);
   return (
@@ -46,7 +53,7 @@ export function OpeningBalanceSummary({ lines, party, search = "" }: { lines: Op
               { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
               { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
               { field: "division", headerName: "Div.", minWidth: 75 },
-              { field: "code", headerName: "Code", filterable: true, minWidth: 95, cellClass: "font-mono text-xs" },
+              { field: "currentAccountCode", headerName: "Account Code", filterable: true, minWidth: 105, cellClass: "font-mono text-xs" },
               { field: "name", headerName: "Name", filterable: true, minWidth: 155, flex: 1.4, cellClass: "font-medium" },
               { field: "transactionNo", headerName: "Trans#", filterable: true, minWidth: 105, cellClass: "font-mono text-xs" },
               { field: "reference", headerName: "Ref", minWidth: 95, valueFormatter: ({ value }) => value || "-" },

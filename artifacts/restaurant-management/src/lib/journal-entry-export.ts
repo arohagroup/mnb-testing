@@ -31,7 +31,7 @@ export function buildJournalEntryExportSheets(
   const lineHeaders = [
     "Journal No", "Journal Entry ID", "Date", "Voucher Type", "Branch", "Line #",
     "Account ID", "Account Code", "Account Name", "Description", "Cost Center",
-    "Line Branch", "Debit (BHD)", "Credit (BHD)", "Class / Group / Head", "Current COA Code",
+    "Line Branch", "Debit (BHD)", "Credit (BHD)", "Class / Group / Head",
   ];
   const approvalHeaders = [
     "Journal No", "Journal Entry ID", "Action", "From Status", "To Status", "By", "Date", "Comment",
@@ -64,7 +64,7 @@ export function buildJournalEntryExportSheets(
       text(entry.branch),
       index + 1,
       accountId,
-      text(line.accountCode ?? line.account_code ?? account?.code),
+      text(account?.new_code ?? account?.newCode),
       text(line.accountName ?? line.account_name ?? account?.name),
       text(line.description),
       text(line.costCenter ?? line.cost_center),
@@ -72,7 +72,6 @@ export function buildJournalEntryExportSheets(
       amount(line.debit),
       amount(line.credit),
       paths.get(accountId) ?? "",
-      text(account?.new_code ?? account?.newCode ?? account?.code),
     ];
   }));
   const approvalRows = entries.flatMap(entry => asArray(entry.approval_history ?? entry.approvalHistory).map(history => [

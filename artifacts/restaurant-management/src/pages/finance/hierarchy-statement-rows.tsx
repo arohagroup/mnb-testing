@@ -69,9 +69,7 @@ export function HierarchyStatementRows({ rows, amount, format, emptyText }: {
                           {row.name}
                         </a>
                       ) : <p className="font-medium">{row.name}</p>}
-                      <p className="text-xs text-muted-foreground">
-                        {row.new_code ? `${row.new_code} · old ${row.code}` : row.code}
-                      </p>
+                      {row.new_code && <p className="text-xs text-muted-foreground">{row.new_code}</p>}
                     </div>
                     <p className="font-semibold">{format(amount(row))}</p>
                   </div>
