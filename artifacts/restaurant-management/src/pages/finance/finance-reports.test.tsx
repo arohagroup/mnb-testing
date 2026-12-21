@@ -426,15 +426,13 @@ describe("finance report interactions", () => {
 
   it("reconciles the selected account summary for date, branch, and voucher filters", async () => {
     const user = userEvent.setup();
+    window.history.replaceState({}, "", "/finance/general-ledger?dateFrom=2026-09-02&dateTo=2026-09-04");
     renderWithQuery(<GeneralLedger />);
     await user.click(screen.getByRole("combobox", { name: "Filter by account" }));
     await user.click(await screen.findByRole("option", { name: "110101 — Cash" }));
     await screen.findByRole("option", { name: "Main" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by voucher type" }), "BPV");
-    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-09-02" } });
-    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-09-04" } });
-
     await waitFor(() => {
       const summaryValue = (label: string) => screen.getByText(label).parentElement?.textContent ?? "";
       expect(summaryValue("Opening Balance")).toContain("BHD 200.000");
@@ -456,13 +454,12 @@ describe("finance report interactions", () => {
     const previousBranch = accounts[0].branch;
     accounts[0].branch = "Head Office";
     try {
+      window.history.replaceState({}, "", "/finance/general-ledger?dateFrom=2026-09-02");
       renderWithQuery(<GeneralLedger />);
       await user.click(screen.getByRole("combobox", { name: "Filter by account" }));
       await user.click(await screen.findByRole("option", { name: "110101 — Cash" }));
       await screen.findByRole("option", { name: "Main" });
       await user.selectOptions(screen.getByRole("combobox", { name: "Filter by branch" }), "Main");
-      fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-09-02" } });
-
       await waitFor(() => {
         const summaryValue = (label: string) => screen.getByText(label).parentElement?.textContent ?? "";
         expect(summaryValue("Opening Balance")).toContain("BHD 100.000");
@@ -670,17 +667,16 @@ describe("finance report interactions", () => {
   });
 
   it("clears General Ledger date filters with the other filters", async () => {
+    window.history.replaceState({}, "", "/finance/general-ledger?dateFrom=2026-09-02&dateTo=2026-09-03");
     renderWithQuery(<GeneralLedger />);
-    const fromDate = screen.getByLabelText("From date") as HTMLInputElement;
-    const toDate = screen.getByLabelText("To date") as HTMLInputElement;
-
-    fireEvent.change(fromDate, { target: { value: "2026-09-02" } });
-    fireEvent.change(toDate, { target: { value: "2026-09-03" } });
+    expect(screen.queryByLabelText("From date")).toBeNull();
+    expect(screen.queryByLabelText("To date")).toBeNull();
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(fromDate.value).toBe("");
-    expect(toDate.value).toBe("");
+    await waitFor(() => expect(api.finance.generalLedger).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: undefined, dateTo: undefined }),
+    ));
   });
 
   it("shows voucher metadata and every journal account line in the detail dialog", async () => {

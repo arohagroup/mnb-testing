@@ -106,23 +106,15 @@ export default function GeneralLedger() {
       </div>
 
       {/* Filters */}
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-10">
-        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
-          <span>From date</span>
-          <Input aria-label="From date" type="date" value={dateFrom} onChange={e=>{setPage(1);setDateFrom(e.target.value);}} className="h-9 w-full rounded-xl"/>
-        </label>
-        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
-          <span>To date</span>
-          <Input aria-label="To date" type="date" min={dateFrom} value={dateTo} onChange={e=>{setPage(1);setDateTo(e.target.value);}} className="h-9 w-full rounded-xl"/>
-        </label>
-        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 xl:col-span-4">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 lg:col-span-4">
           <span>Search</span>
           <span className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
             <Input aria-label="Search General Ledger" value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search voucher, reference, account, description…" className="h-9 w-full rounded-xl pl-9"/>
           </span>
         </label>
-        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground lg:col-span-2">
           <span>Voucher type</span>
           <select aria-label="Filter by voucher type" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterVoucherType} onChange={e=>{setPage(1);setFilterVoucherType(e.target.value);}}>
             <option value="">All Types</option>
@@ -132,7 +124,7 @@ export default function GeneralLedger() {
             )}
           </select>
         </label>
-        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 xl:col-span-3">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 lg:col-span-2">
           <span>Account</span>
           <SearchableSelect
             aria-label="Filter by account"
@@ -147,7 +139,7 @@ export default function GeneralLedger() {
             className="h-9 rounded-xl font-normal"
           />
         </label>
-        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground xl:col-span-2">
+        <label className="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground lg:col-span-2">
           <span>Branch</span>
           <select aria-label="Filter by branch" className="h-9 w-full border rounded-xl px-3 text-sm font-normal text-foreground bg-background" value={filterBranch} onChange={e=>{setPage(1);setFilterBranch(e.target.value);}}>
             <option value="">All Branches</option>
@@ -155,7 +147,7 @@ export default function GeneralLedger() {
           </select>
         </label>
         {(search||filterAccount||filterBranch||filterVoucherType||dateFrom||dateTo) && (
-          <button onClick={()=>{setPage(1);setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");setDateFrom("");setDateTo("");}} className="justify-self-start self-end pb-2 text-sm text-muted-foreground underline xl:col-span-1">Clear filters</button>
+          <button onClick={()=>{setPage(1);setSearch("");setFilterAccount("");setFilterBranch("");setFilterVoucherType("");setDateFrom("");setDateTo("");}} className="justify-self-start self-end pb-2 text-sm text-muted-foreground underline sm:col-span-2 lg:col-span-2 lg:justify-self-end">Clear filters</button>
         )}
       </div>
 
