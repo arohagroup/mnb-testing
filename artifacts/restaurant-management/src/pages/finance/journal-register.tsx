@@ -99,19 +99,23 @@ export default function JournalRegister() {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="relative w-64">
+      <div className="grid min-w-0 max-w-full grid-cols-[minmax(12rem,2fr)_minmax(11rem,1fr)_minmax(9rem,1fr)] items-end gap-3 overflow-x-auto p-1">
+        <div className="relative min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
           <Input value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search vouchers…" className="pl-9 rounded-xl"/>
         </div>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterStatus} onChange={e=>{setPage(1);setFilterStatus(e.target.value);}}>
-          <option value="">All Statuses</option>
-          {["Draft","Pending Approval","Approved","Posted","Cancelled"].map(s=><option key={s}>{s}</option>)}
-        </select>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>{setPage(1);setFilterType(e.target.value);}}>
-          <option value="">All Types</option>
-          {types.map(t=><option key={t}>{t}</option>)}
-        </select>
+        <div className="min-w-0">
+          <select aria-label="Status" className="h-9 w-full min-w-0 border rounded-xl px-3 py-2 text-sm bg-background" value={filterStatus} onChange={e=>{setPage(1);setFilterStatus(e.target.value);}}>
+            <option value="">All Statuses</option>
+            {["Draft","Pending Approval","Approved","Posted","Cancelled"].map(s=><option key={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <select aria-label="Voucher type" className="h-9 w-full min-w-0 border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>{setPage(1);setFilterType(e.target.value);}}>
+            <option value="">All Types</option>
+            {types.map(t=><option key={t}>{t}</option>)}
+          </select>
+        </div>
       </div>
 
       {isLoading ? (

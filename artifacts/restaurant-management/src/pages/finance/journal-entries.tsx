@@ -534,10 +534,6 @@ export default function JournalEntries() {
           <p className="text-muted-foreground text-sm mt-0.5">Double-entry bookkeeping with approval workflow</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-            <Input value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search journal entries…" className="pl-9 rounded-xl"/>
-          </div>
           <ExcelBulkImport
             {...journalImportDefinition(accs, branches as string[])}
             title="Import Journal Entries"
@@ -575,7 +571,11 @@ export default function JournalEntries() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid min-w-0 max-w-full grid-cols-[minmax(12rem,1.5fr)_9.5rem_9.5rem_minmax(8rem,1fr)_minmax(10rem,1fr)_auto] items-end gap-3 overflow-x-auto p-1">
+          <div className="relative min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
+            <Input value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search journal entries…" className="pl-9 rounded-xl"/>
+          </div>
         <label className="grid gap-1.5 text-xs text-muted-foreground">
           <span>From date</span>
           <Input
@@ -583,7 +583,7 @@ export default function JournalEntries() {
             type="date"
             value={filterDateFrom}
             onChange={e=>{setPage(1);setFilterDateFrom(e.target.value);}}
-            className="w-40 rounded-xl"
+            className="w-full min-w-0 rounded-xl"
           />
         </label>
         <label className="grid gap-1.5 text-xs text-muted-foreground">
@@ -593,18 +593,22 @@ export default function JournalEntries() {
             type="date"
             value={filterDateTo}
             onChange={e=>{setPage(1);setFilterDateTo(e.target.value);}}
-            className="w-40 rounded-xl"
+            className="w-full min-w-0 rounded-xl"
           />
         </label>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>{setPage(1);setFilterType(e.target.value);}}>
-          <option value="">All Types</option>
-          {VOUCHER_TYPES.map(t=><option key={t}>{t}</option>)}
-        </select>
-        <select className="border rounded-xl px-3 py-2 text-sm bg-background" value={filterBranch} onChange={e=>{setPage(1);setFilterBranch(e.target.value);}}>
-          <option value="">All Branches</option>
-          {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
-        </select>
-        {(filterType||filterBranch||filterStatus||filterDateFrom||filterDateTo) && <button onClick={()=>{setPage(1);setFilterType("");setFilterBranch("");setFilterStatus("");setFilterDateFrom("");setFilterDateTo("");}} className="text-sm text-muted-foreground underline">Clear</button>}
+        <div className="min-w-0">
+          <select aria-label="Voucher type" className="h-9 w-full min-w-0 border rounded-xl px-3 py-2 text-sm bg-background" value={filterType} onChange={e=>{setPage(1);setFilterType(e.target.value);}}>
+            <option value="">All Types</option>
+            {VOUCHER_TYPES.map(t=><option key={t}>{t}</option>)}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <select aria-label="Branch" className="h-9 w-full min-w-0 border rounded-xl px-3 py-2 text-sm bg-background" value={filterBranch} onChange={e=>{setPage(1);setFilterBranch(e.target.value);}}>
+            <option value="">All Branches</option>
+            {(Array.isArray(branches)?branches:[]).map((b:string)=><option key={b}>{b}</option>)}
+          </select>
+        </div>
+        {(filterType||filterBranch||filterStatus||filterDateFrom||filterDateTo) && <button onClick={()=>{setPage(1);setFilterType("");setFilterBranch("");setFilterStatus("");setFilterDateFrom("");setFilterDateTo("");}} className="h-9 text-sm text-muted-foreground underline">Clear</button>}
       </div>
 
       {entriesQueryError && raw !== undefined && (
