@@ -169,7 +169,7 @@ export default function BalanceSheet() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="rounded-2xl border p-5 bg-blue-50 dark:bg-blue-900/20">
           <p className="text-sm text-muted-foreground">Total Assets</p>
           <p className="text-xl font-bold text-blue-700 mt-1">{fmtBHD(totalAssets)}</p>
@@ -191,12 +191,10 @@ export default function BalanceSheet() {
           Unable to load the balance sheet. Please try again.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-6">
           <Section title="Assets" rows={visibleAssets} total={totalAssets} colorClass="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400"/>
-          <div className="space-y-6">
-            <Section title="Liabilities" rows={visibleLiabilities} total={totalLiabilities} colorClass="bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400"/>
-            <Section title="Equity" rows={visibleEquity} total={totalEquity} colorClass="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400"/>
-          </div>
+          <Section title="Liabilities" rows={visibleLiabilities} total={totalLiabilities} colorClass="bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400"/>
+          <Section title="Equity" rows={visibleEquity} total={totalEquity} colorClass="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400"/>
         </div>
       )}
 
