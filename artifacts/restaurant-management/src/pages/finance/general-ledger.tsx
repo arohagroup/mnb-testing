@@ -12,7 +12,7 @@ import { formatFinanceCreator } from "@/lib/finance-display";
 import { financeSourceLabel, voucherTypeLabel } from "@/lib/finance-voucher-label";
 import { FinanceListPagination } from "@/components/finance-list-pagination";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { accountPaths, ledgerOptions } from "@/lib/account-hierarchy";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -25,10 +25,11 @@ export default function GeneralLedger() {
   const [filterAccount, setFilterAccount] = useState(() =>
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("accountId") ?? "",
   );
-  const [filterBranch, setFilterBranch] = useState("");
+  const query = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+  const [filterBranch, setFilterBranch] = useState(query.get("branch") ?? "");
   const [filterVoucherType, setFilterVoucherType] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom, setDateFrom] = useState(query.get("dateFrom") ?? "");
+  const [dateTo, setDateTo] = useState(query.get("dateTo") ?? "");
   const [selectedLine, setSelectedLine] = useState<any | null>(null);
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export default function GeneralLedger() {
   const { data: branches = [] } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
 
   const accounts: any[] = (data as any)?.accounts ?? [];
+  const paths = accountPaths(accounts);
   const allLines: any[] = (data as any)?.lines ?? [];
   const filtered = allLines;
   const voucherTypes: string[] = (data as any)?.voucherTypes ?? SUPPORTED_VOUCHER_TYPES;
@@ -135,7 +137,7 @@ export default function GeneralLedger() {
             onValueChange={value=>{setPage(1);setFilterAccount(value);}}
             options={[
               { value: "", label: "All Accounts" },
-              ...accounts.map((a:any) => ({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${a.new_code ?? ""} ${a.code} ${a.name}` })),
+              ...ledgerOptions(accounts),
             ]}
             placeholder="All Accounts"
             searchPlaceholder="Search account code or name…"
@@ -206,6 +208,7 @@ export default function GeneralLedger() {
               sourceDisplay: financeSourceLabel(String(l.source_type ?? ""), String(l.source_event_type ?? "")) || "—",
               relatedDisplay: l.source_reference || l.source_id || "—",
               refDisplay: l.source_related_reference || l.reference_no || "—",
+              hierarchy: paths.get(String(l.accountId ?? l.account_id)),
               accountDisplay: `${l.accountName ?? l.account_name ?? ""} (${l.account_new_code ?? l.accountCode ?? l.account_code ?? ""})`,
               costCenterDisplay: l.cost_center || l.costCenter || "Not specified",
               debitNum: Number(l.debit ?? 0),
@@ -253,7 +256,12 @@ export default function GeneralLedger() {
                   return <span className="font-mono text-xs">{l.relatedDisplay}</span>;
                 },
               },
-              { field: "refDisplay", headerName: "Reference", minWidth: 115, cellClass: "text-xs" },
+              { field: "refDisplay", headerName: "Reference", minWidth: 115, cellClass: "text-xs",
+                cellRenderer: ({ data, value }) => data?.source_type === "expense" && data.source_related_reference
+                  ? <a className="text-primary hover:underline" href={`${basePath}/finance/expenses?search=${encodeURIComponent(data.source_related_reference)}`}>{value}</a>
+                  : value,
+              },
+              { field: "hierarchy", tooltipField: "hierarchy", headerName: "Class / Group / Head", filterable: true, minWidth: 210, flex: 1.5 },
               { field: "accountDisplay", headerName: "Account", filterable: true, minWidth: 185, flex: 1.5, cellClass: "text-xs font-medium" },
               { field: "description", headerName: "Description", filterable: true, minWidth: 165, flex: 1.4, cellClass: "text-xs" },
               { field: "branch", headerName: "Branch", filterable: true, minWidth: 110, cellClass: "text-xs text-muted-foreground" },

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { groupReportRows } from "@/lib/account-hierarchy";
 
@@ -6,7 +6,7 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 /**
  * Statement section body grouped by the stored hierarchy:
- * classification (level 2) subtotals with drill-down to posting accounts,
+ * group and account head subtotals with drill-down to posting accounts,
  * and a further category heading when one statement section spans several categories.
  */
 export function HierarchyStatementRows({ rows, amount, format, emptyText }: {
@@ -23,7 +23,7 @@ export function HierarchyStatementRows({ rows, amount, format, emptyText }: {
     <>
       {categories.map(category => (
         <div key={category.key}>
-          {categories.length > 1 && (
+          {(category.code || categories.length > 1) && (
             <div className="flex justify-between bg-muted/30 px-6 py-2 text-xs font-bold uppercase tracking-wide text-foreground/80">
               <span>{category.code && <span className="mr-2 font-mono font-normal text-muted-foreground">{category.code}</span>}{category.name}</span>
               <span>{format(sum(category.rows))}</span>
@@ -47,8 +47,19 @@ export function HierarchyStatementRows({ rows, amount, format, emptyText }: {
                   </span>
                   <span>{format(sum(classification.rows))}</span>
                 </button>
-                {open && classification.rows.map((row: any) => (
-                  <div key={row.id} className="flex justify-between py-2.5 pl-12 pr-6 text-sm hover:bg-muted/20">
+                {open && classification.heads.map(head => (
+                  <Fragment key={head.key}>
+                    {head.name && <button type="button" aria-expanded={!collapsed[head.key]}
+                      className="flex w-full items-center justify-between py-2 pl-10 pr-6 text-left text-sm font-medium hover:bg-muted/20"
+                      onClick={() => setCollapsed(current => ({ ...current, [head.key]: !current[head.key] }))}>
+                      <span className="flex items-center gap-2">
+                        {collapsed[head.key] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                        <span className="font-mono text-xs text-muted-foreground">{head.code}</span>{head.name}
+                      </span>
+                      <span className="tabular-nums">{format(sum(head.rows))}</span>
+                    </button>}
+                    {!collapsed[head.key] && head.rows.map((row: any) => (
+                  <div key={row.id} className="flex justify-between py-2.5 pl-16 pr-6 text-sm hover:bg-muted/20">
                     <div>
                       {row.id && !row.is_calculated ? (
                         <a
@@ -64,6 +75,8 @@ export function HierarchyStatementRows({ rows, amount, format, emptyText }: {
                     </div>
                     <p className="font-semibold">{format(amount(row))}</p>
                   </div>
+                    ))}
+                  </Fragment>
                 ))}
               </div>
             );

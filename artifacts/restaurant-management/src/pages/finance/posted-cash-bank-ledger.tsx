@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { accountDisplayLabel, accountPaths, isGroupNode } from "@/lib/account-hierarchy";
 
 const money = (value: unknown) => `BHD ${Number(value ?? 0).toFixed(3)}`;
 
@@ -18,19 +18,25 @@ export function PostedCashBankLedger() {
     queryKey: ["finance-account-mappings"], queryFn: api.finance.accountMappings, refetchInterval: 30000,
   });
   const ids = new Set<string>();
+  const cashIds = new Set<string>();
   const include = (mapping: any) => {
-    for (const id of [mapping?.cashOnHand, mapping?.pettyCash,
-      ...Object.values(mapping?.paymentMethodAccounts ?? {}),
-      ...Object.values(mapping?.bankAccounts ?? {})]) {
+    const cash = [mapping?.cashOnHand, mapping?.pettyCash, ...Object.values(mapping?.bankAccounts ?? {})].flat();
+    for (const id of cash) if (typeof id === "string" && id) cashIds.add(id);
+    for (const id of [...cash, ...Object.values(mapping?.paymentMethodAccounts ?? {})]) {
       if (typeof id === "string" && id) ids.add(id);
     }
   };
   include(mappings.data);
   Object.values((mappings.data as any)?.branchMappings ?? {}).forEach(include);
-  const accounts = ((ledger.data as any)?.accounts ?? []).filter((a: any) => ids.has(String(a.id)));
+  const chart = (ledger.data as any)?.accounts ?? [];
+  const paths = accountPaths(chart);
+  const accounts = chart.filter((a: any) => ids.has(String(a.id)) && !isGroupNode(a) &&
+    Number(a.hierarchyLevel ?? a.hierarchy_level ?? 4) === 4);
   const active = accounts.find((a: any) => a.id === selected) ?? accounts[0];
   const lines = ((ledger.data as any)?.lines ?? []).filter((line: any) =>
     String(line.accountId ?? line.account_id) === active?.id);
+  const isCash = active?.type === "Assets" && cashIds.has(String(active.id));
+  const movement = (side: "debit" | "credit") => lines.reduce((total: number, line: any) => total + Number(line[side] ?? 0), 0);
   if (ledger.isLoading || mappings.isLoading) return <p className="p-6">Loading posted cash and payment ledger…</p>;
   if (ledger.isError || mappings.isError) return <p role="alert" className="p-6 text-destructive">
     Unable to load the posted ledger or account mappings. No balances have been substituted.
@@ -52,6 +58,7 @@ export function PostedCashBankLedger() {
           options={accounts.map((a: any) => ({
             value: String(a.id),
             label: `${accountDisplayLabel(a)}`,
+            description: paths.get(String(a.id)),
             searchText: `${a.new_code ?? ""} ${a.code} ${a.name}`,
           }))}
           placeholder="Select payment account"
@@ -61,22 +68,26 @@ export function PostedCashBankLedger() {
       </label>
       <Card className="p-4">
         <p className="text-sm text-muted-foreground">Book balance — debit positive / credit negative</p>
+        {isCash ? <p className="text-sm tabular-nums">Posted inflows {money(movement("debit"))} · Outflows {money(movement("credit"))} · Net movement {money(movement("debit") - movement("credit"))}</p>
+          : <p className="text-xs text-muted-foreground">Not classified as cash or bank by the cash and bank account mappings.</p>}
         <p className="text-xl font-bold">{money(active?.closingBalance ?? active?.closing_balance)}</p>
       </Card>
       <Card className="p-4">
-        <DataTable
-          data={lines as any[]}
+        <DataTable<Record<string, any>>
+          data={lines.map((line: any) => ({ ...line, account: accountDisplayLabel(active), path: paths.get(String(active.id)) }))}
           columns={[
             { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
             { field: "voucher", headerName: "Journal", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-primary" },
             { colId: "referenceNo", headerName: "Source reference", filterable: true, minWidth: 130, valueGetter: ({ data }) => data?.referenceNo ?? data?.reference_no ?? "" },
+            { field: "account", headerName: "Account", minWidth: 170 },
+            { field: "path", tooltipField: "path", headerName: "Class / Group / Head", minWidth: 190 },
             { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
             { field: "description", headerName: "Description", filterable: true, minWidth: 180, flex: 1.5 },
             { field: "debit", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115 },
             { field: "credit", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115 },
             { field: "balance", headerName: "Running balance", dataType: "currency", minWidth: 130, cellClass: "font-semibold" },
           ]}
-          exportFilename={`posted_cash_bank_ledger_${active?.code ?? "account"}`}
+          exportFilename={`posted_cash_bank_ledger_${active?.new_code ?? active?.code ?? "account"}`}
           emptyMessage="No posted entries for this account."
           ariaLabel="Posted cash and bank ledger"
           getRowId={(row) => String(row.id)}

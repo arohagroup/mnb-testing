@@ -24,13 +24,32 @@ function currentReportMonth() {
 export default function TrialBalance() {
   const [reportMonth, setReportMonth] = useState(currentReportMonth);
   const [accountSearch, setAccountSearch] = useState("");
+  const [branch, setBranch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [group, setGroup] = useState("");
+  const { data: branches = [], isError: branchesError } = useQuery({ queryKey: ["branches"], queryFn: api.config.branches });
+  const invalidRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
   const { data: rows, isLoading, isError } = useQuery({
-    queryKey: ["trial-balance", reportMonth],
-    queryFn: () => api.finance.trialBalance(reportMonth),
+    queryKey: ["trial-balance", reportMonth, branch, dateFrom, dateTo],
+    enabled: !invalidRange,
+    queryFn: () => branch || dateFrom || dateTo
+      ? api.finance.trialBalance(reportMonth, { branch, dateFrom, dateTo })
+      : api.finance.trialBalance(reportMonth),
   });
   const [expandedTypes, setExpandedTypes] = useState<Record<string, boolean>>({});
 
-  const items: any[] = Array.isArray(rows) ? rows : [];
+  const report: any[] = Array.isArray(rows) ? rows : [];
+  const groups = groupReportRows(report, TYPE_ORDER);
+  const options = groups.flatMap(category => [category, ...category.classifications.flatMap(c => [c, ...c.heads.filter(head => head.name)])]);
+  const items = group ? options.find(option => option.key === group)?.rows ?? [] : report;
+  const ledgerFilters = new URLSearchParams();
+  if (branch) ledgerFilters.set("branch", branch);
+  if (dateFrom) ledgerFilters.set("dateFrom", dateFrom);
+  if (dateTo) ledgerFilters.set("dateTo", dateTo);
+  const showLevel = (depth: number) => setExpandedTypes(Object.fromEntries(groups.flatMap(category => [
+    [category.key, depth > 1], ...category.classifications.flatMap(c => [[c.key, depth > 2], ...c.heads.map(h => [h.key, depth > 3])]),
+  ])));
   const searchQuery = accountSearch.trim().toLowerCase();
   const hasSearch = searchQuery.length > 0;
   const [selectedYear, selectedMonth] = reportMonth.split("-").map(Number);
@@ -41,11 +60,11 @@ export default function TrialBalance() {
   const ptdRangeLabel = `1–${selectedMonthEnd} ${selectedMonthName} ${selectedYear}`;
   const ytdRangeLabel = `1 April ${fiscalYearStart}–${selectedMonthEnd} ${selectedMonthName} ${selectedYear}`;
 
-  // Category (level 1) → Classification (level 2) → posting account, from the stored hierarchy.
+  // Subtotals use the underlying leaves, never other subtotal rows.
   const allGroups = groupReportRows(items, TYPE_ORDER);
   const visibleRows = hasSearch
     ? items.filter((account) =>
-        [account.code, account.new_code, account.name, account.branch, account.type, account.category_name, account.classification_group_name]
+        [account.code, account.new_code, account.name, account.branch, account.type, account.category_code, account.category_name, account.classification_group_code, account.classification_group_name, account.account_head_code, account.account_head_name]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(searchQuery)))
     : items;
@@ -65,7 +84,9 @@ export default function TrialBalance() {
   const totalCredit = items.reduce((s,r) => s + cc(r), 0);
   const totalOpeningDebit = items.reduce((s,r) => s + od(r), 0);
   const totalOpeningCredit = items.reduce((s,r) => s + oc(r), 0);
-  const isBalanced  = Math.abs(totalDebit - totalCredit) < 0.01;
+  const equal = (dr: number, cr: number) => Math.round(dr * 1000) === Math.round(cr * 1000);
+  const isBalanced = equal(totalDebit, totalCredit) && equal(totalOpeningDebit, totalOpeningCredit) &&
+    equal(items.reduce((s,r) => s + pd(r), 0), items.reduce((s,r) => s + pc(r), 0));
   const downloadTrialBalance = () => {
     const exportOpeningDebit = exportAccounts.reduce((sum, row) => sum + od(row), 0);
     const exportOpeningCredit = exportAccounts.reduce((sum, row) => sum + oc(row), 0);
@@ -76,7 +97,7 @@ export default function TrialBalance() {
     const exportPtd = exportAccounts.reduce((sum, row) => sum + ptd(row), 0);
     const exportYtd = exportAccounts.reduce((sum, row) => sum + ytd(row), 0);
     const worksheet = XLSX.utils.aoa_to_sheet([
-      ["Trial Balance", ""],
+      ["Trial Balance", branch || "All Branches", dateFrom || "Inception", dateTo || "Latest", options.find(o => o.key === group)?.name ?? "All groups"],
       ["Report Month", reportMonth],
       ["PTD Range", ptdRangeLabel],
       ["YTD Range", ytdRangeLabel],
@@ -96,7 +117,7 @@ export default function TrialBalance() {
         "Closing Debit (BHD)",
         "Closing Credit (BHD)",
         "PTD Net (BHD)",
-        "YTD Net (BHD)",
+        "YTD Net (BHD)", "Account Head", "Class Code", "Group Code", "Head Code",
       ],
       ...exportAccounts.map((row) => [
         row.category_name ?? row.type ?? "",
@@ -113,7 +134,7 @@ export default function TrialBalance() {
         cd(row),
         cc(row),
         ptd(row),
-        ytd(row),
+        ytd(row), row.account_head_name ?? "", row.category_code ?? "", row.classification_group_code ?? "", row.account_head_code ?? "",
       ]),
       [
         "TOTAL",
@@ -135,9 +156,9 @@ export default function TrialBalance() {
     ]);
     worksheet["!cols"] = [
       { wch: 22 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 34 }, { wch: 20 }, { wch: 22 },
-      ...Array.from({ length: 8 }, () => ({ wch: 20 })),
+      ...Array.from({ length: 8 }, () => ({ wch: 20 })), { wch: 34 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
     ];
-    worksheet["!autofilter"] = { ref: `A6:O${6 + exportAccounts.length}` };
+    worksheet["!autofilter"] = { ref: `A6:S${6 + exportAccounts.length}` };
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Trial Balance");
     XLSX.writeFile(workbook, `trial-balance-${reportMonth}.xlsx`);
@@ -148,7 +169,7 @@ export default function TrialBalance() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Trial Balance</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">The six existing balance columns are unchanged. PTD and YTD show net posted movement for the selected month and financial year.</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Amounts in BHD. Dates filter opening, period and closing balances. PTD and YTD use the selected month independently.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -161,7 +182,7 @@ export default function TrialBalance() {
             <Download className="mr-2 h-4 w-4" />
             Download Excel
           </Button>
-          {!isLoading && items.length > 0 && (
+          {!isLoading && !group && items.length > 0 && (
             <div className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium ${isBalanced ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
               {isBalanced ? "✓ Balanced" : "⚠ Out of Balance"}
             </div>
@@ -170,6 +191,13 @@ export default function TrialBalance() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3">
+        <label className="text-sm">Outlet <select className="rounded-lg border bg-background p-2" value={branch} onChange={e => { setBranch(e.target.value); setGroup(""); }}>
+          <option value="">All Branches</option>
+          {branches.filter(b => b !== "All Branches").map(b => <option key={b} value={b}>{b}</option>)}
+        </select></label>
+        {branchesError && <span role="alert">Outlet list unavailable</span>}
+        <label className="text-sm">From <input type="date" className="rounded-lg border bg-background p-2" value={dateFrom} onChange={e => {setDateFrom(e.target.value); setGroup("");}} /></label>
+        <label className="text-sm">To <input type="date" className="rounded-lg border bg-background p-2" value={dateTo} onChange={e => {setDateTo(e.target.value); setGroup("");}} /></label>
         <label htmlFor="trial-balance-month" className="text-sm font-medium">Month for PTD and YTD</label>
         <input
           id="trial-balance-month"
@@ -185,7 +213,9 @@ export default function TrialBalance() {
         </p>
       </div>
 
-      {/* Summary cards */}
+      {branch && <p className="text-xs text-muted-foreground">Shared accounts include only posted outlet activity. Unallocated opening balances remain consolidated.</p>}
+      {invalidRange && <p role="alert">From date must not follow To date.</p>}
+      {!invalidRange && !isError && !isLoading && <>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="rounded-2xl border p-5 bg-muted/30">
           <p className="text-sm text-muted-foreground">Total Accounts</p>
@@ -217,13 +247,21 @@ export default function TrialBalance() {
             className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <select aria-label="Filter account group" className="h-9 max-w-full rounded-lg border bg-background px-2 text-sm sm:max-w-56" value={group} onChange={e => { setGroup(e.target.value); showLevel(4); }}>
+            <option value="">All groups</option>
+            {options.map(o => <option key={o.key} value={o.key}>{o.code} {o.name}</option>)}
+          </select>
+          <select aria-label="Show through level" className="h-9 rounded-lg border bg-background px-2 text-sm" value="" onChange={e => showLevel(Number(e.target.value))}>
+            <option value="" disabled>Show through…</option>
+            {["Class", "Group", "Account head", "Posting account"].map((name,i) => <option key={name} value={i+1}>L{i+1} · {name}</option>)}
+          </select>
           <Button type="button" variant="outline" size="sm" className="h-8"
-            onClick={() => setExpandedTypes(Object.fromEntries(allGroups.flatMap((category) => [[category.key, true], ...category.classifications.map((item) => [item.key, true])])))}>
+            onClick={() => showLevel(4)}>
             Expand all
           </Button>
           <Button type="button" variant="outline" size="sm" className="h-8"
-            onClick={() => setExpandedTypes(Object.fromEntries(allGroups.flatMap((category) => [[category.key, false], ...category.classifications.map((item) => [item.key, false])])))}>
+            onClick={() => showLevel(1)}>
             Collapse all
           </Button>
         </div>
@@ -234,7 +272,8 @@ export default function TrialBalance() {
         </p>
       </div>
 
-      {isLoading ? (
+      </>}
+      {invalidRange ? null : isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading trial balance…</div>
       ) : isError && rows === undefined ? (
         <Card role="alert" className="rounded-2xl border border-destructive/30 p-6 text-sm text-destructive">
@@ -294,15 +333,21 @@ export default function TrialBalance() {
                             onToggle={() => setExpandedTypes((current) => ({ ...current, [classification.key]: !classificationOpen }))}
                             totals={{ od, oc, pd, pc, cd, cc, ptd, ytd }}
                           />
-                          {classificationOpen && classification.rows.map((r: any) => (
+                          {classificationOpen && classification.heads.map(head => {
+                            const headOpen = !head.name || (expandedTypes[head.key] ?? true);
+                            return <React.Fragment key={head.key}>
+                            {head.name && <SubtotalRow level={3} label={head.name} code={head.code} count={head.rows.length}
+                              rows={head.rows} open={headOpen} totals={{ od, oc, pd, pc, cd, cc, ptd, ytd }}
+                              onToggle={() => setExpandedTypes(current => ({ ...current, [head.key]: !headOpen }))} />}
+                            {headOpen && head.rows.map((r: any) => (
                             <tr key={r.id} className="hover:bg-muted/10">
-                              <td className="py-2.5 pl-14 pr-4 font-mono text-xs">
+                              <td className="py-2.5 pl-20 pr-4 font-mono text-xs">
                                 <span className="font-semibold text-foreground">{r.new_code || r.code}</span>
                                 {r.new_code && <span className="block text-[11px] text-muted-foreground">Old {r.code}</span>}
                               </td>
                               <td className="px-4 py-2.5 font-medium">
                                 <a
-                                  href={`${basePath}/finance/general-ledger?accountId=${encodeURIComponent(String(r.id))}`}
+                                  href={`${basePath}/finance/general-ledger?accountId=${encodeURIComponent(String(r.id))}${ledgerFilters.size ? `&${ledgerFilters}` : ""}`}
                                   className="inline-flex items-center gap-1.5 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                                   aria-label={`Open general ledger for ${r.new_code || r.code} ${r.name}`}
                                 >
@@ -320,7 +365,9 @@ export default function TrialBalance() {
                               <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ptd(r))}</td>
                               <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtMovement(ytd(r))}</td>
                             </tr>
-                          ))}
+                            ))}
+                            </React.Fragment>;
+                          })}
                         </React.Fragment>
                       );
                     })}
@@ -357,13 +404,13 @@ export default function TrialBalance() {
 type Totals = Record<"od" | "oc" | "pd" | "pc" | "cd" | "cc" | "ptd" | "ytd", (row: any) => number>;
 
 function SubtotalRow({ level, label, code, count, rows, open, onToggle, totals, testId }: {
-  level: 1 | 2; label: string; code: string; count: number; rows: any[]; open: boolean;
+  level: 1 | 2 | 3; label: string; code: string; count: number; rows: any[]; open: boolean;
   onToggle: () => void; totals: Totals; testId?: string;
 }) {
   const sum = (select: (row: any) => number) => rows.reduce((total, row) => total + select(row), 0);
   return (
     <tr className={level === 1 ? "bg-muted/30" : "bg-muted/10"}>
-      <td colSpan={4} className={`py-2 pr-4 ${level === 1 ? "pl-4" : "pl-9"}`}>
+      <td colSpan={4} className={`py-2 pr-4 ${level === 1 ? "pl-4" : level === 2 ? "pl-9" : "pl-14"}`}>
         <button
           type="button"
           className={`flex w-full items-center gap-2 text-left text-xs ${level === 1 ? "font-bold uppercase tracking-wide" : "font-semibold"} text-foreground/80`}

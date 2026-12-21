@@ -86,7 +86,7 @@ export default function PnL() {
   const expenses = items.filter(r => EXPENSE_TYPES.includes(r.type));
   const searchTerm = accountSearch.trim().toLocaleLowerCase();
   const matchesAccountSearch = (row: any) =>
-    !searchTerm || [row.name, row.code, row.new_code, row.type, row.classification_group_name].some(value => String(value ?? "").toLocaleLowerCase().includes(searchTerm));
+    !searchTerm || [row.name, row.code, row.new_code, row.type, row.category_name, row.classification_group_name, row.account_head_name, row.account_head_code].some(value => String(value ?? "").toLocaleLowerCase().includes(searchTerm));
   const visibleIncome = income.filter(matchesAccountSearch);
   const visibleExpenses = expenses.filter(matchesAccountSearch);
 

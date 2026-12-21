@@ -14,7 +14,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
-import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { accountDisplayLabel, accountPaths } from "@/lib/account-hierarchy";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const SHIFTS = ["Morning (6AM–2PM)", "Afternoon (2PM–10PM)", "Night (10PM–6AM)"];
@@ -43,6 +43,7 @@ export default function CashierAdjustment() {
 
   const adjs: any[] = Array.isArray(rawAdjs) ? rawAdjs : [];
   const accounts: any[] = Array.isArray(rawAccounts) ? rawAccounts : [];
+  const paths = accountPaths(accounts);
   const branchAccounts = accounts.filter(account =>
     Boolean(form.branch) && [form.branch, "All Branches"].includes(account.branch) &&
     (account.status ?? "Active") === "Active" &&
@@ -384,7 +385,7 @@ export default function CashierAdjustment() {
                 onValueChange={value => setForm(f=>({...f,debitAccountId:value}))}
                 options={[
                   { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…" },
-                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${accountDisplayLabel(account)}`, searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: accountDisplayLabel(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
                 ]}
                 placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select debit account…"}
                 searchPlaceholder="Search account code or name…"
@@ -404,7 +405,7 @@ export default function CashierAdjustment() {
                 onValueChange={value => setForm(f=>({...f,creditAccountId:value}))}
                 options={[
                   { value: "", label: !form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…" },
-                  ...branchAccounts.map(account => ({ value: String(account.id), label: `${accountDisplayLabel(account)}`, searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
+                  ...branchAccounts.map(account => ({ value: String(account.id), label: accountDisplayLabel(account), description: paths.get(String(account.id)), searchText: `${account.new_code ?? ""} ${account.code} ${account.name}` })),
                 ]}
                 placeholder={!form.branch ? "Select a branch first…" : accountsLoading ? "Loading accounts…" : "Select credit account…"}
                 searchPlaceholder="Search account code or name…"

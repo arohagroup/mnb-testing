@@ -1,3 +1,4 @@
+import { broadcastFinancePostingUpdate, refreshFinancePostingQueries } from "@/lib/finance-query-sync";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Search, Plus, Edit2, Trash2, Power, Eye, Download, ChevronDown, ChevronUp, ExternalLink, ListFilter, RotateCcw, CircleHelp } from "lucide-react";
@@ -193,6 +194,10 @@ export default function ChartOfAccounts() {
   const [selectedAccountForNotes, setSelectedAccountForNotes] = useState<any|null>(null);
   const [form, setForm] = useState(emptyForm());
 
+  const refreshChart = () => {
+    broadcastFinancePostingUpdate();
+    return refreshFinancePostingQueries(qc);
+  };
   const { data: raw, isLoading, isError: accountsError, error: accountsQueryError, refetch: refetchAccounts } = useQuery({
     queryKey: ["accounts"],
     queryFn: api.accounts.list,
@@ -338,7 +343,7 @@ export default function ChartOfAccounts() {
     mutationFn: api.finance.updateAccountMappings,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finance-account-mappings"] });
-      qc.invalidateQueries({ queryKey: ["accounts"] });
+      refreshChart();
       setMappingError(""); toast({ title: "Account mappings saved" });
     },
     onError: (e: any) => {
@@ -350,22 +355,22 @@ export default function ChartOfAccounts() {
 
   const createMutation = useMutation({
     mutationFn: api.accounts.create,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["accounts"] }); toast({ title: "Account Created" }); setCreateOpen(false); setForm(emptyForm()); },
+    onSuccess: () => { refreshChart(); toast({ title: "Account Created" }); setCreateOpen(false); setForm(emptyForm()); },
     onError: (e:any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id:string; data:any }) => api.accounts.update(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["accounts"] }); toast({ title: "Account Updated" }); setEditAccount(null); },
+    onSuccess: () => { refreshChart(); toast({ title: "Account Updated" }); setEditAccount(null); },
     onError: (e:any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id:string; status:string }) => api.accounts.updateStatus(id, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
+    onSuccess: () => refreshChart(),
     onError: (e:any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
   const deleteMutation = useMutation({
     mutationFn: api.accounts.delete,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["accounts"] }); toast({ title: "Account deactivated; history retained" }); setDeleteId(null); },
+    onSuccess: () => { refreshChart(); toast({ title: "Account deactivated; history retained" }); setDeleteId(null); },
     onError: (e:any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
@@ -690,7 +695,7 @@ export default function ChartOfAccounts() {
             {unavailableMappingReferences.slice(0, 8).map(({ scope, field, id }) => (
               <li key={`${scope}:${field}:${id}`}>
                 {scope ? `${scope} · ` : "Base · "}{field}: {accounts.find(account => String(account.id) === id)
-                  ? `${accounts.find(account => String(account.id) === id).code} — ${accounts.find(account => String(account.id) === id).name}`
+                  ? accountDisplayLabel(accounts.find(account => String(account.id) === id))
                   : `missing account ${id}`}
               </li>
             ))}

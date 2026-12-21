@@ -511,18 +511,19 @@ export const api = {
       request<any>(`/finance/journal-approvals/${id}/status`, { method: "PATCH", body: JSON.stringify({ status, comment }) }),
     generalLedger:      (params?: ListGeneralLedgerPageParams) => request<any>(financePagePath("/general-ledger", params)).then(financeAliases),
     journalRegister:    (params?: ListJournalRegisterPageParams) => request<any>(financePagePath("/journal-register", params)).then(financeAliases),
-    trialBalance:       (month?: string) => request<any[]>(`/trial-balance${month ? `?month=${encodeURIComponent(month)}` : ""}`),
+    trialBalance:       (month?: string, filters?: { branch?: string; dateFrom?: string; dateTo?: string }) =>
+      request<any[]>(financePagePath("/trial-balance", { month, ...filters })).then(financeAliases),
     pnl:                (from?: string, to?: string, branch?: string) => {
       const params = new URLSearchParams();
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (branch && branch !== "All Branches") params.set("branch", branch);
       const query = params.toString();
-      return request<any[]>(`/pnl${query ? `?${query}` : ""}`);
+      return request<any[]>(`/pnl${query ? `?${query}` : ""}`).then(financeAliases);
     },
     createYearEndCloseDraft: (data: { financialYearStart: number; branch: string; retainedEarningsAccountId: string }) =>
       request<any>("/year-end-close/draft", { method: "POST", body: JSON.stringify(data) }),
-    balanceSheet:       (asOf?: string) => request<any[]>(`/balance-sheet${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ""}`),
+    balanceSheet:       (asOf?: string) => request<any[]>(`/balance-sheet${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ""}`).then(financeAliases),
     accountsPayable:    ()  => request<SupplierPayableReport>("/accounts-payable"),
     accountsReceivable: ()  => request<any>("/accounts-receivable"),
     deliveryPartnerSales: (params?: ListDeliveryPartnerSalesParams) =>

@@ -1425,7 +1425,7 @@ router.get("/general-ledger", async (req, res) => {
         return {
           lineNumber: index + 1,
           accountId,
-          accountCode: account?.code ?? "",
+          accountCode: account?.new_code || account?.code || "",
           accountName: account?.name ?? accountId,
           description: line.description || je.description,
           branch: line.branch ?? je.branch ?? "",
@@ -1448,7 +1448,7 @@ router.get("/general-ledger", async (req, res) => {
           voucher_type: je.voucher_type,
           reference_no: je.reference_no ?? "",
           journal_description: je.description ?? "",
-          branch: je.branch ?? "",
+          branch: l.branch || je.branch || "",
           account_id: accountId,
           account_code: acc?.code ?? "",
           account_new_code: acc?.new_code ?? "",
@@ -1490,36 +1490,45 @@ router.get("/trial-balance", async (req, res) => {
     const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
     const fiscalYearStart = month >= 4 ? year : year - 1;
     const ytdStart = `${fiscalYearStart}-04-01`;
+    const from = validDateFilter(req.query.dateFrom);
+    const to = validDateFilter(req.query.dateTo);
+    if ((req.query.dateFrom !== undefined && !from) || (req.query.dateTo !== undefined && !to) ||
+        (from && to && from > to) || (req.query.branch !== undefined && typeof req.query.branch !== "string")) {
+      res.status(400).json({ error: "Invalid Trial Balance date range or branch" });
+      return;
+    }
+    const branch = typeof req.query.branch === "string" && req.query.branch !== "All Branches" ? req.query.branch.trim() : "";
+    if (branch) assertJournalScope(req.staff, { branch });
 
     const { rows: accs } = await q(`SELECT * FROM accounts ORDER BY code`);
     const { rows: jes }  = await q(`SELECT * FROM journal_entries WHERE status='Posted'`);
-    const totals: Record<string, { debit: number; credit: number }> = {};
-    const ptdTotals: Record<string, number> = {};
-    const ytdTotals: Record<string, number> = {};
+    const totals = new Map<string, { all: number; prior: number; debit: number; credit: number; ptd: number; ytd: number }>();
     for (const je of jes) {
-      const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
-      const journalDate = String(je.date ?? "").slice(0, 10);
-      const hasIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(journalDate);
-      for (const l of jLines) {
-        if (!totals[l.accountId]) totals[l.accountId] = { debit: 0, credit: 0 };
-        const debit = Number(l.debit) || 0;
-        const credit = Number(l.credit) || 0;
-        totals[l.accountId].debit += debit;
-        totals[l.accountId].credit += credit;
-        const netMovement = debit - credit;
-        if (hasIsoDate && journalDate >= monthStart && journalDate <= monthEnd) {
-          ptdTotals[l.accountId] = (ptdTotals[l.accountId] ?? 0) + netMovement;
+      const lines = Array.isArray(je.lines) ? je.lines : JSON.parse(je.lines || "[]");
+      const date = String(je.date ?? "").slice(0, 10);
+      for (const line of lines) {
+        const id = String(line.accountId ?? line.account_id ?? "");
+        const t = totals.get(id) ?? { all: 0, prior: 0, debit: 0, credit: 0, ptd: 0, ytd: 0 };
+        totals.set(id, t);
+        const debit = num(line.debit), credit = num(line.credit);
+        const net = debit - credit;
+        // Back out ALL posted movements before applying branch or date filters.
+        t.all += net;
+        if (branch && (line.branch || je.branch) !== branch) continue;
+        if (from && date < from) t.prior += net;
+        else if (!to || date <= to) {
+          t.debit += debit;
+          t.credit += credit;
         }
-        if (hasIsoDate && journalDate >= ytdStart && journalDate <= monthEnd) {
-          ytdTotals[l.accountId] = (ytdTotals[l.accountId] ?? 0) + netMovement;
-        }
+        if (date >= monthStart && date <= monthEnd) t.ptd += net;
+        if (date >= ytdStart && date <= monthEnd) t.ytd += net;
       }
     }
     const rows = accs.map((a: any) => {
-      const t = totals[a.id] || { debit: 0, credit: 0 };
-      const periodNet = t.debit - t.credit;
-      const closingNet = roundLedgerAmount(signedAccountBalance(a));
-      const openingNet = roundLedgerAmount(closingNet - periodNet);
+      const t = totals.get(String(a.id)) ?? { all: 0, prior: 0, debit: 0, credit: 0, ptd: 0, ytd: 0 };
+      const base = !branch || a.branch === branch ? signedAccountBalance(a) - t.all : 0;
+      const openingNet = roundLedgerAmount(base + t.prior);
+      const closingNet = roundLedgerAmount(openingNet + t.debit - t.credit);
       return {
         ...a,
         opening_balance: openingNet,
@@ -1530,18 +1539,18 @@ router.get("/trial-balance", async (req, res) => {
         closing_balance: closingNet,
         closing_debit: Math.max(closingNet, 0),
         closing_credit: Math.max(-closingNet, 0),
-        ptd_net: roundLedgerAmount(ptdTotals[a.id] ?? 0),
-        ytd_net: roundLedgerAmount(ytdTotals[a.id] ?? 0),
+        ptd_net: roundLedgerAmount(t.ptd),
+        ytd_net: roundLedgerAmount(t.ytd),
       };
     }).filter((r: any) => {
       const hasActivityOrBalance =
         r.period_debit > 0 || r.period_credit > 0 ||
         r.opening_debit > 0 || r.opening_credit > 0 ||
         r.closing_debit > 0 || r.closing_credit > 0;
-      return !isGroup(r, accs) && (hasActivityOrBalance || r.status === "Active");
+      return !isGroup(r, accs) && (hasActivityOrBalance || (r.status === "Active" && (!branch || [branch, "All Branches"].includes(r.branch))));
     });
     res.json(withHierarchy(rows, accs));
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { res.status(e.statusCode ?? 500).json({ error: e.message }); }
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1574,20 +1583,21 @@ router.get("/pnl", async (req, res) => {
       `SELECT * FROM accounts WHERE type IN ('Revenue','Cost of Goods Sold','Expenses','Other Income','Other Expenses') ORDER BY code`
     );
     const journalParams: any[] = [from, to];
-    const branchFilter = reportBranch && reportBranch !== "All Branches" ? " AND branch=$3" : "";
-    if (branchFilter) journalParams.push(reportBranch);
+    const branchFilter = reportBranch && reportBranch !== "All Branches";
     const { rows: jes } = await q(
       `SELECT * FROM journal_entries
        WHERE status='Posted' AND date >= $1 AND date <= $2
          AND COALESCE(reference_no, '') NOT LIKE 'YE-CLOSE:%'
-         AND COALESCE(reference_no, '') NOT LIKE 'REVERSAL:YE-CLOSE:%'${branchFilter}`,
+         AND COALESCE(reference_no, '') NOT LIKE 'REVERSAL:YE-CLOSE:%'`,
       journalParams,
     );
     const totals: Record<string, number> = {};
     for (const je of jes) {
       const jLines: any[] = Array.isArray(je.lines) ? je.lines : (je.lines ? JSON.parse(je.lines) : []);
       for (const l of jLines) {
-        totals[l.accountId] = (totals[l.accountId] || 0) + (Number(l.debit) || 0) - (Number(l.credit) || 0);
+        if (branchFilter && (l.branch || je.branch) !== reportBranch) continue;
+        const id = String(l.accountId ?? l.account_id ?? "");
+        totals[id] = (totals[id] || 0) + (Number(l.debit) || 0) - (Number(l.credit) || 0);
       }
     }
     const creditNormalTypes = new Set(["Revenue", "Other Income"]);
@@ -1839,7 +1849,7 @@ router.get("/balance-sheet", async (req, res): Promise<void> => {
       });
     const unclosedPnlBalance = roundLedgerAmount(
       -accounts
-        .filter((account: any) => profitLossTypes.has(String(account.type)))
+        .filter((account: any) => profitLossTypes.has(String(account.type)) && !isGroup(account, accounts))
         .reduce((sum: number, account: any) => sum + signedBalanceAsOf(account), 0),
     );
     rows.push({

@@ -340,7 +340,7 @@ scoped_openings AS (
 ledger_rows AS (
   SELECT
     l.*,
-    COALESCE(a.code, '') AS account_code,
+    COALESCE(NULLIF(to_jsonb(a)->>'new_code', ''), a.code, '') AS account_code,
     COALESCE(a.name, l.account_id) AS account_name,
     COALESCE(o.opening_balance, 0)::numeric AS opening_balance,
     o.balance_scope,
@@ -380,6 +380,7 @@ filtered AS MATERIALIZED (
       l.description ILIKE '%' || $6 || '%'
       OR l.no ILIKE '%' || $6 || '%'
       OR l.reference_no ILIKE '%' || $6 || '%'
+      OR l.account_code ILIKE '%' || $6 || '%'
       OR l.account_name ILIKE '%' || $6 || '%'
     ))
 ),
@@ -561,7 +562,7 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
       return {
         lineNumber: index + 1,
         accountId,
-        accountCode: account?.code ?? "",
+        accountCode: account?.new_code || account?.code || "",
         accountName: account?.name ?? accountId,
         description: line.description || journal.description,
         branch: line.branch ?? journal.branch ?? "",
@@ -585,6 +586,7 @@ export async function listGeneralLedgerPage(request: LedgerPageRequest) {
       source_related_reference: line.source_related_reference,
       source_description: line.source_description,
       stored_voucher_type: line.stored_voucher_type,
+      account_new_code: account?.new_code || null,
       account_name: account?.name ?? line.account_name ?? line.account_id,
       debit: numeric(line.debit),
       credit: numeric(line.credit),

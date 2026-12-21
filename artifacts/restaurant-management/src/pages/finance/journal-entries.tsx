@@ -20,7 +20,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import * as XLSX from "xlsx";
 import { buildJournalEntryExportSheets } from "@/lib/journal-entry-export";
 import { NavigationContextBreadcrumb } from "@/components/navigation-context-breadcrumb";
-import { accountDisplayLabel } from "@/lib/account-hierarchy";
+import { accountDisplayLabel, accountPaths, ledgerOptions } from "@/lib/account-hierarchy";
 
 type JournalStatus = "Draft"|"Pending Approval"|"Approved"|"Posted"|"Cancelled"|"Returned"|"Rejected";
 type View = "list"|"create"|"detail";
@@ -150,6 +150,8 @@ export default function JournalEntries() {
   }, [entries, linkedJournalId, openedLinkedJournal]);
   const entriesError = entriesQueryError && raw === undefined;
   const accs: any[] = Array.isArray(accounts) ? accounts : [];
+  const postingOptions = view === "detail" ? [] : ledgerOptions(accs, formBranch);
+  const paths = accountPaths(accs);
   const totalCount = Number(pageData?.totalCount ?? entries.length);
   const totalPages = Number(pageData?.totalPages ?? (totalCount ? 1 : 0));
   const pageSize = Number(pageData?.pageSize ?? 50);
@@ -347,10 +349,12 @@ export default function JournalEntries() {
           <div className="p-4">
             <DataTable
               data={lines.map((l: any, i: number) => {
-                const acc = accs.find(a => a.id === l.accountId);
+                const accountId = l.accountId ?? l.account_id;
+                const acc = accs.find(a => a.id === accountId);
                 return {
                   id: `${selectedEntry.id}-line-${i}`,
-                  account: `${acc?.name || l.accountId}${acc?.code ? ` (${acc.code})` : ""}`,
+                  account: acc ? accountDisplayLabel(acc) : accountId,
+                  hierarchy: paths.get(String(accountId)),
                   description: l.description || selectedEntry.source_description || selectedEntry.description || "—",
                   branch: l.branch || selectedEntry.branch || "—",
                   debit: Number(l.debit || 0),
@@ -358,6 +362,7 @@ export default function JournalEntries() {
                 };
               })}
               columns={[
+                { field: "hierarchy", headerName: "Class / Group / Head", minWidth: 195, tooltipField: "hierarchy" },
                 { field: "account", headerName: "Account", filterable: true, minWidth: 185, flex: 1.5, cellClass: "font-medium text-xs" },
                 { field: "description", headerName: "Description", minWidth: 185, flex: 1.5 },
                 { field: "branch", headerName: "Branch", minWidth: 115, cellClass: "text-muted-foreground" },
@@ -460,7 +465,7 @@ export default function JournalEntries() {
                           onValueChange={value=>updateLine(l.id,"accountId",value)}
                           options={[
                             { value: "", label: "Select account…" },
-                            ...accs.filter(a=>a.status==="Active" && !a.is_group_account && !accs.some(child=>(child.parent_id ?? child.parentId)===a.id) && [formBranch,"All Branches"].includes(a.branch)).map(a=>({ value: String(a.id), label: `${accountDisplayLabel(a)}`, searchText: `${a.new_code ?? ""} ${a.code} ${a.name}` })),
+                            ...postingOptions,
                           ]}
                           placeholder="Select account…"
                           searchPlaceholder="Search account code or name…"

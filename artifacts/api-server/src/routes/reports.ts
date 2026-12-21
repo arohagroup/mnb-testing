@@ -362,7 +362,7 @@ router.get("/reports/financial", async (req, res): Promise<void> => {
       cashResult,
       orderResult,
     ] = await Promise.all([
-      q(`SELECT id,code,name,type FROM accounts`),
+      q(`SELECT id,code,name,type,to_jsonb(a)->>'new_code' AS new_code FROM accounts a`),
       q(`SELECT lines FROM journal_entries
          WHERE status='Posted' AND date BETWEEN $1 AND $2
            AND COALESCE(reference_no,'') NOT LIKE 'YE-CLOSE:%'
@@ -441,7 +441,7 @@ router.get("/reports/financial", async (req, res): Promise<void> => {
         const accountId = String(line.accountId ?? line.account_id ?? "");
         const account = accounts.get(accountId);
         return String(
-          line.accountName ?? line.account_name ??
+          account?.new_code ? `${account.new_code} — ${account.name}` : line.accountName ?? line.account_name ??
           (account ? `${account.code ?? ""} ${account.name ?? ""}`.trim() : accountId),
         );
       }).filter(Boolean))];

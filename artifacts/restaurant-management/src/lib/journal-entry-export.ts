@@ -1,3 +1,5 @@
+import { accountPaths } from "./account-hierarchy";
+
 function asArray(value: unknown): Record<string, any>[] {
   if (Array.isArray(value)) return value.filter(row => row && typeof row === "object");
   if (typeof value !== "string" || !value.trim()) return [];
@@ -20,6 +22,7 @@ export function buildJournalEntryExportSheets(
   entries: readonly Record<string, any>[],
   accounts: readonly Record<string, any>[],
 ) {
+  const paths = accountPaths(accounts);
   const accountById = new Map(accounts.map(account => [text(account.id), account]));
   const entryHeaders = [
     "Journal No", "Date", "Voucher Type", "Reference", "Description", "Branch",
@@ -28,7 +31,7 @@ export function buildJournalEntryExportSheets(
   const lineHeaders = [
     "Journal No", "Journal Entry ID", "Date", "Voucher Type", "Branch", "Line #",
     "Account ID", "Account Code", "Account Name", "Description", "Cost Center",
-    "Line Branch", "Debit (BHD)", "Credit (BHD)",
+    "Line Branch", "Debit (BHD)", "Credit (BHD)", "Class / Group / Head", "Current COA Code",
   ];
   const approvalHeaders = [
     "Journal No", "Journal Entry ID", "Action", "From Status", "To Status", "By", "Date", "Comment",
@@ -68,6 +71,8 @@ export function buildJournalEntryExportSheets(
       text(line.branch ?? entry.branch),
       amount(line.debit),
       amount(line.credit),
+      paths.get(accountId) ?? "",
+      text(account?.new_code ?? account?.newCode ?? account?.code),
     ];
   }));
   const approvalRows = entries.flatMap(entry => asArray(entry.approval_history ?? entry.approvalHistory).map(history => [

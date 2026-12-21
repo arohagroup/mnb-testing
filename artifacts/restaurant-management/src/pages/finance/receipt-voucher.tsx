@@ -1,3 +1,4 @@
+import { accountDisplayLabel } from "@/lib/account-hierarchy";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Plus, Search, ExternalLink, AlertTriangle, RotateCcw } from "lucide-react";
@@ -81,7 +82,7 @@ export default function ReceiptVoucher() {
   const receivableAccount = accounts.find(account => String(account.id) === String(receivableAccountId));
   const accountName = (account: any) => account?.name ?? account?.account_name ?? "";
   const accountLabel = (account: any) => account
-    ? `${account.code ? `${account.code} — ` : ""}${accountName(account) || "Account"}`
+    ? accountDisplayLabel({ ...account, name: accountName(account) || "Account" })
     : "";
   const depositAccountLabel = accountLabel(depositAccount);
   const receiptAmount = Math.max(0, Number(form.amount || 0));

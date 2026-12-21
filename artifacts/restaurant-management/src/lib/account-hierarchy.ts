@@ -108,12 +108,44 @@ export function flattenTree(nodes: AccountNode[]): any[] {
   return nodes.flatMap(node => [node.account, ...flattenTree(node.children)]);
 }
 
-/** Group report rows (posting accounts) into Category → Classification. */
+/** Build the picker and export paths from stored parents, never from a code prefix. */
+export function accountPaths(accounts: readonly any[]) {
+  const index = new Map(accounts.map(a => [String(a.id), a]));
+  return new Map(accounts.map(account => {
+    const labels: string[] = [];
+    let id = accountParentId(account);
+    const seen = new Set([String(account.id)]);
+    while (id && index.has(id) && !seen.has(id)) {
+      seen.add(id);
+      const parent = index.get(id);
+      labels.unshift(accountDisplayLabel(parent));
+      id = accountParentId(parent);
+    }
+    return [String(account.id), labels.join(" › ")];
+  }));
+}
+
+export function ledgerOptions(accounts: any[], postingBranch?: string) {
+  const paths = accountPaths(accounts);
+  const parents = new Set(accounts.map(accountParentId));
+  const hierarchical = accounts.some(a => (a.hierarchy_level ?? a.hierarchyLevel) != null);
+  return accounts.filter(a => !isGroupNode(a) && !parents.has(String(a.id)) &&
+    (!hierarchical || Number(a.hierarchy_level ?? a.hierarchyLevel) === 4) &&
+    (postingBranch === undefined || (a.status === "Active" && [postingBranch, "All Branches"].includes(a.branch))))
+    .sort(compareAccounts).map(a => ({
+      value: String(a.id), label: accountDisplayLabel(a),
+      description: paths.get(String(a.id)),
+      searchText: `${a.code ?? ""} ${paths.get(String(a.id)) ?? ""}`,
+    }));
+}
+
+type Head<T> = { key: string; name: string; code: string; rows: T[] };
+/** Each posting appears once per subtotal level. Legacy rows have no head. */
 export type ReportGroup<T> = {
   key: string;
   name: string;
   code: string;
-  classifications: Array<{ key: string; name: string; code: string; rows: T[] }>;
+  classifications: Array<Head<T> & { heads: Head<T>[]; order: number }>;
   rows: T[];
 };
 
@@ -139,11 +171,17 @@ export function groupReportRows<T extends Record<string, any>>(rows: T[], typeOr
     const classificationKey = String(row.classification_group_id ?? `${categoryKey}:${classificationName}`);
     let classification = category.classifications.find(item => item.key === classificationKey);
     if (!classification) {
-      classification = { key: classificationKey, name: classificationName, code: String(row.classification_group_code ?? ""), rows: [] };
-      (classification as any).order = Number(row.classification_order ?? 99);
+      classification = { key: classificationKey, name: classificationName, code: String(row.classification_group_code ?? ""), rows: [], heads: [], order: Number(row.classification_order ?? 99) };
       category.classifications.push(classification);
     }
     classification.rows.push(row);
+    const headKey = String(row.account_head_id ?? `${classificationKey}:direct`);
+    let head = classification.heads.find(item => item.key === headKey);
+    if (!head) {
+      head = { key: headKey, name: row.account_head_name ?? "", code: row.account_head_code ?? "", rows: [] };
+      classification.heads.push(head);
+    }
+    head.rows.push(row);
   }
   return [...categories.values()]
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
@@ -151,6 +189,10 @@ export function groupReportRows<T extends Record<string, any>>(rows: T[], typeOr
       ...category,
       classifications: category.classifications
         .sort((a: any, b: any) => a.order - b.order || a.name.localeCompare(b.name))
-        .map(item => ({ ...item, rows: [...item.rows].sort(compareAccounts) })),
+        .map(item => {
+          const heads = item.heads.sort((a, b) => a.code.localeCompare(b.code));
+          for (const head of heads) head.rows.sort(compareAccounts);
+          return { ...item, heads, rows: heads.flatMap(head => head.rows) };
+        }),
     }));
 }

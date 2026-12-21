@@ -34,7 +34,7 @@ export default function BalanceSheet() {
   const equity      = items.filter(r => r.type === "Equity");
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const matchesSearch = (row: any) => !normalizedSearch ||
-    `${row.code ?? ""} ${row.new_code ?? ""} ${row.name ?? ""} ${row.branch ?? ""} ${row.classification_group_name ?? ""}`.toLocaleLowerCase().includes(normalizedSearch);
+    `${row.code ?? ""} ${row.new_code ?? ""} ${row.name ?? ""} ${row.branch ?? ""} ${row.category_name ?? ""} ${row.classification_group_name ?? ""} ${row.account_head_name ?? ""} ${row.account_head_code ?? ""}`.toLocaleLowerCase().includes(normalizedSearch);
   const visibleAssets = assets.filter(matchesSearch);
   const visibleLiabilities = liabilities.filter(matchesSearch);
   const visibleEquity = equity.filter(matchesSearch);
@@ -57,7 +57,7 @@ export default function BalanceSheet() {
       ["As of date", asOfDate],
       ["Balance Check", isBalanced ? "Balanced" : "Check figures"],
       [],
-      ["Section", "Classification", "New Code", "Existing Code", "Account Name", "Branch", "Balance (BHD)"],
+      ["Section", "Classification", "New Code", "Existing Code", "Account Name", "Branch", "Balance (BHD)", "Class", "Account Head", "Head Code"],
       ...sections.flatMap((section) => [
         [section.title],
         ...section.rows.map((row) => [
@@ -67,7 +67,7 @@ export default function BalanceSheet() {
           row.code ?? "",
           row.name ?? "",
           row.branch ?? "All Branches",
-          statementBalance(row),
+          statementBalance(row), row.category_name ?? "", row.account_head_name ?? "", row.account_head_code ?? "",
         ]),
         [`Total ${section.title}`, "", "", "", "", "", section.total],
         [],

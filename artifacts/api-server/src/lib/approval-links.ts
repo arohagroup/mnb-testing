@@ -353,6 +353,7 @@ export async function postJournalEntry(client: JournalClient, journalId: string,
 export function validateJournalLines(raw: unknown, accounts: any[], requireBalanced = true) {
   const lines = typeof raw === "string" ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : raw;
   if (!Array.isArray(lines) || lines.length < 2) return { ok: false as const, error: "A journal entry requires at least two lines" };
+  const migrated = accounts.some(a => (a.hierarchy_level ?? a.hierarchyLevel) != null);
   const accountIds = new Set(accounts.map((account) => account.id));
   const childIds = new Set(accounts.filter((account) => account.parent_id || account.parentId).map((account) => account.parent_id || account.parentId));
   const normalized: any[] = [];
@@ -365,7 +366,10 @@ export function validateJournalLines(raw: unknown, accounts: any[], requireBalan
     const credit = Number(line.credit ?? 0);
     if (!line.accountId || !accountIds.has(line.accountId)) return { ok: false as const, error: `Line ${index + 1} references a missing account` };
     const account = accounts.find((candidate) => candidate.id === line.accountId);
-    if (account.status && account.status !== "Active") return { ok: false as const, error: `Account ${account.code || line.accountId} is inactive` };
+    if ((migrated || account.status) && account.status !== "Active") return { ok: false as const, error: `Account ${account.code || line.accountId} is inactive` };
+    if (migrated && Number(account.hierarchy_level ?? account.hierarchyLevel) !== 4) {
+      return { ok: false as const, error: `Line ${index + 1} requires a Level 4 posting account` };
+    }
     if (isGroup(account, accounts)) return { ok: false as const, error: `Account ${account.code || line.accountId} is a group account and cannot receive postings` };
     if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit < 0 || credit < 0) return { ok: false as const, error: `Line ${index + 1} contains an invalid amount` };
     if ((debit > 0) === (credit > 0)) return { ok: false as const, error: `Line ${index + 1} must contain exactly one debit or credit amount` };

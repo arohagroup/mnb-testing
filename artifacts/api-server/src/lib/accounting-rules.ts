@@ -15,7 +15,8 @@ export const canonicalType = (type: string) =>
   ({ "Cost of Goods Sold": "Expenses", "Other Expenses": "Expenses", "Other Income": "Revenue" }[type] || type);
 
 export function isGroup(account: any, accounts: any[]) {
-  return account.is_group_account === true || account.isGroupAccount === true ||
+  const level = account.hierarchy_level ?? account.hierarchyLevel;
+  return (level != null && Number(level) !== 4) || account.is_group_account === true || account.isGroupAccount === true ||
     accounts.some(a => (a.parent_id ?? a.parentId) === account.id);
 }
 

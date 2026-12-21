@@ -68,7 +68,9 @@ export async function maintainAccount(staff: any, input: any, id?: string, deact
     // Below the level-1 class, accounts inherit the account type from their parent group.
     // Posting accounts keep their own classification so reports group them as before.
     if (hierarchical && parent && Number(parent.hierarchy_level) >= 2) {
-      merged.type = parent.type;
+      // An existing posting can have a more specific type (e.g. POS COGS under Expenses).
+      // A rename or move must never implicitly reclassify its balances.
+      merged.type = current?.type ?? parent.type;
       if (!merged.isGroupAccount && !merged.classification) merged.classification = parent.classification;
     }
     const body = validateAccount(merged, accounts, accountBranchOptions(current?.branch), id);
@@ -77,7 +79,7 @@ export async function maintainAccount(staff: any, input: any, id?: string, deact
     if (current) {
       const used = await client.query(
         `SELECT 1 FROM journal_entries j WHERE EXISTS
-        (SELECT 1 FROM jsonb_array_elements(j.lines) l WHERE l->>'accountId'=$1) LIMIT 1`, [id]);
+        (SELECT 1 FROM jsonb_array_elements(j.lines) l WHERE COALESCE(l->>'accountId',l->>'account_id')=$1) LIMIT 1`, [id]);
       const hasHistory = Boolean(used.rows.length || Number(current.balance) !== 0);
       // Moving within the same account type keeps every posted amount on the same
       // account ID, so it is allowed. Type, branch and posting role stay locked.

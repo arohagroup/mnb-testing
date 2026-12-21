@@ -12,6 +12,7 @@ export type SearchableSelectOption = {
   value: string
   label: string
   searchText?: string
+  description?: string
   disabled?: boolean
 }
 
@@ -101,7 +102,10 @@ export function SearchableSelect({
                     }}
                   >
                     <Check className={cn("mr-2 h-4 w-4", selectedValue === option.value ? "opacity-100" : "opacity-0")} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 whitespace-normal break-words">{option.label}</span>
+                    <span className="min-w-0 flex-1 whitespace-normal break-words">
+                      {option.description && <span className="block text-xs text-muted-foreground">{option.description}</span>}
+                      {option.label}
+                    </span>
                   </CommandItem>
                 ))}
               </CommandGroup>
