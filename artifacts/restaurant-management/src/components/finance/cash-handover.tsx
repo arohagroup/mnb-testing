@@ -37,7 +37,7 @@ export function CashHandover({accounts,branches}:{accounts:any[];branches:string
     onSuccess:(entry)=>{qc.invalidateQueries({queryKey:['journal-entries']});qc.invalidateQueries({queryKey:['journal-register']});setOpen(false);toast({title:`${entry.no} saved as draft`,description:'Submit the journal for approval. Cash changes only on posting.'});},
   });
   return <Dialog open={open} onOpenChange={v=>{if(!save.isPending)setOpen(v);}}>
-    <Button variant="outline" onClick={()=>{save.reset();setBranch('');setTarget('');setAmount('');setReference('');setDate(businessDay());setKind('BANK');setOpen(true);}}>Cash handover</Button>
+    <Button variant="outline" className="h-9 whitespace-nowrap px-3" onClick={()=>{save.reset();setBranch('');setTarget('');setAmount('');setReference('');setDate(businessDay());setKind('BANK');setOpen(true);}}>Cash handover</Button>
     <DialogContent><DialogHeader><DialogTitle>Cash handover</DialogTitle><DialogDescription>Move branch cash to a bank or an owner account. This is not an expense.</DialogDescription></DialogHeader>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <label>Branch<select className="block h-9 w-full rounded-xl border bg-background px-2" value={branch} onChange={e=>{setBranch(e.target.value);setTarget('');}}><option value="">Choose outlet</option>{branches.map(b=><option key={b}>{b}</option>)}</select></label>

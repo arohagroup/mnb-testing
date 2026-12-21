@@ -66,12 +66,12 @@ export function CashReconciliation() {
   const valid = physical != null && /^\d+(\.\d{1,3})?$/.test(String(physical));
   if (error) return <p role="status">{error}</p>;
   return <Card className="mx-4 space-y-4 rounded-2xl p-4 md:mx-8">
-    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 className="text-lg font-semibold">Branch cash reconciliation</h2><p className="text-xs text-muted-foreground">Posted cash in hand · BHD · excludes bank and petty cash</p></div>
-      <div className="flex flex-wrap gap-2">
+      <div className={`grid w-full min-w-0 items-center gap-2 sm:w-auto ${canPath('/finance/journal-entries') ? 'grid-cols-[auto_minmax(0,1fr)_minmax(0,9rem)]' : 'grid-cols-[minmax(0,1fr)_minmax(0,9rem)]'}`}>
         {canPath('/finance/journal-entries') && <CashHandover accounts={accounts} branches={allowed}/>}
-        <select aria-label="Reconciliation branch" className="rounded-xl border bg-background px-3 text-sm" value={branch} onChange={e=>{setSelected(e.target.value);reset();}}>{allowed.map(b=><option key={b}>{b}</option>)}</select>
-        <Input aria-label="Reconciliation date" className="w-40" type="date" value={date} onChange={e=>{setDate(e.target.value);reset();}}/>
+        <select aria-label="Reconciliation branch" className="h-9 w-full min-w-0 rounded-xl border bg-background px-3 text-sm" value={branch} onChange={e=>{setSelected(e.target.value);reset();}}>{allowed.map(b=><option key={b}>{b}</option>)}</select>
+        <Input aria-label="Reconciliation date" className="h-9 w-full min-w-0" type="date" value={date} onChange={e=>{setDate(e.target.value);reset();}}/>
       </div>
     </div>
     {!book || !branch ? <p role="alert">Choose an outlet and date with an active cash mapping.</p> : <>
