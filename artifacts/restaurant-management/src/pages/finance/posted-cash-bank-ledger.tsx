@@ -7,6 +7,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { accountDisplayLabel, accountPaths, isGroupNode } from "@/lib/account-hierarchy";
 
 const money = (value: unknown) => `BHD ${Number(value ?? 0).toFixed(3)}`;
+const FlexibleDataTable: any = DataTable;
 
 /** Book entries come from the same posted journals as Trial Balance, not bank statements. */
 export function PostedCashBankLedger() {
@@ -73,12 +74,12 @@ export function PostedCashBankLedger() {
         <p className="text-xl font-bold">{money(active?.closingBalance ?? active?.closing_balance)}</p>
       </Card>
       <Card className="p-4">
-        <DataTable<Record<string, any>>
+        <FlexibleDataTable
           data={lines.map((line: any) => ({ ...line, account: accountDisplayLabel(active), path: paths.get(String(active.id)) }))}
           columns={[
             { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
             { field: "voucher", headerName: "Journal", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-primary" },
-            { colId: "referenceNo", headerName: "Source reference", filterable: true, minWidth: 130, valueGetter: ({ data }) => data?.referenceNo ?? data?.reference_no ?? "" },
+            { colId: "referenceNo", headerName: "Source reference", filterable: true, minWidth: 130, valueGetter: ({ data }: any) => data?.referenceNo ?? data?.reference_no ?? "" },
             { field: "account", headerName: "Account", minWidth: 170 },
             { field: "path", tooltipField: "path", headerName: "Class / Group / Head", minWidth: 190 },
             { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
@@ -90,7 +91,7 @@ export function PostedCashBankLedger() {
           exportFilename={`posted_cash_bank_ledger_${active?.new_code ?? active?.code ?? "account"}`}
           emptyMessage="No posted entries for this account."
           ariaLabel="Posted cash and bank ledger"
-          getRowId={(row) => String(row.id)}
+          getRowId={(row: any) => String(row.id)}
         />
       </Card>
     </>}

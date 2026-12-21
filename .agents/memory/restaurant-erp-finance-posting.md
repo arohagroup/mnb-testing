@@ -67,3 +67,9 @@ For automatic journals, use standard voucher codes based on the accounting event
 **Why:** The user selected standard voucher codes instead of source-specific labels and required the General Ledger type filter to agree with the displayed type.
 
 **How to apply:** Assign the code when creating new auto journals; retain the source category separately. When showing legacy rows, expose the stored type in the detail view if it differs from the effective source-derived type.
+
+For new cash and petty-cash payments, validate the selected outlet's posted ledger funds within the posting transaction and preserve later posted commitments. Do not let a shared account balance or another outlet fund a cash debit. Require supported source workflows for cash inflows and outflows; do not use a balancing journal as evidence of funding.
+
+**Why:** The user approved forward-looking cash safeguards after review found branch cash deficits caused by unsupported or mismatched activity. Historical journals must remain unchanged.
+
+**How to apply:** Lock accounts before checking cash, calculate available funds from posted branch movements, and keep deposits, receipts, handovers, and payment source records linked and auditable.

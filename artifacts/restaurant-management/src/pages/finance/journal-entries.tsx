@@ -1,4 +1,3 @@
-import { CashHandover } from "@/components/finance/cash-handover";
 import { useState, useEffect } from "react";
 import { Plus, FileText, Check, Save, ArrowLeft, Trash2, Search, AlertCircle, Eye, Edit2, Copy, ChevronDown, ChevronUp, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +27,10 @@ type View = "list"|"create"|"detail";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
 const VOUCHER_TYPES = ["JV","PV","RV","BPV","BRV","CN","DN"];
+const isTrainingJournal = (entry: any) =>
+  /^\s*(?:\[(?:TEST|DEMO|QA)\]|QA\s+TEST\b|(?:TEST|DEMO)(?:\s+\S|[:\-]\S))/i.test(
+    `${entry?.description ?? ""} ${entry?.reference_no ?? ""}`,
+  );
 const REPORT_KEYS = ["journal-register", "general-ledger", "trial-balance", "pnl", "balance-sheet", "accounts", "journal-approvals"];
 
 const STATUS_COLORS: Record<string,string> = {
@@ -329,6 +332,10 @@ export default function JournalEntries() {
   };
 
   const advanceStatus = (entry:any) => {
+    if (isTrainingJournal(entry)) {
+      toast({ title: "Training draft only", description: "Clearly marked test/demo journals cannot enter approval or posting.", variant: "destructive" });
+      return;
+    }
     const next = STATUS_NEXT[entry.status as JournalStatus];
     if (!next) return;
     statusMutation.mutate({ id:entry.id, data:{ status:next } });
@@ -405,7 +412,7 @@ export default function JournalEntries() {
             </div>
           </Card>
         )}
-        {STATUS_NEXT[selectedEntry.status as JournalStatus] && (selectedEntry.status!=="Approved" || canDecide) && (
+        {STATUS_NEXT[selectedEntry.status as JournalStatus] && !isTrainingJournal(selectedEntry) && (selectedEntry.status!=="Approved" || canDecide) && (
           <div className="flex gap-2">
             <Button onClick={()=>advanceStatus(selectedEntry)} disabled={statusMutation.isPending} className="rounded-xl gap-2">
               <Check className="w-4 h-4"/>{statusMutation.isPending?"Updating…":`Advance to ${STATUS_NEXT[selectedEntry.status as JournalStatus]}`}
@@ -574,7 +581,6 @@ export default function JournalEntries() {
             <Download className="h-4 w-4" />
             {exporting ? "Preparing Excel…" : "Download Excel"}
           </Button>
-          <CashHandover accounts={accs} branches={branchOptions.filter(b=>staff?.role==="Super Admin" || staff?.branch==="All Branches" || staff?.branch===b || staff?.outlets?.includes(b))}/>
           <Button onClick={()=>openCreate()} className="rounded-xl gap-2"><Plus className="w-4 h-4"/>New Entry</Button>
         </div>
       </div>
@@ -709,7 +715,7 @@ export default function JournalEntries() {
                 minWidth: 205,
                 cellRenderer: ({ data: e }: { data?: any }) => {
                   if (!e) return null;
-                  const next = e.status === "Approved" && !canDecide ? undefined : STATUS_NEXT[e.status as JournalStatus];
+                  const next = isTrainingJournal(e) || (e.status === "Approved" && !canDecide) ? undefined : STATUS_NEXT[e.status as JournalStatus];
                   return (
                     <div className="flex items-center gap-1 h-full" onClick={(event) => event.stopPropagation()}>
                       <Button size="icon" variant="ghost" onClick={() => openEntryDetail(e)} className="h-6 w-6" aria-label={`View ${e.no}`}><Eye className="w-3.5 h-3.5" /></Button>

@@ -103,6 +103,15 @@ try {
     cwd:repoRoot,stdio:"inherit",env:{...process.env,NODE_ENV:"production"},
   });
   if (controlsResult.status !== 0) process.exitCode = controlsResult.status ?? 1;
+  const cashControls = path.join(tempDir, "cash-controls.test.mjs");
+  await build({
+    entryPoints: [path.join(testsDir, "finance/cash-controls.test.ts")],
+    outfile: cashControls, bundle: true, platform: "node", format: "esm", logLevel: "silent",
+  });
+  const cashControlsResult = spawnSync(process.execPath, ["--test", cashControls], {
+    cwd: repoRoot, stdio: "inherit", env: { ...process.env, NODE_ENV: "production" },
+  });
+  if (cashControlsResult.status !== 0) process.exitCode = cashControlsResult.status ?? 1;
   const stockTransferAccounting = path.join(tempDir,"stock-transfer-accounting.test.mjs");
   await build({
     entryPoints:[path.join(testsDir,"finance/stock-transfer-accounting.test.ts")],

@@ -83,7 +83,7 @@ async function validatePaymentAllocation(
 
 async function postVendorPayment(client: any, row: any) {
   if (row.status !== "Completed") return;
-  rejectTraining(row.notes, row.reference);
+  rejectTraining(row.notes, row.reference, row.invoiceNo, row.vendor_name ?? row.vendorName);
   const [{ rows: settings }, { rows: banks }] = await Promise.all([
     client.query(`SELECT value FROM company_settings WHERE key=$1`, ["finance_account_mappings"]),
     client.query(`SELECT * FROM bank_accounts`),
@@ -354,7 +354,7 @@ router.post("/vendor-payments", async (req, res) => {
     );
     const row = rows[0];
     if (row.status === "Completed") {
-      const posting = await postVendorPayment(client, { ...row, branch: invoice.branch, payableAccountId: invoice.payableAccountId });
+      const posting = await postVendorPayment(client, { ...row, invoiceNo: invoice.no ?? invoice.invoice_no, vendor_name: vendorName, branch: invoice.branch, payableAccountId: invoice.payableAccountId });
       if (posting?.status !== "Posted") throw Object.assign(new Error("Payment accounting could not post. Check the branch cash/bank mapping before completing payment."), { statusCode: 409 });
       await updateSettledInvoice(client, invoice);
     }
@@ -455,7 +455,7 @@ router.put("/vendor-payments/:id", async (req, res) => {
     );
     const row = rows[0];
     if (row.status === "Completed") {
-      const posting = await postVendorPayment(client, { ...row, branch: invoice.branch, payableAccountId: invoice.payableAccountId });
+      const posting = await postVendorPayment(client, { ...row, invoiceNo: invoice.no ?? invoice.invoice_no, vendor_name: vendorName, branch: invoice.branch, payableAccountId: invoice.payableAccountId });
       if (posting?.status !== "Posted") throw Object.assign(new Error("Payment accounting could not post. Check the branch cash/bank mapping."), { statusCode: 409 });
       await updateSettledInvoice(client, invoice);
     }

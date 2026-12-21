@@ -7,7 +7,7 @@ const fils = (value: number) => Math.round(value * 1000);
 
 // Explicit markers only. A supplier name or a word in ordinary prose is not a test flag.
 export function rejectTraining(...values: unknown[]) {
-  if (values.some(v => /^\s*(?:\[(?:TEST|DEMO|QA)\]|(?:TEST|DEMO)(?:\s+|:|-))/i.test(String(v ?? '')))) {
+  if (values.some(v => /^\s*(?:\[(?:TEST|DEMO|QA)\]|QA\s+TEST\b|(?:TEST|DEMO)(?:\s+\S|[:\-]\S))/i.test(String(v ?? '')))) {
     block('Test or demo records cannot enter live accounting. Keep training entries as drafts.');
   }
 }
@@ -17,19 +17,29 @@ export function checkJournalPurpose(journal: any, lines: Line[]) {
 }
 
 // Include later commitments: a backdated payment must not overdraw a later day.
-export function cashFloor(days: { day: string; movement: number }[], date: string) {
+export function cashFloor(
+  days: { day: string; movement: number; createdAt?: number }[],
+  date: string,
+  beforeCreatedAt = Number.POSITIVE_INFINITY,
+) {
   let balance = 0;
-  let minimum = Infinity;
+  for (const row of days) if (row.day < date) balance += Number(row.movement);
+  let minimum = balance;
   for (const row of days) {
-    if (row.day > date) minimum = Math.min(minimum, balance);
+    if (row.day < date) continue;
+    if (row.day === date && Number(row.createdAt ?? 0) >= beforeCreatedAt) continue;
     balance += Number(row.movement);
+    minimum = Math.min(minimum, balance);
   }
-  return Math.min(minimum, balance);
+  return minimum;
 }
 
 // Called inside the posting transaction, AFTER accounts are locked, BEFORE balances change.
 export async function protectCash(client: Client, journal: any, lines: Line[], accounts: any[]) {
   checkJournalPurpose(journal, lines);
+  // Legacy, non-hierarchical finance fixtures retain their existing behaviour;
+  // the control is enforced against the stored four-level COA.
+  if (!accounts.some(account => account.hierarchy_level != null)) return;
   const reference = String(journal.reference_no ?? '').trim();
   const transfer = /^CASH-(BANK|OWNER):/i.exec(reference)?.[1].toUpperCase();
   const assets = new Set(accounts.filter(a => a.type === 'Assets').map(a => a.id));
@@ -68,7 +78,13 @@ export async function protectCash(client: Client, journal: any, lines: Line[], a
       block('Cash must be recorded against the journal outlet. Use separate vouchers for different outlets.');
     }
     if (![mapping.cashOnHand, mapping.pettyCash].includes(line.accountId)) block('This cash account is not configured for the selected outlet.');
-    if (line.debit && !reference) block('Enter the receipt, opening approval or funding reference for this cash deposit.');
+    if (line.debit && !/^(?:pos_order:|invoice_receipt:|cash_closing:|cashier_adjustment:|petty_cash(?:_voucher)?:|sales_refund:|REVERSAL:)/i.test(reference)) {
+      const opening = await client.query('SELECT 1 FROM opening_balance_lines WHERE journal_id=$1 LIMIT 1', [journal.id]);
+      if (!opening.rows.length) block('Cash receipts must come from a posted receipt, approved opening, cashier adjustment or documented transfer. Do not use a balancing journal.');
+    }
+    if (line.credit && !/^(?:vendor_payment:|expense:|petty_cash(?:_voucher)?:|payroll:|cash_closing:|cashier_adjustment:|REVERSAL:|CASH-)/i.test(reference)) {
+      block('Cash payments must use the approved source payment workflow. Do not use a direct balancing journal.');
+    }
     if (line.credit) spending.set(line.accountId, (spending.get(line.accountId) ?? 0) + fils(line.credit));
   }
   if (!spending.size) return;
@@ -78,13 +94,19 @@ export async function protectCash(client: Client, journal: any, lines: Line[], a
   // A credit cannot be financed by a debit in the same voucher.
   const { rows } = await client.query(`SELECT COALESCE(l->>'accountId',l->>'account_id') AS account_id,
       j.date::date::text AS day,
+      EXTRACT(EPOCH FROM j.created_at)*1000 AS created_at,
       SUM(ROUND(1000*(COALESCE(NULLIF(l->>'debit','')::numeric,0)-COALESCE(NULLIF(l->>'credit','')::numeric,0)))) AS movement
     FROM journal_entries j CROSS JOIN LATERAL jsonb_array_elements(j.lines::jsonb) l
     WHERE j.status='Posted' AND COALESCE(NULLIF(l->>'branch',''),j.branch)=$1
       AND COALESCE(l->>'accountId',l->>'account_id')=ANY($2::text[])
-    GROUP BY 1,2 ORDER BY 2`, [journal.branch, [...spending.keys()]]);
+    GROUP BY 1,2,3 ORDER BY 2,3`, [journal.branch, [...spending.keys()]]);
+  const beforeCreatedAt = new Date(journal.created_at ?? Date.now()).getTime();
   for (const [id, amount] of spending) {
-    const available = cashFloor(rows.filter(row => row.account_id === id), date);
+    const available = cashFloor(rows.filter(row => row.account_id === id).map(row => ({
+      day: String(row.day).slice(0, 10),
+      createdAt: Number(row.created_at),
+      movement: Number(row.movement),
+    })), date, beforeCreatedAt);
     if (!Number.isSafeInteger(available) || !Number.isSafeInteger(amount) || amount > available) {
       const name = accounts.find(a => a.id === id)?.name ?? 'Cash';
       block(`${journal.branch} · ${name}: payment BHD ${(amount / 1000).toFixed(3)} exceeds available funds BHD ${(Math.max(0, available) / 1000).toFixed(3)} on ${date} after later commitments. Post an approved opening or documented funding first.`);

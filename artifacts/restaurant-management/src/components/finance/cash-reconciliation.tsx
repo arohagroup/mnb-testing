@@ -7,6 +7,7 @@ import { businessDay, cashDay, cashMapping } from '@/lib/cash-book';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useStaffAuth } from '@/context/auth-context';
+import { CashHandover } from '@/components/finance/cash-handover';
 
 const money = (n: number) => `BHD ${n.toFixed(3)}`;
 
@@ -36,11 +37,6 @@ export function CashAlerts({scope}: {scope?: string[]}) {
       if (balance < 0) alerts.push(`${branch} · ${name} ${money(balance)}`);
     }
   }
-  if (!scope) {
-    for (const account of accounts.filter((a:any)=>Number(a.balance)<0 && a.type!=='Assets' && !a.isGroupAccount)) {
-      alerts.push(`${account.newCode || account.code} · ${account.name} · opposite balance ${money(Number(account.balance))}`);
-    }
-  }
   if (!alerts.length) return null;
   return <Card className="border-amber-300 bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
     <h3 className="flex items-center gap-2 text-sm font-semibold"><AlertTriangle size={16}/>Balances to review</h3>
@@ -60,19 +56,20 @@ export function CashReconciliation() {
   const branch = allowed.includes(selected) ? selected : allowed[0] ?? '';
   const canReadCounts = canPath('/finance/cash-closing');
   const counts = useQuery({queryKey:['cash-closings'],queryFn:api.cashClosings.list,enabled:canReadCounts,refetchInterval:60000});
-  const matches = (counts.data ?? []).filter(c=>c.date===date && c.branch===branch);
+  const matches = (counts.data ?? []).filter((c:any)=>String(c.date).slice(0,10)===date && c.branch===branch);
   const accountId = cashMapping(config,branch).cashOnHand;
   const cash = accounts.find((a:any)=>a.id===accountId && a.type==='Assets' && a.status==='Active');
   const book = accountId && date && cash ? cashDay(lines,branch,accountId,date) : null;
   const reset = () => {setCount('');setSource('');};
   const saved = matches.find(c=>c.id===source);
-  const physical = source ? saved?.closingCash : count;
+  const physical = source ? saved?.closingCash ?? saved?.closing_cash : count;
   const valid = physical != null && /^\d+(\.\d{1,3})?$/.test(String(physical));
   if (error) return <p role="status">{error}</p>;
   return <Card className="mx-4 space-y-4 rounded-2xl p-4 md:mx-8">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 className="text-lg font-semibold">Branch cash reconciliation</h2><p className="text-xs text-muted-foreground">Posted cash in hand · BHD · excludes bank and petty cash</p></div>
       <div className="flex flex-wrap gap-2">
+        {canPath('/finance/journal-entries') && <CashHandover accounts={accounts} branches={allowed}/>}
         <select aria-label="Reconciliation branch" className="rounded-xl border bg-background px-3 text-sm" value={branch} onChange={e=>{setSelected(e.target.value);reset();}}>{allowed.map(b=><option key={b}>{b}</option>)}</select>
         <Input aria-label="Reconciliation date" className="w-40" type="date" value={date} onChange={e=>{setDate(e.target.value);reset();}}/>
       </div>

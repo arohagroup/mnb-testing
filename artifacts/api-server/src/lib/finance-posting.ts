@@ -4,6 +4,7 @@ import { postJournalEntry, validateJournalLines } from "./approval-links";
 import { isFixedAssetPostingAccount, isGroup, nextVoucherNumber } from "./accounting-rules";
 import { GRNI_FLOW, buildGrniReceiptLines, buildGrniReturnLines, buildMatchedInvoiceLines } from "./grni-accounting";
 import { financeVoucherTypeForSource } from "./finance-voucher-type";
+import { rejectTraining } from "./cash-controls";
 
 export type FinancePostingClient = {
   query: (text: string, values?: any[]) => Promise<{ rows: any[] }>;
@@ -490,6 +491,16 @@ export async function createFinancePostingEvent(
   request: FinancePostingRequest,
   actor = { id: "system", name: "Finance automation" },
 ) {
+  const source = request.sourcePayload && typeof request.sourcePayload === "object"
+    ? request.sourcePayload as Record<string, any>
+    : {};
+  rejectTraining(
+    request.description,
+    source.no, source.invoiceNo, source.orderNo, source.reference, source.vendorName,
+    source.employeeName, source.employee_name,
+    ...(Array.isArray(source.items) ? source.items.map((item: any) => item?.name ?? item?.itemName) : []),
+    ...(Array.isArray(source.payments) ? source.payments.map((payment: any) => payment?.reference) : []),
+  );
   await client.query(
     `SELECT pg_advisory_xact_lock(hashtext($1))`,
     [`finance_posting:${request.sourceType}:${request.sourceId}:${request.eventType}`],

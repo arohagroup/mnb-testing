@@ -27,6 +27,7 @@ import { getPosPaymentTotals } from "../lib/pos-payments";
 import { orderBalances } from "../lib/purchase-credit-policy";
 import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-workspace";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
+import { rejectTraining } from "../lib/cash-controls";
 import { correctFixedAssetPosting } from "../lib/fixed-asset-correction";
 import { buildGrniReceiptLines, GRNI_FLOW, receiptAccountingSnapshot } from "../lib/grni-accounting";
 import { hasModulePermission } from "../middlewares/authorization";
@@ -2925,6 +2926,10 @@ router.post("/cash-closings", async (req, res) => {
     if ([b.openingCash ?? 0, b.closingCash].some(v => v == null || String(v).trim() === '' || !Number.isFinite(Number(v)) || Number(v) < 0 || Math.abs(Number(v)*1000 - Math.round(Number(v)*1000)) > 1e-7)) {
       res.status(400).json({ error: "Enter non-negative opening and counted cash with up to three decimal places." }); return;
     }
+    if (b.openingCash == null || String(b.openingCash).trim() === "") {
+      res.status(400).json({ error: "Enter the opening till count. Do not assume an unverified opening balance." }); return;
+    }
+    rejectTraining(b.notes, b.reference);
     const posTotals = await getPosPaymentTotals(b.date, b.date, b.branch);
     let declaredPaymentTotals: Array<{
       payment_method_id: string;

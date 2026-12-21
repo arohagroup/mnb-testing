@@ -125,8 +125,8 @@ export default function CashClosing() {
   };
 
   const handleSave = () => {
-    if (!form.date || !form.cashier || !form.branch || form.closingCash.trim() === "") {
-      toast({ title: "Validation Error", description: "Date, cashier, branch and closing cash are required.", variant: "destructive" });
+    if (!form.date || !form.cashier || !form.branch || form.openingCash.trim() === "" || form.closingCash.trim() === "") {
+      toast({ title: "Validation Error", description: "Date, cashier, branch, opening cash count and closing cash count are required.", variant: "destructive" });
       return;
     }
     if (paymentReportLoading || paymentReportError) {
@@ -285,8 +285,9 @@ export default function CashClosing() {
               <Input value={form.cashier} onChange={e=>setForm(f=>({...f,cashier:e.target.value}))} placeholder="Cashier name" className="rounded-xl"/>
             </div>
             <div className="space-y-1.5">
-              <Label>Opening Cash (BHD)</Label>
-              <Input type="number" step="0.001" value={form.openingCash} onChange={e=>setForm(f=>({...f,openingCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
+              <Label>Opening Cash Count (BHD) *</Label>
+              <Input aria-label="Opening Cash Count (BHD)" required type="number" min="0" step="0.001" value={form.openingCash} onChange={e=>setForm(f=>({...f,openingCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
+              <p className="text-xs text-muted-foreground mt-1">Record the physical till count at shift start.</p>
             </div>
             <div className="col-span-2 rounded-xl border border-border p-3 space-y-2">
               <div className="flex items-center justify-between">
@@ -332,8 +333,8 @@ export default function CashClosing() {
               )}
             </div>
             <div className="space-y-1.5">
-              <Label>Closing Cash (BHD) *</Label>
-              <Input type="number" step="0.001" value={form.closingCash} onChange={e=>setForm(f=>({...f,closingCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
+              <Label>Closing Cash Count (BHD) *</Label>
+              <Input type="number" min="0" step="0.001" required value={form.closingCash} onChange={e=>setForm(f=>({...f,closingCash:e.target.value}))} placeholder="0.000" className="rounded-xl"/>
             </div>
             <div className="col-span-2 space-y-1.5">
               <Label>Notes</Label>
