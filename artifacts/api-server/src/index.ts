@@ -29,11 +29,9 @@ async function startServer() {
   if (isApiTestMode) {
     // Test requests must never bootstrap, seed, or migrate a database implicitly.
     await assertApiTestDatabaseReady();
-  } else {
-    if (
-      process.env.NODE_ENV !== "production" &&
-      process.env.SKIP_DATABASE_BOOTSTRAP !== "true"
-    ) {
+  } else if (process.env.SKIP_DATABASE_BOOTSTRAP !== "true") {
+    // The opt-out covers schema helpers as well as seeds: they issue DDL.
+    if (process.env.NODE_ENV !== "production") {
       // Payment schema initialization depends on the base orders table.
       await runSeed();
       await ensureAdminTables();

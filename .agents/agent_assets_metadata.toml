@@ -415,3 +415,17 @@ mtime_ms = 1797832815136
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/644de418-7755-4b3c-b33a-71dfffb4921f/abef6f86-e0f7-4fd3-bae2-78151a031bd8"
 storage_version_token = "1797832827977820"
 content_type = "text/html"
+
+[[outputs]]
+id = "7JmyODPdDoHBIJBwsdMDD"
+uri = "file://generated-artifacts/Neon-COA-reconciliation.html"
+type = "html"
+title = "Neon COA reconciliation · 1–21 December 2026"
+description = "Actual outlet and consolidated Trial Balance, hierarchy roll-up, module checks and accounts for review."
+logical_id = "04dc931f-0bdf-4826-919f-ffc56fa51600"
+content_hash = "sha256:affd25a38cf84affec612f499adac5f6dfda9c91a545b8bad0f0fd4673b9bb7d"
+size = 8441
+mtime_ms = 1797833355739
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/04dc931f-0bdf-4826-919f-ffc56fa51600/d01426aa-6e7e-4faa-8533-8ef7c82206fd"
+storage_version_token = "1797833364952386"
+content_type = "text/html"
