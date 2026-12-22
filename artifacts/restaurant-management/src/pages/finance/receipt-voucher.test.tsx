@@ -168,14 +168,11 @@ describe("Receipt Voucher entry form", () => {
     ]);
     renderPage();
 
-    const journalNoLink = await screen.findByRole("link", { name: "RV2026-12-003" });
+    const journalNoLink = await screen.findByRole("link", { name: /RV2026-12-003/ });
     expect(journalNoLink.getAttribute("href")).toBe("/finance/journal-entries?journal=je-1&from=receipt-voucher");
     expect(screen.getByText("RV-F479245")).toBeTruthy();
     expect(screen.getByText("RV-E96E138")).toBeTruthy();
-
-    const financeEntryLink = screen.getByRole("link", { name: /Journal linked/i });
-    expect(financeEntryLink.getAttribute("href")).toBe("/finance/journal-entries?journal=je-1&from=receipt-voucher");
-
+    expect(screen.queryByText("Finance Entry")).toBeNull();
     expect(screen.getByText("Not posted")).toBeTruthy();
   });
 });

@@ -254,7 +254,7 @@ export default function ReceiptVoucher() {
               data={filtered.map(receipt => ({
                 ...receipt,
                 receiptCode: `RV-${String(receipt.id).slice(0, 7).toUpperCase()}`,
-                journalVoucherNo: receipt.journalNo || "—",
+                journalVoucherNo: receipt.journalNo || (receipt.journalId ? "Journal linked" : "Not posted"),
                 invoiceCustomerDisplay: `${receipt.invoiceNo} · ${receipt.customerName || "—"}`,
                 payRefDisplay: [receipt.paymentMethodName || "—", receipt.reference].filter(Boolean).join(" · "),
                 amountNum: Number(receipt.amount ?? 0),
@@ -296,35 +296,20 @@ export default function ReceiptVoucher() {
                   field: "journalVoucherNo",
                   headerName: "Journal Voucher No.",
                   filterable: true,
-                  minWidth: 155,
+                  minWidth: 165,
                   cellClass: "font-mono text-xs font-medium",
-                  cellRenderer: ({ data: receipt }: { data?: any }) =>
-                    receipt?.journalId && receipt?.journalNo ? (
-                      <Link
-                        href={`/finance/journal-entries?journal=${encodeURIComponent(String(receipt.journalId))}&from=receipt-voucher`}
-                        className="text-primary hover:underline font-mono text-xs font-medium"
-                      >
-                        {receipt.journalNo}
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    ),
-                },
-                {
-                  colId: "financeEntry",
-                  headerName: "Finance Entry",
-                  minWidth: 130,
-                  excludeFromExport: true,
                   cellRenderer: ({ data: receipt }: { data?: any }) =>
                     receipt?.journalId ? (
                       <Link
                         href={`/finance/journal-entries?journal=${encodeURIComponent(String(receipt.journalId))}&from=receipt-voucher`}
-                        className="inline-flex items-center gap-1 text-primary hover:underline text-xs"
+                        className="inline-flex items-center gap-1 text-primary hover:underline font-mono text-xs font-medium"
                       >
-                        Journal linked <ExternalLink className="h-3 w-3" />
+                        {receipt.journalNo || "Journal linked"} <ExternalLink className="h-3 w-3 shrink-0" />
                       </Link>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3" /> Not posted</span>
+                      <span className="inline-flex items-center gap-1 text-xs font-sans text-amber-700">
+                        <AlertTriangle className="h-3 w-3 shrink-0" /> Not posted
+                      </span>
                     ),
                 },
               ]}
