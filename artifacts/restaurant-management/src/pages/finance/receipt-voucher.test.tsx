@@ -130,7 +130,7 @@ describe("Receipt Voucher entry form", () => {
   it("displays Journal Voucher No. and links directly to the filtered journal entry", async () => {
     mocks.receiptsList.mockResolvedValue([
       {
-        id: "receipt-uuid-1234",
+        id: "f479245a-0000-0000-0000-000000000001",
         postingEventId: "evt-1",
         journalId: "je-1",
         journalNo: "RV2026-12-003",
@@ -148,7 +148,7 @@ describe("Receipt Voucher entry form", () => {
         reason: null,
       },
       {
-        id: "receipt-uuid-5678",
+        id: "e96e138e-0000-0000-0000-000000000002",
         postingEventId: "evt-2",
         journalId: null,
         journalNo: null,
@@ -170,6 +170,8 @@ describe("Receipt Voucher entry form", () => {
 
     const journalNoLink = await screen.findByRole("link", { name: "RV2026-12-003" });
     expect(journalNoLink.getAttribute("href")).toBe("/finance/journal-entries?journal=je-1&from=receipt-voucher");
+    expect(screen.getByText("RV-F479245")).toBeTruthy();
+    expect(screen.getByText("RV-E96E138")).toBeTruthy();
 
     const financeEntryLink = screen.getByRole("link", { name: /Journal linked/i });
     expect(financeEntryLink.getAttribute("href")).toBe("/finance/journal-entries?journal=je-1&from=receipt-voucher");

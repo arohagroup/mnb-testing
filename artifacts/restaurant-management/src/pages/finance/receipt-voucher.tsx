@@ -253,7 +253,7 @@ export default function ReceiptVoucher() {
             <DataTable
               data={filtered.map(receipt => ({
                 ...receipt,
-                receiptCode: receipt.journalNo || `RV${String(receipt.date ?? "").slice(0, 4) || new Date().getFullYear()}-${String(receipt.date ?? "").slice(5, 7) || String(new Date().getMonth() + 1).padStart(2, "0")}-${String(receipt.id).slice(0, 6).toUpperCase()}`,
+                receiptCode: `RV-${String(receipt.id).slice(0, 7).toUpperCase()}`,
                 journalVoucherNo: receipt.journalNo || "—",
                 invoiceCustomerDisplay: `${receipt.invoiceNo} · ${receipt.customerName || "—"}`,
                 payRefDisplay: [receipt.paymentMethodName || "—", receipt.reference].filter(Boolean).join(" · "),
@@ -261,7 +261,7 @@ export default function ReceiptVoucher() {
                 statusDisplay: receipt.status === "NeedsReview" ? "Needs Review" : receipt.status,
               }))}
               columns={[
-                { field: "receiptCode", headerName: "Voucher No.", filterable: true, minWidth: 145, cellClass: "font-mono text-xs font-medium" },
+                { field: "receiptCode", headerName: "Receipt ID", filterable: true, minWidth: 125, cellClass: "font-mono text-xs font-medium" },
                 { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
                 { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
                 { field: "invoiceCustomerDisplay", headerName: "Invoice / Customer", filterable: true, minWidth: 185, flex: 1.5, cellClass: "font-medium" },
