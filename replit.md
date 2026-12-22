@@ -42,15 +42,16 @@ table error.
 
 The current Development environment has `USE_PRODUCTION_DATABASE=true` and
 `SKIP_DATABASE_BOOTSTRAP=true`. The API therefore selects
-`PRODUCTION_NEON_DATABASE_URL` when configured, otherwise `DATABASE_URL`, and
-skips automatic schema setup and demo seeding. The workspace provides
-`DATABASE_URL`; the original Neon credentials were not included in the import.
+`PRODUCTION_NEON_DATABASE_URL`, then `NEON_DATABASE_URL`, then `DATABASE_URL`,
+and skips automatic schema setup and demo seeding. `NEON_DATABASE_URL` is now
+configured; after restarting the API, its staff login query succeeds against
+that database. Restart the API workflow after changing database secrets.
 
 `SKIP_DATABASE_BOOTSTRAP=true` prevents startup-time schema changes and seeds,
 but it does not make the application read-only. Authenticated actions in the
-preview can write to the selected database. Treat preview data as production
-data; do not run demo seeders, migrations, or unreviewed data-changing actions.
-Restart the API workflow after changing database secrets.
+preview can write to the selected database. Confirm that the configured Neon
+target is the intended one before using authenticated write actions. Do not run
+demo seeders, migrations, or unreviewed data-changing actions.
 The published API uses the same production-mode connection selection.
 Production-mode API startup skips automatic schema creation and demo-data
 seeding; confirm the production schema before publishing, as the app expects its
