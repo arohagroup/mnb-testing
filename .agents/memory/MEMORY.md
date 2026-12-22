@@ -47,3 +47,4 @@
 - [Business document number policy](document-number-policy.md) — use short module/year sequences for new visible document references; preserve internal UUID links and posted historical numbers.
 - [P2P balance policy](p2p-balance-policy.md) — separate unreceived PO commitments, GRNI, supplier AP and bank payments; user requires tabular linked flows and explicit allocations.
 - [Multi-level Chart of Accounts](coa-hierarchy.md) — retain legacy codes internally, but never display or export them; use the 6-digit current code.
+- [Workspace dependency restore](workspace-dependency-restore.md) — when package firewall blocks a lockfile version, update compatible workspace resolutions and check optional peer versions before retrying.

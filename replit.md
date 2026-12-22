@@ -40,20 +40,17 @@ table error.
 
 ## Database
 
-This imported workspace uses `USE_PRODUCTION_DATABASE=false` in development.
-The original external database secrets (`NEON_DATABASE_URL` and
-`PRODUCTION_NEON_DATABASE_URL`) were not included in the import. The preview
-therefore uses the workspace's `DATABASE_URL`; it was empty on import and has
-been initialized with a read-only production snapshot. Development uses
-`SKIP_DATABASE_BOOTSTRAP=true` so startup does not add demo records or alter
-the copied schema. Original live restaurant records are not changed by the
-development app.
+The current Development environment has `USE_PRODUCTION_DATABASE=true` and
+`SKIP_DATABASE_BOOTSTRAP=true`. The API therefore selects
+`PRODUCTION_NEON_DATABASE_URL` when configured, otherwise `DATABASE_URL`, and
+skips automatic schema setup and demo seeding. The workspace provides
+`DATABASE_URL`; the original Neon credentials were not included in the import.
 
-Keep `USE_PRODUCTION_DATABASE=false` for this isolated preview. Setting it to
-`true` runs the API in production mode and selects
-`PRODUCTION_NEON_DATABASE_URL` (falling back to `DATABASE_URL` if absent).
-Reconnect an external database only deliberately: a preview connected to live
-data can modify it. Restart the API workflow after changing database secrets.
+`SKIP_DATABASE_BOOTSTRAP=true` prevents startup-time schema changes and seeds,
+but it does not make the application read-only. Authenticated actions in the
+preview can write to the selected database. Treat preview data as production
+data; do not run demo seeders, migrations, or unreviewed data-changing actions.
+Restart the API workflow after changing database secrets.
 The published API uses the same production-mode connection selection.
 Production-mode API startup skips automatic schema creation and demo-data
 seeding; confirm the production schema before publishing, as the app expects its
