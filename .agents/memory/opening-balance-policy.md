@@ -19,4 +19,8 @@ Opening-balance postings use the existing monthly voucher sequence: GL openings 
 
 **Why:** The user asked to replace UUID-like opening-balance references with the established voucher template, while preserving the accounting audit trail.
 
-**How to apply:** Allocate voucher numbers only when an independent approver posts the transaction. Do not renumber historical posted journals without explicit approval.
+Existing posted opening-balance references remain unchanged; the user chose to keep them.
+
+**Why:** Renumbering posted references can affect the audit trail, and the user explicitly chose to preserve existing numbers.
+
+**How to apply:** Allocate voucher numbers only when an independent approver posts the transaction. Never migrate historical opening-balance references unless the user changes this decision.
