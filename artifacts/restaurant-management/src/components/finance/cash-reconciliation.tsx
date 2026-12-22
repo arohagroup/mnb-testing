@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { businessDay, cashDay, cashMapping } from '@/lib/cash-book';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useStaffAuth } from '@/context/auth-context';
 import { CashHandover } from '@/components/finance/cash-handover';
 
@@ -83,15 +84,21 @@ export function CashReconciliation() {
         {canReadCounts && (
           <label className="block w-full max-w-sm space-y-1 font-medium text-foreground">
             <span>Count source</span>
-            <select
-              aria-label="Count source"
-              className="block h-10 w-full min-w-[220px] rounded-xl border border-input bg-background px-3 text-sm font-normal shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              value={source}
-              onChange={e=>{setSource(e.target.value);setCount('');}}
+            <Select
+              value={source || "__manual__"}
+              onValueChange={value=>{setSource(value === "__manual__" ? '' : value);setCount('');}}
             >
-              <option value="">Compare manually</option>
-              {matches.map(c=><option key={c.id} value={c.id}>{c.no} · {c.shift}</option>)}
-            </select>
+              <SelectTrigger
+                aria-label="Count source"
+                className="h-10 w-full min-w-[220px] rounded-xl border-input bg-background px-3 text-sm font-normal shadow-sm"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start">
+                <SelectItem value="__manual__">Compare manually</SelectItem>
+                {matches.map(c=><SelectItem key={c.id} value={c.id}>{c.no} · {c.shift}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
         )}
         <label>Physical cash<Input className="mt-1 w-40" type="number" min="0" step="0.001" placeholder="Counted BHD" readOnly={!!source} value={physical ?? ''} onChange={e=>setCount(e.target.value)}/></label>
