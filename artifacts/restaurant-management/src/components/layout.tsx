@@ -155,7 +155,13 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Trial Balance", href: "/finance/trial-balance", locked: false },
       { label: "Profit & Loss", href: "/finance/pnl", locked: false },
       { label: "Balance Sheet", href: "/finance/balance-sheet", locked: false },
-      { label: "Accounts Payable", href: "/finance/payable", locked: false },
+      {
+        label: "Accounts Payable", href: "/finance/payable", locked: false, children: [
+          { label: "Open Bills", href: "/finance/payable", locked: false, permission: "finance" },
+          { label: "All Vendors", href: "/procurement/all-vendors", locked: false, permission: "procurement" },
+          { label: "Vendor Payments", href: "/procurement/vendor-payments", locked: false, permission: "procurement" },
+        ],
+      },
       {
         label: "Accounts Receivable", href: "/finance/receivable", locked: false, children: [
           { label: "Open Invoices", href: "/finance/receivable", locked: false, permission: "finance" },
@@ -285,6 +291,22 @@ function getOpenSectionsForPath(path: string) {
   }, {});
 }
 
+function getOpenSubGroupsForPath(path: string) {
+  const groups: Record<string, boolean> = { "/invoicing": true };
+  for (const section of NAV_SECTIONS) {
+    for (const item of section.items) {
+      if (
+        item.children?.some(
+          (child) => path === child.href || path.startsWith(`${child.href}/`),
+        )
+      ) {
+        groups[item.href] = true;
+      }
+    }
+  }
+  return groups;
+}
+
 export function AppLayout({ children }: LayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -328,10 +350,13 @@ export function AppLayout({ children }: LayoutProps) {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(
     () => getOpenSectionsForPath(location),
   );
-  const [openSubGroups, setOpenSubGroups] = useState<Record<string, boolean>>({ "/invoicing": true });
+  const [openSubGroups, setOpenSubGroups] = useState<Record<string, boolean>>(
+    () => getOpenSubGroupsForPath(location),
+  );
 
   useEffect(() => {
     setOpenSections(getOpenSectionsForPath(location));
+    setOpenSubGroups((prev) => ({ ...prev, ...getOpenSubGroupsForPath(location) }));
   }, [location]);
 
   useEffect(() => {

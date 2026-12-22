@@ -3,10 +3,12 @@ import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import { NAV_SECTIONS } from "@/components/layout";
 import Payable from "./finance/payable";
 import VendorPayments from "./procurement/vendor-payments";
 
 vi.mock("@/lib/api", () => ({ api: {
+  accounts: { list: vi.fn().mockResolvedValue([]) },
   finance: { accountsPayable: vi.fn() },
   vendors: { list: vi.fn() },
   vendorPayments: { list: vi.fn(), options: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -25,6 +27,8 @@ const wrap = (ui: React.ReactElement) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/finance/payable");
   vi.mocked(api.finance.accountsPayable).mockResolvedValue(report as any);
   vi.mocked(api.vendors.list).mockResolvedValue([{ id: "supplier", name: "ABC Spices" }]);
   vi.mocked(api.vendorPayments.list).mockResolvedValue([]);
@@ -168,5 +172,116 @@ describe("Supplier invoice payable flow", () => {
     await waitFor(() => expect(api.vendorPayments.update).toHaveBeenCalledWith("vp-3", {
       status: "Completed", purchaseInvoiceId: 1,
     }));
+  });
+
+  it("mirrors the Accounts Receivable side-menu dropdown for Accounts Payable without altering AR", () => {
+    const finance = NAV_SECTIONS.find((section) => section.id === "finance");
+    const ap = finance?.items.find((item) => item.label === "Accounts Payable");
+    const ar = finance?.items.find((item) => item.label === "Accounts Receivable");
+
+    expect(ap?.children?.map((c) => ({ label: c.label, href: c.href }))).toEqual([
+      { label: "Open Bills", href: "/finance/payable" },
+      { label: "All Vendors", href: "/procurement/all-vendors" },
+      { label: "Vendor Payments", href: "/procurement/vendor-payments" },
+    ]);
+    expect(ar?.children?.map((c) => ({ label: c.label, href: c.href }))).toEqual([
+      { label: "Open Invoices", href: "/finance/receivable" },
+      { label: "All Customer", href: "/finance/all-customers" },
+    ]);
+  });
+
+  it("filters supplier bills by payable view and persists selection across pagination and remount", async () => {
+    const manyInvoices = [
+      ...Array.from({ length: 22 }, (_, i) => ({
+        id: i + 1,
+        no: `PUR-OPEN-${String(i + 1).padStart(2, "0")}`,
+        vendor: `Open Vendor ${i + 1}`,
+        branch: "Hoora",
+        date: "2026-12-10",
+        total: 100,
+        status: "Received",
+        outstandingAmount: i === 0 ? 40 : 100,
+        paidAmount: i === 0 ? 60 : 0,
+        creditAmount: 0,
+        supplierCredit: 0,
+        netBalance: i === 0 ? 40 : 100,
+        postingStatus: "Posted",
+      })),
+      {
+        id: 100,
+        no: "PUR-PAID-01",
+        vendor: "Settled Vendor",
+        branch: "Hoora",
+        date: "2026-12-01",
+        total: 50,
+        status: "Paid",
+        outstandingAmount: 0,
+        paidAmount: 50,
+        creditAmount: 0,
+        supplierCredit: 0,
+        netBalance: 0,
+        postingStatus: "Posted",
+      },
+      {
+        id: 101,
+        no: "PUR-REVIEW-01",
+        vendor: "Review Vendor",
+        branch: "Hoora",
+        date: "2026-12-05",
+        total: 75,
+        status: "Received",
+        outstandingAmount: 75,
+        paidAmount: 0,
+        creditAmount: 0,
+        supplierCredit: 0,
+        netBalance: 75,
+        postingStatus: "NeedsReview",
+      },
+    ];
+    vi.mocked(api.finance.accountsPayable).mockResolvedValue({
+      ...report,
+      invoices: manyInvoices,
+    } as any);
+
+    const user = userEvent.setup();
+    const firstMount = wrap(<Payable />);
+
+    const select = (await screen.findByTestId("select-payable-status")) as HTMLSelectElement;
+    expect(select.value).toBe("all");
+    await screen.findByText("PUR-OPEN-01");
+
+    // Filter to Open / unpaid bills (23 rows: 22 open + 1 needs-review open; excludes PUR-PAID-01)
+    await user.selectOptions(select, "open");
+    expect(select.value).toBe("open");
+    expect(window.location.search).toBe("?status=open");
+
+    const invoicesGrid = screen.getByRole("grid", { name: "Supplier invoice details" });
+    expect(within(invoicesGrid).queryByText("PUR-PAID-01")).toBeNull();
+
+    // Navigate to page 2 of AG Grid pagination and confirm filter persists
+    const nextPageButton = screen.getByRole("button", { name: "Go to next page" });
+    await user.click(nextPageButton);
+    expect((screen.getByTestId("select-payable-status") as HTMLSelectElement).value).toBe("open");
+    expect(within(invoicesGrid).queryByText("PUR-PAID-01")).toBeNull();
+    expect(await within(invoicesGrid).findByText("PUR-OPEN-21")).toBeTruthy();
+
+    // Filter to Paid / settled bills
+    await user.selectOptions(select, "settled");
+    expect(await within(invoicesGrid).findByText("PUR-PAID-01")).toBeTruthy();
+    expect(within(invoicesGrid).queryByText("PUR-OPEN-01")).toBeNull();
+
+    // Filter to Needs accounting review
+    await user.selectOptions(select, "needs_review");
+    expect(await within(invoicesGrid).findByText("PUR-REVIEW-01")).toBeTruthy();
+    expect(within(invoicesGrid).queryByText("PUR-OPEN-01")).toBeNull();
+
+    // Remount and confirm selection persists via URL/sessionStorage
+    firstMount.unmount();
+    wrap(<Payable />);
+    const remountSelect = (await screen.findByTestId("select-payable-status")) as HTMLSelectElement;
+    expect(remountSelect.value).toBe("needs_review");
+    const remountGrid = await screen.findByRole("grid", { name: "Supplier invoice details" });
+    expect(await within(remountGrid).findByText("PUR-REVIEW-01")).toBeTruthy();
+    expect(within(remountGrid).queryByText("PUR-PAID-01")).toBeNull();
   });
 });

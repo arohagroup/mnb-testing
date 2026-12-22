@@ -102,6 +102,10 @@ export interface DataTableProps<T extends Record<string, any> = Record<string, a
   getRowId?: (row: T) => string;
   /** Expose the Community Grid API for page-specific filtered exports. */
   onGridApiReady?: (api: GridApi<T>) => void;
+  /** Enable built-in AG Grid pagination (default: false). */
+  pagination?: boolean;
+  /** Number of rows per page when pagination is enabled (default: 20). */
+  paginationPageSize?: number;
   /** Additional CSS class on the outer container. */
   className?: string;
   /** Optional test ID on the outer container. */
@@ -306,6 +310,8 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
   onRowClicked,
   getRowId,
   onGridApiReady,
+  pagination = false,
+  paginationPageSize = 20,
   className,
   "data-testid": testId,
 }: DataTableProps<T>) {
@@ -683,6 +689,9 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
           rowHeight={rowHeight}
           headerHeight={headerHeight}
           pinnedBottomRowData={pinnedBottomRowData}
+          pagination={pagination}
+          paginationPageSize={paginationPageSize}
+          paginationPageSizeSelector={pagination ? [10, 20, 50, 100] : false}
           loading={loading}
           animateRows={false}
           suppressCellFocus={false}

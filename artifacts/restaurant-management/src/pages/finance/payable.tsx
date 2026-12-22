@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,101 @@ import { api } from "@/lib/api";
 import { OpeningBalanceSummary } from "@/components/finance/opening-balance-summary";
 
 const fmtBHD = (v: number) => `BHD ${Number(v).toFixed(3)}`;
+
+export type PayableStatusFilter =
+  | "all"
+  | "open"
+  | "partially_paid"
+  | "overdue_60"
+  | "settled"
+  | "supplier_credit"
+  | "needs_review";
+
+const PAYABLE_FILTER_OPTIONS: Array<{ value: PayableStatusFilter; label: string }> = [
+  { value: "all", label: "All supplier bills" },
+  { value: "open", label: "Open / unpaid bills" },
+  { value: "partially_paid", label: "Partially paid" },
+  { value: "overdue_60", label: "Overdue (>60 days)" },
+  { value: "settled", label: "Paid / settled bills" },
+  { value: "supplier_credit", label: "Supplier credits" },
+  { value: "needs_review", label: "Needs accounting review" },
+];
+
+const PAYABLE_FILTER_VALUES = new Set<string>(PAYABLE_FILTER_OPTIONS.map((o) => o.value));
+const PAYABLE_FILTER_STORAGE_KEY = "ap_payable_status_filter";
+
+function readInitialPayableFilter(): PayableStatusFilter {
+  if (typeof window === "undefined") return "all";
+  try {
+    const param = new URLSearchParams(window.location.search).get("status");
+    if (param && PAYABLE_FILTER_VALUES.has(param)) return param as PayableStatusFilter;
+  } catch {
+    // ignore malformed URL
+  }
+  try {
+    const stored = window.sessionStorage.getItem(PAYABLE_FILTER_STORAGE_KEY);
+    if (stored && PAYABLE_FILTER_VALUES.has(stored)) return stored as PayableStatusFilter;
+  } catch {
+    // ignore storage access errors
+  }
+  return "all";
+}
+
+function invoiceAgeDays(dateStr: unknown): number | null {
+  if (!dateStr) return null;
+  const timestamp = new Date(String(dateStr)).getTime();
+  if (!Number.isFinite(timestamp)) return null;
+  return Math.floor((Date.now() - timestamp) / 86400000);
+}
+
+function matchesPayableInvoiceFilter(invoice: any, filter: PayableStatusFilter): boolean {
+  if (filter === "all") return true;
+  const outstanding = Number(invoice.outstanding_amount ?? invoice.outstandingAmount ?? invoice.total ?? 0);
+  const paid = Number(invoice.paid_amount ?? invoice.paidAmount ?? 0);
+  const credit = Number(invoice.credit_amount ?? invoice.creditAmount ?? 0);
+  const supplierCredit = Number(invoice.supplier_credit ?? invoice.supplierCredit ?? 0);
+  const postingStatus = String(invoice.postingStatus ?? "");
+  const days = invoiceAgeDays(invoice.date ?? invoice.issueDate);
+
+  switch (filter) {
+    case "open":
+      return outstanding > 0.0005;
+    case "partially_paid":
+      return outstanding > 0.0005 && (paid > 0.0005 || credit > 0.0005);
+    case "overdue_60":
+      return outstanding > 0.0005 && days !== null && days > 60;
+    case "settled":
+      return outstanding <= 0.0005 && supplierCredit <= 0.0005;
+    case "supplier_credit":
+      return supplierCredit > 0.0005;
+    case "needs_review":
+      return postingStatus !== "Posted";
+    default:
+      return true;
+  }
+}
+
+function matchesPayableOpeningFilter(row: any, filter: PayableStatusFilter): boolean {
+  const net = Number(row.netBalance ?? 0);
+  const days = invoiceAgeDays(row.date);
+  switch (filter) {
+    case "all":
+      return true;
+    case "open":
+      return net > 0.0005;
+    case "overdue_60":
+      return net > 0.0005 && days !== null && days > 60;
+    case "supplier_credit":
+      return net < -0.0005;
+    case "settled":
+      return Math.abs(net) <= 0.0005;
+    case "partially_paid":
+    case "needs_review":
+      return false;
+    default:
+      return true;
+  }
+}
 
 function ageLabel(dateStr: string): { label: string; color: string } {
   if (!dateStr) return { label: "—", color: "" };
@@ -23,7 +118,31 @@ function ageLabel(dateStr: string): { label: string; color: string } {
 
 export default function Payable() {
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<PayableStatusFilter>(readInitialPayableFilter);
   const { data, isLoading, isError } = useQuery({ queryKey: ["accounts-payable"], queryFn: api.finance.accountsPayable, refetchInterval: 30_000 });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(PAYABLE_FILTER_STORAGE_KEY, statusFilter);
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      const url = new URL(window.location.href);
+      if (statusFilter === "all") {
+        url.searchParams.delete("status");
+      } else {
+        url.searchParams.set("status", statusFilter);
+      }
+      const next = `${url.pathname}${url.search}${url.hash}`;
+      if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+        window.history.replaceState(window.history.state, "", next);
+      }
+    } catch {
+      // ignore history errors in non-browser environments
+    }
+  }, [statusFilter]);
 
   const pos: any[] = (data as any)?.invoices ?? [];
   const payments: any[] = (data as any)?.payments ?? [];
@@ -31,14 +150,22 @@ export default function Payable() {
   const q = search.trim().toLowerCase();
   const containsSearch = (...values: unknown[]) => !q || values.some(value => String(value ?? "").toLowerCase().includes(q));
   const filteredOpenings = openingRows.filter(row =>
-    containsSearch(row.name, row.transactionNo, row.batchNo, row.reference, row.branch));
-  const filtered = pos.filter(p => containsSearch(
-    p.no, p.id, p.invoiceNo, p.invoice_no, p.vendor, p.branch,
-    p.purchaseOrderNo, p.poRef, p.goodsReceiptNo, p.goods_receipt_no,
-  ));
+    matchesPayableOpeningFilter(row, statusFilter)
+    && containsSearch(row.name, row.transactionNo, row.batchNo, row.reference, row.branch));
+  const filtered = pos.filter(p =>
+    matchesPayableInvoiceFilter(p, statusFilter)
+    && containsSearch(
+      p.no, p.id, p.invoiceNo, p.invoice_no, p.vendor, p.branch,
+      p.purchaseOrderNo, p.poRef, p.goodsReceiptNo, p.goods_receipt_no,
+    ));
   const invoiceById = new Map(pos.map(invoice => [String(invoice.id), invoice]));
+  const filteredInvoiceIds = new Set(filtered.map(invoice => String(invoice.id)));
   const filteredPayments = payments.filter(payment => {
-    const invoice = invoiceById.get(String(payment.purchaseInvoiceId ?? payment.purchase_invoice_id ?? ""));
+    const invoiceId = String(payment.purchaseInvoiceId ?? payment.purchase_invoice_id ?? "");
+    if (statusFilter !== "all" && (!invoiceId || !filteredInvoiceIds.has(invoiceId))) {
+      return false;
+    }
+    const invoice = invoiceById.get(invoiceId);
     return containsSearch(
       payment.no, payment.paymentNo, payment.vendorName, payment.vendor_name, payment.vendor,
       payment.date, payment.paymentDate, payment.method, payment.bank, payment.reference,
@@ -47,6 +174,7 @@ export default function Payable() {
       invoice?.goodsReceiptNo,
     );
   });
+  const activeFilterLabel = PAYABLE_FILTER_OPTIONS.find((o) => o.value === statusFilter)?.label ?? "All supplier bills";
 
   const openPoValue = filtered.reduce((s,p)=>s+Number(p.outstanding_amount ?? p.outstandingAmount ?? p.total ?? 0),0)
     + filteredOpenings.reduce((sum, row) => sum + Math.max(0, Number(row.netBalance)), 0);
@@ -103,16 +231,32 @@ export default function Payable() {
 
   return (
     <div className="p-4 md:p-8 max-w-[1400px] mx-auto space-y-6 animate-in fade-in duration-400 pb-20">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Accounts Payable</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             Finalized supplier invoices and approved opening balances, less completed payments and credits. Purchase orders and GRNs are not counted as a second debt.
           </p>
         </div>
-        <div className="relative w-full sm:w-[26rem]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-          <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search vendors, invoices, payments, references…" className="pl-9 rounded-xl"/>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div>
+            <label htmlFor="payable-status" className="block text-xs text-muted-foreground mb-1">Payable view</label>
+            <select
+              id="payable-status"
+              data-testid="select-payable-status"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as PayableStatusFilter)}
+              className="h-10 rounded-xl border bg-background px-3 text-sm"
+            >
+              {PAYABLE_FILTER_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
+            <Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search vendors, invoices, payments…" className="pl-9 rounded-xl"/>
+          </div>
         </div>
       </div>
 
@@ -198,11 +342,13 @@ export default function Payable() {
 
         <Card className="rounded-2xl border overflow-hidden">
           <div className="px-6 py-4 border-b bg-muted/20">
-            <h2 className="font-semibold">Supplier Invoice Details</h2>
+            <h2 className="font-semibold">Supplier Invoice Details — {activeFilterLabel}</h2>
             <p className="text-xs text-muted-foreground mt-1">Invoice references are linked to their source PO and GRN when recorded.</p>
           </div>
           <div className="p-4">
             <DataTable
+              pagination
+              paginationPageSize={20}
               data={filtered.map((p: any) => {
                 const age = ageLabel(p.date ?? p.issueDate);
                 return {
@@ -246,14 +392,14 @@ export default function Payable() {
                 grnRefDisplay: "Outstanding invoice total",
                 outstandingNum: filtered.reduce((sum, invoice) => sum + Number(invoice.outstanding_amount ?? invoice.outstandingAmount ?? invoice.total ?? 0), 0),
               }] : undefined}
-              exportFilename="supplier_invoice_details"
-              emptyMessage="No supplier invoices match this search."
+              exportFilename={`supplier_invoice_details_${statusFilter}`}
+              emptyMessage="No supplier invoices match this filter."
               ariaLabel="Supplier invoice details"
               getRowId={(row) => String(row.id)}
             />
           </div>
         </Card>
-      {!isLoading && data !== undefined && <OpeningBalanceSummary party="vendor" search={search} lines={(data as any)?.openingBalances ?? (data as any)?.opening_balances} />}
+      {!isLoading && data !== undefined && <OpeningBalanceSummary party="vendor" search={search} lines={filteredOpenings} />}
       {isError && data !== undefined && (
         <p role="status" className="text-sm text-amber-700">Could not refresh accounts payable. Showing the last loaded data.</p>
       )}
