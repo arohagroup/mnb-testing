@@ -136,7 +136,7 @@ export default function JournalRegister() {
                 creatorDisplay: formatFinanceCreator(e.created_by),
               }))}
               columns={[
-                { field: "no", headerName: "Voucher No", filterable: true, minWidth: 120, cellClass: "font-mono text-xs font-medium text-primary" },
+                { field: "no", headerName: "Voucher No", filterable: true, minWidth: 140, cellClass: "font-mono text-xs font-medium text-primary" },
                 { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
                 {
                   field: "voucher_type",

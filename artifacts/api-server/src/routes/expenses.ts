@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { rejectTraining } from "../lib/cash-controls";
 import { Router } from "express";
 import { db, pool } from "@workspace/db";
@@ -6,7 +7,7 @@ import { and, inArray, ne, sql } from "drizzle-orm";
 import { expenseBranchesForOutlets, RESTAURANT_OUTLETS } from "../lib/outlets";
 import { ensureApprovalLinkSchema, submitForApprovalInTransaction } from "../lib/approval-links";
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
-import { isGroup } from "../lib/accounting-rules";
+import { isGroup, nextMonthlyVoucherNumber } from "../lib/accounting-rules";
 import { resolveExpensePaymentAccountId, type ExpensePaymentMethod } from "../lib/expense-payment-accounting";
 import { createExpensePaymentPosting } from "../lib/expense-payment-posting";
 
@@ -222,10 +223,9 @@ router.post("/expenses", async (req, res) => {
     await ensureApprovalLinkSchema();
     client = await pool.connect();
     await client.query("BEGIN");
-    const count = await client.query(`SELECT COUNT(*)::int AS count FROM expenses`);
-    const newNo = String(req.body?.no ?? "") ||
-      `EXP-${new Date().getFullYear()}-${String(Number(count.rows[0]?.count ?? 0) + 1).padStart(3, "0")}`;
-    const newId = String(req.body?.id ?? newNo);
+    const newNo = String(req.body?.no ?? "").trim() ||
+      await nextMonthlyVoucherNumber(client, "expenses", "EXP", value.date, 3);
+    const newId = String(req.body?.id ?? randomUUID());
     const inserted = await client.query(
       `INSERT INTO expenses
          (id,no,date,branch,category,description,amount,method,supplier,reference,

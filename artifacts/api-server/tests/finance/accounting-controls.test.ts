@@ -116,18 +116,18 @@ test("new document numbers use readable module, year, and short sequence", async
   assert.deepEqual(queries[1].params, ["EINV-2026-"]);
 });
 
-test("automatic journals use the existing voucher number format", async () => {
+test("automatic journals use the monthly voucher number format", async () => {
   const client = {
     async query(sql: string, params: any[] = []) {
       if (/SELECT COALESCE\(MAX\(substring\(no/i.test(sql)) return { rows: [{ next: "7" }] };
       if (/pg_advisory_xact_lock/i.test(sql)) {
-        assert.deepEqual(params, ["document_number:journal_entries:PV-2026-"]);
+        assert.deepEqual(params, ["voucher_number:journal_entries:PV2026-11-"]);
       }
       return { rows: [] };
     },
   };
 
-  assert.equal(await nextVoucherNumber(client, "PV", "2026-11-13"), "PV-2026-007");
+  assert.equal(await nextVoucherNumber(client, "PV", "2026-11-13"), "PV2026-11-007");
 });
 
 test("Draft -> Pending -> Approved -> Posted keeps approval separate and posting idempotent", async () => {

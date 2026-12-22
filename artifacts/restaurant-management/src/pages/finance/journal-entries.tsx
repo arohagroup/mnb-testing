@@ -698,7 +698,7 @@ export default function JournalEntries() {
               };
             })}
             columns={[
-              { field: "no", headerName: "No", filterable: true, minWidth: 115, cellClass: "font-mono text-xs font-medium text-primary" },
+              { field: "no", headerName: "No", filterable: true, minWidth: 140, cellClass: "font-mono text-xs font-medium text-primary" },
               { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
               { field: "voucher_type", headerName: "Type", filterable: true, minWidth: 95, cellRenderer: ({ value }: { value?: string }) => <Badge variant="outline" className="text-xs">{value}</Badge> },
               { field: "displayDesc", headerName: "Description", filterable: true, minWidth: 175, flex: 1.5 },

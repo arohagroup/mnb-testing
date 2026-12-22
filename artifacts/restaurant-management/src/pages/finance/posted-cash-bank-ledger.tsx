@@ -78,7 +78,7 @@ export function PostedCashBankLedger() {
           data={lines.map((line: any) => ({ ...line, account: accountDisplayLabel(active), path: paths.get(String(active.id)) }))}
           columns={[
             { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
-            { field: "voucher", headerName: "Journal", filterable: true, minWidth: 115, cellClass: "font-mono text-xs text-primary" },
+            { field: "voucher", headerName: "Journal", filterable: true, minWidth: 140, cellClass: "font-mono text-xs text-primary" },
             { colId: "referenceNo", headerName: "Source reference", filterable: true, minWidth: 130, valueGetter: ({ data }: any) => data?.referenceNo ?? data?.reference_no ?? "" },
             { field: "account", headerName: "Account", minWidth: 170 },
             { field: "path", tooltipField: "path", headerName: "Class / Group / Head", minWidth: 190 },

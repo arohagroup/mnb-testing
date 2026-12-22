@@ -175,7 +175,7 @@ export default function ReceiptVoucher() {
   const filtered = receipts.filter(receipt => {
     const query = search.trim().toLowerCase();
     const matchesSearch = !query || [
-      receipt.id, receipt.invoiceNo, receipt.customerName, receipt.reference, receipt.paymentMethodName,
+      receipt.id, receipt.journalNo, receipt.invoiceNo, receipt.customerName, receipt.reference, receipt.paymentMethodName,
     ].some(value => String(value ?? "").toLowerCase().includes(query));
     return matchesSearch
       && (branchFilter === "All Branches" || receipt.branch === branchFilter)
@@ -253,14 +253,14 @@ export default function ReceiptVoucher() {
             <DataTable
               data={filtered.map(receipt => ({
                 ...receipt,
-                receiptCode: `RV-${String(receipt.id).slice(0, 8).toUpperCase()}`,
+                receiptCode: receipt.journalNo || `RV${String(receipt.date ?? "").slice(0, 4) || new Date().getFullYear()}-${String(receipt.date ?? "").slice(5, 7) || String(new Date().getMonth() + 1).padStart(2, "0")}-${String(receipt.id).slice(0, 6).toUpperCase()}`,
                 invoiceCustomerDisplay: `${receipt.invoiceNo} · ${receipt.customerName || "—"}`,
                 payRefDisplay: [receipt.paymentMethodName || "—", receipt.reference].filter(Boolean).join(" · "),
                 amountNum: Number(receipt.amount ?? 0),
                 statusDisplay: receipt.status === "NeedsReview" ? "Needs Review" : receipt.status,
               }))}
               columns={[
-                { field: "receiptCode", headerName: "Receipt ID", filterable: true, minWidth: 120, cellClass: "font-mono text-xs" },
+                { field: "receiptCode", headerName: "Voucher No.", filterable: true, minWidth: 145, cellClass: "font-mono text-xs font-medium" },
                 { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
                 { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
                 { field: "invoiceCustomerDisplay", headerName: "Invoice / Customer", filterable: true, minWidth: 185, flex: 1.5, cellClass: "font-medium" },
@@ -334,7 +334,7 @@ export default function ReceiptVoucher() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="receipt-voucher-no">Voucher No.</Label>
-                  <Input id="receipt-voucher-no" value="Auto-generated on save" readOnly className="bg-muted/30" />
+                  <Input id="receipt-voucher-no" value="Auto-generated on save (e.g. RV2026-12-001)" readOnly className="bg-muted/30" />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="receipt-date">Date</Label>

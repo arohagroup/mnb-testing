@@ -620,7 +620,7 @@ export default function BankReconciliation() {
                           columns={[
                             { field: "rowNum", headerName: "#", maxWidth: 50, cellClass: "font-mono text-[#9ba39b]" },
                             { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 95 },
-                            { field: "voucher", headerName: "Voucher", filterable: true, minWidth: 105, cellClass: "font-mono font-semibold text-[#586a5d]" },
+                            { field: "voucher", headerName: "Voucher", filterable: true, minWidth: 140, cellClass: "font-mono font-semibold text-[#586a5d]" },
                             { field: "detailsDisplay", headerName: "Branch / details", filterable: true, minWidth: 160, flex: 1.4 },
                             { field: "debitNum", headerName: "Debit", dataType: "currency", minWidth: 105, cellClass: "text-[#4d7955]", valueFormatter: ({ value }) => (Number(value) ? fmt(value) : "—") },
                             { field: "creditNum", headerName: "Credit", dataType: "currency", minWidth: 105, cellClass: "text-[#a35746]", valueFormatter: ({ value }) => (Number(value) ? fmt(value) : "—") },

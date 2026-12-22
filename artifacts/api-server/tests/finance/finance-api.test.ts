@@ -1790,7 +1790,7 @@ test("mapped invoice receipt posts one balanced cash-to-receivables journal with
   assert.equal(saved.status, "Posted");
   assert.equal(saved.journal_id, state.journal.id);
   assert.equal(state.journal.status, "Posted");
-  assert.match(state.journal.no, /^BRV-2026-\d{3}$/);
+  assert.match(state.journal.no, /^BRV2026-11-\d{3}$/);
   assert.deepEqual(state.journal.lines.map((line: any) => line.accountId), ["receipt-cash", "receipt-ar"]);
   assert.equal(state.journal.lines.reduce((sum: number, line: any) => sum + line.debit, 0), 35);
   assert.equal(state.journal.lines.reduce((sum: number, line: any) => sum + line.credit, 0), 35);
@@ -1941,7 +1941,7 @@ test("posting review retries rebuild lines from current mappings and post once",
   }), true, "A captured, verified ingredient cost may be retried");
   const result = await retryFinancePostingEvent(client, event.id);
   assert.equal(result.status, "Posted");
-  assert.match(state.journal.no, /^JV-2026-\d{3}$/);
+  assert.match(state.journal.no, /^JV2026-09-\d{3}$/);
   assert.equal(state.accounts[0].balance, 25.5);
   assert.equal(state.accounts[1].balance, 25.5);
   await assert.rejects(() => retryFinancePostingEvent(client, event.id), /Only NeedsReview/);

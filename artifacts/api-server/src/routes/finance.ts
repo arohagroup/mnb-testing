@@ -21,7 +21,7 @@ import {
 } from "@workspace/api-zod";
 import type { FinanceMappingConfiguration } from "@workspace/api-zod";
 import { decideApproval, ensureApprovalLinkSchema, postJournalEntry, reverseJournalLines, submitForApproval, submitForApprovalInTransaction, validateJournalLines } from "../lib/approval-links";
-import { ACCOUNT_CLASSIFICATIONS, assertJournalScope, canApproveJournal, canDecideJournal, isGroup, nextVoucherNumber, validateJournalHeader } from "../lib/accounting-rules";
+import { ACCOUNT_CLASSIFICATIONS, assertJournalScope, canApproveJournal, canDecideJournal, isGroup, nextMonthlyVoucherNumber, nextVoucherNumber, validateJournalHeader } from "../lib/accounting-rules";
 import { maintainAccount } from "../lib/account-maintenance";
 import { getPosPaymentTotals } from "../lib/pos-payments";
 import { orderBalances } from "../lib/purchase-credit-policy";
@@ -2079,10 +2079,11 @@ router.get("/invoice-receipts", async (req, res) => {
   try {
     const [{ rows: events }, { rows: legacyInvoices }, { rows: backOfficeInvoices }] = await Promise.all([
       q(
-        `SELECT id, source_id, journal_id, status, reason, source_payload, created_at, updated_at
-         FROM finance_posting_events
-         WHERE source_type=$1 AND event_type=$2
-         ORDER BY created_at DESC, id DESC`,
+        `SELECT f.id, f.source_id, f.journal_id, j.no AS journal_no, f.status, f.reason, f.source_payload, f.created_at, f.updated_at
+         FROM finance_posting_events f
+         LEFT JOIN journal_entries j ON j.id = f.journal_id
+         WHERE f.source_type=$1 AND f.event_type=$2
+         ORDER BY f.created_at DESC, f.id DESC`,
         ["invoice_receipt", "received"],
       ),
       q(
@@ -2104,6 +2105,7 @@ router.get("/invoice-receipts", async (req, res) => {
         id: String(event.source_id ?? event.id),
         postingEventId: String(event.id),
         journalId: event.journal_id == null ? null : String(event.journal_id),
+        journalNo: event.journal_no == null ? null : String(event.journal_no),
         invoiceId,
         invoiceSource: sourceType,
         invoiceNo: invoice?.no ?? invoice?.invoice_number ?? invoiceId,
@@ -3134,17 +3136,7 @@ router.post("/petty-cash", async (req, res) => {
     const expenseNames = [...new Set<string>(lines.map((line: any) =>
       String(accountsById.get(line.expenseAccountId)?.name ?? "")))];
     const category = expenseNames.length === 1 ? expenseNames[0] : "Multiple";
-    const year = String(b.date).slice(0, 4);
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`petty_cash_voucher_no:${year}`]);
-    const existingNumbers = await client.query(
-      "SELECT no FROM petty_cash_vouchers WHERE no LIKE $1",
-      [`PCV-${year}-%`],
-    );
-    const maxSequence = existingNumbers.rows.reduce((max: number, row: any) => {
-      const match = String(row.no).match(new RegExp(`^PCV-${year}-(\\\\d+)$`));
-      return match ? Math.max(max, Number(match[1])) : max;
-    }, 0);
-    const no = `PCV-${year}-${String(maxSequence + 1).padStart(4, "0")}`;
+    const no = await nextMonthlyVoucherNumber(client, "petty_cash_vouchers", "PCV", b.date, 3);
     const id = randomUUID();
     const initialStatus = "Draft";
     const { rows: voucherRows } = await client.query(

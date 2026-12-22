@@ -195,6 +195,24 @@ export async function nextDocumentNumber(
   return `${seriesPrefix}${String(result.rows[0].next).padStart(width, "0")}`;
 }
 
+import {
+  convertLegacyVoucherNumber,
+  extractYearMonth,
+  formatVoucherNumber,
+  isNewVoucherNumberFormat,
+  nextMonthlyVoucherNumber,
+  parseLegacyVoucherNumber,
+} from "./voucher-numbering";
+
+export {
+  convertLegacyVoucherNumber,
+  extractYearMonth,
+  formatVoucherNumber,
+  isNewVoucherNumberFormat,
+  nextMonthlyVoucherNumber,
+  parseLegacyVoucherNumber,
+};
+
 export async function nextVoucherNumber(client: any, type: string, date: string) {
-  return nextDocumentNumber(client, "journal_entries", type, date.slice(0, 4), 3);
+  return nextMonthlyVoucherNumber(client, "journal_entries", type, date, 3);
 }

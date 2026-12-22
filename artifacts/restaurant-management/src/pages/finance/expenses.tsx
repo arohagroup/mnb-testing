@@ -278,7 +278,7 @@ export default function Expenses() {
               paymentDisplay: e.paymentStatus ?? "Not recorded",
             }))}
             columns={[
-              { field: "no", headerName: "Expense No", filterable: true, minWidth: 115, cellClass: "font-mono text-xs font-medium text-primary" },
+              { field: "no", headerName: "Expense No", filterable: true, minWidth: 140, cellClass: "font-mono text-xs font-medium text-primary" },
               {
                 field: "category",
                 headerName: "Category",

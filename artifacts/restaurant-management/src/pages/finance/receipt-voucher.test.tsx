@@ -126,4 +126,27 @@ describe("Receipt Voucher entry form", () => {
     expect(screen.getByTestId("receipt-account-credit-name").textContent).toBe("Mapping required");
     expect(screen.getByTestId("receipt-accounting-preview-status").textContent).toContain("may be saved for finance review");
   });
+
+  it("displays the new monthly voucher number format from journalNo", async () => {
+    mocks.receiptsList.mockResolvedValue([{
+      id: "receipt-uuid-1234",
+      postingEventId: "evt-1",
+      journalId: "je-1",
+      journalNo: "RV2026-12-003",
+      invoiceId: "invoice-1",
+      invoiceSource: "back_office",
+      invoiceNo: "BO-001",
+      customerName: "Sample Customer",
+      branch: "Hoora",
+      date: "2026-12-18",
+      amount: 75,
+      paymentMethodId: "cash",
+      paymentMethodName: "Cash",
+      reference: "CASH-12",
+      status: "Posted",
+      reason: null,
+    }]);
+    renderPage();
+    expect(await screen.findByText("RV2026-12-003")).toBeTruthy();
+  });
 });

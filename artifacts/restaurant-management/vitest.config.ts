@@ -6,7 +6,7 @@ const artifactRoot = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   root: artifactRoot,
-  esbuild: { jsx: "automatic" },
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: {
       "@": path.join(artifactRoot, "src"),

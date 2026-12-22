@@ -528,7 +528,7 @@ export default function PettyCashBulk() {
               statusDisplay: voucher.status === "NeedsReview" ? "Needs Review" : voucher.status,
             }))}
             columns={[
-              { field: "no", headerName: "Voucher No.", filterable: true, minWidth: 120, cellClass: "font-mono text-xs font-medium text-primary" },
+              { field: "no", headerName: "Voucher No.", filterable: true, minWidth: 140, cellClass: "font-mono text-xs font-medium text-primary" },
               { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },
               { field: "branch", headerName: "Branch / Outlet", filterable: true, minWidth: 125 },
               { field: "refDesc", headerName: "Reference / Description", filterable: true, minWidth: 185, flex: 1.5 },
