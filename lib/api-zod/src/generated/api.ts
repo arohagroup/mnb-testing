@@ -125,6 +125,7 @@ export const GetAccountsReceivableResponse = zod.object({
   "id": zod.string(),
   "batchId": zod.string(),
   "batchNo": zod.string(),
+  "journalNo": zod.string().nullable(),
   "branch": zod.string(),
   "division": zod.string(),
   "entityId": zod.string(),
@@ -240,7 +241,6 @@ export const GetOpeningBalanceWorkspaceResponse = zod.object({
 })).min(1).max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesMax)
 }).and(zod.object({
   "id": zod.string(),
-  "no": zod.string(),
   "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
   "createdById": zod.string(),
   "createdBy": zod.string(),
@@ -261,7 +261,8 @@ export const GetOpeningBalanceWorkspaceResponse = zod.object({
   "ledgerAccountId": zod.string(),
   "settledAmount": zod.number(),
   "outstandingAmount": zod.number(),
-  "journalId": zod.string().nullable()
+  "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable()
 }))),
   "settlements": zod.array(zod.object({
   "id": zod.string(),
@@ -274,6 +275,7 @@ export const GetOpeningBalanceWorkspaceResponse = zod.object({
   "createdById": zod.string(),
   "createdBy": zod.string(),
   "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable(),
   "comment": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -403,7 +405,6 @@ export const CreateOpeningBalanceBatchResponse = zod.object({
 })).min(1).max(createOpeningBalanceBatchResponseOneLinesMax)
 }).and(zod.object({
   "id": zod.string(),
-  "no": zod.string(),
   "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
   "createdById": zod.string(),
   "createdBy": zod.string(),
@@ -424,7 +425,8 @@ export const CreateOpeningBalanceBatchResponse = zod.object({
   "ledgerAccountId": zod.string(),
   "settledAmount": zod.number(),
   "outstandingAmount": zod.number(),
-  "journalId": zod.string().nullable()
+  "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable()
 }))),
   "settlements": zod.array(zod.object({
   "id": zod.string(),
@@ -437,6 +439,7 @@ export const CreateOpeningBalanceBatchResponse = zod.object({
   "createdById": zod.string(),
   "createdBy": zod.string(),
   "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable(),
   "comment": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -547,7 +550,6 @@ export const UpdateOpeningBalanceBatchResponse = zod.object({
 })).min(1).max(updateOpeningBalanceBatchResponseOneLinesMax)
 }).and(zod.object({
   "id": zod.string(),
-  "no": zod.string(),
   "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
   "createdById": zod.string(),
   "createdBy": zod.string(),
@@ -568,7 +570,8 @@ export const UpdateOpeningBalanceBatchResponse = zod.object({
   "ledgerAccountId": zod.string(),
   "settledAmount": zod.number(),
   "outstandingAmount": zod.number(),
-  "journalId": zod.string().nullable()
+  "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable()
 }))),
   "settlements": zod.array(zod.object({
   "id": zod.string(),
@@ -581,6 +584,7 @@ export const UpdateOpeningBalanceBatchResponse = zod.object({
   "createdById": zod.string(),
   "createdBy": zod.string(),
   "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable(),
   "comment": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -659,7 +663,6 @@ export const SubmitOpeningBalanceBatchResponse = zod.object({
 })).min(1).max(submitOpeningBalanceBatchResponseOneLinesMax)
 }).and(zod.object({
   "id": zod.string(),
-  "no": zod.string(),
   "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
   "createdById": zod.string(),
   "createdBy": zod.string(),
@@ -680,7 +683,8 @@ export const SubmitOpeningBalanceBatchResponse = zod.object({
   "ledgerAccountId": zod.string(),
   "settledAmount": zod.number(),
   "outstandingAmount": zod.number(),
-  "journalId": zod.string().nullable()
+  "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable()
 }))),
   "settlements": zod.array(zod.object({
   "id": zod.string(),
@@ -693,6 +697,7 @@ export const SubmitOpeningBalanceBatchResponse = zod.object({
   "createdById": zod.string(),
   "createdBy": zod.string(),
   "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable(),
   "comment": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -773,7 +778,6 @@ export const DecideOpeningBalanceBatchResponse = zod.object({
 })).min(1).max(decideOpeningBalanceBatchResponseOneLinesMax)
 }).and(zod.object({
   "id": zod.string(),
-  "no": zod.string(),
   "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
   "createdById": zod.string(),
   "createdBy": zod.string(),
@@ -794,7 +798,8 @@ export const DecideOpeningBalanceBatchResponse = zod.object({
   "ledgerAccountId": zod.string(),
   "settledAmount": zod.number(),
   "outstandingAmount": zod.number(),
-  "journalId": zod.string().nullable()
+  "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable()
 }))),
   "settlements": zod.array(zod.object({
   "id": zod.string(),
@@ -807,6 +812,7 @@ export const DecideOpeningBalanceBatchResponse = zod.object({
   "createdById": zod.string(),
   "createdBy": zod.string(),
   "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable(),
   "comment": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -896,7 +902,6 @@ export const CreateOpeningBalanceSettlementResponse = zod.object({
 })).min(1).max(createOpeningBalanceSettlementResponseOneLinesMax)
 }).and(zod.object({
   "id": zod.string(),
-  "no": zod.string(),
   "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
   "createdById": zod.string(),
   "createdBy": zod.string(),
@@ -917,7 +922,8 @@ export const CreateOpeningBalanceSettlementResponse = zod.object({
   "ledgerAccountId": zod.string(),
   "settledAmount": zod.number(),
   "outstandingAmount": zod.number(),
-  "journalId": zod.string().nullable()
+  "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable()
 }))),
   "settlements": zod.array(zod.object({
   "id": zod.string(),
@@ -930,6 +936,7 @@ export const CreateOpeningBalanceSettlementResponse = zod.object({
   "createdById": zod.string(),
   "createdBy": zod.string(),
   "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable(),
   "comment": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -1010,7 +1017,6 @@ export const DecideOpeningBalanceSettlementResponse = zod.object({
 })).min(1).max(decideOpeningBalanceSettlementResponseOneLinesMax)
 }).and(zod.object({
   "id": zod.string(),
-  "no": zod.string(),
   "status": zod.enum(['Draft', 'Pending', 'Posted', 'Rejected', 'Returned']),
   "createdById": zod.string(),
   "createdBy": zod.string(),
@@ -1031,7 +1037,8 @@ export const DecideOpeningBalanceSettlementResponse = zod.object({
   "ledgerAccountId": zod.string(),
   "settledAmount": zod.number(),
   "outstandingAmount": zod.number(),
-  "journalId": zod.string().nullable()
+  "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable()
 }))),
   "settlements": zod.array(zod.object({
   "id": zod.string(),
@@ -1044,6 +1051,7 @@ export const DecideOpeningBalanceSettlementResponse = zod.object({
   "createdById": zod.string(),
   "createdBy": zod.string(),
   "journalId": zod.string().nullable(),
+  "journalNo": zod.string().nullable(),
   "comment": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -1196,6 +1204,7 @@ export const GetSupplierPayablesResponse = zod.object({
   "id": zod.string(),
   "batchId": zod.string(),
   "batchNo": zod.string(),
+  "journalNo": zod.string().nullable(),
   "branch": zod.string(),
   "division": zod.string(),
   "entityId": zod.string(),
@@ -1688,6 +1697,7 @@ export const GetSupplierPaymentOptionsResponse = zod.object({
   "id": zod.string(),
   "batchId": zod.string(),
   "batchNo": zod.string(),
+  "journalNo": zod.string().nullable(),
   "branch": zod.string(),
   "division": zod.string(),
   "entityId": zod.string(),

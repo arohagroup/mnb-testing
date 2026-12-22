@@ -48,6 +48,7 @@ type CustomerOpeningLine = {
   debit: number;
   credit: number;
   journalId?: string | null;
+  journalNo?: string | null;
 };
 type CustomerOpeningSettlement = {
   id: string;
@@ -57,9 +58,9 @@ type CustomerOpeningSettlement = {
   reference: string;
   status: string;
   journalId?: string | null;
+  journalNo?: string | null;
 };
 type CustomerOpeningBatch = {
-  no: string;
   kind: string;
   status: string;
   branch: string;
@@ -214,10 +215,10 @@ export default function AllCustomers() {
               date: String(line.date ?? "").slice(0, 10),
               branch: batch.branch,
               reference: line.transactionNo || line.reference || line.id,
-              description: line.description || `Customer opening balance · ${batch.no}`,
+              description: line.description || `Customer opening balance · ${line.journalNo || "voucher pending"}`,
               debit: lineDebit,
               credit: lineCredit,
-              source: batch.no,
+              source: line.journalNo || "Opening balance",
               status: "Posted",
             };
             const settlements: Activity[] = (batch.settlements ?? [])
@@ -234,7 +235,7 @@ export default function AllCustomers() {
                   description: `Settlement against ${line.transactionNo || line.reference || line.id}`,
                   debit: debitOpening ? amount : 0,
                   credit: debitOpening ? 0 : amount,
-                  source: batch.no,
+                  source: settlement.journalNo || "Opening settlement",
                   status: "Posted",
                 };
               });

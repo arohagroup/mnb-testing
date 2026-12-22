@@ -15,11 +15,11 @@ const selectCls = "h-9 w-full rounded-lg border border-input bg-background px-2 
 const cellInput = "h-8 rounded-md text-xs px-2";
 
 export function BatchEditor({
-  workspace, initial, batchNo, saving, onCancel, onSave,
+  workspace, initial, isEditing, saving, onCancel, onSave,
 }: {
   workspace: OpeningBalanceWorkspace;
   initial: DraftHeader;
-  batchNo?: string;
+  isEditing?: boolean;
   saving: boolean;
   onCancel: () => void;
   onSave: (draft: DraftHeader) => void;
@@ -69,7 +69,7 @@ export function BatchEditor({
     <Card className="rounded-2xl border overflow-hidden" data-testid="card-opening-editor">
       <div className="px-5 py-4 border-b bg-muted/30 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{batchNo ? `Editing ${batchNo}` : "New draft batch"}</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{isEditing ? "Editing draft" : "New draft"}</p>
           <h2 className="font-semibold text-lg">{OPENING_KIND_LABELS[kind]}</h2>
         </div>
         <div className="flex gap-2">

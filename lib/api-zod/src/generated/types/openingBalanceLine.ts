@@ -16,4 +16,6 @@ export type OpeningBalanceLine = OpeningBalanceLineInput & ({
   outstandingAmount: number;
   /** @nullable */
   journalId: string | null;
+  /** @nullable */
+  journalNo: string | null;
 });

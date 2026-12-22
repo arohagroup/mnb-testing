@@ -10,6 +10,8 @@ export interface OpeningSubledgerRow {
   id: string;
   batchId: string;
   batchNo: string;
+  /** @nullable */
+  journalNo: string | null;
   branch: string;
   division: string;
   entityId: string;

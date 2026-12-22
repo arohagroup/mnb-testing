@@ -124,6 +124,7 @@ test("opening CRUD, approvals, settlements and report integration stay inside on
     approve();
     vendor = await request(`/${vendor.id}/decision`, "POST", { status: "Approved" });
     assert.equal(vendor.status, "Posted");
+    assert.match(vendor.lines[0].journalNo, /^PV2026-11-\d{3,}$/);
     assert.equal((await balances()).ap, 120);
     assert.equal((await balances()).equity, -120);
     await request(`/${vendor.id}/decision`, "POST", { status: "Approved" }, 409);
@@ -142,12 +143,14 @@ test("opening CRUD, approvals, settlements and report integration stay inside on
     await request(`/${customer.id}/submit`, "POST");
     approve();
     customer = await request(`/${customer.id}/decision`, "POST", { status: "Approved" });
+    assert.match(customer.lines[0].journalNo, /^RV2026-11-\d{3,}$/);
     actor = maker;
     let gl = await request("", "POST", input("gl", [line("cash", 500, 0, "GL-OPEN")]), 201);
     await request(`/${gl.id}/submit`, "POST");
     approve();
     gl = await request(`/${gl.id}/decision`, "POST", { status: "Approved" });
     assert.equal(gl.status, "Posted");
+    assert.match(gl.lines[0].journalNo, /^JV2026-11-\d{3,}$/);
     assert.equal((await balances()).cash, 500);
     const settlement = { lineId: vendor.lines[0].id, date: "2026-11-02", amount: 30, cashAccountId: "cash", reference: "Pay opening vendor" };
     actor = maker;
@@ -158,6 +161,7 @@ test("opening CRUD, approvals, settlements and report integration stay inside on
     await request(`/settlements/${settlementId}/decision`, "POST", { status: "Approved" }, 403);
     approve();
     vendor = await request(`/settlements/${settlementId}/decision`, "POST", { status: "Approved" });
+    assert.match(vendor.settlements[0].journalNo, /^PV2026-11-\d{3,}$/);
     assert.equal(vendor.lines[0].outstandingAmount, 90);
     assert.equal((await balances()).ap, 90);
     assert.equal((await balances()).cash, 470);
@@ -168,7 +172,8 @@ test("opening CRUD, approvals, settlements and report integration stay inside on
       lineId: customer.lines[0].id, date: "2026-11-03", amount: 10, cashAccountId: "cash", reference: "Customer opening receipt",
     }, 201);
     approve();
-    await request(`/settlements/${customer.settlements[0].id}/decision`, "POST", { status: "Approved" });
+    customer = await request(`/settlements/${customer.settlements[0].id}/decision`, "POST", { status: "Approved" });
+    assert.match(customer.settlements[0].journalNo, /^RV2026-11-\d{3,}$/);
     assert.equal((await balances()).ar, 30);
     assert.equal((await balances()).cash, 480);
     actor = maker;
@@ -194,6 +199,7 @@ test("opening CRUD, approvals, settlements and report integration stay inside on
     const subledger = await openingSubledger({ query }, "customer", () => true);
     assert.equal(subledger[0].netBalance, 30);
     assert.equal(subledger[0].division, "AD");
+    assert.match(subledger[0].journalNo, /^RV2026-11-\d{3,}$/);
     const payable = await supplierPayableReport({ query }, () => true, true);
     assert.equal(payable.invoices.length, 0);
     assert.equal(payable.reconciliation.documentBalance, 135);

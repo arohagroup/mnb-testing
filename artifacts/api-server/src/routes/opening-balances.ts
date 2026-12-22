@@ -123,7 +123,8 @@ router.post("/finance/opening-balances/:id/submit", async (req, res): Promise<vo
     const current = await loadOpeningBatch(client, id);
     await validateOpeningInput(client, current);
     await submitForApprovalInTransaction(client, { type: "Opening Balance", sourceType: "opening_balance", sourceId: id,
-      sourceNo: batch.no, sourcePath: `/finance/opening-balances?batch=${id}`,
+      sourceNo: `${current.kind === "vendor" ? "Supplier" : current.kind === "customer" ? "Customer" : "GL"} opening · ${current.branch}`,
+      sourcePath: `/finance/opening-balances?batch=${id}`,
       submittedById: req.staff!.id, submittedBy: req.staff!.name,
       amount: current.lines.reduce((n, l) => n + l.debit + l.credit, 0),
       description: `${batch.kind} opening balances · ${batch.branch}` });
@@ -165,7 +166,7 @@ router.post("/finance/opening-balances/:id/settlements", async (req, res): Promi
     await client.query(`INSERT INTO opening_balance_settlements (id,line_id,date,amount,cash_account_id,reference,created_by_id,created_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [settlementId, line.id, date, (amount / 1000).toFixed(3), cash.id, reference, req.staff!.id, req.staff!.name]);
     await submitForApprovalInTransaction(client, { type: "Opening Balance Settlement", sourceType: "opening_balance_settlement",
-      sourceId: settlementId, sourceNo: `OBS-${settlementId}`, sourcePath: `/finance/opening-balances?batch=${id}`,
+      sourceId: settlementId, sourceNo: input.reference, sourcePath: `/finance/opening-balances?batch=${id}`,
       submittedById: req.staff!.id, submittedBy: req.staff!.name, amount: amount / 1000,
       description: `Settle ${batch.kind} opening ${line.transactionNo} · ${batch.branch}` });
     return loadOpeningBatch(client, id);

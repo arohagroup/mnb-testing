@@ -7,7 +7,7 @@ import { newCodeLabel } from "@/lib/account-hierarchy";
 import { fmtBHD } from "@/lib/opening-balance-validation";
 
 export type OpeningBalanceSummaryLine = {
-  id: string; batchId: string; batchNo: string; branch: string; division: string; code: string; name: string;
+  id: string; batchId: string; batchNo: string; journalNo?: string | null; branch: string; division: string; code: string; name: string;
   currentAccountCode?: string;
   date: string; transactionNo: string; reference?: string | null; description?: string | null;
   debit: number; credit: number; settledAmount: number; outstandingAmount: number; netBalance: number;
@@ -19,7 +19,7 @@ export function OpeningBalanceSummary({ lines, party, search = "" }: { lines: Op
   const { data: accounts = [] } = useQuery({ queryKey: ["accounts"], queryFn: api.accounts.list });
   const accountCodeById = new Map((accounts as any[]).map(account => [String(account.id), newCodeLabel(account)]));
   const q = search.trim().toLowerCase();
-  const rows = (lines ?? []).filter(l => !q || `${l.name} ${l.transactionNo} ${l.batchNo} ${l.reference ?? ""} ${l.branch}`.toLowerCase().includes(q))
+  const rows = (lines ?? []).filter(l => !q || `${l.name} ${l.transactionNo} ${l.journalNo ?? ""} ${l.reference ?? ""} ${l.branch}`.toLowerCase().includes(q))
     .map(line => ({ ...line, currentAccountCode: accountCodeById.get(String(line.ledgerAccountId ?? "")) ?? "" }));
   const debt = rows.filter(l => Number(l.netBalance) > 0).reduce((s, l) => s + Number(l.netBalance), 0);
   const creditPos = rows.filter(l => Number(l.netBalance) < 0).reduce((s, l) => s + Math.abs(Number(l.netBalance)), 0);
@@ -43,12 +43,12 @@ export function OpeningBalanceSummary({ lines, party, search = "" }: { lines: Op
             data={rows}
             columns={[
               {
-                field: "batchNo",
-                headerName: "Batch",
+                field: "journalNo",
+                headerName: "Voucher No.",
                 filterable: true,
                 minWidth: 110,
                 cellRenderer: ({ data: l }: { data?: OpeningBalanceSummaryLine }) =>
-                  l ? <Link href={`/finance/opening-balances?batch=${encodeURIComponent(l.batchId)}`} className="font-mono text-xs text-primary hover:underline">{l.batchNo}</Link> : null,
+                  l ? <Link href={`/finance/opening-balances?batch=${encodeURIComponent(l.batchId)}`} className="font-mono text-xs text-primary hover:underline">{l.journalNo || "—"}</Link> : null,
               },
               { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 110 },
               { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },

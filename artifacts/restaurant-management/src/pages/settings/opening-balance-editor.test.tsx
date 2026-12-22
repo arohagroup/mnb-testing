@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { OpeningBalanceKind, OpeningBalanceWorkspace } from "@workspace/api-client-react";
 import { BatchEditor } from "./opening-balance-editor";
@@ -17,8 +18,9 @@ const workspace: OpeningBalanceWorkspace = {
   customers: [{ id: "c1", code: "C025", name: "Test customer" }],
 };
 
-it.each(["vendor", "customer", "gl"] as OpeningBalanceKind[])("saves the %s form with a separate division and no branch suffix in account labels", kind => {
+it.each(["vendor", "customer", "gl"] as OpeningBalanceKind[])("saves the %s form with a separate division and no branch suffix in account labels", async kind => {
   const onSave = vi.fn();
+  const user = userEvent.setup();
   render(<BatchEditor workspace={workspace} initial={{ kind, branch: "", controlAccountId: "", offsetAccountId: "", lines: [emptyLine()] }}
     saving={false} onSave={onSave} onCancel={vi.fn()} />);
   fireEvent.click(screen.getByTestId("button-save-batch"));
@@ -27,15 +29,20 @@ it.each(["vendor", "customer", "gl"] as OpeningBalanceKind[])("saves the %s form
     expect(screen.getByRole("columnheader", { name })).toBeTruthy();
   }
   fireEvent.change(screen.getByTestId("select-batch-branch"), { target: { value: "Hoora" } });
-  fireEvent.change(screen.getByTestId("select-offset-account"), { target: { value: "eq" } });
-  expect(screen.getByRole("option", { name: "30000 - Opening equity" })).toBeTruthy();
-  if (kind !== "gl") fireEvent.change(screen.getByTestId("select-control-account"), { target: { value: kind === "vendor" ? "ap" : "ar" } });
-  const select = screen.getByTestId("select-line-entity-0");
-  if (kind === "gl") {
-    expect(within(select).queryByRole("option", { name: /Accounts payable|Accounts receivable|Opening equity|Other outlet/ })).toBeNull();
-    expect(within(select).getByRole("option", { name: "12000 - Cash in Hand" })).toBeTruthy();
+  await user.click(screen.getByTestId("select-offset-account"));
+  await user.click(screen.getByRole("option", { name: "Opening equity" }));
+  expect(screen.getByTestId("select-offset-account").textContent).toContain("Opening equity");
+  if (kind !== "gl") {
+    await user.click(screen.getByTestId("select-control-account"));
+    await user.click(screen.getByRole("option", { name: kind === "vendor" ? "Accounts payable" : "Accounts receivable" }));
   }
-  fireEvent.change(select, { target: { value: kind === "vendor" ? "v1" : kind === "customer" ? "c1" : "cash" } });
+  const select = screen.getByTestId("select-line-entity-0");
+  await user.click(select);
+  if (kind === "gl") {
+    expect(screen.queryByRole("option", { name: /Accounts payable|Accounts receivable|Opening equity|Other outlet/ })).toBeNull();
+    expect(screen.getByRole("option", { name: "12000 - Cash in Hand" })).toBeTruthy();
+  }
+  await user.click(screen.getByRole("option", { name: kind === "vendor" ? "S025 - Test supplier" : kind === "customer" ? "C025 - Test customer" : "12000 - Cash in Hand" }));
   fireEvent.change(screen.getByTestId("input-line-date-0"), { target: { value: "2026-11-30" } });
   fireEvent.change(screen.getByTestId("input-line-division-0"), { target: { value: "AD" } });
   fireEvent.change(screen.getByTestId("input-line-trans-0"), { target: { value: "OPEN-001" } });

@@ -14,3 +14,9 @@ Opening balances affect finance only after approval. Vendor/customer openings mu
 **Why:** The user explicitly chose integrated finance updates after approval; the screenshot was a format reference, not an instruction to post its contents.
 
 **How to apply:** Require a separate Finance approver, an explicitly selected control and equity offset, and one atomic posting. Preserve posted sources and use a reviewed correction rather than an unrelated standalone journal reversal.
+
+Opening-balance postings use the existing monthly voucher sequence: GL openings use JV, supplier openings and settlements use PV, and customer openings and settlements use RV. Drafts have no voucher number; keep the batch identifier internal and show the posted journal voucher number.
+
+**Why:** The user asked to replace UUID-like opening-balance references with the established voucher template, while preserving the accounting audit trail.
+
+**How to apply:** Allocate voucher numbers only when an independent approver posts the transaction. Do not renumber historical posted journals without explicit approval.

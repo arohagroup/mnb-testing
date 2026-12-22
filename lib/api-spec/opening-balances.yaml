@@ -159,11 +159,12 @@ components:
   schemas:
     OpeningSubledgerRow:
       type: object
-      required: [id, batchId, batchNo, branch, division, entityId, code, name, date, transactionNo, reference, description, debit, credit, settledAmount, outstandingAmount, netBalance, ledgerAccountId, journalId]
+      required: [id, batchId, batchNo, journalNo, branch, division, entityId, code, name, date, transactionNo, reference, description, debit, credit, settledAmount, outstandingAmount, netBalance, ledgerAccountId, journalId]
       properties:
         id: { type: string }
         batchId: { type: string }
         batchNo: { type: string }
+        journalNo: { type: [string, "null"] }
         branch: { type: string }
         division: { type: string }
         entityId: { type: string }
@@ -227,7 +228,7 @@ components:
       allOf:
         - { $ref: "#/components/schemas/OpeningBalanceLineInput" }
         - type: object
-          required: [id, accountCode, accountName, ledgerAccountId, settledAmount, outstandingAmount, journalId]
+          required: [id, accountCode, accountName, ledgerAccountId, settledAmount, outstandingAmount, journalId, journalNo]
           properties:
             id: { type: string }
             accountCode: { type: string }
@@ -236,9 +237,10 @@ components:
             settledAmount: { type: number }
             outstandingAmount: { type: number }
             journalId: { type: [string, "null"] }
+            journalNo: { type: [string, "null"] }
     OpeningBalanceSettlement:
       type: object
-      required: [id, lineId, date, amount, cashAccountId, reference, status, createdById, createdBy, journalId, comment]
+      required: [id, lineId, date, amount, cashAccountId, reference, status, createdById, createdBy, journalId, journalNo, comment]
       properties:
         id: { type: string }
         lineId: { type: string }
@@ -250,15 +252,15 @@ components:
         createdById: { type: string }
         createdBy: { type: string }
         journalId: { type: [string, "null"] }
+        journalNo: { type: [string, "null"] }
         comment: { type: string }
     OpeningBalanceBatch:
       allOf:
         - { $ref: "#/components/schemas/OpeningBalanceInput" }
         - type: object
-          required: [id, no, status, createdById, createdBy, comment, history, settlements]
+          required: [id, status, createdById, createdBy, comment, history, settlements]
           properties:
             id: { type: string }
-            no: { type: string }
             status: { type: string, enum: [Draft, Pending, Posted, Rejected, Returned] }
             createdById: { type: string }
             createdBy: { type: string }

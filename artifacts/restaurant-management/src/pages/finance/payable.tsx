@@ -151,7 +151,7 @@ export default function Payable() {
   const containsSearch = (...values: unknown[]) => !q || values.some(value => String(value ?? "").toLowerCase().includes(q));
   const filteredOpenings = openingRows.filter(row =>
     matchesPayableOpeningFilter(row, statusFilter)
-    && containsSearch(row.name, row.transactionNo, row.batchNo, row.reference, row.branch));
+    && containsSearch(row.name, row.transactionNo, row.journalNo, row.reference, row.branch));
   const filtered = pos.filter(p =>
     matchesPayableInvoiceFilter(p, statusFilter)
     && containsSearch(

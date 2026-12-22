@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { OpeningBalanceInput } from "@workspace/api-zod";
-import { isGroup } from "./accounting-rules";
+import { isGroup, nextVoucherNumber } from "./accounting-rules";
 import { postJournalEntry, validateJournalLines } from "./approval-links";
 import { resolveFinanceMappings } from "./finance-account-mappings";
 
@@ -102,11 +102,14 @@ export async function validateOpeningInput(client: OpeningClient, input: Opening
 export async function loadOpeningBatch(client: OpeningClient, id: string) {
   const batch = (await client.query("SELECT * FROM opening_balance_batches WHERE id=$1", [id])).rows[0];
   if (!batch) return openingError("Opening-balance batch not found.", 404);
-  const lines = (await client.query("SELECT l.*,l.date::text AS date FROM opening_balance_lines l WHERE l.batch_id=$1 ORDER BY l.date,l.transaction_no,l.id", [id])).rows;
-  const settlements = (await client.query(`SELECT s.*,s.date::text AS date FROM opening_balance_settlements s
-    JOIN opening_balance_lines l ON l.id=s.line_id WHERE l.batch_id=$1 ORDER BY s.created_at`, [id])).rows;
+  const lines = (await client.query(`SELECT l.*,l.date::text AS date,j.no AS journal_no
+    FROM opening_balance_lines l LEFT JOIN journal_entries j ON j.id=l.journal_id
+    WHERE l.batch_id=$1 ORDER BY l.date,l.transaction_no,l.id`, [id])).rows;
+  const settlements = (await client.query(`SELECT s.*,s.date::text AS date,j.no AS journal_no FROM opening_balance_settlements s
+    JOIN opening_balance_lines l ON l.id=s.line_id LEFT JOIN journal_entries j ON j.id=s.journal_id
+    WHERE l.batch_id=$1 ORDER BY s.created_at`, [id])).rows;
   return {
-    id: batch.id, no: batch.no, kind: batch.kind, branch: batch.branch,
+    id: batch.id, kind: batch.kind, branch: batch.branch,
     controlAccountId: batch.control_account_id, offsetAccountId: batch.offset_account_id,
     status: batch.status, createdById: batch.created_by_id, createdBy: batch.created_by,
     comment: batch.comment, history: batch.history ?? [],
@@ -117,11 +120,12 @@ export async function loadOpeningBatch(client: OpeningClient, id: string) {
         transactionNo: l.transaction_no, reference: l.reference, description: l.description,
         debit: Number(l.debit), credit: Number(l.credit), settledAmount: Math.round(settledAmount * 1000) / 1000,
         outstandingAmount: Math.max(0, Math.round((Math.abs(Number(l.debit) - Number(l.credit)) - settledAmount) * 1000) / 1000),
-        journalId: l.journal_id };
+        journalId: l.journal_id, journalNo: l.journal_no ?? null };
     }),
     settlements: settlements.map(s => ({ id: s.id, lineId: s.line_id, date: String(s.date).slice(0, 10),
       amount: Number(s.amount), cashAccountId: s.cash_account_id, reference: s.reference, status: s.status,
-      createdById: s.created_by_id, createdBy: s.created_by, journalId: s.journal_id, comment: s.comment })),
+      createdById: s.created_by_id, createdBy: s.created_by, journalId: s.journal_id,
+      journalNo: s.journal_no ?? null, comment: s.comment })),
   };
 }
 async function journal(
@@ -155,15 +159,16 @@ export async function applyOpeningDecision(client: OpeningClient, id: string, st
     const valid = await validateOpeningInput(client, loaded);
     const groups = new Map<string, any[]>();
     for (const line of valid.lines) groups.set(line.date, [...(groups.get(line.date) ?? []), line]);
-    let index = 0;
+    const voucherType = valid.kind === "vendor" ? "PV" : valid.kind === "customer" ? "RV" : "JV";
     for (const [date, rows] of groups) {
       const net = rows.reduce((n, l) => n + openingFils(l.debit) - openingFils(l.credit), 0);
       const lines = rows.map(l => ({ accountId: l.ledgerAccountId, debit: l.debit, credit: l.credit, branch: valid.branch,
         division: l.division, description: [l.transactionNo, l.reference, l.description].filter(Boolean).join(" · ") }));
       if (net) lines.push({ accountId: valid.offsetAccountId, debit: net < 0 ? -net / 1000 : 0, credit: net > 0 ? net / 1000 : 0,
         branch: valid.branch, division: "", description: "Opening-balance equity offset (explicitly selected)" });
-      const journalId = await journal(client, `${raw.no}-${++index}`, date, valid.branch, lines,
-        `${valid.kind === "gl" ? "GL" : valid.kind} opening balances ${raw.no}`, actor);
+      const no = await nextVoucherNumber(client, voucherType, date);
+      const journalId = await journal(client, no, date, valid.branch, lines,
+        `${valid.kind === "gl" ? "GL" : valid.kind} opening balances`, actor, voucherType);
       await client.query("UPDATE opening_balance_lines SET posted=true,journal_id=$1 WHERE batch_id=$2 AND date=$3", [journalId, id, date]);
     }
   }
@@ -196,17 +201,21 @@ export async function applyOpeningSettlementDecision(client: OpeningClient, id: 
       { accountId: line.ledger_account_id, debit: debitOpening ? amount : 0, credit: debitOpening ? 0 : amount, branch: batch.branch, description: settlement.reference, division: line.division },
       { accountId: cash.id, debit: debitOpening ? 0 : amount, credit: debitOpening ? amount : 0, branch: batch.branch, description: settlement.reference, division: line.division },
     ];
-    journalId = await journal(client, `OBS-${id}`, String(settlement.date).slice(0, 10), batch.branch, lines,
-      `${batch.kind} opening settlement ${line.transaction_no}`, actor,
-      batch.kind === "vendor" ? "PV" : batch.kind === "customer" ? "RV" : "JV");
+    const voucherType = batch.kind === "vendor" ? "PV" : "RV";
+    const date = String(settlement.date).slice(0, 10);
+    const no = await nextVoucherNumber(client, voucherType, date);
+    journalId = await journal(client, no, date, batch.branch, lines,
+      `${batch.kind} opening settlement ${line.transaction_no}`, actor, voucherType);
   }
   await client.query("UPDATE opening_balance_settlements SET status=$1,comment=$2,journal_id=$3 WHERE id=$4",
     [status === "Approved" ? "Posted" : status, comment, journalId, id]);
 }
 /** Separate opening documents: never fabricate supplier/customer invoices. */
 export async function openingSubledger(client: OpeningClient, kind: "vendor" | "customer", visible: (branch: string) => boolean) {
-  const rows = (await client.query(`SELECT l.*,l.date::text AS date,b.no AS batch_no,b.branch,b.kind FROM opening_balance_lines l
+  const rows = (await client.query(`SELECT l.*,l.date::text AS date,b.no AS batch_no,b.branch,b.kind,j.no AS journal_no
+    FROM opening_balance_lines l
     JOIN opening_balance_batches b ON b.id=l.batch_id
+    LEFT JOIN journal_entries j ON j.id=l.journal_id
     WHERE b.kind=$1 AND b.status='Posted' AND l.posted=true ORDER BY l.date,l.transaction_no`, [kind])).rows.filter(l => visible(l.branch));
   const settlements = (await client.query("SELECT line_id,SUM(amount) AS amount FROM opening_balance_settlements WHERE status='Posted' GROUP BY line_id")).rows;
   return rows.map(l => {
@@ -218,6 +227,6 @@ export async function openingSubledger(client: OpeningClient, kind: "vendor" | "
       code: l.account_code, name: l.account_name, date: String(l.date).slice(0, 10), transactionNo: l.transaction_no,
       reference: l.reference, description: l.description, debit: Number(l.debit), credit: Number(l.credit),
       settledAmount: settled, outstandingAmount: remaining, netBalance: sign >= 0 ? remaining : -remaining,
-      ledgerAccountId: l.ledger_account_id, journalId: l.journal_id };
+      ledgerAccountId: l.ledger_account_id, journalId: l.journal_id, journalNo: l.journal_no ?? null };
   });
 }

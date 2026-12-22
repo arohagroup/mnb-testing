@@ -20,5 +20,7 @@ export interface OpeningBalanceSettlement {
   createdBy: string;
   /** @nullable */
   journalId: string | null;
+  /** @nullable */
+  journalNo: string | null;
   comment: string;
 }

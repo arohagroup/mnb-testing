@@ -1236,6 +1236,8 @@ export interface OpeningSubledgerRow {
   id: string;
   batchId: string;
   batchNo: string;
+  /** @nullable */
+  journalNo: string | null;
   branch: string;
   division: string;
   entityId: string;
@@ -1453,6 +1455,8 @@ export type OpeningBalanceLine = OpeningBalanceLineInput & ({
   outstandingAmount: number;
   /** @nullable */
   journalId: string | null;
+  /** @nullable */
+  journalNo: string | null;
 });
 
 export type OpeningBalanceSettlementStatus = typeof OpeningBalanceSettlementStatus[keyof typeof OpeningBalanceSettlementStatus];
@@ -1478,6 +1482,8 @@ export interface OpeningBalanceSettlement {
   createdBy: string;
   /** @nullable */
   journalId: string | null;
+  /** @nullable */
+  journalNo: string | null;
   comment: string;
 }
 
@@ -1501,7 +1507,6 @@ export type OpeningBalanceBatchHistoryItem = {
 
 export type OpeningBalanceBatch = OpeningBalanceInput & {
   id: string;
-  no: string;
   status: OpeningBalanceBatchStatus;
   createdById: string;
   createdBy: string;

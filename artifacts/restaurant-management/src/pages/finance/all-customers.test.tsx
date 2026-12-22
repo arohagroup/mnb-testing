@@ -96,6 +96,7 @@ describe("All Customer finance submodule", () => {
             id: "opening-line-1",
             entityId: "customer-events",
             date: "2025-12-31",
+            journalNo: "RV2025-12-001",
             transactionNo: "OPEN-001",
             reference: "REF-OPEN-001",
             description: "Opening receivable",
@@ -111,6 +112,7 @@ describe("All Customer finance submodule", () => {
             reference: "SETTLE-001",
             status: "Posted",
             journalId: "journal-settle-1",
+            journalNo: "RV2026-02-001",
           }],
         }],
       },
@@ -183,7 +185,8 @@ describe("All Customer finance submodule", () => {
     expect(within(activity).getByText("Opening settlement")).toBeTruthy();
     expect(within(activity).getByText("Receipt")).toBeTruthy();
     expect(within(activity).getByText("Invoice")).toBeTruthy();
-    expect(within(activity).getAllByText(/OB-CUST-001/)).toHaveLength(2);
+    expect(within(activity).getByText(/RV2025-12-001/)).toBeTruthy();
+    expect(within(activity).getByText(/RV2026-02-001/)).toBeTruthy();
     expect(within(activity).getByText(/SETTLE-001/)).toBeTruthy();
     expect(within(activity).getAllByText(/BOI-001/).length).toBeGreaterThan(0);
     expect(within(activity).queryByText("BOI-DRAFT")).toBeNull();

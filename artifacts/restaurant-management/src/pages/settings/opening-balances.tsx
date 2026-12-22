@@ -46,6 +46,7 @@ function errorMessage(err: unknown) {
 
 const linesOf = (b: OpeningBalanceBatch) => (b.lines ?? []) as OpeningBalanceLine[];
 const sum = (lines: OpeningBalanceLine[] | undefined, f: "debit" | "credit") => (lines ?? []).reduce((s, l) => s + Number(l[f] || 0), 0);
+const voucherNumbers = (b: OpeningBalanceBatch) => [...new Set(linesOf(b).map(line => line.journalNo).filter((no): no is string => !!no))].join(", ");
 const journalHref = (id: string) => `/finance/journal-entries?journal=${encodeURIComponent(id)}`;
 
 function batchToDraft(b: OpeningBalanceBatch): DraftHeader {
@@ -93,11 +94,11 @@ export default function OpeningBalances() {
   };
   const onError = (err: unknown) => toast({ title: "Action failed", description: errorMessage(err), variant: "destructive" });
 
-  const createM = useMutation({ mutationFn: (d: DraftHeader) => createOpeningBalanceBatch(toInput(d)), onSuccess: r => { setEditing(null); setSelectedId(r.id); return afterChange(r, `Draft ${r.no} saved`); }, onError });
-  const updateM = useMutation({ mutationFn: (v: { id: string; d: DraftHeader }) => updateOpeningBalanceBatch(v.id, toInput(v.d)), onSuccess: r => { setEditing(null); return afterChange(r, `Draft ${r.no} updated`); }, onError });
+  const createM = useMutation({ mutationFn: (d: DraftHeader) => createOpeningBalanceBatch(toInput(d)), onSuccess: r => { setEditing(null); setSelectedId(r.id); return afterChange(r, "Opening balance draft saved"); }, onError });
+  const updateM = useMutation({ mutationFn: (v: { id: string; d: DraftHeader }) => updateOpeningBalanceBatch(v.id, toInput(v.d)), onSuccess: r => { setEditing(null); return afterChange(r, "Opening balance draft updated"); }, onError });
   const deleteM = useMutation({ mutationFn: (id: string) => deleteOpeningBalanceBatch(id), onSuccess: (_r, id) => { setDeleteTarget(null); if (selectedId === id) setSelectedId(null); qc.setQueryData<OpeningBalanceWorkspace>(wsKey, old => old ? { ...old, batches: old.batches.filter(b => b.id !== id) } : old); return afterChange(undefined, "Batch deleted"); }, onError });
-  const submitM = useMutation({ mutationFn: (id: string) => submitOpeningBalanceBatch(id), onSuccess: r => afterChange(r, `${r.no} submitted for finance approval`), onError });
-  const decideM = useMutation({ mutationFn: (v: { id: string; status: OpeningBalanceDecisionStatus; comment: string }) => decideOpeningBalanceBatch(v.id, { status: v.status, ...(v.comment ? { comment: v.comment } : {}) }), onSuccess: r => { setDecision(null); setComment(""); return afterChange(r, `${r.no} is now ${r.status}`); }, onError });
+  const submitM = useMutation({ mutationFn: (id: string) => submitOpeningBalanceBatch(id), onSuccess: r => afterChange(r, "Opening balance submitted for finance approval"), onError });
+  const decideM = useMutation({ mutationFn: (v: { id: string; status: OpeningBalanceDecisionStatus; comment: string }) => decideOpeningBalanceBatch(v.id, { status: v.status, ...(v.comment ? { comment: v.comment } : {}) }), onSuccess: r => { setDecision(null); setComment(""); return afterChange(r, `Opening balance ${r.status.toLowerCase()}`); }, onError });
   const settleM = useMutation({ mutationFn: (v: { batchId: string; lineId: string; date: string; amount: number; cashAccountId: string; reference: string }) => createOpeningBalanceSettlement(v.batchId, { lineId: v.lineId, date: v.date, amount: v.amount, cashAccountId: v.cashAccountId, reference: v.reference }), onSuccess: r => { setSettleLine(null); return afterChange(r, "Settlement submitted for approval"); }, onError });
   const decideSettleM = useMutation({ mutationFn: (v: { id: string; status: OpeningBalanceDecisionStatus; comment: string }) => decideOpeningBalanceSettlement(v.id, { status: v.status, ...(v.comment ? { comment: v.comment } : {}) }), onSuccess: r => { setDecision(null); setComment(""); return afterChange(r, "Settlement decision recorded"); }, onError });
 
@@ -160,7 +161,7 @@ export default function OpeningBalances() {
           key={editing.batch?.id ?? `new-${kind}`}
           workspace={ws}
           initial={editing.draft}
-          batchNo={editing.batch?.no}
+          isEditing={!!editing.batch}
           saving={createM.isPending || updateM.isPending}
           onCancel={() => setEditing(null)}
           onSave={d => editing.batch ? updateM.mutate({ id: editing.batch.id, d }) : createM.mutate(d)}
@@ -183,7 +184,14 @@ export default function OpeningBalances() {
             <DataTable
               data={batches}
               columns={[
-                { field: "no", headerName: "Batch", filterable: true, minWidth: 115, cellClass: "font-mono text-xs font-semibold text-primary" },
+                {
+                  colId: "voucherNumbers",
+                  headerName: "Voucher No.",
+                  filterable: true,
+                  minWidth: 180,
+                  valueGetter: ({ data: b }) => b ? voucherNumbers(b) || (b.status === "Posted" ? "Voucher unavailable" : "Assigned on posting") : "",
+                  cellClass: "font-mono text-xs font-semibold text-primary",
+                },
                 { field: "branch", headerName: "Branch", filterable: true, minWidth: 120 },
                 {
                   colId: "control",
@@ -233,7 +241,7 @@ export default function OpeningBalances() {
       {selected && !editing && (
         <BatchDetail
           batch={selected} ws={ws} accountLabel={accountLabel} canDecide={mayDecide(selected.createdById)} mayDecide={mayDecide}
-          onDecide={(status) => setDecision({ target: "batch", id: selected.id, label: selected.no, status })}
+          onDecide={(status) => setDecision({ target: "batch", id: selected.id, label: OPENING_KIND_LABELS[selected.kind], status })}
           onDecideSettlement={(s, status) => setDecision({ target: "settlement", id: s.id, label: s.reference, status })}
           onSettle={line => setSettleLine({ batch: selected, line })}
         />
@@ -241,7 +249,7 @@ export default function OpeningBalances() {
 
       <Dialog open={!!deleteTarget} onOpenChange={o => !o && setDeleteTarget(null)}>
         <DialogContent className="rounded-2xl sm:max-w-[420px]">
-          <DialogHeader><DialogTitle>Delete {deleteTarget?.no}?</DialogTitle><DialogDescription>This {deleteTarget?.status.toLowerCase()} batch has never posted. Deleting removes it permanently.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Delete this opening balance draft?</DialogTitle><DialogDescription>This {deleteTarget?.status.toLowerCase()} batch has never posted. Deleting removes it permanently.</DialogDescription></DialogHeader>
           <DialogFooter><Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button className="bg-red-600 hover:bg-red-700 text-white" disabled={deleteM.isPending} onClick={() => deleteTarget && deleteM.mutate(deleteTarget.id)} data-testid="button-confirm-delete">{deleteM.isPending ? "Deleting..." : "Delete batch"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
@@ -295,7 +303,7 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
     <Card className="rounded-2xl border overflow-hidden" data-testid={`card-batch-detail-${batch.id}`}>
       <div className="px-5 py-4 border-b bg-muted/20 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2"><h2 className="font-semibold text-lg font-mono">{batch.no}</h2><Badge variant="outline" className={STATUS_STYLE[batch.status]}>{batch.status}</Badge></div>
+          <div className="flex items-center gap-2"><h2 className="font-semibold text-lg">{OPENING_KIND_LABELS[batch.kind]}</h2><Badge variant="outline" className={STATUS_STYLE[batch.status]}>{batch.status}</Badge></div>
           <p className="text-xs text-muted-foreground mt-1">{OPENING_KIND_LABELS[batch.kind]} · Branch {batch.branch} · {batch.kind !== "gl" && <>Control {accountLabel(batch.controlAccountId)} · </>}Equity offset {accountLabel(batch.offsetAccountId)} · Prepared by {batch.createdBy}</p>
           {batch.comment && <p className="text-xs mt-1">Approver note: {batch.comment}</p>}
         </div>
@@ -328,8 +336,8 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
                 headerName: "Journal",
                 minWidth: 105,
                 excludeFromExport: true,
-                cellRenderer: ({ data: l }: { data?: OpeningBalanceLine }) =>
-                  l?.journalId ? <Link href={journalHref(l.journalId)} className="text-primary hover:underline">View journal</Link> : <span>-</span>,
+                  cellRenderer: ({ data: l }: { data?: OpeningBalanceLine }) =>
+                    l?.journalId ? <Link href={journalHref(l.journalId)} className="font-mono text-xs text-primary hover:underline">{l.journalNo || "View journal"}</Link> : <span>-</span>,
               },
             ] : []),
             ...(settleable ? [{
@@ -351,7 +359,7 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
             debit,
             credit,
           }]}
-          exportFilename={`opening_balance_${batch.no}_lines`}
+          exportFilename={`opening_balance_${batch.kind}_${batch.branch}_lines`}
           ariaLabel="Opening balance lines"
           getRowId={(row) => String(row.id)}
         />
@@ -395,7 +403,7 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
                     minWidth: 100,
                     excludeFromExport: true,
                     cellRenderer: ({ data: s }: { data?: OpeningBalanceSettlement }) =>
-                      s?.journalId ? <Link href={journalHref(s.journalId)} className="text-primary hover:underline">View journal</Link> : <span>-</span>,
+                      s?.journalId ? <Link href={journalHref(s.journalId)} className="font-mono text-xs text-primary hover:underline">{s.journalNo || "View journal"}</Link> : <span>-</span>,
                   },
                   {
                     colId: "actions",
@@ -413,7 +421,7 @@ function BatchDetail({ batch, ws, accountLabel, canDecide, mayDecide, onDecide, 
                       ) : null,
                   },
                 ]}
-                exportFilename={`opening_balance_${batch.no}_settlements`}
+                exportFilename={`opening_balance_${batch.kind}_${batch.branch}_settlements`}
                 ariaLabel="Opening balance settlements"
                 getRowId={(row) => String(row.id)}
               />

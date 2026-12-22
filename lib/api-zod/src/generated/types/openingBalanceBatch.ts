@@ -13,7 +13,6 @@ import type { OpeningBalanceSettlement } from './openingBalanceSettlement';
 
 export type OpeningBalanceBatch = OpeningBalanceInput & {
   id: string;
-  no: string;
   status: OpeningBalanceBatchStatus;
   createdById: string;
   createdBy: string;
