@@ -128,7 +128,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Local Purchase - Goods Receipt Note Return", href: "/procurement/receiving-return", locked: false },
       { label: "Vendor Invoice Register", href: "/procurement/purchase-entry", locked: false },
       { label: "Purchase Order - LPO", href: "/procurement/orders", locked: false },
-      { label: "Payment", href: "/procurement/vendor-payments", locked: false },
       { label: "Purchase Return", href: "/procurement/purchase-returns", locked: false },
       { label: "Supplier Activity", href: "/procurement/supplier-activity", locked: false },
       { label: "All Vendors", href: "/procurement/all-vendors", locked: false },

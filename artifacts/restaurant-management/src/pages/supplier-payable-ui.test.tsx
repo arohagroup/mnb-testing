@@ -176,6 +176,7 @@ describe("Supplier invoice payable flow", () => {
 
   it("mirrors the Accounts Receivable side-menu dropdown for Accounts Payable without altering AR", () => {
     const finance = NAV_SECTIONS.find((section) => section.id === "finance");
+    const procurement = NAV_SECTIONS.find((section) => section.id === "procurement");
     const ap = finance?.items.find((item) => item.label === "Accounts Payable");
     const ar = finance?.items.find((item) => item.label === "Accounts Receivable");
 
@@ -188,6 +189,8 @@ describe("Supplier invoice payable flow", () => {
       { label: "Open Invoices", href: "/finance/receivable" },
       { label: "All Customer", href: "/finance/all-customers" },
     ]);
+    expect(procurement?.items.some((item) => item.href === "/procurement/vendor-payments")).toBe(false);
+    expect(procurement?.items.some((item) => item.href === "/procurement/all-vendors")).toBe(true);
   });
 
   it("filters supplier bills by payable view and persists selection across pagination and remount", async () => {
