@@ -81,13 +81,14 @@ export function PostedCashBankLedger() {
             { field: "voucher", headerName: "Journal", filterable: true, minWidth: 140, cellClass: "font-mono text-xs text-primary" },
             { colId: "referenceNo", headerName: "Source reference", filterable: true, minWidth: 130, valueGetter: ({ data }: any) => data?.referenceNo ?? data?.reference_no ?? "" },
             { field: "account", headerName: "Account", minWidth: 170 },
-            { field: "path", tooltipField: "path", headerName: "Class / Group / Head", minWidth: 190 },
+            { field: "path", tooltipField: "path", headerName: "Class / Group / Head", minWidth: 190, hide: true },
             { field: "branch", headerName: "Branch", filterable: true, minWidth: 115 },
             { field: "description", headerName: "Description", filterable: true, minWidth: 180, flex: 1.5 },
             { field: "debit", headerName: "Debit", dataType: "currency", filterable: true, minWidth: 115 },
             { field: "credit", headerName: "Credit", dataType: "currency", filterable: true, minWidth: 115 },
             { field: "balance", headerName: "Running balance", dataType: "currency", minWidth: 130, cellClass: "font-semibold" },
           ]}
+          gridId="finance.posted-cash-bank-ledger"
           exportFilename={`posted_cash_bank_ledger_${active?.new_code ?? active?.name ?? "account"}`}
           emptyMessage="No posted entries for this account."
           ariaLabel="Posted cash and bank ledger"

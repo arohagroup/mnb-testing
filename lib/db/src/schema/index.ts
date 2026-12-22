@@ -13,3 +13,4 @@ export * from "./finance";
 export * from "./qr-order-requests";
 export * from "./sales-return-refunds";
 export * from "./delivery-payouts";
+export * from "./user-grid-preferences";

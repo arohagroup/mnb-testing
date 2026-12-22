@@ -257,7 +257,7 @@ export default function GeneralLedger() {
                   ? <a className="text-primary hover:underline" href={`${basePath}/finance/expenses?search=${encodeURIComponent(data.source_related_reference)}`}>{value}</a>
                   : value,
               },
-              { field: "hierarchy", tooltipField: "hierarchy", headerName: "Class / Group / Head", filterable: true, minWidth: 210, flex: 1.5 },
+              { field: "hierarchy", tooltipField: "hierarchy", headerName: "Class / Group / Head", filterable: true, minWidth: 210, flex: 1.5, hide: true },
               { field: "accountDisplay", headerName: "Account", filterable: true, minWidth: 185, flex: 1.5, cellClass: "text-xs font-medium" },
               { field: "description", headerName: "Description", filterable: true, minWidth: 165, flex: 1.4, cellClass: "text-xs" },
               { field: "branch", headerName: "Branch", filterable: true, minWidth: 110, cellClass: "text-xs text-muted-foreground" },
@@ -267,6 +267,7 @@ export default function GeneralLedger() {
               { field: "balanceNum", headerName: "Balance", dataType: "currency", minWidth: 120, cellClass: "font-semibold" },
             ]}
             pinnedBottomRowData={[{ costCenterDisplay: "Totals", debitNum: totalDebit, creditNum: totalCredit }]}
+            gridId="finance.general-ledger"
             exportFilename="general_ledger"
             emptyMessage="No entries match your filters"
             ariaLabel="General ledger"

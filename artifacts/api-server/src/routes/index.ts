@@ -6,6 +6,7 @@ import {
 } from "../middlewares/authorization";
 import healthRouter from "./health";
 import authRouter, { publicAuthRouter } from "./auth";
+import userGridPreferencesRouter from "./user-grid-preferences";
 import vendorsRouter from "./vendors";
 import customersRouter from "./customers";
 import employeesRouter from "./employees";
@@ -54,6 +55,7 @@ router.use(publicAuthRouter);
 router.use(publicQrRouter);
 router.use(requireStaffAuth);
 router.use(authRouter);
+router.use(userGridPreferencesRouter);
 router.use(requireModulePermission);
 router.use(enforceBranchScope);
 router.use(createApiDocsRouter(() => collectApiEndpoints(router)));

@@ -385,7 +385,7 @@ export default function JournalEntries() {
                 };
               })}
               columns={[
-                { field: "hierarchy", headerName: "Class / Group / Head", minWidth: 195, tooltipField: "hierarchy" },
+                { field: "hierarchy", headerName: "Class / Group / Head", minWidth: 195, tooltipField: "hierarchy", hide: true },
                 { field: "account", headerName: "Account", filterable: true, minWidth: 185, flex: 1.5, cellClass: "font-medium text-xs" },
                 { field: "description", headerName: "Description", minWidth: 185, flex: 1.5 },
                 { field: "branch", headerName: "Branch", minWidth: 115, cellClass: "text-muted-foreground" },
@@ -393,6 +393,7 @@ export default function JournalEntries() {
                 { field: "credit", headerName: "Credit", dataType: "currency", minWidth: 115, cellClass: "text-emerald-700 font-medium", valueFormatter: ({ value }) => (Number(value) > 0 ? fmtBHD(Number(value)) : "—") },
               ]}
               pinnedBottomRowData={[{ branch: "Total", debit: dr, credit: cr }]}
+              gridId="finance.journal-entry-lines"
               exportFilename={`journal_${selectedEntry.no}`}
               ariaLabel="Journal lines"
               getRowId={(row) => String(row.id)}

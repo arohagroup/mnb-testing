@@ -146,3 +146,7 @@ export function useStaffAuth(): AuthContextValue {
   if (!value) throw new Error("useStaffAuth must be used inside AuthProvider.");
   return value;
 }
+
+export function useOptionalStaffAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}

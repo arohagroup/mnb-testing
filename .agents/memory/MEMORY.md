@@ -48,3 +48,4 @@
 - [P2P balance policy](p2p-balance-policy.md) — separate unreceived PO commitments, GRNI, supplier AP and bank payments; user requires tabular linked flows and explicit allocations.
 - [Multi-level Chart of Accounts](coa-hierarchy.md) — retain legacy codes internally, but never display or export them; use the 6-digit current code.
 - [Workspace dependency restore](workspace-dependency-restore.md) — when package firewall blocks a lockfile version, update compatible workspace resolutions and check optional peer versions before retrying.
+- [Per-user AG Grid column preferences](grid-column-preferences.md) — store per-user grid layouts in `user_grid_preferences`, follow grid defaults for new columns, and hide Class / Group / Head by default on Finance grids.

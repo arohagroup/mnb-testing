@@ -1,10 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { AgGridReact } from "ag-grid-react";
-import type { ColDef, ICellRendererParams, RowClassParams, RowStyle } from "ag-grid-community";
+import type { ColDef, GridApi, GridReadyEvent, ICellRendererParams, RowClassParams, RowStyle } from "ag-grid-community";
 import { ChevronDown, ChevronRight, Edit2, FolderTree, History, Plus, Power, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { financeDarkTheme, financeLightTheme, useIsDarkMode } from "@/components/ui/data-table";
+import { GridColumnChooser } from "@/components/ui/grid-column-chooser";
+import { useGridColumnManager } from "@/hooks/use-grid-column-preferences";
+import { extractColumnDescriptors } from "@/lib/grid-column-preferences";
 import { type AccountNode, LEVEL_NAMES, isGroupNode, newCodeLabel } from "@/lib/account-hierarchy";
 
 type Props = {
@@ -56,6 +59,7 @@ const formatBalance = (value: number) =>
  */
 export function CoaTreeTable(props: Props) {
   const isDark = useIsDarkMode();
+  const gridApiRef = useRef<GridApi | null>(null);
   const rows = useMemo(() => {
     const result: TreeRow[] = [];
     const walk = (nodes: AccountNode[], depth: number) => {
@@ -227,30 +231,65 @@ export function CoaTreeTable(props: Props) {
       : baseTheme;
   }, [isDark, rows.length]);
 
+  const columnDescriptors = useMemo(() => extractColumnDescriptors(columns as ColDef[]), [columns]);
+  const columnManager = useGridColumnManager({
+    gridId: "finance.coa-tree",
+    descriptors: columnDescriptors,
+    apiRef: gridApiRef,
+    enabled: true,
+  });
+
+  const handleGridReady = (event: GridReadyEvent) => {
+    gridApiRef.current = event.api;
+    columnManager.onGridReady(event.api);
+  };
+
   return (
-    <div
-      className="ag-row-scroll-region w-full min-w-0 max-w-full overscroll-contain"
-      role="region"
-      aria-label="Chart of accounts hierarchy"
-      style={useAutoHeight ? undefined : { height: "min(70vh, 560px)" }}
-    >
-      <AgGridReact
-        theme={gridTheme}
-        rowData={rows}
-        columnDefs={columns}
-        defaultColDef={{ sortable: false, resizable: true, suppressMovable: true, suppressHeaderMenuButton: true }}
-        getRowId={params => (params.data as TreeRow).id}
-        getRowStyle={rowStyle}
-        domLayout={useAutoHeight ? "autoHeight" : "normal"}
-        rowHeight={44}
-        headerHeight={38}
-        suppressColumnVirtualisation
-        suppressCellFocus
-        enableCellTextSelection
-        ensureDomOrder
-        animateRows={false}
-        overlayNoRowsTemplate='<span class="text-xs text-muted-foreground">No accounts found</span>'
-      />
+    <div className="w-full min-w-0 max-w-full space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {rows.length} {rows.length === 1 ? "row" : "rows"}
+        </span>
+        <GridColumnChooser
+          columns={columnDescriptors}
+          visibility={columnManager.visibility}
+          onToggleColumn={columnManager.toggleColumn}
+          onShowAll={columnManager.showAll}
+          onHideAll={columnManager.hideAll}
+          onResetToDefault={columnManager.resetToDefault}
+        />
+      </div>
+      <div
+        className="ag-row-scroll-region w-full min-w-0 max-w-full overscroll-contain"
+        role="region"
+        aria-label="Chart of accounts hierarchy"
+        style={useAutoHeight ? undefined : { height: "min(70vh, 560px)" }}
+      >
+        <AgGridReact
+          theme={gridTheme}
+          rowData={rows}
+          columnDefs={columns}
+          defaultColDef={{ sortable: false, resizable: true, suppressHeaderMenuButton: true }}
+          getRowId={params => (params.data as TreeRow).id}
+          getRowStyle={rowStyle}
+          domLayout={useAutoHeight ? "autoHeight" : "normal"}
+          rowHeight={44}
+          headerHeight={38}
+          suppressColumnVirtualisation
+          suppressCellFocus
+          enableCellTextSelection
+          ensureDomOrder
+          animateRows={false}
+          onGridReady={handleGridReady}
+          onColumnVisible={() => columnManager.onColumnStateChanged(true)}
+          onColumnMoved={() => columnManager.onColumnStateChanged(false)}
+          onColumnResized={(e) => {
+            if (e.finished) columnManager.onColumnStateChanged(false);
+          }}
+          onColumnPinned={() => columnManager.onColumnStateChanged(true)}
+          overlayNoRowsTemplate='<span class="text-xs text-muted-foreground">No accounts found</span>'
+        />
+      </div>
     </div>
   );
 }

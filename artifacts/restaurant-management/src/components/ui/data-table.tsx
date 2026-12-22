@@ -17,6 +17,9 @@ import {
 } from "ag-grid-community";
 import { ChevronDown, ChevronRight, Download, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GridColumnChooser } from "@/components/ui/grid-column-chooser";
+import { useGridColumnManager } from "@/hooks/use-grid-column-preferences";
+import { deriveGridId, extractColumnDescriptors } from "@/lib/grid-column-preferences";
 import { cn } from "@/lib/utils";
 import {
   buildCsvFilename,
@@ -106,6 +109,10 @@ export interface DataTableProps<T extends Record<string, any> = Record<string, a
   pagination?: boolean;
   /** Number of rows per page when pagination is enabled (default: 20). */
   paginationPageSize?: number;
+  /** Optional stable identifier for persisting per-user column preferences. */
+  gridId?: string;
+  /** Show the built-in Columns chooser and persist column layout per signed-in user (default: true). */
+  enableColumnCustomization?: boolean;
   /** Additional CSS class on the outer container. */
   className?: string;
   /** Optional test ID on the outer container. */
@@ -312,6 +319,8 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
   onGridApiReady,
   pagination = false,
   paginationPageSize = 20,
+  gridId,
+  enableColumnCustomization = true,
   className,
   "data-testid": testId,
 }: DataTableProps<T>) {
@@ -521,6 +530,28 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
     return mapped;
   }, [columns, groupBy, groupByLabel, groupAggregations, expandedGroups, defaultGroupsExpanded, toggleGroup]);
 
+  const columnDescriptors = useMemo(
+    () => extractColumnDescriptors(normalizedColumns),
+    [normalizedColumns],
+  );
+
+  const resolvedGridId = useMemo(
+    () =>
+      deriveGridId({
+        explicitGridId: gridId,
+        ariaLabel,
+        columnIds: columnDescriptors.map((col) => col.colId),
+      }),
+    [ariaLabel, columnDescriptors, gridId],
+  );
+
+  const columnManager = useGridColumnManager({
+    gridId: resolvedGridId,
+    descriptors: columnDescriptors,
+    apiRef: gridApiRef,
+    enabled: enableColumnCustomization,
+  });
+
   const exportableColumnKeys = useMemo(() => {
     const keys: string[] = [];
     if (groupBy) keys.push("__group");
@@ -555,6 +586,7 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
   const handleGridReady = useCallback(
     (event: GridReadyEvent) => {
       gridApiRef.current = event.api;
+      columnManager.onGridReady(event.api);
       syncVisibleCount(event.api);
       onGridApiReady?.(event.api as GridApi<T>);
       if (ariaLabel && containerRef.current) {
@@ -562,7 +594,7 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
         if (gridEl) gridEl.setAttribute("aria-label", ariaLabel);
       }
     },
-    [syncVisibleCount, ariaLabel, onGridApiReady],
+    [syncVisibleCount, ariaLabel, onGridApiReady, columnManager],
   );
 
   const handleExportCsv = useCallback(() => {
@@ -609,7 +641,7 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
   const headerHeight = density === "compact" ? 34 : 40;
 
   const shouldShowToolbar =
-    showToolbar ?? Boolean(enableExport || groupBy || toolbarLeft || toolbarRight);
+    showToolbar ?? Boolean(enableExport || groupBy || toolbarLeft || toolbarRight || enableColumnCustomization);
 
   const anyGroupCollapsed =
     groupBy && allGroupKeys.some((key) => !(expandedGroups[key] ?? defaultGroupsExpanded));
@@ -653,6 +685,16 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
               </Button>
             )}
             {toolbarRight}
+            {enableColumnCustomization && (
+              <GridColumnChooser
+                columns={columnDescriptors}
+                visibility={columnManager.visibility}
+                onToggleColumn={columnManager.toggleColumn}
+                onShowAll={columnManager.showAll}
+                onHideAll={columnManager.hideAll}
+                onResetToDefault={columnManager.resetToDefault}
+              />
+            )}
             {enableExport && (
               <Button
                 type="button"
@@ -703,6 +745,12 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
           ensureDomOrder
           overlayNoRowsTemplate={`<span class="text-xs text-muted-foreground">${emptyMessage}</span>`}
           onGridReady={handleGridReady}
+          onColumnVisible={() => columnManager.onColumnStateChanged(true)}
+          onColumnMoved={() => columnManager.onColumnStateChanged(false)}
+          onColumnResized={(e) => {
+            if (e.finished) columnManager.onColumnStateChanged(false);
+          }}
+          onColumnPinned={() => columnManager.onColumnStateChanged(true)}
           onFilterChanged={(e) => syncVisibleCount(e.api)}
           onModelUpdated={(e) => syncVisibleCount(e.api)}
           onRowClicked={handleRowClicked}
