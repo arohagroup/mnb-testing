@@ -55330,6 +55330,83 @@ var init_cash_controls = __esm({
   }
 });
 
+// src/lib/voucher-numbering.ts
+function extractYearMonth(date6, fallbackDate) {
+  const candidates = [date6, fallbackDate];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if (candidate instanceof Date && !Number.isNaN(candidate.getTime())) {
+      const iso = candidate.toISOString();
+      return { year: iso.slice(0, 4), month: iso.slice(5, 7) };
+    }
+    const raw = String(candidate).trim();
+    const match = raw.match(/^(\d{4})-(\d{2})(?:-\d{2})?/);
+    if (match) {
+      const monthNum = Number(match[2]);
+      if (monthNum >= 1 && monthNum <= 12) {
+        return { year: match[1], month: match[2] };
+      }
+    }
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      const iso = parsed.toISOString();
+      return { year: iso.slice(0, 4), month: iso.slice(5, 7) };
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return { year: now.slice(0, 4), month: now.slice(5, 7) };
+}
+function formatVoucherNumber(prefix, year, month, serial2, width = 3) {
+  const cleanPrefix = String(prefix ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9]+$/.test(cleanPrefix)) {
+    throw new Error(`Invalid voucher prefix: "${prefix}"`);
+  }
+  if (!/^\d{4}$/.test(year)) {
+    throw new Error(`Invalid voucher year: "${year}"`);
+  }
+  const monthNum = Number(month);
+  if (!/^\d{2}$/.test(month) || monthNum < 1 || monthNum > 12) {
+    throw new Error(`Invalid voucher month: "${month}"`);
+  }
+  if (!Number.isInteger(width) || width < 1 || width > 8) {
+    throw new Error(`Invalid voucher serial width: ${width}`);
+  }
+  const serialText = String(serial2).replace(/^0+(?=\d)/, "");
+  if (!/^\d+$/.test(serialText)) {
+    throw new Error(`Invalid voucher serial: "${serial2}"`);
+  }
+  return `${cleanPrefix}${year}-${month}-${serialText.padStart(width, "0")}`;
+}
+async function nextMonthlyVoucherNumber(client, table, prefix, date6, width = 3) {
+  if (!SUPPORTED_VOUCHER_TABLES.includes(table)) {
+    throw new Error(`Unsupported voucher-number table: "${table}"`);
+  }
+  const cleanPrefix = String(prefix ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9]+$/.test(cleanPrefix) || !Number.isInteger(width) || width < 1 || width > 8) {
+    throw new Error("Invalid voucher-number format");
+  }
+  const { year, month } = extractYearMonth(date6);
+  const seriesPrefix = `${cleanPrefix}${year}-${month}-`;
+  await client.query(
+    "SELECT pg_advisory_xact_lock(hashtext($1))",
+    [`voucher_number:${table}:${seriesPrefix}`]
+  );
+  const result = await client.query(
+    `SELECT COALESCE(MAX(substring(no from length($1)+1)::bigint), 0) + 1 AS next
+     FROM ${table}
+     WHERE starts_with(no, $1) AND substring(no from length($1)+1) ~ '^[0-9]+$'`,
+    [seriesPrefix]
+  );
+  return formatVoucherNumber(cleanPrefix, year, month, result.rows[0]?.next ?? 1, width);
+}
+var SUPPORTED_VOUCHER_TABLES;
+var init_voucher_numbering = __esm({
+  "src/lib/voucher-numbering.ts"() {
+    "use strict";
+    SUPPORTED_VOUCHER_TABLES = ["journal_entries", "expenses", "petty_cash_vouchers"];
+  }
+});
+
 // src/lib/accounting-rules.ts
 function isGroup(account, accounts2) {
   const level = account.hierarchy_level ?? account.hierarchyLevel;
@@ -55474,12 +55551,13 @@ async function nextDocumentNumber(client, table, prefix, year, width = 3) {
   return `${seriesPrefix}${String(result.rows[0].next).padStart(width, "0")}`;
 }
 async function nextVoucherNumber(client, type, date6) {
-  return nextDocumentNumber(client, "journal_entries", type, date6.slice(0, 4), 3);
+  return nextMonthlyVoucherNumber(client, "journal_entries", type, date6, 3);
 }
 var ACCOUNT_CLASSIFICATIONS, SUPPORTED_VOUCHER_TYPES, canonicalType, MAX_HIERARCHY_LEVEL, LEVEL_PREFIX_LENGTH;
 var init_accounting_rules = __esm({
   "src/lib/accounting-rules.ts"() {
     "use strict";
+    init_voucher_numbering();
     ACCOUNT_CLASSIFICATIONS = {
       Assets: ["Fixed Assets", "Current Assets", "Other Assets"],
       Liabilities: ["Current Liabilities", "Long Term Liabilities", "Non Current Liabilities", "Investments"],
@@ -66392,6 +66470,7 @@ init_outlets();
 init_approval_links();
 init_finance_account_mappings();
 init_accounting_rules();
+import { randomUUID as randomUUID7 } from "node:crypto";
 
 // src/lib/expense-payment-accounting.ts
 function resolveExpensePaymentAccountId(method, mappings2, bankAccountId) {
@@ -66635,9 +66714,8 @@ router7.post("/expenses", async (req, res) => {
     await ensureApprovalLinkSchema();
     client = await pool.connect();
     await client.query("BEGIN");
-    const count = await client.query(`SELECT COUNT(*)::int AS count FROM expenses`);
-    const newNo = String(req.body?.no ?? "") || `EXP-${(/* @__PURE__ */ new Date()).getFullYear()}-${String(Number(count.rows[0]?.count ?? 0) + 1).padStart(3, "0")}`;
-    const newId = String(req.body?.id ?? newNo);
+    const newNo = String(req.body?.no ?? "").trim() || await nextMonthlyVoucherNumber(client, "expenses", "EXP", value.date, 3);
+    const newId = String(req.body?.id ?? randomUUID7());
     const inserted = await client.query(
       `INSERT INTO expenses
          (id,no,date,branch,category,description,amount,method,supplier,reference,
@@ -66902,7 +66980,7 @@ init_src();
 init_drizzle_orm();
 init_finance_posting();
 init_approval_links();
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { randomUUID as randomUUID8 } from "node:crypto";
 
 // src/lib/purchase-credit-policy.ts
 var normalizedName = (value) => String(value ?? "").trim().toLowerCase();
@@ -68047,7 +68125,7 @@ router8.post("/vendor-payments", async (req, res) => {
     await client.query("SELECT pg_advisory_xact_lock(6283740292)");
     const { rows: countRows } = await client.query(`SELECT COUNT(*)::int AS count FROM vendor_payments`);
     const no = body.no || `VP-${(/* @__PURE__ */ new Date()).getFullYear()}-${String(Number(countRows[0]?.count ?? 0) + 1).padStart(3, "0")}`;
-    const id = body.id || randomUUID7();
+    const id = body.id || randomUUID8();
     const { rows } = await client.query(
       `INSERT INTO vendor_payments
        (id,no,date,vendor_id,vendor_name,po_ref,amount,method,bank,reference,status,currency,notes,purchase_invoice_id)
@@ -68207,7 +68285,7 @@ init_src();
 init_src();
 init_drizzle_orm();
 init_finance_posting();
-import { randomUUID as randomUUID8 } from "node:crypto";
+import { randomUUID as randomUUID9 } from "node:crypto";
 
 // src/lib/tax-calculations.ts
 var roundMilli = (value) => Math.round((value + Number.EPSILON) * 1e3) / 1e3;
@@ -69124,7 +69202,7 @@ router9.post("/invoices/:id/dispatches", async (req, res) => {
     if (!mappings2.inventoryAsset || !mappings2.costOfSales) {
       throw new InvoiceDispatchError(409, `Configure this branch's Inventory and Cost of Sales accounts before dispatching stock.`);
     }
-    const dispatchId = randomUUID8();
+    const dispatchId = randomUUID9();
     await client.query(
       `INSERT INTO invoice_dispatches
          (id,idempotency_key,invoice_id,branch,date,total_cost,status,created_by)
@@ -69163,7 +69241,7 @@ router9.post("/invoices/:id/dispatches", async (req, res) => {
            (id,dispatch_id,invoice_line_id,inventory_item_id,quantity,unit,unit_cost,total_cost)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [
-          randomUUID8(),
+          randomUUID9(),
           dispatchId,
           line2.invoiceLineId,
           line2.inventoryItemId,
@@ -69229,7 +69307,7 @@ var invoicing_default = router9;
 var import_express10 = __toESM(require_express2(), 1);
 init_src();
 init_finance_account_mappings();
-import { randomUUID as randomUUID9 } from "node:crypto";
+import { randomUUID as randomUUID10 } from "node:crypto";
 init_finance_posting();
 init_accounting_rules();
 
@@ -69454,7 +69532,7 @@ router10.post("/payroll", async (req, res) => {
       res.status(409).json({ error: "A payroll entry already exists for this employee and period." });
       return;
     }
-    const id = `PR-${randomUUID9()}`;
+    const id = `PR-${randomUUID10()}`;
     const { rows } = await client.query(
       `INSERT INTO payroll_entries
          (id,employee_id,name,department,branch,period,basic_salary,allowances,overtime,deductions,social_insurance,status)
@@ -69777,7 +69855,7 @@ init_src();
 init_schema2();
 init_drizzle_orm();
 init_src();
-import { randomUUID as randomUUID11 } from "node:crypto";
+import { randomUUID as randomUUID12 } from "node:crypto";
 
 // src/lib/pos-payments.ts
 init_src();
@@ -70083,7 +70161,7 @@ async function lockQrCheckout(client, staff, id, items, branch, tableId) {
 // src/routes/inventory-catalog.ts
 var import_express12 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID10 } from "node:crypto";
+import { randomUUID as randomUUID11 } from "node:crypto";
 init_inventory_catalog2();
 var router12 = (0, import_express12.Router)();
 router12.get("/inventory/catalog", async (req, res) => {
@@ -70128,7 +70206,7 @@ var createCatalogItem = async (req, res) => {
     const row = (await client.query(
       `INSERT INTO inventory_catalog(id,name_key,item,category,unit)
       VALUES($1,$2,$3,$4,$5) RETURNING id,item,category,unit`,
-      [`CAT-${randomUUID10()}`, nameKey, body.item.trim(), body.category.trim(), body.unit.trim()]
+      [`CAT-${randomUUID11()}`, nameKey, body.item.trim(), body.category.trim(), body.unit.trim()]
     )).rows[0];
     await client.query("COMMIT");
     res.status(201).json({ ...row, stockCount: 0 });
@@ -70536,7 +70614,7 @@ router13.post("/orders", async (req, res) => {
            amount, tendered_amount, change_amount, reference
          ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [
-          randomUUID11(),
+          randomUUID12(),
           id,
           payment.paymentMethodId,
           payment.methodType,
@@ -70788,7 +70866,7 @@ async function saveCarConversions(client, {
          inventory_unit=EXCLUDED.inventory_unit,receiving_unit=EXCLUDED.receiving_unit,
          factor=EXCLUDED.factor,is_active=TRUE,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,
       [
-        randomUUID11(),
+        randomUUID12(),
         normalizeInventoryKey(branchName),
         branchName,
         normalizeInventoryKey(itemName),
@@ -70954,7 +71032,7 @@ var operations_default = router13;
 // src/routes/quotations.ts
 var import_express14 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID12 } from "node:crypto";
+import { randomUUID as randomUUID13 } from "node:crypto";
 
 // src/lib/quotation-validation.ts
 var QUOTATION_STATUSES = ["Draft", "Pending", "Accepted", "Rejected"];
@@ -71008,7 +71086,7 @@ router14.post("/quotations", async (req, res) => {
        FROM quotations WHERE no ~ '^QT-[0-9]+$'`
     );
     const next = String(cnt[0].next);
-    const id = `q-${randomUUID12()}`;
+    const id = `q-${randomUUID13()}`;
     const no = `QT-${String(next).padStart(4, "0")}`;
     const { rows } = await client.query(
       `INSERT INTO quotations(id,no,status,customer,subject,date,amount) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *, amount::float AS amount`,
@@ -71050,7 +71128,7 @@ var quotations_default = router14;
 var import_express15 = __toESM(require_express2(), 1);
 init_src();
 init_finance_posting();
-import { randomUUID as randomUUID13 } from "node:crypto";
+import { randomUUID as randomUUID14 } from "node:crypto";
 init_accounting_rules();
 init_finance_account_mappings();
 var router15 = (0, import_express15.Router)();
@@ -71093,7 +71171,7 @@ router15.post("/sales-returns", async (req, res) => {
     const { invoiceRef, customer, branch, reason, date: date6, notes, lines = [] } = req.body;
     const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM sales_returns`);
     const next = parseInt(cnt[0].count) + 1;
-    const id = `sr-${randomUUID13()}`;
+    const id = `sr-${randomUUID14()}`;
     const no = `SR-2026-${String(next).padStart(3, "0")}`;
     assertJournalScope(req.staff, { branch });
     const returnDate = date6 || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -73757,7 +73835,7 @@ var procurement_entries_default = router20;
 // src/routes/purchase-workspace.ts
 var import_express21 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID14 } from "node:crypto";
+import { randomUUID as randomUUID15 } from "node:crypto";
 init_finance_posting();
 var router21 = (0, import_express21.Router)();
 var fail4 = (message, statusCode = 409) => {
@@ -73895,7 +73973,7 @@ router21.post("/procurement/purchase-returns", async (req, res) => {
     client = await pool.connect();
     await client.query("BEGIN");
     const snapshot = await buildSnapshot(client, req, body.data, false);
-    const id = randomUUID14();
+    const id = randomUUID15();
     const sequence = (await client.query("SELECT nextval('purchase_return_numbers') AS no")).rows[0].no;
     const no = `PR-${body.data.date.slice(0, 4)}-${String(sequence).padStart(5, "0")}`;
     await client.query(
@@ -74376,7 +74454,7 @@ async function listAccountActivity(client, accountId, requestedPage, filters = {
 }
 
 // src/routes/finance.ts
-import { randomUUID as randomUUID16 } from "node:crypto";
+import { randomUUID as randomUUID17 } from "node:crypto";
 
 // src/lib/journal-errors.ts
 function journalError(req, res, error41) {
@@ -74405,7 +74483,7 @@ init_accounting_rules();
 // src/lib/account-maintenance.ts
 init_src();
 init_accounting_rules();
-import { randomUUID as randomUUID15 } from "node:crypto";
+import { randomUUID as randomUUID16 } from "node:crypto";
 var AUDITED_FIELDS = [
   ["code", "code"],
   ["newCode", "new_code"],
@@ -74502,7 +74580,7 @@ async function maintainAccount(staff, input, id, deactivate = false) {
           classification=$7,is_group_account=$8,new_code=$9,hierarchy_level=$10,display_order=$11,updated_at=NOW() WHERE id=$12 RETURNING *`, [...params, id]) : await client.query(
       `INSERT INTO accounts(code,name,type,parent_id,branch,status,classification,is_group_account,new_code,hierarchy_level,display_order,id,created_by,created_date,balance)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,0) RETURNING *`,
-      [...params, randomUUID15(), staff.name, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)]
+      [...params, randomUUID16(), staff.name, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)]
     );
     const saved = result.rows[0];
     const changes = auditChanges(current, saved);
@@ -75950,7 +76028,7 @@ router23.post("/finance/posting-events/:id/correct-grn-account", async (req, res
     const correctedAt = (/* @__PURE__ */ new Date()).toISOString();
     const priorHistory = Array.isArray(payload.financeAccountCorrectionHistory) ? payload.financeAccountCorrectionHistory : [];
     const correction = {
-      id: randomUUID16(),
+      id: randomUUID17(),
       sourceAccountId,
       previousAccount: accountReviewSnapshot(effectiveAccount, accountRows),
       accountId,
@@ -75982,7 +76060,7 @@ router23.post("/finance/posting-events/:id/correct-grn-account", async (req, res
          (id,user_name,user_role,action,module,description,ip_address,status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
-        randomUUID16(),
+        randomUUID17(),
         actorName,
         String(req.staff.role ?? ""),
         "Finance-only GRN account correction",
@@ -76272,7 +76350,7 @@ router23.post("/finance/dimensions/:id/values", async (req, res) => {
     const { rows } = await q2(
       `INSERT INTO financial_dimension_values (id, dimension_id, code, name) VALUES ($1,$2,$3,$4)
        ON CONFLICT (dimension_id, code) DO NOTHING RETURNING *`,
-      [randomUUID16(), req.params.id, code, name]
+      [randomUUID17(), req.params.id, code, name]
     );
     if (!rows[0]) {
       res.status(409).json({ error: `Value code ${code} already exists for this dimension.` });
@@ -77197,7 +77275,7 @@ router23.post("/year-end-close/draft", async (req, res) => {
     if (!validation.ok) throw Object.assign(new Error(validation.error), { statusCode: 400 });
     const journalInput = { date: periodEnd, branch, voucherType: "JV", lines: validation.lines };
     await validateJournalHeader(client, journalInput, accounts2);
-    const id = randomUUID16();
+    const id = randomUUID17();
     const no = await nextVoucherNumber(client, "JV", periodEnd);
     const description = `Year-end closing entry \u2014 FY ${yearStart}\u2013${yearStart + 1}`;
     const history = [{ date: (/* @__PURE__ */ new Date()).toISOString(), action: "Saved", by: actor.name, actorId: actor.id }];
@@ -77479,10 +77557,11 @@ router23.get("/invoice-receipts", async (req, res) => {
   try {
     const [{ rows: events }, { rows: legacyInvoices }, { rows: backOfficeInvoices2 }] = await Promise.all([
       q2(
-        `SELECT id, source_id, journal_id, status, reason, source_payload, created_at, updated_at
-         FROM finance_posting_events
-         WHERE source_type=$1 AND event_type=$2
-         ORDER BY created_at DESC, id DESC`,
+        `SELECT f.id, f.source_id, f.journal_id, j.no AS journal_no, f.status, f.reason, f.source_payload, f.created_at, f.updated_at
+         FROM finance_posting_events f
+         LEFT JOIN journal_entries j ON j.id = f.journal_id
+         WHERE f.source_type=$1 AND f.event_type=$2
+         ORDER BY f.created_at DESC, f.id DESC`,
         ["invoice_receipt", "received"]
       ),
       q2(
@@ -77503,6 +77582,7 @@ router23.get("/invoice-receipts", async (req, res) => {
         id: String(event.source_id ?? event.id),
         postingEventId: String(event.id),
         journalId: event.journal_id == null ? null : String(event.journal_id),
+        journalNo: event.journal_no == null ? null : String(event.journal_no),
         invoiceId,
         invoiceSource: sourceType,
         invoiceNo: invoice?.no ?? invoice?.invoice_number ?? invoiceId,
@@ -77592,7 +77672,7 @@ router23.post("/invoice-receipts", async (req, res) => {
       res.status(409).json({ error: "Receipt exceeds the invoice balance.", amountDue: outstanding });
       return;
     }
-    const receiptId = randomUUID16();
+    const receiptId = randomUUID17();
     const branch = String(invoice.branch ?? invoice.location ?? "").trim();
     const configuredBranch = branch ? await client.query(`SELECT 1 FROM branches WHERE name=$1 AND status='Active'`, [branch]) : { rows: [] };
     if (!configuredBranch.rows.length) {
@@ -77738,7 +77818,7 @@ router23.post("/cashier-adjustments", async (req, res) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('cashier_adjustment_number'))");
     const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM cashier_adjustments`);
     const no = `CA-${(/* @__PURE__ */ new Date()).getFullYear()}-${String(Number(cnt[0].count) + 1).padStart(3, "0")}`;
-    const id = randomUUID16();
+    const id = randomUUID17();
     const history = [{ date: (/* @__PURE__ */ new Date()).toISOString(), action: "Draft created", by: actor.name, actorId: actor.id }];
     const { rows } = await client.query(
       `INSERT INTO cashier_adjustments
@@ -78023,7 +78103,7 @@ router23.post("/cashier-adjustments/:id/reverse", async (req, res) => {
     }
     const reversalDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const no = await nextVoucherNumber(client, original.voucher_type || "JV", reversalDate);
-    const reversalId = randomUUID16();
+    const reversalId = randomUUID17();
     const reference = `REVERSAL:cashier_adjustment:${adjustment.id}`;
     const reversalDescription = `Reversal of cashier adjustment ${adjustment.no} \u2014 ${reason}`;
     const history = [{
@@ -78526,18 +78606,8 @@ router23.post("/petty-cash", async (req, res) => {
     }
     const expenseNames = [...new Set(lines.map((line2) => String(accountsById.get(line2.expenseAccountId)?.name ?? "")))];
     const category = expenseNames.length === 1 ? expenseNames[0] : "Multiple";
-    const year = String(b.date).slice(0, 4);
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`petty_cash_voucher_no:${year}`]);
-    const existingNumbers = await client.query(
-      "SELECT no FROM petty_cash_vouchers WHERE no LIKE $1",
-      [`PCV-${year}-%`]
-    );
-    const maxSequence = existingNumbers.rows.reduce((max, row) => {
-      const match = String(row.no).match(new RegExp(`^PCV-${year}-(\\\\d+)$`));
-      return match ? Math.max(max, Number(match[1])) : max;
-    }, 0);
-    const no = `PCV-${year}-${String(maxSequence + 1).padStart(4, "0")}`;
-    const id = randomUUID16();
+    const no = await nextMonthlyVoucherNumber(client, "petty_cash_vouchers", "PCV", b.date, 3);
+    const id = randomUUID17();
     const initialStatus = "Draft";
     const { rows: voucherRows } = await client.query(
       `INSERT INTO petty_cash_vouchers
@@ -78567,7 +78637,7 @@ router23.post("/petty-cash", async (req, res) => {
           (id,voucher_id,line_no,date,expense_account_id,description,reference,outlet,vat_code,vat_rate,amount,vat_amount,total)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
-          randomUUID16(),
+          randomUUID17(),
           id,
           index2 + 1,
           line2.date,
@@ -78714,7 +78784,7 @@ router23.put("/petty-cash/:id", async (req, res) => {
           (id,voucher_id,line_no,date,expense_account_id,description,reference,outlet,vat_code,vat_rate,amount,vat_amount,total)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
-          randomUUID16(),
+          randomUUID17(),
           current.id,
           index2 + 1,
           line2.date,
@@ -79032,7 +79102,7 @@ init_src();
 init_accounting_rules();
 init_finance_account_mappings();
 init_outlets();
-import { randomUUID as randomUUID17 } from "node:crypto";
+import { randomUUID as randomUUID18 } from "node:crypto";
 
 // src/lib/bank-reconciliation.ts
 init_accounting_rules();
@@ -79507,7 +79577,7 @@ router24.post("/bank-accounts", async (req, res) => {
     }
     const duplicate = await q3(client, `SELECT 1 FROM bank_accounts WHERE lower(code)=lower($1) LIMIT 1`, [code]);
     if (duplicate.rows.length) fail7("Bank code already exists. Enter a different code.", 409);
-    const id = randomUUID17();
+    const id = randomUUID18();
     await q3(
       client,
       `INSERT INTO bank_accounts
@@ -79639,7 +79709,7 @@ router24.post("/bank-reconciliations", async (req, res) => {
       [prefix]
     );
     const no = `${prefix}${String(numberRows[0]?.next ?? 1).padStart(3, "0")}`;
-    const id = randomUUID17();
+    const id = randomUUID18();
     await q3(
       client,
       `INSERT INTO bank_reconciliation_sessions
@@ -79728,7 +79798,7 @@ router24.post("/bank-reconciliations/:id/statement-lines", async (req, res) => {
     const inserted = [];
     for (const line2 of normalized3) {
       lineNo += 1;
-      const id = randomUUID17();
+      const id = randomUUID18();
       const { rows } = await q3(
         client,
         `INSERT INTO bank_reconciliation_statement_lines
@@ -79837,7 +79907,7 @@ router24.post("/bank-reconciliations/:id/matches", async (req, res) => {
       [journalEntryId, journalLineIndex]
     );
     if (existingBookMatches.length) fail7(`This book line is already reconciled in ${existingBookMatches[0].no}.`, 409);
-    const id = randomUUID17();
+    const id = randomUUID18();
     await q3(
       client,
       `INSERT INTO bank_reconciliation_matches
@@ -79912,7 +79982,7 @@ var bank_reconciliation_default = router24;
 // src/routes/opening-balances.ts
 var import_express25 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID18 } from "node:crypto";
+import { randomUUID as randomUUID19 } from "node:crypto";
 init_accounting_rules();
 init_outlets();
 init_approval_links();
@@ -79999,7 +80069,7 @@ async function save(req, res, id) {
       if (existing.created_by_id !== req.staff.id) return openingError("Only the batch creator can edit this draft.", 403);
     }
     const valid = await validateOpeningInput(client, input);
-    const batchId = id ?? randomUUID18();
+    const batchId = id ?? randomUUID19();
     if (!id) await client.query(
       `INSERT INTO opening_balance_batches
       (id,no,kind,branch,control_account_id,offset_account_id,created_by_id,created_by,history)
@@ -80036,7 +80106,7 @@ async function save(req, res, id) {
       (id,batch_id,date,division,entity_id,account_code,account_name,ledger_account_id,transaction_no,reference,description,debit,credit,dedup_key)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [
-        randomUUID18(),
+        randomUUID19(),
         batchId,
         line2.date,
         line2.division,
@@ -80122,7 +80192,7 @@ router25.post("/finance/opening-balances/:id/settlements", async (req, res) => {
     const accounts2 = (await client.query("SELECT * FROM accounts")).rows;
     const cash = accounts2.find((a) => a.id === input.cashAccountId);
     if (!eligibleOpeningAccount(cash, accounts2, batch.branch, "Assets") || cash.id === line2.ledgerAccountId) return openingError("Select a different active cash/bank Assets posting account.");
-    const settlementId = randomUUID18();
+    const settlementId = randomUUID19();
     await client.query(`INSERT INTO opening_balance_settlements (id,line_id,date,amount,cash_account_id,reference,created_by_id,created_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [settlementId, line2.id, date6, (amount2 / 1e3).toFixed(3), cash.id, reference, req.staff.id, req.staff.name]);
     await submitForApprovalInTransaction(client, {
@@ -80160,7 +80230,7 @@ var opening_balances_default = router25;
 // src/routes/shifts.ts
 var import_express26 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID19 } from "node:crypto";
+import { randomUUID as randomUUID20 } from "node:crypto";
 var router26 = (0, import_express26.Router)();
 var q4 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData = false;
@@ -80307,7 +80377,7 @@ router26.post("/shifts", async (req, res) => {
       return;
     }
     assertHrBranchAccess(req.staff, branch);
-    const id = `s-${randomUUID19()}`;
+    const id = `s-${randomUUID20()}`;
     const { rows } = await q4(
       `INSERT INTO shifts (id, name, start_time, end_time, assigned_employees) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
       [id, String(name).trim().slice(0, 120), startTime, endTime, JSON.stringify({ __hrBranch: branch, __hrDate: workDate, employees: [] })]
@@ -80451,7 +80521,7 @@ var shifts_default = router26;
 // src/routes/timesheets.ts
 var import_express27 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID20 } from "node:crypto";
+import { randomUUID as randomUUID21 } from "node:crypto";
 var router27 = (0, import_express27.Router)();
 var q5 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData2 = false;
@@ -80563,7 +80633,7 @@ router27.post("/timesheets", async (req, res) => {
       return;
     }
     const hours = (end - start + 1440) % 1440 / 60;
-    const id = `ts-${randomUUID20()}`;
+    const id = `ts-${randomUUID21()}`;
     const { rows } = await q5(
       `INSERT INTO timesheets (id,employee,role,department,date,project,description,start_time,end_time,total_hours,status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
@@ -82977,7 +83047,7 @@ var analytics_default = router32;
 // src/routes/hr-attendance.ts
 var import_express33 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID21 } from "node:crypto";
+import { randomUUID as randomUUID22 } from "node:crypto";
 var router33 = (0, import_express33.Router)();
 var q8 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData6 = false;
@@ -83206,7 +83276,7 @@ router33.post("/hr/attendance", async (req, res) => {
       res.status(409).json({ error: "Attendance is already recorded for this employee on this date. Edit the existing record instead." });
       return;
     }
-    const id = `att-${randomUUID21()}`;
+    const id = `att-${randomUUID22()}`;
     const { rows } = await client.query(
       `INSERT INTO hr_attendance(id,employee_id,employee,department,branch,date,check_in,check_out,total_hours,status,notes)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
@@ -83298,7 +83368,7 @@ var hr_attendance_default = router33;
 var import_express34 = __toESM(require_express2(), 1);
 init_src();
 init_approval_links();
-import { randomUUID as randomUUID22 } from "node:crypto";
+import { randomUUID as randomUUID23 } from "node:crypto";
 
 // src/lib/hr-leave-rules.ts
 function validHrIsoDate(value) {
@@ -83512,7 +83582,7 @@ router34.post("/hr/leaves", async (req, res) => {
     }
     const employee = employeeRows[0];
     assertHrBranchAccess(req.staff, employee.branch);
-    const id = `lv-${randomUUID22()}`;
+    const id = `lv-${randomUUID23()}`;
     await ensureApprovalLinkSchema();
     await client.query("BEGIN");
     const { rows } = await client.query(
@@ -83637,7 +83707,7 @@ var hr_leaves_default = router34;
 // src/routes/hr-performance.ts
 var import_express35 = __toESM(require_express2(), 1);
 init_src();
-import { randomUUID as randomUUID23 } from "node:crypto";
+import { randomUUID as randomUUID24 } from "node:crypto";
 var router35 = (0, import_express35.Router)();
 var q10 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData8 = false;
@@ -83806,7 +83876,7 @@ router35.post("/hr/performance", async (req, res) => {
       res.status(400).json({ error: "KPI score must be between 0 and 100." });
       return;
     }
-    const id = `pr-${randomUUID23()}`;
+    const id = `pr-${randomUUID24()}`;
     const overall = parseFloat((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(1));
     const { rows } = await q10(
       `INSERT INTO hr_performance(id,employee,employee_id,department,branch,period,reviewer,punctuality,quality,teamwork,customer_service,productivity,overall_rating,kpi_score,strengths,areas_to_improve,goals,status)
@@ -85720,7 +85790,7 @@ var settings_extended_default = router39;
 
 // src/routes/inventory-units.ts
 var import_express40 = __toESM(require_express2(), 1);
-import { randomUUID as randomUUID24 } from "node:crypto";
+import { randomUUID as randomUUID25 } from "node:crypto";
 init_src();
 init_outlets();
 var router40 = (0, import_express40.Router)();
@@ -85922,7 +85992,7 @@ router40.post("/inventory/item-unit-conversions", async (req, res) => {
          updated_by=EXCLUDED.updated_by, updated_at=NOW()
        RETURNING id,branch_name,item_name,inventory_unit,receiving_unit,factor,is_active,updated_at`,
       [
-        randomUUID24(),
+        randomUUID25(),
         normalizeKey(savedBranchName),
         savedBranchName,
         normalizeKey(itemName),

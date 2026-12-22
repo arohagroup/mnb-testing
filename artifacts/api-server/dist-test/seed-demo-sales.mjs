@@ -26596,37 +26596,95 @@ var init_cash_controls = __esm({
   }
 });
 
+// src/lib/voucher-numbering.ts
+function extractYearMonth(date6, fallbackDate) {
+  const candidates = [date6, fallbackDate];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if (candidate instanceof Date && !Number.isNaN(candidate.getTime())) {
+      const iso = candidate.toISOString();
+      return { year: iso.slice(0, 4), month: iso.slice(5, 7) };
+    }
+    const raw = String(candidate).trim();
+    const match = raw.match(/^(\d{4})-(\d{2})(?:-\d{2})?/);
+    if (match) {
+      const monthNum = Number(match[2]);
+      if (monthNum >= 1 && monthNum <= 12) {
+        return { year: match[1], month: match[2] };
+      }
+    }
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      const iso = parsed.toISOString();
+      return { year: iso.slice(0, 4), month: iso.slice(5, 7) };
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return { year: now.slice(0, 4), month: now.slice(5, 7) };
+}
+function formatVoucherNumber(prefix, year, month, serial2, width = 3) {
+  const cleanPrefix = String(prefix ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9]+$/.test(cleanPrefix)) {
+    throw new Error(`Invalid voucher prefix: "${prefix}"`);
+  }
+  if (!/^\d{4}$/.test(year)) {
+    throw new Error(`Invalid voucher year: "${year}"`);
+  }
+  const monthNum = Number(month);
+  if (!/^\d{2}$/.test(month) || monthNum < 1 || monthNum > 12) {
+    throw new Error(`Invalid voucher month: "${month}"`);
+  }
+  if (!Number.isInteger(width) || width < 1 || width > 8) {
+    throw new Error(`Invalid voucher serial width: ${width}`);
+  }
+  const serialText = String(serial2).replace(/^0+(?=\d)/, "");
+  if (!/^\d+$/.test(serialText)) {
+    throw new Error(`Invalid voucher serial: "${serial2}"`);
+  }
+  return `${cleanPrefix}${year}-${month}-${serialText.padStart(width, "0")}`;
+}
+async function nextMonthlyVoucherNumber(client, table, prefix, date6, width = 3) {
+  if (!SUPPORTED_VOUCHER_TABLES.includes(table)) {
+    throw new Error(`Unsupported voucher-number table: "${table}"`);
+  }
+  const cleanPrefix = String(prefix ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9]+$/.test(cleanPrefix) || !Number.isInteger(width) || width < 1 || width > 8) {
+    throw new Error("Invalid voucher-number format");
+  }
+  const { year, month } = extractYearMonth(date6);
+  const seriesPrefix = `${cleanPrefix}${year}-${month}-`;
+  await client.query(
+    "SELECT pg_advisory_xact_lock(hashtext($1))",
+    [`voucher_number:${table}:${seriesPrefix}`]
+  );
+  const result = await client.query(
+    `SELECT COALESCE(MAX(substring(no from length($1)+1)::bigint), 0) + 1 AS next
+     FROM ${table}
+     WHERE starts_with(no, $1) AND substring(no from length($1)+1) ~ '^[0-9]+$'`,
+    [seriesPrefix]
+  );
+  return formatVoucherNumber(cleanPrefix, year, month, result.rows[0]?.next ?? 1, width);
+}
+var SUPPORTED_VOUCHER_TABLES;
+var init_voucher_numbering = __esm({
+  "src/lib/voucher-numbering.ts"() {
+    "use strict";
+    SUPPORTED_VOUCHER_TABLES = ["journal_entries", "expenses", "petty_cash_vouchers"];
+  }
+});
+
 // src/lib/accounting-rules.ts
 function isGroup(account, accounts2) {
   const level = account.hierarchy_level ?? account.hierarchyLevel;
   return level != null && Number(level) !== 4 || account.is_group_account === true || account.isGroupAccount === true || accounts2.some((a) => (a.parent_id ?? a.parentId) === account.id);
 }
-async function nextDocumentNumber(client, table, prefix, year, width = 3) {
-  if (!["journal_entries", "back_office_invoices"].includes(table)) {
-    throw new Error("Unsupported document-number table");
-  }
-  if (!/^[A-Z0-9]+$/.test(prefix) || !/^\d{4}$/.test(year) || !Number.isInteger(width) || width < 1 || width > 8) {
-    throw new Error("Invalid document-number format");
-  }
-  const seriesPrefix = `${prefix}-${year}-`;
-  await client.query(
-    "SELECT pg_advisory_xact_lock(hashtext($1))",
-    [`document_number:${table}:${seriesPrefix}`]
-  );
-  const result = await client.query(
-    `SELECT COALESCE(MAX(substring(no from length($1)+1)::bigint),0)+1 AS next
-     FROM ${table}
-     WHERE starts_with(no,$1) AND substring(no from length($1)+1) ~ '^[0-9]+$'`,
-    [seriesPrefix]
-  );
-  return `${seriesPrefix}${String(result.rows[0].next).padStart(width, "0")}`;
-}
 async function nextVoucherNumber(client, type, date6) {
-  return nextDocumentNumber(client, "journal_entries", type, date6.slice(0, 4), 3);
+  return nextMonthlyVoucherNumber(client, "journal_entries", type, date6, 3);
 }
 var init_accounting_rules = __esm({
   "src/lib/accounting-rules.ts"() {
     "use strict";
+    init_voucher_numbering();
   }
 });
 
