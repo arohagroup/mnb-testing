@@ -689,9 +689,13 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
           rowHeight={rowHeight}
           headerHeight={headerHeight}
           pinnedBottomRowData={pinnedBottomRowData}
-          pagination={pagination}
-          paginationPageSize={paginationPageSize}
-          paginationPageSizeSelector={pagination ? [10, 20, 50, 100] : false}
+          {...(pagination
+            ? {
+                pagination: true,
+                paginationPageSize,
+                paginationPageSizeSelector: [10, 20, 50, 100],
+              }
+            : {})}
           loading={loading}
           animateRows={false}
           suppressCellFocus={false}

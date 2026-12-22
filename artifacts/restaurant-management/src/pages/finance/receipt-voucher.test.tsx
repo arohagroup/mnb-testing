@@ -127,26 +127,53 @@ describe("Receipt Voucher entry form", () => {
     expect(screen.getByTestId("receipt-accounting-preview-status").textContent).toContain("may be saved for finance review");
   });
 
-  it("displays the new monthly voucher number format from journalNo", async () => {
-    mocks.receiptsList.mockResolvedValue([{
-      id: "receipt-uuid-1234",
-      postingEventId: "evt-1",
-      journalId: "je-1",
-      journalNo: "RV2026-12-003",
-      invoiceId: "invoice-1",
-      invoiceSource: "back_office",
-      invoiceNo: "BO-001",
-      customerName: "Sample Customer",
-      branch: "Hoora",
-      date: "2026-12-18",
-      amount: 75,
-      paymentMethodId: "cash",
-      paymentMethodName: "Cash",
-      reference: "CASH-12",
-      status: "Posted",
-      reason: null,
-    }]);
+  it("displays Journal Voucher No. and links directly to the filtered journal entry", async () => {
+    mocks.receiptsList.mockResolvedValue([
+      {
+        id: "receipt-uuid-1234",
+        postingEventId: "evt-1",
+        journalId: "je-1",
+        journalNo: "RV2026-12-003",
+        invoiceId: "invoice-1",
+        invoiceSource: "back_office",
+        invoiceNo: "BO-001",
+        customerName: "Sample Customer",
+        branch: "Hoora",
+        date: "2026-12-18",
+        amount: 75,
+        paymentMethodId: "cash",
+        paymentMethodName: "Cash",
+        reference: "CASH-12",
+        status: "Posted",
+        reason: null,
+      },
+      {
+        id: "receipt-uuid-5678",
+        postingEventId: "evt-2",
+        journalId: null,
+        journalNo: null,
+        invoiceId: "invoice-2",
+        invoiceSource: "back_office",
+        invoiceNo: "BO-002",
+        customerName: "Unposted Customer",
+        branch: "Hoora",
+        date: "2026-12-19",
+        amount: 25,
+        paymentMethodId: "cash",
+        paymentMethodName: "Cash",
+        reference: null,
+        status: "NeedsReview",
+        reason: "Missing mapping",
+      },
+    ]);
     renderPage();
-    expect(await screen.findByText("RV2026-12-003")).toBeTruthy();
+
+    const journalNoLink = await screen.findByRole("link", { name: "RV2026-12-003" });
+    expect(journalNoLink.getAttribute("href")).toBe("/finance/journal-entries?journal=je-1&from=receipt-voucher");
+
+    const financeEntryLink = screen.getByRole("link", { name: /Journal linked/i });
+    expect(financeEntryLink.getAttribute("href")).toBe("/finance/journal-entries?journal=je-1&from=receipt-voucher");
+
+    expect(screen.getByText("Not posted")).toBeTruthy();
   });
 });

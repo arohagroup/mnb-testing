@@ -10,7 +10,7 @@ export function NavigationContextBreadcrumb({
   testId = "navigation-context-breadcrumb",
 }: NavigationContextBreadcrumbProps) {
   const origin = new URLSearchParams(window.location.search).get("from");
-  const mainModule = origin === "account-activity"
+  const mainModule = origin === "account-activity" || origin === "receipt-voucher"
     ? "Accounts & Finance"
     : origin === "all-vendors"
       ? "Purchase"
