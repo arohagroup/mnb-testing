@@ -80,7 +80,20 @@ export function CashReconciliation() {
       </dl>
       {book.closing<0 && <p className="text-sm text-destructive">Negative cash. Review vouchers and funding before making further payments.</p>}
       <div className="flex flex-wrap items-end gap-3 text-sm">
-        {canReadCounts && <label>Count source<select className="mt-1 block h-9 rounded-xl border bg-background px-2" value={source} onChange={e=>{setSource(e.target.value);setCount('');}}><option value="">Compare manually</option>{matches.map(c=><option key={c.id} value={c.id}>{c.no} · {c.shift}</option>)}</select></label>}
+        {canReadCounts && (
+          <label className="block w-full max-w-sm space-y-1 font-medium text-foreground">
+            <span>Count source</span>
+            <select
+              aria-label="Count source"
+              className="block h-10 w-full min-w-[220px] rounded-xl border border-input bg-background px-3 text-sm font-normal shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              value={source}
+              onChange={e=>{setSource(e.target.value);setCount('');}}
+            >
+              <option value="">Compare manually</option>
+              {matches.map(c=><option key={c.id} value={c.id}>{c.no} · {c.shift}</option>)}
+            </select>
+          </label>
+        )}
         <label>Physical cash<Input className="mt-1 w-40" type="number" min="0" step="0.001" placeholder="Counted BHD" readOnly={!!source} value={physical ?? ''} onChange={e=>setCount(e.target.value)}/></label>
         <output className="py-2 font-medium tabular-nums">{valid ? `Count − book: ${money((Math.round(Number(physical)*1000)-Math.round(book.closing*1000))/1000)}` : 'Enter a non-negative cash count to compare.'}</output>
       </div>
