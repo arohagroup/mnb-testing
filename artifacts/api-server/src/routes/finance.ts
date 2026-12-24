@@ -2808,6 +2808,8 @@ router.get("/vat-reports", async (_req, res) => {
       ["pos_order", "served"],
     );
     const posOutputLines: any[] = [];
+    // Dates of excluded sales, so the report can warn for the selected period only.
+    const unclassifiedPosDates: (string | null)[] = [];
     for (const event of posEvents) {
       let payload: any;
       try {
@@ -2822,7 +2824,10 @@ router.get("/vat-reports", async (_req, res) => {
       const vat = Number(payload?.vat);
       if (!Array.isArray(payload?.items) || payload.items.length === 0 ||
           !Number.isFinite(subtotal) || !Number.isFinite(discount) || !Number.isFinite(vat) ||
-          subtotal - discount < 0) continue;
+          subtotal - discount < 0) {
+        unclassifiedPosDates.push(typeof payload?.date === "string" ? payload.date : null);
+        continue;
+      }
       posOutputLines.push({
         date: payload.date,
         reference: event.source_id,
@@ -2887,7 +2892,18 @@ router.get("/vat-reports", async (_req, res) => {
     inputLines.push(...pettyCashInputLines);
     const totalOutput = outputLines.reduce((s: number, l: any) => s + l.vat_amount, 0);
     const totalInput  = inputLines.reduce((s: number, l: any)  => s + l.vat_amount, 0);
+    const company: Record<string, string> = {};
+    try {
+      const { rows } = await q(
+        `SELECT key, value FROM company_settings WHERE key IN ('name','vatNumber','fiscalYear')`,
+      );
+      for (const row of rows) company[row.key] = row.value;
+    } catch {
+      // Header details only; the report falls back to a calendar fiscal year.
+    }
     res.json({
+      company,
+      unclassified_pos_dates: unclassifiedPosDates,
       vat_rate: VAT_RATE,
       vat_registered: vatRegistered,
       unclassified_pos_count: posEvents.length - posOutputLines.length,
