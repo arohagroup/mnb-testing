@@ -358,10 +358,12 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
     [allGroupKeys],
   );
 
+  // Column filters hide group headers, so keep every group open while one is active.
+  const [hasColumnFilter, setHasColumnFilter] = useState(false);
   const rowData = useMemo(() => {
     if (!groupBy) return data;
-    return buildGroupedRows(data, groupBy, expandedGroups, defaultGroupsExpanded, groupAggregations);
-  }, [data, groupBy, expandedGroups, defaultGroupsExpanded, groupAggregations]);
+    return buildGroupedRows(data, groupBy, hasColumnFilter ? {} : expandedGroups, hasColumnFilter || defaultGroupsExpanded, groupAggregations);
+  }, [data, groupBy, expandedGroups, defaultGroupsExpanded, groupAggregations, hasColumnFilter]);
 
   const gridTheme = useMemo(() => {
     const baseTheme = isDark ? financeDarkTheme : financeLightTheme;
@@ -751,7 +753,10 @@ export function DataTable<T extends Record<string, any> = Record<string, any>>({
             if (e.finished) columnManager.onColumnStateChanged(false);
           }}
           onColumnPinned={() => columnManager.onColumnStateChanged(true)}
-          onFilterChanged={(e) => syncVisibleCount(e.api)}
+          onFilterChanged={(e) => {
+            setHasColumnFilter(Object.keys(e.api.getFilterModel()).length > 0);
+            syncVisibleCount(e.api);
+          }}
           onModelUpdated={(e) => syncVisibleCount(e.api)}
           onRowClicked={handleRowClicked}
           getRowId={

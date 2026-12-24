@@ -348,6 +348,13 @@ describe("Chart of Accounts GRN links", () => {
     vi.mocked(api.purchaseEntries.list).mockResolvedValue([] as any);
 
     renderWithQuery(<ChartOfAccounts />);
+    const toolbarDescription = await screen.findByText(/Class \(L1\) → Group \(L2\) → Account Head \(L3\) → Posting account \(L4\)/);
+    const treeToolbar = toolbarDescription.parentElement?.parentElement;
+    expect(treeToolbar?.className).toContain("flex");
+    expect(treeToolbar?.querySelector('[data-testid="button-expand-all"]')).toBeTruthy();
+    expect(treeToolbar?.querySelector('[data-testid="button-collapse-all"]')).toBeTruthy();
+    expect(treeToolbar?.querySelector('[data-testid="button-column-chooser"]')).toBeTruthy();
+    expect(treeToolbar?.textContent).toMatch(/\d+ rows?/);
     await user.click(await screen.findByRole("button", { name: "Expand Assets" }));
     await user.click(await screen.findByRole("button", { name: "Expand Current Assets" }));
     await user.click(await screen.findByRole("button", { name: "Expand Cash in Hand" }));

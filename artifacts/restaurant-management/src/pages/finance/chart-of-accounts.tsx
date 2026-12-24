@@ -1160,23 +1160,21 @@ export default function ChartOfAccounts() {
         </Card>
       ) : (
         <Card className="rounded-2xl border overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
-            <p className="text-xs text-muted-foreground">
-              Class (L1) → Group (L2) → Account Head (L3) → Posting account (L4). {hasTreeFilter ? "Filtered results keep their parent groups." : ""}
-            </p>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-8" data-testid="button-expand-all"
-                disabled={hasTreeFilter}
-                onClick={() => setExpandedNodes(Object.fromEntries(groupIds.map(id => [id, true])))}>Expand all</Button>
-              <Button type="button" variant="outline" size="sm" className="h-8" data-testid="button-collapse-all"
-                disabled={hasTreeFilter}
-                onClick={() => setExpandedNodes({})}>Collapse all</Button>
-            </div>
-          </div>
           <CoaTreeTable
             nodes={filteredTree}
             expanded={expandedNodes}
             forceExpanded={hasTreeFilter}
+            toolbarDescription={`Class (L1) → Group (L2) → Account Head (L3) → Posting account (L4). ${hasTreeFilter ? "Filtered results keep their parent groups." : ""}`}
+            toolbarActions={
+              <>
+                <Button type="button" variant="outline" size="sm" className="h-8" data-testid="button-expand-all"
+                  disabled={hasTreeFilter}
+                  onClick={() => setExpandedNodes(Object.fromEntries(groupIds.map(id => [id, true])))}>Expand all</Button>
+                <Button type="button" variant="outline" size="sm" className="h-8" data-testid="button-collapse-all"
+                  disabled={hasTreeFilter}
+                  onClick={() => setExpandedNodes({})}>Collapse all</Button>
+              </>
+            }
             onToggle={(id, open) => setExpandedNodes(current => ({ ...current, [id]: open }))}
             typeColors={TYPE_COLORS}
             onOpenDetails={setSelectedAccountForNotes}

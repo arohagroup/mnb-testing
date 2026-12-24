@@ -66,6 +66,7 @@ vi.mock("@/lib/api", () => ({
 
 vi.mock("@/context/auth-context", () => ({
   useStaffAuth: () => ({ staff: { role: "Cashier", permissions: {} } }),
+  useOptionalStaffAuth: () => null,
 }));
 
 const accounts = [

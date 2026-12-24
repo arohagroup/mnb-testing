@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
+import { MonthlyTrendChart } from "@/components/finance/monthly-trend-chart";
+import { useGridFilteredRows } from "@/hooks/use-grid-filtered-rows";
 import { api } from "@/lib/api";
 
 type VoucherLine = {
@@ -285,13 +287,22 @@ export default function PettyCashBulk() {
     return sum;
   }, { net: 0, vat: 0, total: 0 }), [form.lines, hasStandardVat, standardVatRate]);
 
-  const filtered = vouchers.filter((voucher) => {
+  const filtered = useMemo(() => (Array.isArray(rawVouchers) ? rawVouchers : []).filter((voucher: any) => {
     const query = search.trim().toLowerCase();
     const searchable = [voucher.no, voucher.description, voucher.reference, voucher.branch]
       .filter(Boolean).join(" ").toLowerCase();
     return (!query || searchable.includes(query)) &&
       (statusFilter === "All" || voucher.status === statusFilter);
-  });
+  }), [rawVouchers, search, statusFilter]);
+  const tableRows = useMemo(() => filtered.map((voucher: any) => ({
+    ...voucher,
+    refDesc: [voucher.reference, voucher.description].filter(Boolean).join(" · ") || "—",
+    lineCountNum: Number(voucher.line_count ?? 0),
+    vatNum: Number(voucher.vat_amount ?? 0),
+    amountNum: Number(voucher.amount ?? 0),
+    statusDisplay: voucher.status === "NeedsReview" ? "Needs Review" : voucher.status,
+  })), [filtered]);
+  const { filteredRows: chartRows, onGridApiReady } = useGridFilteredRows<any>(tableRows);
   const draftCount = vouchers.filter((voucher) => voucher.status === "Draft").length;
   const reviewCount = vouchers.filter((voucher) => voucher.status === "NeedsReview").length;
   const postedCount = vouchers.filter((voucher) => voucher.status === "Posted" || voucher.status === "Paid").length;
@@ -495,6 +506,8 @@ export default function PettyCashBulk() {
         </Card>
       </div>
 
+      <MonthlyTrendChart title="Monthly Petty Cash Trend" rows={chartRows} />
+
       <div className="flex flex-wrap gap-2">
         {["All", "Draft", "Pending Approval", "Approved", "NeedsReview", "Posted", "Paid", "Rejected", "Returned"].map((status) => (
           <Button
@@ -519,14 +532,8 @@ export default function PettyCashBulk() {
       ) : (
         <Card className="overflow-hidden p-4">
           <DataTable
-            data={filtered.map((voucher: any) => ({
-              ...voucher,
-              refDesc: [voucher.reference, voucher.description].filter(Boolean).join(" · ") || "—",
-              lineCountNum: Number(voucher.line_count ?? 0),
-              vatNum: Number(voucher.vat_amount ?? 0),
-              amountNum: Number(voucher.amount ?? 0),
-              statusDisplay: voucher.status === "NeedsReview" ? "Needs Review" : voucher.status,
-            }))}
+            data={tableRows}
+            onGridApiReady={onGridApiReady}
             columns={[
               { field: "no", headerName: "Voucher No.", filterable: true, minWidth: 140, cellClass: "font-mono text-xs font-medium text-primary" },
               { field: "date", headerName: "Date", dataType: "date", filterable: true, minWidth: 105 },

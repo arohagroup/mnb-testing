@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { MonthlyTrendChart } from "@/components/finance/monthly-trend-chart";
+import { useGridFilteredRows } from "@/hooks/use-grid-filtered-rows";
 import { Search, Plus, Receipt, Pencil, Trash2, CreditCard } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -124,13 +126,21 @@ export default function Expenses() {
 
   const items: any[] = Array.isArray(expenses) ? expenses : [];
   const activeItems = items.filter(e => e.approvalStatus !== "Cancelled");
-  const filtered = items.filter(e => {
+  const filtered = useMemo(() => (Array.isArray(expenses) ? expenses : []).filter((e: any) => {
     const q = search.toLowerCase();
     const matchQ = (e.description||"").toLowerCase().includes(q) || (e.supplier||"").toLowerCase().includes(q) ||
       (e.no||"").toLowerCase().includes(q) || (e.id||"").toLowerCase().includes(q) ||
       (e.reference||"").toLowerCase().includes(q) || (e.paymentReference||"").toLowerCase().includes(q);
     return matchQ && (!catFilter || e.category === catFilter);
-  });
+  }), [expenses, search, catFilter]);
+  const tableRows = useMemo(() => filtered.map((e: any) => ({
+    ...e,
+    amountNum: Number(e.amount ?? 0),
+    methodDisplay: e.paymentStatus === "Paid" ? e.method || "Recorded" : "—",
+    approvalDisplay: e.approvalStatus ?? "Approved",
+    paymentDisplay: e.paymentStatus ?? "Not recorded",
+  })), [filtered]);
+  const { filteredRows: chartRows, onGridApiReady } = useGridFilteredRows<any>(tableRows);
   const activeFiltered = filtered.filter(e => e.approvalStatus !== "Cancelled");
 
   const totalByCategory = (cat: string) =>
@@ -252,6 +262,8 @@ export default function Expenses() {
         </Card>
       </div>
 
+      <MonthlyTrendChart title="Monthly Expense Trend" rows={chartRows.filter(e => e.approvalStatus !== "Cancelled")} />
+
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={catFilter === null ? "default" : "outline"} onClick={() => setCatFilter(null)} className="rounded-full">All ({activeItems.length})</Button>
         {CATEGORIES.map(c => (
@@ -270,13 +282,8 @@ export default function Expenses() {
       ) : (
         <Card className="rounded-2xl border overflow-hidden p-4">
           <DataTable
-            data={filtered.map((e: any) => ({
-              ...e,
-              amountNum: Number(e.amount ?? 0),
-              methodDisplay: e.paymentStatus === "Paid" ? e.method || "Recorded" : "—",
-              approvalDisplay: e.approvalStatus ?? "Approved",
-              paymentDisplay: e.paymentStatus ?? "Not recorded",
-            }))}
+            data={tableRows}
+            onGridApiReady={onGridApiReady}
             columns={[
               { field: "no", headerName: "Expense No", filterable: true, minWidth: 140, cellClass: "font-mono text-xs font-medium text-primary" },
               {
