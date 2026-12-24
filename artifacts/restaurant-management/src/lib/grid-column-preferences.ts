@@ -179,6 +179,13 @@ export function mergeSavedColumnState(
     }
   }
 
+  // The row-actions column is always last with its grid pinning, whatever an older layout saved.
+  const actions = merged.findIndex((item) => item.colId === "actions");
+  if (actions !== -1) {
+    const [item] = merged.splice(actions, 1);
+    merged.push({ ...item, pinned: descriptorById.get("actions")!.defaultPinned });
+  }
+
   return merged;
 }
 

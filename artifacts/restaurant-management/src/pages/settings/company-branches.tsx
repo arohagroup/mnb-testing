@@ -102,19 +102,22 @@ export default function CompanyBranches() {
     b.manager.toLowerCase().includes(search.toLowerCase())
   );
   // One value per column: stacked cell text is cut off at the grid's row height.
-  // Long values wrap and grow the row instead of being truncated.
-  const wrapped = { wrapText: true, autoHeight: true, cellClass: "!leading-5 py-1.5 break-words" };
+  // Every cell is vertically centred so rows stay aligned when an address wraps.
+  const cell = "!flex items-center";
+  const wrapped = { wrapText: true, autoHeight: true, cellClass: `${cell} !leading-5 py-1.5 break-words` };
   const branchColumns: DataTableColumn<Branch>[] = [
-    { field: "code", headerName: "Code", minWidth: 80, maxWidth: 100, cellClass: "font-mono font-semibold text-muted-foreground" },
-    { field: "name", headerName: "Branch Name", minWidth: 140, cellClass: "font-bold" },
-    { field: "address", headerName: "Address", minWidth: 220, flex: 1.8, ...wrapped },
-    { field: "manager", headerName: "Manager", minWidth: 140, ...wrapped },
-    { field: "contact", headerName: "Contact", minWidth: 135, valueGetter: params => params.data?.contact || "—" },
-    { colId: "vat", headerName: "VAT Number", minWidth: 165, valueGetter: params => vatNumber(params.data?.vat) },
+    { field: "code", headerName: "Code", minWidth: 75, maxWidth: 90, cellClass: `${cell} font-mono font-semibold text-muted-foreground` },
+    { field: "name", headerName: "Branch Name", minWidth: 125, cellClass: `${cell} font-bold` },
+    { field: "address", headerName: "Address", minWidth: 180, flex: 1.8, ...wrapped },
+    { field: "manager", headerName: "Manager", minWidth: 125, ...wrapped },
+    { field: "contact", headerName: "Contact", minWidth: 140, cellClass: cell, valueGetter: params => params.data?.contact || "—" },
+    { colId: "vat", headerName: "VAT Number", minWidth: 155, cellClass: cell, valueGetter: params => vatNumber(params.data?.vat) },
     {
       field: "status",
       headerName: "Status",
-      minWidth: 110,
+      minWidth: 95,
+      maxWidth: 120,
+      cellClass: cell,
       cellRenderer: params => params.data ? (
         <Badge variant="outline" className={`text-[10px] font-semibold uppercase tracking-wider border ${params.data.status === "Active"
           ? "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400"
@@ -127,8 +130,11 @@ export default function CompanyBranches() {
       colId: "actions",
       headerName: "Actions",
       pinned: "right",
+      lockPinned: true,
+      lockPosition: "right",
+      cellClass: cell,
       flex: 0,
-      width: 100,
+      width: 96,
       sortable: false,
       excludeFromExport: true,
       cellRenderer: params => {
@@ -367,6 +373,8 @@ export default function CompanyBranches() {
           </div>
 
           <DataTable
+            // New id: layouts saved for the earlier stacked-cell columns no longer apply.
+            gridId="company-branches-v2"
             data={filtered}
             columns={branchColumns}
             loading={branchesLoading}

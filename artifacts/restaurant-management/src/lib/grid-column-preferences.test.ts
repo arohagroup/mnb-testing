@@ -119,3 +119,17 @@ describe("grid-column-preferences", () => {
     ).toBe("finance.general-ledger");
   });
 });
+
+describe("row actions column", () => {
+  it("stays last and pinned even when an older saved layout placed it mid-table", () => {
+    const descriptors = extractColumnDescriptors([
+      { field: "name" }, { field: "address" }, { colId: "actions", pinned: "right" },
+    ]);
+    const merged = mergeSavedColumnState(descriptors, {
+      version: 1,
+      columns: [{ colId: "name" }, { colId: "actions", pinned: null }],
+    });
+    expect(merged.map(column => column.colId)).toEqual(["name", "address", "actions"]);
+    expect(merged.at(-1)?.pinned).toBe("right");
+  });
+});
