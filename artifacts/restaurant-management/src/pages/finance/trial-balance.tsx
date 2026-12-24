@@ -229,8 +229,8 @@ export default function TrialBalance() {
       </div>
 
       <div className="space-y-3 rounded-xl border bg-background p-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-md">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-56 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
@@ -245,18 +245,11 @@ export default function TrialBalance() {
               className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
-          <p aria-live="polite" className="text-xs text-muted-foreground">
-            {hasSearch
-              ? `${visibleAccountCount} matching account${visibleAccountCount === 1 ? "" : "s"}`
-              : `${items.length} accounts`}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
-          <select aria-label="Filter account group" className="h-9 w-full rounded-lg border bg-background px-2 text-sm sm:w-56 md:shrink-0" value={group} onChange={e => { setGroup(e.target.value); showLevel(4); }}>
+          <select aria-label="Filter account group" className="h-9 w-48 shrink-0 rounded-lg border bg-background px-2 text-sm" value={group} onChange={e => { setGroup(e.target.value); showLevel(4); }}>
             <option value="">All groups</option>
             {options.map(o => <option key={o.key} value={o.key}>{o.code} {o.name}</option>)}
           </select>
-          <select aria-label="Show through level" className="h-9 w-full rounded-lg border bg-background px-2 text-sm sm:w-48 md:shrink-0" value="" onChange={e => showLevel(Number(e.target.value))}>
+          <select aria-label="Show through level" className="h-9 w-40 shrink-0 rounded-lg border bg-background px-2 text-sm" value="" onChange={e => showLevel(Number(e.target.value))}>
             <option value="" disabled>Show through…</option>
             {["Class", "Group", "Account head", "Posting account"].map((name,i) => <option key={name} value={i+1}>L{i+1} · {name}</option>)}
           </select>
@@ -268,6 +261,11 @@ export default function TrialBalance() {
             onClick={() => showLevel(1)}>
             Collapse all
           </Button>
+          <p aria-live="polite" className="ml-auto shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+            {hasSearch
+              ? `${visibleAccountCount} matching account${visibleAccountCount === 1 ? "" : "s"}`
+              : `${items.length} accounts`}
+          </p>
         </div>
       </div>
 
