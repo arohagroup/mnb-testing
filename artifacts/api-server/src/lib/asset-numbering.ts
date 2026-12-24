@@ -1,5 +1,5 @@
 // Structured fixed-asset numbers: COMPANY-BRANCH-DEPT-CATEGORY-YYYY-MM-NNN.
-// `fixed_assets.code` holds the asset number; `legacy_code` keeps the old FA-0001 value.
+// `fixed_assets.code` holds the asset number; old numbers are kept only in `asset_number_log`.
 
 type Db = { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> };
 
@@ -50,7 +50,6 @@ export const ASSET_NUMBERING_SCHEMA_SQL = `
   );
   ALTER TABLE fixed_assets ADD COLUMN IF NOT EXISTS department TEXT;
   ALTER TABLE fixed_assets ADD COLUMN IF NOT EXISTS capitalisation_date TEXT;
-  ALTER TABLE fixed_assets ADD COLUMN IF NOT EXISTS legacy_code TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS fixed_assets_code_key ON fixed_assets (code);
 
   CREATE OR REPLACE FUNCTION guard_asset_number() RETURNS trigger AS $guard$
@@ -203,8 +202,8 @@ export async function migrateAssetNumbers(client: Db, overrides: MigrationOverri
       continue;
     }
     await client.query(
-      `UPDATE fixed_assets SET department=$1, capitalisation_date=$2, legacy_code=$3 WHERE id=$4`,
-      [input.department, input.capitalisationDate, asset.code, asset.id],
+      `UPDATE fixed_assets SET department=$1, capitalisation_date=$2 WHERE id=$3`,
+      [input.department, input.capitalisationDate, asset.id],
     );
     await changeAssetNumber(client, {
       assetId: asset.id, from: asset.code, to: newNumber, action: "migration",
@@ -219,16 +218,22 @@ export async function migrateAssetNumbers(client: Db, overrides: MigrationOverri
   return { before, after, migrated, exceptions, untouched };
 }
 
-/** Restores the legacy numbers. Serial counters are kept so a number is never reissued. */
+/** Restores the pre-migration numbers from the audit log. Serial counters are kept so a number is never reissued. */
 export async function rollbackAssetNumbers(client: Db, actor: string) {
   await client.query(`LOCK TABLE fixed_assets IN SHARE ROW EXCLUSIVE MODE`);
-  const { rows } = await client.query(`SELECT id, code, legacy_code FROM fixed_assets WHERE legacy_code IS NOT NULL ORDER BY legacy_code`);
+  // Latest migration entry per asset; assets already carrying that number need nothing.
+  const { rows } = await client.query(`
+    SELECT a.id, a.code, m.old_number FROM fixed_assets a
+    JOIN LATERAL (
+      SELECT old_number FROM asset_number_log
+      WHERE asset_id=a.id AND action='migration' ORDER BY id DESC LIMIT 1
+    ) m ON TRUE
+    WHERE a.code <> m.old_number ORDER BY m.old_number`);
   for (const asset of rows) {
     await changeAssetNumber(client, {
-      assetId: asset.id, from: asset.code, to: asset.legacy_code, action: "rollback",
+      assetId: asset.id, from: asset.code, to: asset.old_number, action: "rollback",
       reason: "Migration rolled back", actor,
     });
-    await client.query(`UPDATE fixed_assets SET legacy_code=NULL WHERE id=$1`, [asset.id]);
   }
   return { restored: rows.length };
 }

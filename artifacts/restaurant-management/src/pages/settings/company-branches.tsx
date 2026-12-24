@@ -50,6 +50,9 @@ const DEFAULT_COMPANY: CompanyInfo = {
   contact: "", email: "", currency: "BHD - Bahraini Dinar", fiscalYear: "January - December",
 };
 
+// Some saved values already start with "VAT:", which the column header makes redundant.
+const vatNumber = (value?: string) => (value ?? "").replace(/^(\s*VAT\s*:)+\s*/i, "").trim().replace(/^-$/, "") || "—";
+
 export default function CompanyBranches() {
   const { toast } = useToast();
 
@@ -98,34 +101,16 @@ export default function CompanyBranches() {
     b.code.toLowerCase().includes(search.toLowerCase()) ||
     b.manager.toLowerCase().includes(search.toLowerCase())
   );
+  // One value per column: stacked cell text is cut off at the grid's row height.
+  // Long values wrap and grow the row instead of being truncated.
+  const wrapped = { wrapText: true, autoHeight: true, cellClass: "!leading-5 py-1.5 break-words" };
   const branchColumns: DataTableColumn<Branch>[] = [
-    { field: "code", headerName: "Code", minWidth: 100, maxWidth: 130, cellClass: "font-mono font-semibold text-muted-foreground" },
-    {
-      field: "name",
-      headerName: "Branch Name",
-      minWidth: 190,
-      flex: 1.3,
-      cellRenderer: params => params.data ? (
-        <div className="min-w-0">
-          <div className="truncate font-bold">{params.data.name}</div>
-          <div className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 shrink-0" /> {params.data.address}
-          </div>
-        </div>
-      ) : null,
-    },
-    { field: "manager", headerName: "Manager", minWidth: 140 },
-    {
-      field: "contact",
-      headerName: "Contact",
-      minWidth: 150,
-      cellRenderer: params => params.data ? (
-        <div>
-          <div>{params.data.contact}</div>
-          {params.data.vat !== "-" && <div className="text-xs text-muted-foreground">VAT: {params.data.vat}</div>}
-        </div>
-      ) : null,
-    },
+    { field: "code", headerName: "Code", minWidth: 80, maxWidth: 100, cellClass: "font-mono font-semibold text-muted-foreground" },
+    { field: "name", headerName: "Branch Name", minWidth: 140, cellClass: "font-bold" },
+    { field: "address", headerName: "Address", minWidth: 220, flex: 1.8, ...wrapped },
+    { field: "manager", headerName: "Manager", minWidth: 140, ...wrapped },
+    { field: "contact", headerName: "Contact", minWidth: 135, valueGetter: params => params.data?.contact || "—" },
+    { colId: "vat", headerName: "VAT Number", minWidth: 165, valueGetter: params => vatNumber(params.data?.vat) },
     {
       field: "status",
       headerName: "Status",
@@ -141,15 +126,16 @@ export default function CompanyBranches() {
     {
       colId: "actions",
       headerName: "Actions",
-      minWidth: 100,
-      maxWidth: 120,
+      pinned: "right",
+      flex: 0,
+      width: 100,
       sortable: false,
       excludeFromExport: true,
       cellRenderer: params => {
         const branch = params.data as Branch | undefined;
         if (!branch) return null;
         return (
-          <div className="flex items-center justify-end gap-1">
+          <div className="flex h-full items-center justify-end gap-1">
             <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" title={branch.status === "Active" ? "Deactivate" : "Activate"} aria-label={branch.status === "Active" ? `Deactivate ${branch.name}` : `Activate ${branch.name}`} onClick={event => { event.stopPropagation(); toggleStatus(branch.id); }}>
               <Power className="h-4 w-4" />
             </Button>
@@ -410,7 +396,7 @@ export default function CompanyBranches() {
                       <span className="font-mono text-xs text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">{branch.code}</span>
                     </div>
                     <p className="text-sm font-bold text-foreground mt-1.5">{branch.name}</p>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 break-words">
                       <MapPin className="w-3 h-3 shrink-0" /> {branch.address}
                     </p>
                   </div>
@@ -425,6 +411,7 @@ export default function CompanyBranches() {
                 <div className="text-xs space-y-1 mb-3 text-muted-foreground">
                   <p><span className="font-medium text-foreground">Manager:</span> {branch.manager}</p>
                   <p><span className="font-medium text-foreground">Contact:</span> {branch.contact}</p>
+                  <p><span className="font-medium text-foreground">VAT Number:</span> {vatNumber(branch.vat)}</p>
                 </div>
                 <div className="flex items-center justify-end gap-2 border-t border-border/50 pt-2 -mx-2 px-2">
                   <Button variant="ghost" size="sm" className="h-8 text-xs rounded-lg" onClick={() => toggleStatus(branch.id)}>

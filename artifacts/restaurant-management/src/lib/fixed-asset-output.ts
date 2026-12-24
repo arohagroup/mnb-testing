@@ -1,14 +1,12 @@
 import JsBarcode from "jsbarcode";
 import * as XLSX from "xlsx";
 
-const legacy = (asset: any): string => asset.legacyCode ?? asset.legacy_code ?? "";
-
 export function assetRegisterRows(assets: any[]) {
   return [
-    ["Asset No.", "Legacy No.", "Name", "Category", "Department", "Branch", "Purchase Date",
+    ["Asset No.", "Name", "Category", "Department", "Branch", "Purchase Date",
       "Capitalisation Date", "Purchase Value (BHD)", "Vendor", "Assigned To", "Status", "Purchase Approval"],
     ...assets.map(a => [
-      a.code, legacy(a), a.name, a.category, a.department ?? "", a.branch,
+      a.code, a.name, a.category, a.department ?? "", a.branch,
       a.purchaseDate ?? a.purchase_date ?? "", a.capitalisationDate ?? a.capitalisation_date ?? "",
       Number(a.purchaseValue ?? a.purchase_value ?? 0), a.vendor ?? "", a.assignedTo ?? a.assigned_to ?? "",
       a.status, a.approvalStatus ?? a.approval_status ?? "Approved",
@@ -19,9 +17,9 @@ export function assetRegisterRows(assets: any[]) {
 export function exportAssetRegister(assets: any[], date: string) {
   const sheet = XLSX.utils.aoa_to_sheet(assetRegisterRows(assets));
   for (let row = 2; row <= assets.length + 1; row += 1) {
-    if (sheet[`I${row}`]) sheet[`I${row}`].z = "#,##0.000";
+    if (sheet[`H${row}`]) sheet[`H${row}`].z = "#,##0.000";
   }
-  sheet["!cols"] = [32, 12, 28, 18, 18, 14, 14, 18, 20, 24, 18, 18, 18].map(wch => ({ wch }));
+  sheet["!cols"] = [32, 28, 18, 18, 14, 14, 18, 20, 24, 18, 18, 18].map(wch => ({ wch }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Fixed Asset Register");
   XLSX.writeFile(book, `fixed-asset-register_${date}.xlsx`);
@@ -46,7 +44,6 @@ export function printAssetLabel(asset: any) {
   doc.body.appendChild(svg);
   JsBarcode(svg, String(asset.code), { format: "CODE128", displayValue: false, height: 60, margin: 0 });
   line(String(asset.code));
-  if (legacy(asset)) line(`Legacy No. ${legacy(asset)}`);
   popup.focus();
   popup.print();
   return true;

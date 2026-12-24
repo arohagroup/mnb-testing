@@ -71,7 +71,7 @@ export default function FixedAssets() {
 
   const filtered = assets.filter(a => {
     const q = search.toLowerCase();
-    const matchQ = (a.code||"").toLowerCase().includes(q)||(a.legacyCode ?? a.legacy_code ?? "").toLowerCase().includes(q)||(a.name||"").toLowerCase().includes(q)||(a.branch||"").toLowerCase().includes(q);
+    const matchQ = (a.code||"").toLowerCase().includes(q)||(a.name||"").toLowerCase().includes(q)||(a.branch||"").toLowerCase().includes(q);
     return matchQ && (!catFilter||a.category===catFilter) && (!statusFilter||a.status===statusFilter);
   });
 
@@ -81,9 +81,7 @@ export default function FixedAssets() {
   // Grid rows use one field name per value, whichever casing the API returned.
   const rows = filtered.map(a => ({
     ...a,
-    legacyNo: a.legacyCode ?? a.legacy_code ?? "",
     purchased: a.purchaseDate ?? a.purchase_date ?? "",
-    capitalised: a.capitalisationDate ?? a.capitalisation_date ?? "",
     cost: Number(a.purchaseValue ?? a.purchase_value ?? 0),
     warranty: a.warrantyExpiry ?? a.warranty_expiry ?? "",
     assigned: a.assignedTo ?? a.assigned_to ?? "",
@@ -121,9 +119,7 @@ export default function FixedAssets() {
     { field: "category", headerName: "Category", minWidth: 120 },
     { field: "department", headerName: "Department", minWidth: 115 },
     { field: "branch", headerName: "Branch", minWidth: 105 },
-    { field: "capitalised", headerName: "Capitalised", dataType: "date", valueFormatter: formatDate, minWidth: 115 },
     { field: "purchased", headerName: "Purchase Date", dataType: "date", valueFormatter: formatDate, minWidth: 120 },
-    { field: "legacyNo", headerName: "Legacy No.", minWidth: 100 },
     { field: "assigned", headerName: "Assigned To", minWidth: 120 },
     { field: "vendor", headerName: "Vendor", minWidth: 130 },
     { field: "warranty", headerName: "Warranty Expiry", dataType: "date", valueFormatter: formatDate, minWidth: 130 },
@@ -227,9 +223,7 @@ export default function FixedAssets() {
         <DialogContent className="max-h-[calc(100dvh-2rem)] rounded-2xl sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{viewAsset?.code} — {viewAsset?.name}</DialogTitle>
-            <DialogDescription>
-              {(viewAsset?.legacyCode ?? viewAsset?.legacy_code) ? `Legacy No. ${viewAsset.legacyCode ?? viewAsset.legacy_code} · ` : ""}Asset history and lifecycle events
-            </DialogDescription>
+            <DialogDescription>Asset history and lifecycle events</DialogDescription>
           </DialogHeader>
           {viewAsset && (
             <div className="space-y-3">

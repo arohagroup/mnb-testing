@@ -65,8 +65,8 @@ test("migration reports exceptions, maps old to new, is immutable and rolls back
   await assert.rejects(pool.query(`INSERT INTO fixed_assets (id,code) VALUES ('c','MNB-HBN-IT-COM-2026-12-001')`), /duplicate key/);
 
   assert.deepEqual(await transaction(c => rollbackAssetNumbers(c, "test")), { restored: 1 });
-  const { rows } = await pool.query(`SELECT code, legacy_code FROM fixed_assets ORDER BY code`);
-  assert.deepEqual(rows, [{ code: "FA-0001", legacy_code: null }, { code: "FA-0002", legacy_code: null }]);
+  const { rows } = await pool.query(`SELECT code FROM fixed_assets ORDER BY code`);
+  assert.deepEqual(rows, [{ code: "FA-0001" }, { code: "FA-0002" }]);
   const log = await pool.query(`SELECT action, old_number, new_number FROM asset_number_log ORDER BY id`);
   assert.deepEqual(log.rows.map(row => row.action), ["migration", "rollback"]);
 });

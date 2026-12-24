@@ -3619,9 +3619,9 @@ router.post("/fixed-assets/:id/renumber", async (req, res) => {
     }];
     const { rows } = await client.query(
       `UPDATE fixed_assets SET department=$1, category=$2, capitalisation_date=$3,
-         legacy_code=COALESCE(legacy_code, $4), history=COALESCE(history,'[]'::jsonb) || $5::jsonb
-       WHERE id=$6 RETURNING id`,
-      [next.department, next.category, next.capitalisationDate, asset.code, JSON.stringify(history), asset.id],
+         history=COALESCE(history,'[]'::jsonb) || $4::jsonb
+       WHERE id=$5 RETURNING id`,
+      [next.department, next.category, next.capitalisationDate, JSON.stringify(history), asset.id],
     );
     await changeAssetNumber(client, {
       assetId: rows[0].id, from: asset.code, to: code, action: "renumber", reason, actor: req.staff!.name,
