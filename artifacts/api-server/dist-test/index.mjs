@@ -78471,6 +78471,7 @@ router24.get("/vat-reports", async (_req, res) => {
       ["pos_order", "served"]
     );
     const posOutputLines = [];
+    const unclassifiedPosDates = [];
     for (const event of posEvents) {
       let payload;
       try {
@@ -78481,7 +78482,10 @@ router24.get("/vat-reports", async (_req, res) => {
       const subtotal = Number(payload?.subtotal);
       const discount = Number(payload?.discount ?? 0);
       const vat = Number(payload?.vat);
-      if (!Array.isArray(payload?.items) || payload.items.length === 0 || !Number.isFinite(subtotal) || !Number.isFinite(discount) || !Number.isFinite(vat) || subtotal - discount < 0) continue;
+      if (!Array.isArray(payload?.items) || payload.items.length === 0 || !Number.isFinite(subtotal) || !Number.isFinite(discount) || !Number.isFinite(vat) || subtotal - discount < 0) {
+        unclassifiedPosDates.push(typeof payload?.date === "string" ? payload.date : null);
+        continue;
+      }
       posOutputLines.push({
         date: payload.date,
         reference: event.source_id,
@@ -78546,7 +78550,17 @@ router24.get("/vat-reports", async (_req, res) => {
     inputLines.push(...pettyCashInputLines);
     const totalOutput = outputLines.reduce((s, l) => s + l.vat_amount, 0);
     const totalInput = inputLines.reduce((s, l) => s + l.vat_amount, 0);
+    const company = {};
+    try {
+      const { rows } = await q2(
+        `SELECT key, value FROM company_settings WHERE key IN ('name','vatNumber','fiscalYear')`
+      );
+      for (const row of rows) company[row.key] = row.value;
+    } catch {
+    }
     res.json({
+      company,
+      unclassified_pos_dates: unclassifiedPosDates,
       vat_rate: VAT_RATE,
       vat_registered: vatRegistered,
       unclassified_pos_count: posEvents.length - posOutputLines.length,
