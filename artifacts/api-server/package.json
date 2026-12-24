@@ -15,7 +15,8 @@
     "test:inventory-catalog": "node ./tests/run-inventory-catalog-tests.mjs",
     "test:pos-payments": "node ./tests/run-pos-payment-tests.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:asset-numbering": "node ./tests/run-asset-numbering-tests.mjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.61",

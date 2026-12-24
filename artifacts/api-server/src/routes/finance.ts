@@ -29,6 +29,9 @@ import { globalPurchaseScope, purchaseBranchAllowed } from "../lib/purchase-work
 import { resolveFinanceMappings } from "../lib/finance-account-mappings";
 import { rejectTraining } from "../lib/cash-controls";
 import { correctFixedAssetPosting } from "../lib/fixed-asset-correction";
+import {
+  allocateAssetNumber, assetPrefix, AssetNumberError, branchCodes, changeAssetNumber, validDate,
+} from "../lib/asset-numbering";
 import { buildGrniReceiptLines, GRNI_FLOW, receiptAccountingSnapshot } from "../lib/grni-accounting";
 import { hasModulePermission } from "../middlewares/authorization";
 import {
@@ -3547,6 +3550,92 @@ router.get("/fixed-assets", async (_req, res) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// ── Asset numbering ──────────────────────────────────────────────────────────
+const sendAssetError = (res: any, error: any) => {
+  // 42P01 / 42703: numbering tables or columns have not been migrated yet.
+  if (error?.code === "42P01" || error?.code === "42703") {
+    res.status(503).json({ error: "Asset numbering is not set up on this database yet. The migration must be applied first." });
+  } else if (error?.code === "23505") {
+    res.status(409).json({ error: "That code or asset number is already in use." });
+  } else {
+    res.status(error?.statusCode ?? 500).json({ error: error?.message ?? "Asset request failed" });
+  }
+};
+const isAssetAdmin = (req: any) => req.staff?.role === "Super Admin" || req.staff?.permissions?.admin === true;
+
+router.get("/fixed-assets/numbering", async (req, res) => {
+  try {
+    const { rows } = await q(`SELECT kind, name, code, active FROM asset_segment_codes ORDER BY kind, name`);
+    res.json({ codes: rows, branches: await branchCodes(pool), canAdmin: isAssetAdmin(req) });
+  } catch (e: any) { sendAssetError(res, e); }
+});
+
+router.put("/fixed-assets/numbering/codes", async (req, res) => {
+  try {
+    if (!isAssetAdmin(req)) { res.status(403).json({ error: "Only an administrator can edit asset codes." }); return; }
+    const kind = String(req.body?.kind ?? "");
+    const name = kind === "company" ? "company" : String(req.body?.name ?? "").trim();
+    const code = String(req.body?.code ?? "").trim().toUpperCase();
+    if (!["company", "department", "category"].includes(kind) || !name || !/^[A-Z0-9]{2,5}$/.test(code)) {
+      res.status(400).json({ error: "Enter a name and a 2–5 character code using letters and numbers." }); return;
+    }
+    const { rows } = await q(
+      `INSERT INTO asset_segment_codes (kind,name,code,active,updated_by) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (kind,name) DO UPDATE SET code=$3, active=$4, updated_by=$5, updated_at=NOW()
+       RETURNING kind,name,code,active`,
+      [kind, name, code, req.body?.active !== false, req.staff!.name],
+    );
+    res.json(rows[0]);
+  } catch (e: any) { sendAssetError(res, e); }
+});
+
+// Controlled correction of a wrong classification. The branch is excluded because it drives accounting.
+router.post("/fixed-assets/:id/renumber", async (req, res) => {
+  if (!isAssetAdmin(req)) { res.status(403).json({ error: "Only an administrator can re-number an asset." }); return; }
+  const reason = String(req.body?.reason ?? "").trim();
+  if (reason.length < 5) { res.status(400).json({ error: "Give a reason for the re-number." }); return; }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [asset] } = await client.query(`SELECT * FROM fixed_assets WHERE id=$1 FOR UPDATE`, [req.params.id]);
+    if (!asset) throw new AssetNumberError("Asset not found.", 404);
+    const next = {
+      branch: String(asset.branch),
+      department: String(req.body.department ?? asset.department ?? ""),
+      category: String(req.body.category ?? asset.category),
+      capitalisationDate: String(req.body.capitalisationDate ?? asset.capitalisation_date ?? ""),
+    };
+    if (validDate(next.capitalisationDate) && next.capitalisationDate < String(asset.purchase_date)) {
+      throw new AssetNumberError("Capitalisation date cannot be before the purchase date.");
+    }
+    const prefix = await assetPrefix(client, next);
+    if (String(asset.code).startsWith(`${prefix}-`)) {
+      throw new AssetNumberError("Nothing in the asset number would change.", 409);
+    }
+    const code = await allocateAssetNumber(client, next);
+    const history = [{
+      id: `h-${Date.now()}`, date: new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}),
+      description: `Re-numbered ${asset.code} to ${code}: ${reason}`, user: req.staff!.name,
+    }];
+    const { rows } = await client.query(
+      `UPDATE fixed_assets SET department=$1, category=$2, capitalisation_date=$3,
+         legacy_code=COALESCE(legacy_code, $4), history=COALESCE(history,'[]'::jsonb) || $5::jsonb
+       WHERE id=$6 RETURNING id`,
+      [next.department, next.category, next.capitalisationDate, asset.code, JSON.stringify(history), asset.id],
+    );
+    await changeAssetNumber(client, {
+      assetId: rows[0].id, from: asset.code, to: code, action: "renumber", reason, actor: req.staff!.name,
+    });
+    await client.query("COMMIT");
+    res.json({ id: asset.id, code });
+  } catch (e: any) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    sendAssetError(res, e);
+  } finally {
+    client.release();
+  }
+});
+
 router.post("/fixed-assets", async (req, res) => {
   try {
     await ensureApprovalLinkSchema();
@@ -3554,15 +3643,22 @@ router.post("/fixed-assets", async (req, res) => {
     try {
       await client.query("BEGIN");
       const b = req.body;
-      const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM fixed_assets`);
-      const code = `FA-${String(Number(cnt[0].count)+1).padStart(4,"0")}`;
+      const capitalisationDate = String(b.capitalisationDate || b.purchaseDate || "");
+      if (validDate(b.purchaseDate) && validDate(capitalisationDate) && capitalisationDate < b.purchaseDate) {
+        throw new AssetNumberError("Capitalisation date cannot be before the purchase date.");
+      }
+      // Any asset number sent by the client is ignored: it is always system-generated.
+      const code = await allocateAssetNumber(client, {
+        branch: String(b.branch ?? ""), department: String(b.department ?? ""),
+        category: String(b.category ?? ""), capitalisationDate,
+      });
       const id = `fa-${Date.now()}`;
       const history = [{ id: `h-${Date.now()}`, date: new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}), description: "Asset purchased and registered", user: b.createdBy || "Admin" }];
       const { rows } = await client.query(
-        `INSERT INTO fixed_assets (id,code,name,category,purchase_date,purchase_value,vendor,warranty_expiry,branch,assigned_to,status,history)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        `INSERT INTO fixed_assets (id,code,name,category,purchase_date,purchase_value,vendor,warranty_expiry,branch,assigned_to,status,history,department,capitalisation_date)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
         [id, code, b.name, b.category, b.purchaseDate, num(b.purchaseValue),
-         b.vendor, b.warrantyExpiry || "", b.branch, b.assignedTo || "", "Active", JSON.stringify(history)]
+         b.vendor, b.warrantyExpiry || "", b.branch, b.assignedTo || "", "Active", JSON.stringify(history), b.department, capitalisationDate]
       );
       await submitForApprovalInTransaction(client, {
         type: "Asset Purchase",
@@ -3584,7 +3680,7 @@ router.post("/fixed-assets", async (req, res) => {
     } finally {
       client.release();
     }
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  } catch (e: any) { sendAssetError(res, e); }
 });
 
 router.patch("/fixed-assets/:id/status", async (req, res) => {
@@ -3605,9 +3701,9 @@ router.put("/fixed-assets/:id", async (req, res) => {
   try {
     const b = req.body;
     const { rows } = await q(
-      `UPDATE fixed_assets SET name=$1,category=$2,purchase_date=$3,purchase_value=$4,vendor=$5,
-       warranty_expiry=$6,branch=$7,assigned_to=$8,updated_at=NOW() WHERE id=$9 RETURNING *`,
-      [b.name, b.category, b.purchaseDate, num(b.purchaseValue), b.vendor, b.warrantyExpiry, b.branch, b.assignedTo, req.params.id]
+      `UPDATE fixed_assets SET name=$1,purchase_date=$2,purchase_value=$3,vendor=$4,
+       warranty_expiry=$5,branch=$6,assigned_to=$7,updated_at=NOW() WHERE id=$8 RETURNING *`,
+      [b.name, b.purchaseDate, num(b.purchaseValue), b.vendor, b.warrantyExpiry, b.branch, b.assignedTo, req.params.id]
     );
     if (!rows[0]) { res.status(404).json({ error: "Not found" }); return; }
     res.json(rows[0]);

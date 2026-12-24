@@ -562,6 +562,9 @@ export const api = {
   // Finance — Fixed Assets
   fixedAssets: {
     list:         ()                              => request<any[]>("/fixed-assets"),
+    numbering:    ()                              => request<any>("/fixed-assets/numbering"),
+    saveCode:     (data: any)                     => request<any>("/fixed-assets/numbering/codes", { method: "PUT", body: JSON.stringify(data) }),
+    renumber:     (id: string, data: any)         => request<any>(`/fixed-assets/${id}/renumber`, { method: "POST", body: JSON.stringify(data) }),
     create:       (data: any)                     => request<any>("/fixed-assets", { method: "POST", body: JSON.stringify(data) }),
     update:       (id: string, data: any)         => request<any>(`/fixed-assets/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     updateStatus: (id: string, data: any)         => request<any>(`/fixed-assets/${id}/status`, { method: "PATCH", body: JSON.stringify(data) }),
