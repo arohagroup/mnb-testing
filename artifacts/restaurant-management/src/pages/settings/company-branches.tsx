@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Plus, Building2, Store, Edit2, CheckCircle2, Power, MapPin, Building, Loader2 } from "lucide-react";
+import { Search, Plus, Building2, Store, Edit2, CheckCircle2, Power, PowerOff, MapPin, Building, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +52,11 @@ const DEFAULT_COMPANY: CompanyInfo = {
 
 // Some saved values already start with "VAT:", which the column header makes redundant.
 const vatNumber = (value?: string) => (value ?? "").replace(/^(\s*VAT\s*:)+\s*/i, "").trim().replace(/^-$/, "") || "—";
+
+// Icon and colour describe what the button will do: red deactivates, green activates.
+const statusAction = (status: BranchStatus) => status === "Active"
+  ? { label: "Deactivate", Icon: PowerOff, tone: "text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950" }
+  : { label: "Activate", Icon: Power, tone: "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" };
 
 export default function CompanyBranches() {
   const { toast } = useToast();
@@ -140,10 +145,11 @@ export default function CompanyBranches() {
       cellRenderer: params => {
         const branch = params.data as Branch | undefined;
         if (!branch) return null;
+        const { label, Icon, tone } = statusAction(branch.status);
         return (
           <div className="flex h-full items-center justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" title={branch.status === "Active" ? "Deactivate" : "Activate"} aria-label={branch.status === "Active" ? `Deactivate ${branch.name}` : `Activate ${branch.name}`} onClick={event => { event.stopPropagation(); toggleStatus(branch.id); }}>
-              <Power className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className={`h-8 w-8 rounded-lg ${tone}`} title={label} aria-label={`${label} ${branch.name}`} onClick={event => { event.stopPropagation(); toggleStatus(branch.id); }}>
+              <Icon className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" title="Edit" aria-label={`Edit ${branch.name}`} onClick={event => { event.stopPropagation(); openEdit(branch); }}>
               <Edit2 className="h-4 w-4" />
@@ -422,9 +428,14 @@ export default function CompanyBranches() {
                   <p><span className="font-medium text-foreground">VAT Number:</span> {vatNumber(branch.vat)}</p>
                 </div>
                 <div className="flex items-center justify-end gap-2 border-t border-border/50 pt-2 -mx-2 px-2">
-                  <Button variant="ghost" size="sm" className="h-8 text-xs rounded-lg" onClick={() => toggleStatus(branch.id)}>
-                    <Power className="w-3.5 h-3.5 mr-1" /> {branch.status === "Active" ? "Deactivate" : "Activate"}
-                  </Button>
+                  {(() => {
+                    const { label, Icon, tone } = statusAction(branch.status);
+                    return (
+                      <Button variant="ghost" size="sm" className={`h-8 text-xs rounded-lg ${tone}`} onClick={() => toggleStatus(branch.id)}>
+                        <Icon className="w-3.5 h-3.5 mr-1" /> {label}
+                      </Button>
+                    );
+                  })()}
                   <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg" onClick={() => openEdit(branch)}>
                     <Edit2 className="w-3.5 h-3.5" />
                   </Button>
