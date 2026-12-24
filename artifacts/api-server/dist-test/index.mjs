@@ -74971,6 +74971,78 @@ async function correctFixedAssetPosting(client, assetId, actor, correctionDate =
   };
 }
 
+// src/lib/asset-numbering.ts
+var AssetNumberError = class extends Error {
+  constructor(message, statusCode = 400) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+};
+var CODE_PATTERN = /^[A-Z0-9]{2,5}$/;
+function validDate3(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date6 = /* @__PURE__ */ new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date6.getTime()) && date6.toISOString().slice(0, 10) === value;
+}
+async function branchCodes(db2) {
+  const { rows } = await db2.query(`SELECT name, code FROM branches WHERE status='Active' ORDER BY name`);
+  return rows.map((row) => {
+    const code = String(row.code ?? "").trim().toUpperCase();
+    const shared = rows.filter((other) => String(other.code ?? "").trim().toUpperCase() === code);
+    const problem = !CODE_PATTERN.test(code) ? `Branch ${row.name} needs a 2\u20135 character code (letters and numbers only).` : shared.length > 1 ? `Branch code ${code} is shared by ${shared.map((other) => other.name).join(" and ")}. Give each branch a unique code first.` : null;
+    return { name: String(row.name), code, problem };
+  });
+}
+async function segmentCode(db2, kind, name) {
+  const { rows: [row] } = await db2.query(
+    `SELECT code, active FROM asset_segment_codes WHERE kind=$1 AND name=$2`,
+    [kind, name]
+  );
+  const label = kind === "company" ? "Company" : `${kind === "category" ? "Category" : "Department"} "${name}"`;
+  if (!row) throw new AssetNumberError(`${label} has no asset code. Ask an administrator to add one.`);
+  if (!row.active) throw new AssetNumberError(`${label} has an inactive asset code.`);
+  return String(row.code);
+}
+async function assetPrefix(db2, input) {
+  if (!input.department) throw new AssetNumberError("Department is required.");
+  if (!validDate3(input.capitalisationDate)) throw new AssetNumberError("A valid capitalisation date is required.");
+  const branch = (await branchCodes(db2)).find((item) => item.name === input.branch);
+  if (!branch) throw new AssetNumberError(`Branch "${input.branch}" is not an active branch with a code.`);
+  if (branch.problem) throw new AssetNumberError(branch.problem);
+  return [
+    await segmentCode(db2, "company", "company"),
+    branch.code,
+    await segmentCode(db2, "department", input.department),
+    await segmentCode(db2, "category", input.category),
+    input.capitalisationDate.slice(0, 4),
+    input.capitalisationDate.slice(5, 7)
+  ].join("-");
+}
+async function allocateAssetNumber(client, input) {
+  const prefix = await assetPrefix(client, input);
+  const { rows: [row] } = await client.query(
+    `INSERT INTO asset_number_counters (prefix,last_serial) VALUES ($1,1)
+     ON CONFLICT (prefix) DO UPDATE SET last_serial=asset_number_counters.last_serial+1
+     RETURNING last_serial`,
+    [prefix]
+  );
+  if (row.last_serial > 999) throw new AssetNumberError(`All 999 serial numbers for ${prefix} are used.`, 409);
+  return `${prefix}-${String(row.last_serial).padStart(3, "0")}`;
+}
+async function changeAssetNumber(client, change) {
+  await client.query(`SELECT set_config('app.asset_renumber','on',true)`);
+  await client.query(`UPDATE fixed_assets SET code=$1, updated_at=NOW() WHERE id=$2`, [change.to, change.assetId]);
+  await client.query(`SELECT set_config('app.asset_renumber','off',true)`);
+  await client.query(
+    `UPDATE approvals SET source_no=$1 WHERE source_type='asset_purchase' AND source_id=$2 AND status='Pending'`,
+    [change.to, change.assetId]
+  );
+  await client.query(
+    `INSERT INTO asset_number_log (asset_id,old_number,new_number,action,reason,actor) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [change.assetId, change.from, change.to, change.action, change.reason, change.actor]
+  );
+}
+
 // src/routes/finance.ts
 init_grni_accounting();
 
@@ -78587,12 +78659,12 @@ router24.post("/cash-closings", async (req, res) => {
   let client;
   try {
     const b = req.body;
-    const validDate3 = (value) => {
+    const validDate4 = (value) => {
       if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
       const parsed = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
       return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
     };
-    if (!validDate3(b.date) || !String(b.cashier ?? "").trim() || !String(b.branch ?? "").trim()) {
+    if (!validDate4(b.date) || !String(b.cashier ?? "").trim() || !String(b.branch ?? "").trim()) {
       res.status(400).json({ error: "A valid date, cashier, and branch are required." });
       return;
     }
@@ -79208,6 +79280,106 @@ router24.get("/fixed-assets", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
+var sendAssetError = (res, error41) => {
+  if (error41?.code === "42P01" || error41?.code === "42703") {
+    res.status(503).json({ error: "Asset numbering is not set up on this database yet. The migration must be applied first." });
+  } else if (error41?.code === "23505") {
+    res.status(409).json({ error: "That code or asset number is already in use." });
+  } else {
+    res.status(error41?.statusCode ?? 500).json({ error: error41?.message ?? "Asset request failed" });
+  }
+};
+var isAssetAdmin = (req) => req.staff?.role === "Super Admin" || req.staff?.permissions?.admin === true;
+router24.get("/fixed-assets/numbering", async (req, res) => {
+  try {
+    const { rows } = await q2(`SELECT kind, name, code, active FROM asset_segment_codes ORDER BY kind, name`);
+    res.json({ codes: rows, branches: await branchCodes(pool), canAdmin: isAssetAdmin(req) });
+  } catch (e) {
+    sendAssetError(res, e);
+  }
+});
+router24.put("/fixed-assets/numbering/codes", async (req, res) => {
+  try {
+    if (!isAssetAdmin(req)) {
+      res.status(403).json({ error: "Only an administrator can edit asset codes." });
+      return;
+    }
+    const kind = String(req.body?.kind ?? "");
+    const name = kind === "company" ? "company" : String(req.body?.name ?? "").trim();
+    const code = String(req.body?.code ?? "").trim().toUpperCase();
+    if (!["company", "department", "category"].includes(kind) || !name || !/^[A-Z0-9]{2,5}$/.test(code)) {
+      res.status(400).json({ error: "Enter a name and a 2\u20135 character code using letters and numbers." });
+      return;
+    }
+    const { rows } = await q2(
+      `INSERT INTO asset_segment_codes (kind,name,code,active,updated_by) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (kind,name) DO UPDATE SET code=$3, active=$4, updated_by=$5, updated_at=NOW()
+       RETURNING kind,name,code,active`,
+      [kind, name, code, req.body?.active !== false, req.staff.name]
+    );
+    res.json(rows[0]);
+  } catch (e) {
+    sendAssetError(res, e);
+  }
+});
+router24.post("/fixed-assets/:id/renumber", async (req, res) => {
+  if (!isAssetAdmin(req)) {
+    res.status(403).json({ error: "Only an administrator can re-number an asset." });
+    return;
+  }
+  const reason = String(req.body?.reason ?? "").trim();
+  if (reason.length < 5) {
+    res.status(400).json({ error: "Give a reason for the re-number." });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [asset] } = await client.query(`SELECT * FROM fixed_assets WHERE id=$1 FOR UPDATE`, [req.params.id]);
+    if (!asset) throw new AssetNumberError("Asset not found.", 404);
+    const next = {
+      branch: String(asset.branch),
+      department: String(req.body.department ?? asset.department ?? ""),
+      category: String(req.body.category ?? asset.category),
+      capitalisationDate: String(req.body.capitalisationDate ?? asset.capitalisation_date ?? "")
+    };
+    if (validDate3(next.capitalisationDate) && next.capitalisationDate < String(asset.purchase_date)) {
+      throw new AssetNumberError("Capitalisation date cannot be before the purchase date.");
+    }
+    const prefix = await assetPrefix(client, next);
+    if (String(asset.code).startsWith(`${prefix}-`)) {
+      throw new AssetNumberError("Nothing in the asset number would change.", 409);
+    }
+    const code = await allocateAssetNumber(client, next);
+    const history = [{
+      id: `h-${Date.now()}`,
+      date: (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      description: `Re-numbered ${asset.code} to ${code}: ${reason}`,
+      user: req.staff.name
+    }];
+    const { rows } = await client.query(
+      `UPDATE fixed_assets SET department=$1, category=$2, capitalisation_date=$3,
+         history=COALESCE(history,'[]'::jsonb) || $4::jsonb
+       WHERE id=$5 RETURNING id`,
+      [next.department, next.category, next.capitalisationDate, JSON.stringify(history), asset.id]
+    );
+    await changeAssetNumber(client, {
+      assetId: rows[0].id,
+      from: asset.code,
+      to: code,
+      action: "renumber",
+      reason,
+      actor: req.staff.name
+    });
+    await client.query("COMMIT");
+    res.json({ id: asset.id, code });
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => void 0);
+    sendAssetError(res, e);
+  } finally {
+    client.release();
+  }
+});
 router24.post("/fixed-assets", async (req, res) => {
   try {
     await ensureApprovalLinkSchema();
@@ -79215,13 +79387,21 @@ router24.post("/fixed-assets", async (req, res) => {
     try {
       await client.query("BEGIN");
       const b = req.body;
-      const { rows: cnt } = await client.query(`SELECT COUNT(*) FROM fixed_assets`);
-      const code = `FA-${String(Number(cnt[0].count) + 1).padStart(4, "0")}`;
+      const capitalisationDate = String(b.capitalisationDate || b.purchaseDate || "");
+      if (validDate3(b.purchaseDate) && validDate3(capitalisationDate) && capitalisationDate < b.purchaseDate) {
+        throw new AssetNumberError("Capitalisation date cannot be before the purchase date.");
+      }
+      const code = await allocateAssetNumber(client, {
+        branch: String(b.branch ?? ""),
+        department: String(b.department ?? ""),
+        category: String(b.category ?? ""),
+        capitalisationDate
+      });
       const id = `fa-${Date.now()}`;
       const history = [{ id: `h-${Date.now()}`, date: (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), description: "Asset purchased and registered", user: b.createdBy || "Admin" }];
       const { rows } = await client.query(
-        `INSERT INTO fixed_assets (id,code,name,category,purchase_date,purchase_value,vendor,warranty_expiry,branch,assigned_to,status,history)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        `INSERT INTO fixed_assets (id,code,name,category,purchase_date,purchase_value,vendor,warranty_expiry,branch,assigned_to,status,history,department,capitalisation_date)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
         [
           id,
           code,
@@ -79234,7 +79414,9 @@ router24.post("/fixed-assets", async (req, res) => {
           b.branch,
           b.assignedTo || "",
           "Active",
-          JSON.stringify(history)
+          JSON.stringify(history),
+          b.department,
+          capitalisationDate
         ]
       );
       await submitForApprovalInTransaction(client, {
@@ -79258,7 +79440,7 @@ router24.post("/fixed-assets", async (req, res) => {
       client.release();
     }
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    sendAssetError(res, e);
   }
 });
 router24.patch("/fixed-assets/:id/status", async (req, res) => {
@@ -79283,9 +79465,9 @@ router24.put("/fixed-assets/:id", async (req, res) => {
   try {
     const b = req.body;
     const { rows } = await q2(
-      `UPDATE fixed_assets SET name=$1,category=$2,purchase_date=$3,purchase_value=$4,vendor=$5,
-       warranty_expiry=$6,branch=$7,assigned_to=$8,updated_at=NOW() WHERE id=$9 RETURNING *`,
-      [b.name, b.category, b.purchaseDate, num2(b.purchaseValue), b.vendor, b.warrantyExpiry, b.branch, b.assignedTo, req.params.id]
+      `UPDATE fixed_assets SET name=$1,purchase_date=$2,purchase_value=$3,vendor=$4,
+       warranty_expiry=$5,branch=$6,assigned_to=$7,updated_at=NOW() WHERE id=$8 RETURNING *`,
+      [b.name, b.purchaseDate, num2(b.purchaseValue), b.vendor, b.warrantyExpiry, b.branch, b.assignedTo, req.params.id]
     );
     if (!rows[0]) {
       res.status(404).json({ error: "Not found" });
@@ -82056,12 +82238,12 @@ function buildLocationPerformance(names, rows, priorRows, counts) {
   }).sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
 }
 function validOverviewRange(from, to) {
-  const validDate3 = (value) => {
+  const validDate4 = (value) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const parsed = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
-  return validDate3(from) && validDate3(to) && from <= to && (Date.parse(to) - Date.parse(from)) / 864e5 <= 3660;
+  return validDate4(from) && validDate4(to) && from <= to && (Date.parse(to) - Date.parse(from)) / 864e5 <= 3660;
 }
 
 // src/lib/hr-workforce-overview.ts
@@ -85255,12 +85437,12 @@ function salesReportBranches(req, requestedLocation) {
 }
 router39.get("/reports/payment-totals", async (req, res) => {
   const { from, to, location: requestedLocation = "all", scope: scope2 } = req.query;
-  const validDate3 = (value) => {
+  const validDate4 = (value) => {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const parsed = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
-  if (!validDate3(from) || !validDate3(to) || from > to) {
+  if (!validDate4(from) || !validDate4(to) || from > to) {
     res.status(400).json({ error: "A valid from/to date range is required." });
     return;
   }
@@ -85521,12 +85703,12 @@ router39.get("/reports/financial", async (req, res) => {
     const from = query.from ?? `${today.slice(0, 7)}-01`;
     const to = query.to ?? today;
     const requestedLocation = query.location ?? "all";
-    const validDate3 = (value) => {
+    const validDate4 = (value) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
       const parsed = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
       return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
     };
-    if (!validDate3(from) || !validDate3(to) || from > to) {
+    if (!validDate4(from) || !validDate4(to) || from > to) {
       res.status(400).json({ error: "Choose a valid financial report date range." });
       return;
     }

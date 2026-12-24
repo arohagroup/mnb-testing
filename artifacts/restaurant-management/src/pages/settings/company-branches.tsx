@@ -437,29 +437,31 @@ export default function CompanyBranches() {
 
       {/* Create/Edit Branch Dialog */}
       <Dialog open={createOpen || !!editBranch} onOpenChange={v => { if (!v) { setCreateOpen(false); setEditBranch(null); } }}>
-        <DialogContent className="sm:max-w-[500px] rounded-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[600px] rounded-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Store className="w-5 h-5 text-primary" />
               {editBranch ? "Edit Branch" : "Add New Branch"}
             </DialogTitle>
-            <DialogDescription info>
+            <DialogDescription className="sr-only">
               {editBranch ? "Update details for this restaurant outlet." : "Create a restaurant outlet record."}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Branch Code *</Label>
-                <Input placeholder="BR-000" value={form.code} onChange={e => setForm(p => ({ ...p, code: e.target.value }))} className="rounded-xl font-mono uppercase" />
-              </div>
-              <div className="col-span-2 space-y-2">
-                <Label>Branch Name *</Label>
-                <select required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                  <option value="">Select outlet…</option>
-                  {(editBranch && !availableBranchNames.includes(editBranch.name as any) ? [editBranch.name, ...availableBranchNames] : availableBranchNames).map(name => <option key={name}>{name}</option>)}
-                </select>
+              <div className="col-span-2 grid grid-cols-[9rem_minmax(0,1fr)] gap-4">
+                <div className="space-y-2">
+                  <Label>Branch Code *</Label>
+                  <Input placeholder="BR-000" value={form.code} onChange={e => setForm(p => ({ ...p, code: e.target.value }))} className="rounded-xl font-mono uppercase" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Branch Name *</Label>
+                  <select required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                    <option value="" disabled>Select outlet…</option>
+                    {(editBranch && !availableBranchNames.includes(editBranch.name as any) ? [editBranch.name, ...availableBranchNames] : availableBranchNames).map(name => <option key={name}>{name}</option>)}
+                  </select>
+                </div>
               </div>
 
               <div className="col-span-2 space-y-2">
