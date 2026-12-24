@@ -20635,27 +20635,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router45;
+    module.exports = Router46;
     module.exports.Route = Route;
-    function Router45(options) {
-      if (!(this instanceof Router45)) {
-        return new Router45(options);
+    function Router46(options) {
+      if (!(this instanceof Router46)) {
+        return new Router46(options);
       }
       const opts = options || {};
-      function router43(req, res, next) {
-        router43.handle(req, res, next);
+      function router44(req, res, next) {
+        router44.handle(req, res, next);
       }
-      Object.setPrototypeOf(router43, this);
-      router43.caseSensitive = opts.caseSensitive;
-      router43.mergeParams = opts.mergeParams;
-      router43.params = {};
-      router43.strict = opts.strict;
-      router43.stack = [];
-      return router43;
+      Object.setPrototypeOf(router44, this);
+      router44.caseSensitive = opts.caseSensitive;
+      router44.mergeParams = opts.mergeParams;
+      router44.params = {};
+      router44.strict = opts.strict;
+      router44.stack = [];
+      return router44;
     }
-    Router45.prototype = function() {
+    Router46.prototype = function() {
     };
-    Router45.prototype.param = function param(name, fn) {
+    Router46.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -20675,7 +20675,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router45.prototype.handle = function handle(req, res, callback) {
+    Router46.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -20802,7 +20802,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router45.prototype.use = function use(handler) {
+    Router46.prototype.use = function use(handler) {
       let offset = 0;
       let path = "/";
       if (typeof handler !== "function") {
@@ -20835,7 +20835,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router45.prototype.route = function route(path) {
+    Router46.prototype.route = function route(path) {
       const route2 = new Route(path);
       const layer = new Layer(path, {
         sensitive: this.caseSensitive,
@@ -20850,7 +20850,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router45.prototype[method] = function(path) {
+      Router46.prototype[method] = function(path) {
         const route = this.route(path);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -21033,13 +21033,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve = __require("node:path").resolve;
     var once = require_once();
-    var Router45 = require_router();
+    var Router46 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init10() {
-      var router43 = null;
+      var router44 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21048,13 +21048,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router43 === null) {
-            router43 = new Router45({
+          if (router44 === null) {
+            router44 = new Router46({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router43;
+          return router44;
         }
       });
     };
@@ -21125,15 +21125,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router43 = this.router;
+      var router44 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router43.use(path, fn2);
+          return router44.use(path, fn2);
         }
         debug(".use app under %s", path);
         fn2.mountpath = path;
         fn2.parent = this;
-        router43.use(path, function mounted_app(req, res, next) {
+        router44.use(path, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -23722,7 +23722,7 @@ var require_express = __commonJS({
     var EventEmitter = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router45 = require_router();
+    var Router46 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -23744,8 +23744,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router45.Route;
-    exports.Router = Router45;
+    exports.Route = Router46.Route;
+    exports.Router = Router46;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -54974,6 +54974,27 @@ var init_delivery_payouts = __esm({
   }
 });
 
+// ../../lib/db/src/schema/user-grid-preferences.ts
+var userGridPreferencesTable;
+var init_user_grid_preferences = __esm({
+  "../../lib/db/src/schema/user-grid-preferences.ts"() {
+    "use strict";
+    init_pg_core();
+    userGridPreferencesTable = pgTable(
+      "user_grid_preferences",
+      {
+        staffId: text("staff_id").notNull(),
+        gridId: text("grid_id").notNull(),
+        columnState: jsonb("column_state").$type().notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
+      },
+      (table) => [
+        primaryKey({ columns: [table.staffId, table.gridId], name: "user_grid_preferences_pkey" })
+      ]
+    );
+  }
+});
+
 // ../../lib/db/src/schema/index.ts
 var schema_exports = {};
 __export(schema_exports, {
@@ -55033,6 +55054,7 @@ __export(schema_exports, {
   qrOrderRequests: () => qrOrderRequests,
   restaurantTables: () => restaurantTables,
   salesReturnRefunds: () => salesReturnRefunds,
+  userGridPreferencesTable: () => userGridPreferencesTable,
   vendorPayments: () => vendorPayments,
   vendors: () => vendors
 });
@@ -55054,6 +55076,7 @@ var init_schema2 = __esm({
     init_qr_order_requests();
     init_sales_return_refunds();
     init_delivery_payouts();
+    init_user_grid_preferences();
   }
 });
 
@@ -55691,12 +55714,14 @@ async function validateOpeningInput(client, input) {
 async function loadOpeningBatch(client, id) {
   const batch = (await client.query("SELECT * FROM opening_balance_batches WHERE id=$1", [id])).rows[0];
   if (!batch) return openingError("Opening-balance batch not found.", 404);
-  const lines = (await client.query("SELECT l.*,l.date::text AS date FROM opening_balance_lines l WHERE l.batch_id=$1 ORDER BY l.date,l.transaction_no,l.id", [id])).rows;
-  const settlements = (await client.query(`SELECT s.*,s.date::text AS date FROM opening_balance_settlements s
-    JOIN opening_balance_lines l ON l.id=s.line_id WHERE l.batch_id=$1 ORDER BY s.created_at`, [id])).rows;
+  const lines = (await client.query(`SELECT l.*,l.date::text AS date,j.no AS journal_no
+    FROM opening_balance_lines l LEFT JOIN journal_entries j ON j.id=l.journal_id
+    WHERE l.batch_id=$1 ORDER BY l.date,l.transaction_no,l.id`, [id])).rows;
+  const settlements = (await client.query(`SELECT s.*,s.date::text AS date,j.no AS journal_no FROM opening_balance_settlements s
+    JOIN opening_balance_lines l ON l.id=s.line_id LEFT JOIN journal_entries j ON j.id=s.journal_id
+    WHERE l.batch_id=$1 ORDER BY s.created_at`, [id])).rows;
   return {
     id: batch.id,
-    no: batch.no,
     kind: batch.kind,
     branch: batch.branch,
     controlAccountId: batch.control_account_id,
@@ -55723,7 +55748,8 @@ async function loadOpeningBatch(client, id) {
         credit: Number(l.credit),
         settledAmount: Math.round(settledAmount * 1e3) / 1e3,
         outstandingAmount: Math.max(0, Math.round((Math.abs(Number(l.debit) - Number(l.credit)) - settledAmount) * 1e3) / 1e3),
-        journalId: l.journal_id
+        journalId: l.journal_id,
+        journalNo: l.journal_no ?? null
       };
     }),
     settlements: settlements.map((s) => ({
@@ -55737,6 +55763,7 @@ async function loadOpeningBatch(client, id) {
       createdById: s.created_by_id,
       createdBy: s.created_by,
       journalId: s.journal_id,
+      journalNo: s.journal_no ?? null,
       comment: s.comment
     }))
   };
@@ -55774,7 +55801,7 @@ async function applyOpeningDecision(client, id, status, actor, comment) {
     const valid = await validateOpeningInput(client, loaded);
     const groups = /* @__PURE__ */ new Map();
     for (const line2 of valid.lines) groups.set(line2.date, [...groups.get(line2.date) ?? [], line2]);
-    let index2 = 0;
+    const voucherType = valid.kind === "vendor" ? "PV" : valid.kind === "customer" ? "RV" : "JV";
     for (const [date6, rows] of groups) {
       const net = rows.reduce((n, l) => n + openingFils(l.debit) - openingFils(l.credit), 0);
       const lines = rows.map((l) => ({
@@ -55793,14 +55820,16 @@ async function applyOpeningDecision(client, id, status, actor, comment) {
         division: "",
         description: "Opening-balance equity offset (explicitly selected)"
       });
+      const no = await nextVoucherNumber(client, voucherType, date6);
       const journalId = await journal(
         client,
-        `${raw.no}-${++index2}`,
+        no,
         date6,
         valid.branch,
         lines,
-        `${valid.kind === "gl" ? "GL" : valid.kind} opening balances ${raw.no}`,
-        actor
+        `${valid.kind === "gl" ? "GL" : valid.kind} opening balances`,
+        actor,
+        voucherType
       );
       await client.query("UPDATE opening_balance_lines SET posted=true,journal_id=$1 WHERE batch_id=$2 AND date=$3", [journalId, id, date6]);
     }
@@ -55836,15 +55865,18 @@ async function applyOpeningSettlementDecision(client, id, status, actor, comment
       { accountId: line2.ledger_account_id, debit: debitOpening ? amount2 : 0, credit: debitOpening ? 0 : amount2, branch: batch.branch, description: settlement.reference, division: line2.division },
       { accountId: cash.id, debit: debitOpening ? 0 : amount2, credit: debitOpening ? amount2 : 0, branch: batch.branch, description: settlement.reference, division: line2.division }
     ];
+    const voucherType = batch.kind === "vendor" ? "PV" : "RV";
+    const date6 = String(settlement.date).slice(0, 10);
+    const no = await nextVoucherNumber(client, voucherType, date6);
     journalId = await journal(
       client,
-      `OBS-${id}`,
-      String(settlement.date).slice(0, 10),
+      no,
+      date6,
       batch.branch,
       lines,
       `${batch.kind} opening settlement ${line2.transaction_no}`,
       actor,
-      batch.kind === "vendor" ? "PV" : batch.kind === "customer" ? "RV" : "JV"
+      voucherType
     );
   }
   await client.query(
@@ -55853,8 +55885,10 @@ async function applyOpeningSettlementDecision(client, id, status, actor, comment
   );
 }
 async function openingSubledger(client, kind, visible) {
-  const rows = (await client.query(`SELECT l.*,l.date::text AS date,b.no AS batch_no,b.branch,b.kind FROM opening_balance_lines l
+  const rows = (await client.query(`SELECT l.*,l.date::text AS date,b.no AS batch_no,b.branch,b.kind,j.no AS journal_no
+    FROM opening_balance_lines l
     JOIN opening_balance_batches b ON b.id=l.batch_id
+    LEFT JOIN journal_entries j ON j.id=l.journal_id
     WHERE b.kind=$1 AND b.status='Posted' AND l.posted=true ORDER BY l.date,l.transaction_no`, [kind])).rows.filter((l) => visible(l.branch));
   const settlements = (await client.query("SELECT line_id,SUM(amount) AS amount FROM opening_balance_settlements WHERE status='Posted' GROUP BY line_id")).rows;
   return rows.map((l) => {
@@ -55880,7 +55914,8 @@ async function openingSubledger(client, kind, visible) {
       outstandingAmount: remaining,
       netBalance: sign >= 0 ? remaining : -remaining,
       ledgerAccountId: l.ledger_account_id,
-      journalId: l.journal_id
+      journalId: l.journal_id,
+      journalNo: l.journal_no ?? null
     };
   });
 }
@@ -58434,13 +58469,13 @@ window.onload = function() {
 });
 
 // src/app.ts
-var import_express45 = __toESM(require_express2(), 1);
+var import_express46 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 var import_cookie_parser = __toESM(require_cookie_parser(), 1);
 
 // src/routes/index.ts
-var import_express44 = __toESM(require_express2(), 1);
+var import_express45 = __toESM(require_express2(), 1);
 
 // src/middlewares/authorization.ts
 init_src();
@@ -62729,6 +62764,7 @@ var GetAccountsReceivableResponse = objectType({
     "id": stringType(),
     "batchId": stringType(),
     "batchNo": stringType(),
+    "journalNo": stringType().nullable(),
     "branch": stringType(),
     "division": stringType(),
     "entityId": stringType(),
@@ -62811,7 +62847,6 @@ var GetOpeningBalanceWorkspaceResponse = objectType({
     })).min(1).max(getOpeningBalanceWorkspaceResponseBatchesItemOneLinesMax)
   }).and(objectType({
     "id": stringType(),
-    "no": stringType(),
     "status": enumType(["Draft", "Pending", "Posted", "Rejected", "Returned"]),
     "createdById": stringType(),
     "createdBy": stringType(),
@@ -62832,7 +62867,8 @@ var GetOpeningBalanceWorkspaceResponse = objectType({
       "ledgerAccountId": stringType(),
       "settledAmount": numberType(),
       "outstandingAmount": numberType(),
-      "journalId": stringType().nullable()
+      "journalId": stringType().nullable(),
+      "journalNo": stringType().nullable()
     }))),
     "settlements": arrayType(objectType({
       "id": stringType(),
@@ -62845,6 +62881,7 @@ var GetOpeningBalanceWorkspaceResponse = objectType({
       "createdById": stringType(),
       "createdBy": stringType(),
       "journalId": stringType().nullable(),
+      "journalNo": stringType().nullable(),
       "comment": stringType()
     })),
     "history": arrayType(objectType({
@@ -62940,7 +62977,6 @@ var CreateOpeningBalanceBatchResponse = objectType({
   })).min(1).max(createOpeningBalanceBatchResponseOneLinesMax)
 }).and(objectType({
   "id": stringType(),
-  "no": stringType(),
   "status": enumType(["Draft", "Pending", "Posted", "Rejected", "Returned"]),
   "createdById": stringType(),
   "createdBy": stringType(),
@@ -62961,7 +62997,8 @@ var CreateOpeningBalanceBatchResponse = objectType({
     "ledgerAccountId": stringType(),
     "settledAmount": numberType(),
     "outstandingAmount": numberType(),
-    "journalId": stringType().nullable()
+    "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable()
   }))),
   "settlements": arrayType(objectType({
     "id": stringType(),
@@ -62974,6 +63011,7 @@ var CreateOpeningBalanceBatchResponse = objectType({
     "createdById": stringType(),
     "createdBy": stringType(),
     "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable(),
     "comment": stringType()
   })),
   "history": arrayType(objectType({
@@ -63049,7 +63087,6 @@ var UpdateOpeningBalanceBatchResponse = objectType({
   })).min(1).max(updateOpeningBalanceBatchResponseOneLinesMax)
 }).and(objectType({
   "id": stringType(),
-  "no": stringType(),
   "status": enumType(["Draft", "Pending", "Posted", "Rejected", "Returned"]),
   "createdById": stringType(),
   "createdBy": stringType(),
@@ -63070,7 +63107,8 @@ var UpdateOpeningBalanceBatchResponse = objectType({
     "ledgerAccountId": stringType(),
     "settledAmount": numberType(),
     "outstandingAmount": numberType(),
-    "journalId": stringType().nullable()
+    "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable()
   }))),
   "settlements": arrayType(objectType({
     "id": stringType(),
@@ -63083,6 +63121,7 @@ var UpdateOpeningBalanceBatchResponse = objectType({
     "createdById": stringType(),
     "createdBy": stringType(),
     "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable(),
     "comment": stringType()
   })),
   "history": arrayType(objectType({
@@ -63136,7 +63175,6 @@ var SubmitOpeningBalanceBatchResponse = objectType({
   })).min(1).max(submitOpeningBalanceBatchResponseOneLinesMax)
 }).and(objectType({
   "id": stringType(),
-  "no": stringType(),
   "status": enumType(["Draft", "Pending", "Posted", "Rejected", "Returned"]),
   "createdById": stringType(),
   "createdBy": stringType(),
@@ -63157,7 +63195,8 @@ var SubmitOpeningBalanceBatchResponse = objectType({
     "ledgerAccountId": stringType(),
     "settledAmount": numberType(),
     "outstandingAmount": numberType(),
-    "journalId": stringType().nullable()
+    "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable()
   }))),
   "settlements": arrayType(objectType({
     "id": stringType(),
@@ -63170,6 +63209,7 @@ var SubmitOpeningBalanceBatchResponse = objectType({
     "createdById": stringType(),
     "createdBy": stringType(),
     "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable(),
     "comment": stringType()
   })),
   "history": arrayType(objectType({
@@ -63224,7 +63264,6 @@ var DecideOpeningBalanceBatchResponse = objectType({
   })).min(1).max(decideOpeningBalanceBatchResponseOneLinesMax)
 }).and(objectType({
   "id": stringType(),
-  "no": stringType(),
   "status": enumType(["Draft", "Pending", "Posted", "Rejected", "Returned"]),
   "createdById": stringType(),
   "createdBy": stringType(),
@@ -63245,7 +63284,8 @@ var DecideOpeningBalanceBatchResponse = objectType({
     "ledgerAccountId": stringType(),
     "settledAmount": numberType(),
     "outstandingAmount": numberType(),
-    "journalId": stringType().nullable()
+    "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable()
   }))),
   "settlements": arrayType(objectType({
     "id": stringType(),
@@ -63258,6 +63298,7 @@ var DecideOpeningBalanceBatchResponse = objectType({
     "createdById": stringType(),
     "createdBy": stringType(),
     "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable(),
     "comment": stringType()
   })),
   "history": arrayType(objectType({
@@ -63318,7 +63359,6 @@ var CreateOpeningBalanceSettlementResponse = objectType({
   })).min(1).max(createOpeningBalanceSettlementResponseOneLinesMax)
 }).and(objectType({
   "id": stringType(),
-  "no": stringType(),
   "status": enumType(["Draft", "Pending", "Posted", "Rejected", "Returned"]),
   "createdById": stringType(),
   "createdBy": stringType(),
@@ -63339,7 +63379,8 @@ var CreateOpeningBalanceSettlementResponse = objectType({
     "ledgerAccountId": stringType(),
     "settledAmount": numberType(),
     "outstandingAmount": numberType(),
-    "journalId": stringType().nullable()
+    "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable()
   }))),
   "settlements": arrayType(objectType({
     "id": stringType(),
@@ -63352,6 +63393,7 @@ var CreateOpeningBalanceSettlementResponse = objectType({
     "createdById": stringType(),
     "createdBy": stringType(),
     "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable(),
     "comment": stringType()
   })),
   "history": arrayType(objectType({
@@ -63406,7 +63448,6 @@ var DecideOpeningBalanceSettlementResponse = objectType({
   })).min(1).max(decideOpeningBalanceSettlementResponseOneLinesMax)
 }).and(objectType({
   "id": stringType(),
-  "no": stringType(),
   "status": enumType(["Draft", "Pending", "Posted", "Rejected", "Returned"]),
   "createdById": stringType(),
   "createdBy": stringType(),
@@ -63427,7 +63468,8 @@ var DecideOpeningBalanceSettlementResponse = objectType({
     "ledgerAccountId": stringType(),
     "settledAmount": numberType(),
     "outstandingAmount": numberType(),
-    "journalId": stringType().nullable()
+    "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable()
   }))),
   "settlements": arrayType(objectType({
     "id": stringType(),
@@ -63440,6 +63482,7 @@ var DecideOpeningBalanceSettlementResponse = objectType({
     "createdById": stringType(),
     "createdBy": stringType(),
     "journalId": stringType().nullable(),
+    "journalNo": stringType().nullable(),
     "comment": stringType()
   })),
   "history": arrayType(objectType({
@@ -63560,6 +63603,7 @@ var GetSupplierPayablesResponse = objectType({
     "id": stringType(),
     "batchId": stringType(),
     "batchNo": stringType(),
+    "journalNo": stringType().nullable(),
     "branch": stringType(),
     "division": stringType(),
     "entityId": stringType(),
@@ -63941,6 +63985,7 @@ var GetSupplierPaymentOptionsResponse = objectType({
     "id": stringType(),
     "batchId": stringType(),
     "batchNo": stringType(),
+    "journalNo": stringType().nullable(),
     "branch": stringType(),
     "division": stringType(),
     "entityId": stringType(),
@@ -65513,8 +65558,151 @@ router2.get("/auth/me", (req, res) => {
 });
 var auth_default = router2;
 
-// src/routes/vendors.ts
+// src/routes/user-grid-preferences.ts
 var import_express3 = __toESM(require_express2(), 1);
+init_src();
+var router3 = (0, import_express3.Router)();
+var MAX_GRID_ID_LENGTH = 180;
+var MAX_COLUMNS_PER_GRID = 200;
+var tableReadyPromise = null;
+function ensureUserGridPreferencesTable() {
+  if (!tableReadyPromise) {
+    tableReadyPromise = pool.query(`
+        CREATE TABLE IF NOT EXISTS user_grid_preferences (
+          staff_id TEXT NOT NULL,
+          grid_id TEXT NOT NULL,
+          column_state JSONB NOT NULL DEFAULT '{"version":1,"columns":[]}'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (staff_id, grid_id)
+        )
+      `).then(() => void 0).catch((err) => {
+      tableReadyPromise = null;
+      throw err;
+    });
+  }
+  return tableReadyPromise;
+}
+function normalizeGridId(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_GRID_ID_LENGTH) return null;
+  if (!/^[a-zA-Z0-9._:/-]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+function sanitizeColumnState(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const candidate = raw;
+  if (!Array.isArray(candidate.columns)) return null;
+  if (candidate.columns.length > MAX_COLUMNS_PER_GRID) return null;
+  const seen = /* @__PURE__ */ new Set();
+  const columns = [];
+  for (const item of candidate.columns) {
+    if (!item || typeof item !== "object") return null;
+    const entry = item;
+    const colId = typeof entry.colId === "string" ? entry.colId.trim() : "";
+    if (!colId || colId.length > 120 || seen.has(colId)) continue;
+    seen.add(colId);
+    const sanitized = { colId };
+    if (typeof entry.hide === "boolean") sanitized.hide = entry.hide;
+    if (typeof entry.width === "number" && Number.isFinite(entry.width) && entry.width > 0 && entry.width <= 4e3) {
+      sanitized.width = Math.round(entry.width);
+    } else if (entry.width === null) {
+      sanitized.width = null;
+    }
+    if (typeof entry.flex === "number" && Number.isFinite(entry.flex) && entry.flex >= 0 && entry.flex <= 100) {
+      sanitized.flex = entry.flex;
+    } else if (entry.flex === null) {
+      sanitized.flex = null;
+    }
+    if (entry.pinned === "left" || entry.pinned === "right" || entry.pinned === null) {
+      sanitized.pinned = entry.pinned;
+    }
+    columns.push(sanitized);
+  }
+  return { version: 1, columns };
+}
+router3.get("/user-preferences/grids", async (req, res) => {
+  if (!req.staff?.id) {
+    res.status(401).json({ error: "Authentication is required.", code: "UNAUTHENTICATED" });
+    return;
+  }
+  try {
+    await ensureUserGridPreferencesTable();
+    const { rows } = await pool.query(
+      `SELECT grid_id, column_state, updated_at
+       FROM user_grid_preferences
+       WHERE staff_id = $1`,
+      [req.staff.id]
+    );
+    const preferences = {};
+    for (const row of rows) {
+      const parsed = sanitizeColumnState(row.column_state);
+      if (parsed && typeof row.grid_id === "string") {
+        preferences[row.grid_id] = parsed;
+      }
+    }
+    res.json({ preferences });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load user grid preferences");
+    res.status(500).json({ error: "Failed to load grid preferences." });
+  }
+});
+router3.put("/user-preferences/grids/:gridId", async (req, res) => {
+  if (!req.staff?.id) {
+    res.status(401).json({ error: "Authentication is required.", code: "UNAUTHENTICATED" });
+    return;
+  }
+  const gridId = normalizeGridId(req.params.gridId);
+  if (!gridId) {
+    res.status(400).json({ error: "Invalid grid identifier." });
+    return;
+  }
+  const columnState = sanitizeColumnState(req.body?.columnState ?? req.body);
+  if (!columnState) {
+    res.status(400).json({ error: "Invalid grid column state payload." });
+    return;
+  }
+  try {
+    await ensureUserGridPreferencesTable();
+    await pool.query(
+      `INSERT INTO user_grid_preferences (staff_id, grid_id, column_state, updated_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (staff_id, grid_id)
+       DO UPDATE SET column_state = EXCLUDED.column_state, updated_at = NOW()`,
+      [req.staff.id, gridId, JSON.stringify(columnState)]
+    );
+    res.json({ gridId, columnState });
+  } catch (err) {
+    req.log.error({ err, gridId }, "Failed to save user grid preferences");
+    res.status(500).json({ error: "Failed to save grid preferences." });
+  }
+});
+router3.delete("/user-preferences/grids/:gridId", async (req, res) => {
+  if (!req.staff?.id) {
+    res.status(401).json({ error: "Authentication is required.", code: "UNAUTHENTICATED" });
+    return;
+  }
+  const gridId = normalizeGridId(req.params.gridId);
+  if (!gridId) {
+    res.status(400).json({ error: "Invalid grid identifier." });
+    return;
+  }
+  try {
+    await ensureUserGridPreferencesTable();
+    await pool.query(
+      `DELETE FROM user_grid_preferences WHERE staff_id = $1 AND grid_id = $2`,
+      [req.staff.id, gridId]
+    );
+    res.status(204).end();
+  } catch (err) {
+    req.log.error({ err, gridId }, "Failed to reset user grid preferences");
+    res.status(500).json({ error: "Failed to reset grid preferences." });
+  }
+});
+var user_grid_preferences_default = router3;
+
+// src/routes/vendors.ts
+var import_express4 = __toESM(require_express2(), 1);
 init_src();
 init_src();
 init_drizzle_orm();
@@ -65612,8 +65800,8 @@ async function removeSupplierCategory(client, rawName) {
 }
 
 // src/routes/vendors.ts
-var router3 = (0, import_express3.Router)();
-router3.get("/vendors", async (req, res) => {
+var router4 = (0, import_express4.Router)();
+router4.get("/vendors", async (req, res) => {
   try {
     const rows = await db.select().from(vendors).orderBy(vendors.name);
     res.json(rows);
@@ -65621,14 +65809,14 @@ router3.get("/vendors", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router3.get("/vendors/options", async (_req, res) => {
+router4.get("/vendors/options", async (_req, res) => {
   try {
     res.json(ListSupplierOptionsResponse.parse(await loadSupplierOptions(pool)));
   } catch {
     res.status(500).json({ error: "Could not load supplier categories and payment terms." });
   }
 });
-router3.post("/vendors/options", async (req, res) => {
+router4.post("/vendors/options", async (req, res) => {
   const body = CreateSupplierOptionBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Choose a valid option type and enter a name between 1 and 64 characters." });
@@ -65649,7 +65837,7 @@ router3.post("/vendors/options", async (req, res) => {
     client.release();
   }
 });
-router3.delete("/vendors/options/category", async (req, res) => {
+router4.delete("/vendors/options/category", async (req, res) => {
   const body = DeleteSupplierCategoryBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Choose a valid category name." });
@@ -65670,7 +65858,7 @@ router3.delete("/vendors/options/category", async (req, res) => {
     client.release();
   }
 });
-router3.get("/vendors/:id", async (req, res) => {
+router4.get("/vendors/:id", async (req, res) => {
   try {
     const [row] = await db.select().from(vendors).where(eq(vendors.id, req.params.id));
     if (!row) return res.status(404).json({ error: "Not found" });
@@ -65679,7 +65867,7 @@ router3.get("/vendors/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router3.post("/vendors", async (req, res) => {
+router4.post("/vendors", async (req, res) => {
   try {
     const { id, ...body } = req.body;
     const newId = id || `V-${String(Date.now()).slice(-6)}`;
@@ -65700,7 +65888,7 @@ router3.post("/vendors", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router3.put("/vendors/:id", async (req, res) => {
+router4.put("/vendors/:id", async (req, res) => {
   try {
     const { id, createdAt, updatedAt, ...body } = req.body;
     const [row] = await db.update(vendors).set({ ...body, updatedAt: /* @__PURE__ */ new Date() }).where(eq(vendors.id, req.params.id)).returning();
@@ -65710,7 +65898,7 @@ router3.put("/vendors/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router3.delete("/vendors/:id", async (req, res) => {
+router4.delete("/vendors/:id", async (req, res) => {
   try {
     await db.delete(vendors).where(eq(vendors.id, req.params.id));
     res.json({ ok: true });
@@ -65718,15 +65906,15 @@ router3.delete("/vendors/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var vendors_default = router3;
+var vendors_default = router4;
 
 // src/routes/customers.ts
-var import_express4 = __toESM(require_express2(), 1);
+var import_express5 = __toESM(require_express2(), 1);
 init_src();
 init_src();
 init_drizzle_orm();
-var router4 = (0, import_express4.Router)();
-router4.get("/customers", async (req, res) => {
+var router5 = (0, import_express5.Router)();
+router5.get("/customers", async (req, res) => {
   try {
     const rows = await db.select().from(customers).orderBy(customers.name);
     res.json(rows);
@@ -65734,7 +65922,7 @@ router4.get("/customers", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router4.get("/customers/:id", async (req, res) => {
+router5.get("/customers/:id", async (req, res) => {
   try {
     const [row] = await db.select().from(customers).where(eq(customers.id, req.params.id));
     if (!row) {
@@ -65746,7 +65934,7 @@ router4.get("/customers/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router4.post("/customers", async (req, res) => {
+router5.post("/customers", async (req, res) => {
   try {
     const { id, ...body } = req.body;
     const newId = id || `C-${String(Date.now()).slice(-6)}`;
@@ -65756,7 +65944,7 @@ router4.post("/customers", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router4.put("/customers/:id", async (req, res) => {
+router5.put("/customers/:id", async (req, res) => {
   try {
     const { id, createdAt, updatedAt, ...body } = req.body;
     const [row] = await db.update(customers).set({ ...body, updatedAt: /* @__PURE__ */ new Date() }).where(eq(customers.id, req.params.id)).returning();
@@ -65769,7 +65957,7 @@ router4.put("/customers/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router4.delete("/customers/:id", async (req, res) => {
+router5.delete("/customers/:id", async (req, res) => {
   try {
     await db.delete(customers).where(eq(customers.id, req.params.id));
     res.json({ ok: true });
@@ -65777,10 +65965,10 @@ router4.delete("/customers/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var customers_default = router4;
+var customers_default = router5;
 
 // src/routes/employees.ts
-var import_express5 = __toESM(require_express2(), 1);
+var import_express6 = __toESM(require_express2(), 1);
 init_src();
 init_src();
 init_drizzle_orm();
@@ -65849,7 +66037,7 @@ function requireSyntheticPayrollOptIn(staff, includeDemo, isDemo) {
 // src/routes/employees.ts
 init_approval_links();
 init_employee_validation();
-var router5 = (0, import_express5.Router)();
+var router6 = (0, import_express6.Router)();
 async function assertUniqueEmployeeIdentity(client, record2, empId, excludedEmployeeId = "", excludedRequestId = "") {
   await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`employee-cpr:${record2.cprNumber.toLowerCase()}`]);
   await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`employee-id:${empId.toLowerCase()}`]);
@@ -65999,7 +66187,7 @@ function parseEmployeeHrDetails(value) {
     documents
   };
 }
-router5.get("/employees", async (req, res) => {
+router6.get("/employees", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, typeof req.query.branch === "string" ? req.query.branch : void 0);
     const rows = await db.select().from(employees).where(scope2 ? inArray(employees.branch, scope2) : void 0).orderBy(employees.fullName);
@@ -66023,7 +66211,7 @@ router5.get("/employees", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router5.get("/employees/:id", async (req, res) => {
+router6.get("/employees/:id", async (req, res) => {
   try {
     const [row] = await db.select().from(employees).where(eq(employees.id, req.params.id));
     if (!row) {
@@ -66046,7 +66234,7 @@ router5.get("/employees/:id", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router5.post("/employees", async (req, res) => {
+router6.post("/employees", async (req, res) => {
   const client = await pool.connect();
   try {
     if (!req.staff?.id) {
@@ -66134,7 +66322,7 @@ router5.post("/employees", async (req, res) => {
     client.release();
   }
 });
-router5.put("/employees/:id", async (req, res) => {
+router6.put("/employees/:id", async (req, res) => {
   const client = await pool.connect();
   try {
     if (!req.staff?.id) {
@@ -66240,7 +66428,7 @@ router5.put("/employees/:id", async (req, res) => {
     client.release();
   }
 });
-router5.delete("/employees/:id", async (req, res) => {
+router6.delete("/employees/:id", async (req, res) => {
   try {
     const [current] = await db.select().from(employees).where(eq(employees.id, req.params.id));
     if (!current) {
@@ -66253,14 +66441,14 @@ router5.delete("/employees/:id", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-var employees_default = router5;
+var employees_default = router6;
 
 // src/routes/hr-employee-approvals.ts
-var import_express6 = __toESM(require_express2(), 1);
+var import_express7 = __toESM(require_express2(), 1);
 init_src();
 init_approval_links();
 init_employee_validation();
-var router6 = (0, import_express6.Router)();
+var router7 = (0, import_express7.Router)();
 var currentRecordJson = `jsonb_build_object(
   'empId',e.emp_id,'fullName',e.full_name,'cprNumber',e.cpr_number,
   'passportNumber',e.passport_number,'visaNumber',e.visa_number,'nationality',e.nationality,
@@ -66268,7 +66456,7 @@ var currentRecordJson = `jsonb_build_object(
   'dateOfJoining',e.date_of_joining,'status',e.status,'basicSalary',e.basic_salary::numeric,
   'employmentType',e.employment_type,'phone',e.phone,'email',e.email,'hrDetails',e.hr_details
 )`;
-router6.get("/hr/employee-changes", async (req, res) => {
+router7.get("/hr/employee-changes", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, typeof req.query.branch === "string" ? req.query.branch : void 0);
     const params = [];
@@ -66314,7 +66502,7 @@ router6.get("/hr/employee-changes", async (req, res) => {
     res.status(httpStatus(error41)).json({ error: error41 instanceof Error ? error41.message : "Employee approvals could not be loaded." });
   }
 });
-router6.post("/hr/employee-changes/:id/decision", async (req, res) => {
+router7.post("/hr/employee-changes/:id/decision", async (req, res) => {
   try {
     if (!req.staff?.id) {
       res.status(401).json({ error: "Sign in before deciding an employee change." });
@@ -66369,7 +66557,7 @@ router6.post("/hr/employee-changes/:id/decision", async (req, res) => {
     res.status(httpStatus(error41)).json({ error: error41 instanceof Error ? error41.message : "Employee change decision failed." });
   }
 });
-router6.post("/hr/employee-changes/:id/resubmit", async (req, res) => {
+router7.post("/hr/employee-changes/:id/resubmit", async (req, res) => {
   const client = await pool.connect();
   try {
     if (!req.staff?.id) {
@@ -66458,11 +66646,11 @@ router6.post("/hr/employee-changes/:id/resubmit", async (req, res) => {
     client.release();
   }
 });
-var hr_employee_approvals_default = router6;
+var hr_employee_approvals_default = router7;
 
 // src/routes/expenses.ts
 init_cash_controls();
-var import_express7 = __toESM(require_express2(), 1);
+var import_express8 = __toESM(require_express2(), 1);
 init_src();
 init_src();
 init_drizzle_orm();
@@ -66531,7 +66719,7 @@ async function createExpensePaymentPosting(client, row, actor) {
 }
 
 // src/routes/expenses.ts
-var router7 = (0, import_express7.Router)();
+var router8 = (0, import_express8.Router)();
 var EDITABLE_APPROVAL_STATUSES = /* @__PURE__ */ new Set(["Pending", "Returned", "Rejected"]);
 var EXPENSE_CATEGORIES = /* @__PURE__ */ new Set(["Rent", "Utilities", "Maintenance", "Marketing", "Insurance", "Professional Fees", "Miscellaneous"]);
 var EXPENSE_METHODS = /* @__PURE__ */ new Set(["Bank Transfer", "Cheque", "Cash"]);
@@ -66648,7 +66836,7 @@ function requestedOutlets(raw) {
     values.flatMap((value) => String(value).split(",")).map((value) => value.trim()).filter(Boolean)
   )];
 }
-router7.get("/expenses/summary", async (req, res) => {
+router8.get("/expenses/summary", async (req, res) => {
   try {
     const staff = req.staff;
     const requested = requestedOutlets(req.query.locations);
@@ -66685,7 +66873,7 @@ router7.get("/expenses/summary", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router7.get("/expenses", async (req, res) => {
+router8.get("/expenses", async (req, res) => {
   try {
     const rows = await db.select().from(expenses).orderBy(expenses.date);
     res.json(rows);
@@ -66693,7 +66881,7 @@ router7.get("/expenses", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router7.post("/expenses", async (req, res) => {
+router8.post("/expenses", async (req, res) => {
   let client;
   try {
     const staff = req.staff;
@@ -66758,7 +66946,7 @@ router7.post("/expenses", async (req, res) => {
     client?.release();
   }
 });
-router7.put("/expenses/:id", async (req, res) => {
+router8.put("/expenses/:id", async (req, res) => {
   let client;
   try {
     const staff = req.staff;
@@ -66832,7 +67020,7 @@ router7.put("/expenses/:id", async (req, res) => {
     client?.release();
   }
 });
-router7.post("/expenses/:id/payment", async (req, res) => {
+router8.post("/expenses/:id/payment", async (req, res) => {
   let client;
   try {
     const staff = req.staff;
@@ -66914,7 +67102,7 @@ router7.post("/expenses/:id/payment", async (req, res) => {
     client?.release();
   }
 });
-router7.delete("/expenses/:id", async (req, res) => {
+router8.delete("/expenses/:id", async (req, res) => {
   let client;
   try {
     const staff = req.staff;
@@ -66968,11 +67156,11 @@ router7.delete("/expenses/:id", async (req, res) => {
     client?.release();
   }
 });
-var expenses_default = router7;
+var expenses_default = router8;
 
 // src/routes/procurement.ts
 init_cash_controls();
-var import_express8 = __toESM(require_express2(), 1);
+var import_express9 = __toESM(require_express2(), 1);
 init_finance_account_mappings();
 init_src();
 init_src();
@@ -67772,8 +67960,8 @@ async function assertUniquePaymentReference(client, payment, excludeId = "") {
 }
 
 // src/routes/procurement.ts
-var router8 = (0, import_express8.Router)();
-router8.get("/vendor-payments/options", async (req, res) => {
+var router9 = (0, import_express9.Router)();
+router9.get("/vendor-payments/options", async (req, res) => {
   try {
     const report = await supplierPayableReport(
       pool,
@@ -67880,7 +68068,7 @@ async function updateSettledInvoice(client, invoice) {
     await client.query("UPDATE purchase_entries SET status='Paid' WHERE id=$1", [invoice.id]);
   }
 }
-router8.get("/purchase-orders", async (req, res) => {
+router9.get("/purchase-orders", async (req, res) => {
   try {
     const orders2 = await db.select().from(purchaseOrders).orderBy(purchaseOrders.date);
     const lines = await db.select().from(purchaseOrderLines);
@@ -67908,7 +68096,7 @@ router8.get("/purchase-orders", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router8.get("/purchase-orders/:id", async (req, res) => {
+router9.get("/purchase-orders/:id", async (req, res) => {
   try {
     const [order] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
     if (!order) {
@@ -67923,7 +68111,7 @@ router8.get("/purchase-orders/:id", async (req, res) => {
     res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
-router8.post("/purchase-orders", async (req, res) => {
+router9.post("/purchase-orders", async (req, res) => {
   try {
     const { id, lines = [], vatRate: requestedRate, total: _total, estimatedVat: _vat, estimatedGrossTotal: _gross, ...body } = req.body;
     const context = await validateOrderContext(pool, req.staff, body);
@@ -67968,7 +68156,7 @@ router8.post("/purchase-orders", async (req, res) => {
     res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
-router8.put("/purchase-orders/:id", async (req, res) => {
+router9.put("/purchase-orders/:id", async (req, res) => {
   try {
     const { id, lines, createdAt, updatedAt, vatRate: requestedRate, total: _total, estimatedVat: _vat, estimatedGrossTotal: _gross, ...body } = req.body;
     const [current] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
@@ -68020,7 +68208,7 @@ router8.put("/purchase-orders/:id", async (req, res) => {
     res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
-router8.patch("/purchase-orders/:id/status", async (req, res) => {
+router9.patch("/purchase-orders/:id/status", async (req, res) => {
   try {
     const [current] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, req.params.id));
     if (!current) {
@@ -68067,7 +68255,7 @@ router8.patch("/purchase-orders/:id/status", async (req, res) => {
     res.status(orderErrorStatus(e)).json({ error: e.message });
   }
 });
-router8.get("/vendor-payments", async (req, res) => {
+router9.get("/vendor-payments", async (req, res) => {
   try {
     const all = (await pool.query(`SELECT p.*,i.branch AS invoice_branch,po.branch AS po_branch
       FROM vendor_payments p LEFT JOIN purchase_entries i ON i.id=p.purchase_invoice_id
@@ -68078,7 +68266,7 @@ router8.get("/vendor-payments", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router8.post("/vendor-payments", async (req, res) => {
+router9.post("/vendor-payments", async (req, res) => {
   const body = req.body ?? {};
   const amount2 = Number(body.amount);
   const status = String(body.status ?? "Pending");
@@ -68163,7 +68351,7 @@ router8.post("/vendor-payments", async (req, res) => {
     client.release();
   }
 });
-router8.put("/vendor-payments/:id", async (req, res) => {
+router9.put("/vendor-payments/:id", async (req, res) => {
   const client = await pool.connect();
   let transactionOpen = false;
   try {
@@ -68276,10 +68464,10 @@ router8.put("/vendor-payments/:id", async (req, res) => {
     client.release();
   }
 });
-var procurement_default = router8;
+var procurement_default = router9;
 
 // src/routes/invoicing.ts
-var import_express9 = __toESM(require_express2(), 1);
+var import_express10 = __toESM(require_express2(), 1);
 init_finance_account_mappings();
 init_src();
 init_src();
@@ -68534,7 +68722,7 @@ function mapPosOrderToEInvoice(order, event) {
 // src/routes/invoicing.ts
 init_inventory_posting();
 init_accounting_rules();
-var router9 = (0, import_express9.Router)();
+var router10 = (0, import_express10.Router)();
 var isFinalInvoiceStatus = (status) => ["Unpaid", "Issued", "Paid", "Credited"].includes(String(status));
 var roundMilli2 = (value) => Math.round((value + Number.EPSILON) * 1e3) / 1e3;
 var InvoiceDispatchError = class extends Error {
@@ -68697,7 +68885,7 @@ async function postInvoiceIssueTransactionally(row) {
     client.release();
   }
 }
-router9.get("/invoices", async (req, res) => {
+router10.get("/invoices", async (req, res) => {
   try {
     const invs = await db.select().from(backOfficeInvoices).orderBy(backOfficeInvoices.date);
     const lines = await db.select().from(invoiceLines);
@@ -68756,7 +68944,7 @@ router9.get("/invoices", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router9.get("/invoices/:id", async (req, res) => {
+router10.get("/invoices/:id", async (req, res) => {
   try {
     const [inv] = await db.select().from(backOfficeInvoices).where(eq(backOfficeInvoices.id, req.params.id));
     if (!inv) return res.status(404).json({ error: "Not found" });
@@ -68778,7 +68966,7 @@ router9.get("/invoices/:id", async (req, res) => {
     return res.status(500).json({ error: e.message });
   }
 });
-router9.post("/invoices", async (req, res) => {
+router10.post("/invoices", async (req, res) => {
   const input = req.body ?? {};
   const status = String(input.status ?? "Draft");
   const date6 = input.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -68901,7 +69089,7 @@ router9.post("/invoices", async (req, res) => {
     client.release();
   }
 });
-router9.put("/invoices/:id", async (req, res) => {
+router10.put("/invoices/:id", async (req, res) => {
   try {
     const [current] = await db.select().from(backOfficeInvoices).where(eq(backOfficeInvoices.id, req.params.id));
     if (!current) {
@@ -68961,7 +69149,7 @@ router9.put("/invoices/:id", async (req, res) => {
     return res.status(500).json({ error: e.message });
   }
 });
-router9.patch("/invoices/:id/status", async (req, res) => {
+router10.patch("/invoices/:id/status", async (req, res) => {
   const client = await pool.connect();
   let transactionOpen = false;
   try {
@@ -69050,7 +69238,7 @@ router9.patch("/invoices/:id/status", async (req, res) => {
     client.release();
   }
 });
-router9.post("/invoices/:id/dispatches", async (req, res) => {
+router10.post("/invoices/:id/dispatches", async (req, res) => {
   const invoiceId = String(req.params.id);
   const idempotencyKey = String(req.body?.idempotencyKey ?? "").trim();
   const date6 = String(req.body?.date ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
@@ -69301,10 +69489,10 @@ router9.post("/invoices/:id/dispatches", async (req, res) => {
     client.release();
   }
 });
-var invoicing_default = router9;
+var invoicing_default = router10;
 
 // src/routes/payroll.ts
-var import_express10 = __toESM(require_express2(), 1);
+var import_express11 = __toESM(require_express2(), 1);
 init_src();
 init_finance_account_mappings();
 import { randomUUID as randomUUID10 } from "node:crypto";
@@ -69317,7 +69505,7 @@ function isHrPayrollReviewConfirmed(value) {
 }
 
 // src/routes/payroll.ts
-var router10 = (0, import_express10.Router)();
+var router11 = (0, import_express11.Router)();
 var q = (sql2, params = []) => pool.query(sql2, params);
 function mapPayrollRow(row) {
   return {
@@ -69450,7 +69638,7 @@ async function mappedBankAccounts(branch) {
     }];
   });
 }
-router10.get("/payroll", async (req, res) => {
+router11.get("/payroll", async (req, res) => {
   try {
     const branch = typeof req.query.branch === "string" ? req.query.branch : void 0;
     const scope2 = hrBranchScope(req.staff, branch);
@@ -69484,7 +69672,7 @@ router10.get("/payroll", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router10.post("/payroll", async (req, res) => {
+router11.post("/payroll", async (req, res) => {
   const client = await pool.connect();
   let transactionOpen = false;
   try {
@@ -69562,7 +69750,7 @@ router10.post("/payroll", async (req, res) => {
     client.release();
   }
 });
-router10.put("/payroll/:id", async (req, res) => {
+router11.put("/payroll/:id", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -69603,7 +69791,7 @@ router10.put("/payroll/:id", async (req, res) => {
     client.release();
   }
 });
-router10.patch("/payroll/:id/status", async (req, res) => {
+router11.patch("/payroll/:id/status", async (req, res) => {
   const client = await pool.connect();
   try {
     const status = String(req.body?.status ?? "");
@@ -69651,7 +69839,7 @@ router10.patch("/payroll/:id/status", async (req, res) => {
     client.release();
   }
 });
-router10.get("/payroll/:id/payment-options", async (req, res) => {
+router11.get("/payroll/:id/payment-options", async (req, res) => {
   try {
     requireFinanceAccess(req.staff);
     const row = await getPayrollRow(req.params.id);
@@ -69686,7 +69874,7 @@ router10.get("/payroll/:id/payment-options", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router10.post("/payroll/:id/payment", async (req, res) => {
+router11.post("/payroll/:id/payment", async (req, res) => {
   const client = await pool.connect();
   let transactionOpen = false;
   try {
@@ -69787,16 +69975,16 @@ router10.post("/payroll/:id/payment", async (req, res) => {
     client.release();
   }
 });
-var payroll_default = router10;
+var payroll_default = router11;
 
 // src/routes/menu.ts
-var import_express11 = __toESM(require_express2(), 1);
+var import_express12 = __toESM(require_express2(), 1);
 init_src();
 init_src();
 init_drizzle_orm();
-var router11 = (0, import_express11.Router)();
+var router12 = (0, import_express12.Router)();
 var MENU_VAT_TREATMENTS = /* @__PURE__ */ new Set(["standard", "zero"]);
-router11.get("/menu/categories", async (req, res) => {
+router12.get("/menu/categories", async (req, res) => {
   try {
     const rows = await db.select().from(menuCategories).orderBy(menuCategories.sortOrder);
     res.json(rows);
@@ -69804,7 +69992,7 @@ router11.get("/menu/categories", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router11.get("/menu/items", async (req, res) => {
+router12.get("/menu/items", async (req, res) => {
   try {
     const rows = await db.select().from(menuItems).orderBy(menuItems.categoryId, menuItems.name);
     res.json(rows);
@@ -69812,7 +70000,7 @@ router11.get("/menu/items", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router11.post("/menu/items", async (req, res) => {
+router12.post("/menu/items", async (req, res) => {
   try {
     const { id, ...body } = req.body;
     if (!MENU_VAT_TREATMENTS.has(String(body.vatTreatment ?? ""))) {
@@ -69826,7 +70014,7 @@ router11.post("/menu/items", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router11.put("/menu/items/:id", async (req, res) => {
+router12.put("/menu/items/:id", async (req, res) => {
   try {
     const { id, createdAt, updatedAt, ...body } = req.body;
     if (!MENU_VAT_TREATMENTS.has(String(body.vatTreatment ?? ""))) {
@@ -69839,7 +70027,7 @@ router11.put("/menu/items/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router11.delete("/menu/items/:id", async (req, res) => {
+router12.delete("/menu/items/:id", async (req, res) => {
   try {
     await db.delete(menuItems).where(eq(menuItems.id, req.params.id));
     res.json({ ok: true });
@@ -69847,10 +70035,10 @@ router11.delete("/menu/items/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var menu_default = router11;
+var menu_default = router12;
 
 // src/routes/operations.ts
-var import_express13 = __toESM(require_express2(), 1);
+var import_express14 = __toESM(require_express2(), 1);
 init_src();
 init_schema2();
 init_drizzle_orm();
@@ -70159,12 +70347,12 @@ async function lockQrCheckout(client, staff, id, items, branch, tableId) {
 }
 
 // src/routes/inventory-catalog.ts
-var import_express12 = __toESM(require_express2(), 1);
+var import_express13 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID11 } from "node:crypto";
 init_inventory_catalog2();
-var router12 = (0, import_express12.Router)();
-router12.get("/inventory/catalog", async (req, res) => {
+var router13 = (0, import_express13.Router)();
+router13.get("/inventory/catalog", async (req, res) => {
   try {
     const items = (await pool.query(`SELECT c.id,c.item,c.category,c.unit,count(i.id)::int AS "stockCount"
       FROM inventory_catalog c LEFT JOIN inventory_items i ON i.catalog_id=c.id
@@ -70217,8 +70405,8 @@ var createCatalogItem = async (req, res) => {
     client.release();
   }
 };
-router12.post("/inventory/catalog", createCatalogItem);
-for (const method of ["patch", "delete"]) router12[method]("/inventory/catalog/:id", async (req, res) => {
+router13.post("/inventory/catalog", createCatalogItem);
+for (const method of ["patch", "delete"]) router13[method]("/inventory/catalog/:id", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -70250,7 +70438,7 @@ for (const method of ["patch", "delete"]) router12[method]("/inventory/catalog/:
     client.release();
   }
 });
-var inventory_catalog_default = router12;
+var inventory_catalog_default = router13;
 
 // src/lib/reporting-start-date.ts
 async function reportingStartDate(reader, liveCutoff = "2026-10-01") {
@@ -70273,8 +70461,8 @@ async function reportingStartDate(reader, liveCutoff = "2026-10-01") {
 }
 
 // src/routes/operations.ts
-var router13 = (0, import_express13.Router)();
-router13.use(inventory_catalog_default);
+var router14 = (0, import_express14.Router)();
+router14.use(inventory_catalog_default);
 function parseInventoryNumber(value, field, defaultValue) {
   if (value === void 0 && defaultValue !== void 0) return { ok: true, value: defaultValue };
   if (typeof value !== "number" && typeof value !== "string") {
@@ -70291,7 +70479,7 @@ function parseInventoryNumber(value, field, defaultValue) {
 }
 var getTodayDate = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 var DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-router13.get("/operations/stats", async (req, res) => {
+router14.get("/operations/stats", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
   const loc = assignedBranch(req) ?? req.query.location ?? "all";
   const isAll = loc === "all";
@@ -70321,7 +70509,7 @@ router13.get("/operations/stats", async (req, res) => {
     inventoryAlerts: invRows.length
   });
 });
-router13.get("/operations/revenue-trend", async (req, res) => {
+router14.get("/operations/revenue-trend", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
   const loc = assignedBranch(req) ?? req.query.location ?? "all";
   const isAll = loc === "all";
@@ -70336,7 +70524,7 @@ router13.get("/operations/revenue-trend", async (req, res) => {
   const trend = rows.length ? DAY_ORDER.map((name) => ({ name, revenue: map2[name] ?? 0 })) : [];
   res.json(trend);
 });
-router13.get("/operations/orders", async (req, res) => {
+router14.get("/operations/orders", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
   const loc = assignedBranch(req) ?? req.query.location ?? "all";
   const isAll = loc === "all";
@@ -70354,7 +70542,7 @@ router13.get("/operations/orders", async (req, res) => {
     }))
   );
 });
-router13.get("/operations/location-performance", async (req, res) => {
+router14.get("/operations/location-performance", async (req, res) => {
   const REPORT_START_DATE = await reportingStartDate(pool);
   const requestedLocation = String(req.query.location ?? "all");
   const branch = assignedBranch(req) ?? (requestedLocation !== "all" ? requestedLocation : null);
@@ -70366,7 +70554,7 @@ router13.get("/operations/location-performance", async (req, res) => {
   ).groupBy(orders.location).orderBy(sql`SUM(${orders.amount}) DESC`);
   res.json(rows.map((r) => ({ name: r.name, revenue: Math.round(Number(r.revenue) * 1e3) / 1e3 })));
 });
-router13.get("/restaurant-tables", async (req, res) => {
+router14.get("/restaurant-tables", async (req, res) => {
   const loc = assignedBranch(req) ?? req.query.location ?? "";
   const rows = await db.select().from(restaurantTables).where(loc && loc !== "all" ? eq(restaurantTables.location, loc) : void 0);
   res.json(
@@ -70384,7 +70572,7 @@ router13.get("/restaurant-tables", async (req, res) => {
     }))
   );
 });
-router13.get("/orders", async (req, res) => {
+router14.get("/orders", async (req, res) => {
   try {
     const loc = assignedBranch(req) ?? req.query.location ?? "all";
     const status = req.query.status ?? "all";
@@ -70440,7 +70628,7 @@ router13.get("/orders", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router13.patch("/restaurant-tables/:id", async (req, res) => {
+router14.patch("/restaurant-tables/:id", async (req, res) => {
   const { status, bill, seated, reservationName, reservationTime } = req.body;
   const sets = [];
   const vals = [];
@@ -70480,7 +70668,7 @@ router13.patch("/restaurant-tables/:id", async (req, res) => {
   if (!rows.length) return res.status(404).json({ error: "Not found" });
   res.json(rows[0]);
 });
-router13.post("/orders", async (req, res) => {
+router14.post("/orders", async (req, res) => {
   const parsed = CreateOrderBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid order or payment details.", details: parsed.error.flatten() });
@@ -70706,7 +70894,7 @@ router13.post("/orders", async (req, res) => {
     client.release();
   }
 });
-router13.patch("/orders/:id/status", async (req, res) => {
+router14.patch("/orders/:id/status", async (req, res) => {
   const { status } = req.body;
   const allowed2 = ["Preparing", "Ready", "Served"];
   if (!status || !allowed2.includes(status)) {
@@ -70784,7 +70972,7 @@ router13.patch("/orders/:id/status", async (req, res) => {
     client.release();
   }
 });
-router13.get("/inventory-items", async (req, res) => {
+router14.get("/inventory-items", async (req, res) => {
   const loc = req.query.location ?? "all";
   const category = req.query.category ?? "all";
   const status = req.query.status ?? "all";
@@ -70813,7 +71001,7 @@ router13.get("/inventory-items", async (req, res) => {
   );
   res.json(rows);
 });
-router13.post("/inventory-items", createCatalogItem);
+router14.post("/inventory-items", createCatalogItem);
 var normalizeInventoryKey = (value) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 var isCarStockUnit = (value) => ["car", "carton", "cartons"].includes(normalizeInventoryKey(value));
 var isLiterStockUnit = (value) => ["l", "liter", "liters", "litre", "litres"].includes(normalizeInventoryKey(value));
@@ -70881,7 +71069,7 @@ async function saveCarConversions(client, {
     );
   }
 }
-router13.patch("/inventory-items/:id", async (req, res) => {
+router14.patch("/inventory-items/:id", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -71027,10 +71215,10 @@ router13.patch("/inventory-items/:id", async (req, res) => {
     client.release();
   }
 });
-var operations_default = router13;
+var operations_default = router14;
 
 // src/routes/quotations.ts
-var import_express14 = __toESM(require_express2(), 1);
+var import_express15 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID13 } from "node:crypto";
 
@@ -71058,8 +71246,8 @@ function parseQuotation(body) {
 }
 
 // src/routes/quotations.ts
-var router14 = (0, import_express14.Router)();
-router14.get("/quotations", async (_req, res) => {
+var router15 = (0, import_express15.Router)();
+router15.get("/quotations", async (_req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, no, status, customer, subject, date, amount::float AS amount FROM quotations ORDER BY created_at DESC`
@@ -71069,7 +71257,7 @@ router14.get("/quotations", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router14.post("/quotations", async (req, res) => {
+router15.post("/quotations", async (req, res) => {
   const parsed = parseQuotation(req.body);
   if ("error" in parsed) {
     res.status(400).json({ error: parsed.error });
@@ -71102,7 +71290,7 @@ router14.post("/quotations", async (req, res) => {
     client.release();
   }
 });
-router14.patch("/quotations/:id/status", async (req, res) => {
+router15.patch("/quotations/:id/status", async (req, res) => {
   if (!isQuotationStatus(req.body?.status)) {
     res.status(400).json({ error: "Choose Draft, Pending, Accepted, or Rejected." });
     return;
@@ -71122,19 +71310,19 @@ router14.patch("/quotations/:id/status", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var quotations_default = router14;
+var quotations_default = router15;
 
 // src/routes/sales-returns.ts
-var import_express15 = __toESM(require_express2(), 1);
+var import_express16 = __toESM(require_express2(), 1);
 init_src();
 init_finance_posting();
 import { randomUUID as randomUUID14 } from "node:crypto";
 init_accounting_rules();
 init_finance_account_mappings();
-var router15 = (0, import_express15.Router)();
+var router16 = (0, import_express16.Router)();
 var STATUSES = ["Pending", "Approved", "Refunded", "Rejected"];
 var CREDITED_STATUSES = /* @__PURE__ */ new Set(["Approved", "Refunded"]);
-router15.get("/sales-returns", async (_req, res) => {
+router16.get("/sales-returns", async (_req, res) => {
   try {
     const { rows: returns } = await pool.query(
       `SELECT r.*, f.status AS credit_posting_status, f.reason AS credit_posting_reason,
@@ -71163,7 +71351,7 @@ router15.get("/sales-returns", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router15.post("/sales-returns", async (req, res) => {
+router16.post("/sales-returns", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -71251,7 +71439,7 @@ async function resolveBackOfficeInvoice(client, ref) {
   );
   return rows[0];
 }
-router15.patch("/sales-returns/:id/status", async (req, res) => {
+router16.patch("/sales-returns/:id/status", async (req, res) => {
   const { status } = req.body;
   if (!STATUSES.includes(status)) return res.status(400).json({ error: "Invalid status" });
   if (status === "Refunded") return res.status(409).json({ error: "Use Record Refund to record an actual payout. A status change cannot move cash." });
@@ -71376,20 +71564,20 @@ router15.patch("/sales-returns/:id/status", async (req, res) => {
     client.release();
   }
 });
-var sales_returns_default = router15;
+var sales_returns_default = router16;
 
 // src/routes/sales-refunds.ts
-var import_express16 = __toESM(require_express2(), 1);
+var import_express17 = __toESM(require_express2(), 1);
 init_src();
 init_accounting_rules();
 init_finance_account_mappings();
 init_finance_posting();
-var router16 = (0, import_express16.Router)();
+var router17 = (0, import_express17.Router)();
 var fail3 = (message, statusCode = 409) => {
   throw Object.assign(new Error(message), { statusCode });
 };
 var response = (row) => ({ id: row.id, returnId: row.return_id, amount: Number(row.amount), journalId: row.journal_id, status: "Posted" });
-router16.post("/sales-returns/:id/refund", async (req, res) => {
+router17.post("/sales-returns/:id/refund", async (req, res) => {
   const parsed = PaySalesReturnRefundBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Provide a positive BHD amount, valid date, payment method and request ID" });
@@ -71459,10 +71647,10 @@ router16.post("/sales-returns/:id/refund", async (req, res) => {
     client.release();
   }
 });
-var sales_refunds_default = router16;
+var sales_refunds_default = router17;
 
 // src/routes/inventory-ops.ts
-var import_express17 = __toESM(require_express2(), 1);
+var import_express18 = __toESM(require_express2(), 1);
 init_src();
 init_approval_links();
 init_inventory_posting();
@@ -71972,7 +72160,7 @@ async function postStockTransferReceipt(client, transfer, actor) {
 }
 
 // src/routes/inventory-ops.ts
-var router17 = (0, import_express17.Router)();
+var router18 = (0, import_express18.Router)();
 var stockAdjustmentTypes = /* @__PURE__ */ new Set(["Opening Stock", "Increase", "Decrease"]);
 var httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 async function buildAdjustmentSnapshot(client, branch, type, rawLines) {
@@ -72039,7 +72227,7 @@ async function buildAdjustmentSnapshot(client, branch, type, rawLines) {
   }
   return lines;
 }
-router17.get("/inventory/posting-events", async (req, res) => {
+router18.get("/inventory/posting-events", async (req, res) => {
   try {
     const values = [];
     const where = [];
@@ -72065,7 +72253,7 @@ router17.get("/inventory/posting-events", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router17.get("/inventory/items/:id/history", async (req, res) => {
+router18.get("/inventory/items/:id/history", async (req, res) => {
   try {
     const itemResult = await pool.query(
       `SELECT id,item,location,unit,current_stock
@@ -72197,7 +72385,7 @@ router17.get("/inventory/items/:id/history", async (req, res) => {
     return res.status(500).json({ error: "Could not load stock history for this inventory item." });
   }
 });
-router17.get("/stock-adjustments", async (_req, res) => {
+router18.get("/stock-adjustments", async (_req, res) => {
   try {
     const result = await pool.query("SELECT * FROM stock_adjustments ORDER BY created_at DESC");
     res.json(result.rows);
@@ -72205,7 +72393,7 @@ router17.get("/stock-adjustments", async (_req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router17.post("/stock-adjustments", async (req, res) => {
+router18.post("/stock-adjustments", async (req, res) => {
   if (!req.staff) return res.status(401).json({ error: "Authenticated staff session required" });
   const { branch, type, reason, lines = [], date: date6 } = req.body;
   if (typeof branch !== "string" || !branch.trim() || !stockAdjustmentTypes.has(type) || typeof reason !== "string" || !reason.trim()) {
@@ -72242,7 +72430,7 @@ router17.post("/stock-adjustments", async (req, res) => {
     client.release();
   }
 });
-router17.patch("/stock-adjustments/:id/status", async (req, res) => {
+router18.patch("/stock-adjustments/:id/status", async (req, res) => {
   if (!req.staff) return res.status(401).json({ error: "Authenticated staff session required" });
   const { status } = req.body;
   if (status === "Pending") {
@@ -72399,7 +72587,7 @@ router17.patch("/stock-adjustments/:id/status", async (req, res) => {
   }
   return res.status(400).json({ error: "Only submission for approval and final posting are allowed here. Use Approval Workflow to return an adjustment to Draft." });
 });
-router17.get("/stock-transfers", async (_req, res) => {
+router18.get("/stock-transfers", async (_req, res) => {
   try {
     const result = await pool.query("SELECT * FROM stock_transfers ORDER BY created_at DESC");
     res.json(result.rows);
@@ -72407,7 +72595,7 @@ router17.get("/stock-transfers", async (_req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router17.post("/stock-transfers", async (req, res) => {
+router18.post("/stock-transfers", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -72441,7 +72629,7 @@ router17.post("/stock-transfers", async (req, res) => {
     client.release();
   }
 });
-router17.patch("/stock-transfers/:id/status", async (req, res) => {
+router18.patch("/stock-transfers/:id/status", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -72509,7 +72697,7 @@ router17.patch("/stock-transfers/:id/status", async (req, res) => {
     client.release();
   }
 });
-router17.get("/wastage", async (req, res) => {
+router18.get("/wastage", async (req, res) => {
   try {
     if (!req.staff) {
       res.status(401).json({ error: "Authenticated staff session required." });
@@ -72538,7 +72726,7 @@ router17.get("/wastage", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router17.post("/wastage", async (req, res) => {
+router18.post("/wastage", async (req, res) => {
   const client = await pool.connect();
   try {
     if (!req.staff) throw httpError(401, "Authenticated staff session required.");
@@ -72590,7 +72778,7 @@ router17.post("/wastage", async (req, res) => {
     client.release();
   }
 });
-router17.get("/recipes", async (_req, res) => {
+router18.get("/recipes", async (_req, res) => {
   try {
     const result = await pool.query("SELECT * FROM recipes ORDER BY created_at ASC");
     res.json(result.rows);
@@ -72598,7 +72786,7 @@ router17.get("/recipes", async (_req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router17.post("/recipes", async (req, res) => {
+router18.post("/recipes", async (req, res) => {
   try {
     const { name, menu_item, prep_time_mins = 15, yield_portions = 1, selling_price = 0, ingredients = [] } = req.body;
     const result = await pool.query(
@@ -72610,7 +72798,7 @@ router17.post("/recipes", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router17.put("/recipes/:id", async (req, res) => {
+router18.put("/recipes/:id", async (req, res) => {
   try {
     const { name, menu_item, prep_time_mins, yield_portions, selling_price, ingredients = [] } = req.body;
     const result = await pool.query(
@@ -72623,7 +72811,7 @@ router17.put("/recipes/:id", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-router17.delete("/recipes/:id", async (req, res) => {
+router18.delete("/recipes/:id", async (req, res) => {
   try {
     await pool.query("DELETE FROM recipes WHERE id=$1", [req.params.id]);
     res.json({ deleted: true });
@@ -72631,13 +72819,13 @@ router17.delete("/recipes/:id", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-var inventory_ops_default = router17;
+var inventory_ops_default = router18;
 
 // src/routes/production.ts
-var import_express18 = __toESM(require_express2(), 1);
+var import_express19 = __toESM(require_express2(), 1);
 init_src();
 init_inventory_posting();
-var router18 = (0, import_express18.Router)();
+var router19 = (0, import_express19.Router)();
 function camelize(obj) {
   if (Array.isArray(obj)) return obj.map(camelize);
   if (obj !== null && typeof obj === "object" && !(obj instanceof Date)) {
@@ -72650,13 +72838,13 @@ function camelize(obj) {
   }
   return obj;
 }
-router18.get("/production-entries", async (_req, res) => {
+router19.get("/production-entries", async (_req, res) => {
   const { rows } = await pool.query(
     "SELECT * FROM production_entries ORDER BY date DESC, id DESC"
   );
   res.json(camelize(rows));
 });
-router18.post("/production-entries", async (req, res) => {
+router19.post("/production-entries", async (req, res) => {
   const { branch, finishedProduct, outputQty, outputUnit, date: date6, notes, bom } = req.body;
   const { rows: last } = await pool.query(
     "SELECT no FROM production_entries ORDER BY id DESC LIMIT 1"
@@ -72683,7 +72871,7 @@ router18.post("/production-entries", async (req, res) => {
   );
   res.status(201).json(camelize(rows[0]));
 });
-router18.patch("/production-entries/:id/status", async (req, res) => {
+router19.patch("/production-entries/:id/status", async (req, res) => {
   const { status } = req.body;
   const valid = ["Draft", "In Progress", "Completed", "Cancelled"];
   if (!valid.includes(status)) {
@@ -72723,7 +72911,7 @@ router18.patch("/production-entries/:id/status", async (req, res) => {
   }
   res.json(camelize(rows[0]));
 });
-router18.delete("/production-entries/:id", async (req, res) => {
+router19.delete("/production-entries/:id", async (req, res) => {
   const { rows } = await pool.query(
     "DELETE FROM production_entries WHERE id=$1 AND status='Draft' RETURNING id",
     [req.params.id]
@@ -72731,10 +72919,10 @@ router18.delete("/production-entries/:id", async (req, res) => {
   if (!rows.length) return res.status(400).json({ error: "Only Draft entries can be deleted" });
   res.json({ deleted: rows[0].id });
 });
-var production_default = router18;
+var production_default = router19;
 
 // src/routes/procurement-entries.ts
-var import_express20 = __toESM(require_express2(), 1);
+var import_express21 = __toESM(require_express2(), 1);
 init_src();
 init_approval_links();
 init_finance_posting();
@@ -72743,13 +72931,13 @@ init_grni_accounting();
 init_accounting_rules();
 
 // src/routes/vendor-invoice-workflow.ts
-var import_express19 = __toESM(require_express2(), 1);
+var import_express20 = __toESM(require_express2(), 1);
 init_finance_account_mappings();
 init_src();
 init_finance_posting();
 init_inventory_posting();
 init_grni_accounting();
-var router19 = (0, import_express19.Router)();
+var router20 = (0, import_express20.Router)();
 var camelize2 = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]));
 var error40 = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
 var parseReceiptLines = (value) => {
@@ -72764,7 +72952,7 @@ var parseReceiptLines = (value) => {
   }
   return [];
 };
-router19.get("/purchase-entries/grn-options", async (req, res) => {
+router20.get("/purchase-entries/grn-options", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -72958,9 +73146,9 @@ async function saveInvoice(req, res, editing) {
     client.release();
   }
 }
-router19.post("/purchase-entries", (req, res) => saveInvoice(req, res, false));
-router19.put("/purchase-entries/:id", (req, res) => saveInvoice(req, res, true));
-router19.patch("/purchase-entries/:id/status", async (req, res) => {
+router20.post("/purchase-entries", (req, res) => saveInvoice(req, res, false));
+router20.put("/purchase-entries/:id", (req, res) => saveInvoice(req, res, true));
+router20.patch("/purchase-entries/:id/status", async (req, res) => {
   const order = ["Draft", "Approved", "Received", "Paid"];
   if (!order.includes(req.body.status)) {
     res.status(400).json({ error: "Invalid status" });
@@ -73054,12 +73242,12 @@ router19.patch("/purchase-entries/:id/status", async (req, res) => {
     client.release();
   }
 });
-var vendor_invoice_workflow_default = router19;
+var vendor_invoice_workflow_default = router20;
 
 // src/routes/procurement-entries.ts
 init_outlets();
 init_inventory_catalog2();
-var router20 = (0, import_express20.Router)();
+var router21 = (0, import_express21.Router)();
 function camelize3(obj) {
   if (Array.isArray(obj)) return obj.map(camelize3);
   if (obj !== null && typeof obj === "object" && !(obj instanceof Date)) {
@@ -73114,14 +73302,14 @@ async function validateReceiptAccount(client, accountId, branch) {
   }
   return account;
 }
-router20.get("/purchase-entries/account-options", async (_req, res) => {
+router21.get("/purchase-entries/account-options", async (_req, res) => {
   try {
     res.json(await loadChartAccountOptions());
   } catch {
     res.status(500).json({ error: "Failed to load chart of accounts." });
   }
 });
-router20.get("/purchase-entries", async (_req, res) => {
+router21.get("/purchase-entries", async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT p.*, g.no AS goods_receipt_no, f.status AS finance_status, f.reason AS finance_reason,
        j.status AS journal_status,
@@ -73144,8 +73332,8 @@ router20.get("/purchase-entries", async (_req, res) => {
     )
   }))));
 });
-router20.use(vendor_invoice_workflow_default);
-router20.get("/goods-receiving/account-options", async (req, res) => {
+router21.use(vendor_invoice_workflow_default);
+router21.get("/goods-receiving/account-options", async (req, res) => {
   const branch = typeof req.query.branch === "string" ? req.query.branch.trim() : "";
   try {
     res.json(await loadChartAccountOptions(branch || void 0));
@@ -73153,7 +73341,7 @@ router20.get("/goods-receiving/account-options", async (req, res) => {
     res.status(500).json({ error: "Failed to load chart of accounts." });
   }
 });
-router20.get("/goods-receiving", async (_req, res) => {
+router21.get("/goods-receiving", async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT g.*, f.status AS finance_status, f.reason AS finance_reason,
        inventory.inventory_status, inventory.inventory_reason
@@ -73243,7 +73431,7 @@ async function postGoodsReceipt(client, row, staff) {
   await updateOrderReceiptStatus(client, row);
   return { financePosting, inventoryPosting, inventoryStatus, inventoryReason };
 }
-router20.post("/goods-receiving", async (req, res) => {
+router21.post("/goods-receiving", async (req, res) => {
   const parsed = CreateGoodsReceiptBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Vendor, branch, receipt account and valid receipt lines are required." });
@@ -73325,7 +73513,7 @@ router20.post("/goods-receiving", async (req, res) => {
     client.release();
   }
 });
-router20.patch("/goods-receiving/:id/lines", async (req, res) => {
+router21.patch("/goods-receiving/:id/lines", async (req, res) => {
   const parsed = UpdateGoodsReceiptLinesBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Receipt lines must have valid items, quantities, units, and unit costs." });
@@ -73379,7 +73567,7 @@ router20.patch("/goods-receiving/:id/lines", async (req, res) => {
     client.release();
   }
 });
-router20.patch("/goods-receiving/:id/account", async (req, res) => {
+router21.patch("/goods-receiving/:id/account", async (req, res) => {
   const accountId = typeof req.body?.accountId === "string" ? req.body.accountId.trim() : "";
   if (!accountId) {
     res.status(400).json({ error: "Choose a receipt account." });
@@ -73431,13 +73619,13 @@ router20.patch("/goods-receiving/:id/account", async (req, res) => {
     client.release();
   }
 });
-router20.get("/goods-receiving/returns", async (req, res) => {
+router21.get("/goods-receiving/returns", async (req, res) => {
   const { rows } = await pool.query(
     "SELECT * FROM goods_receiving_returns ORDER BY date DESC, id DESC"
   );
   res.json(camelize3(rows));
 });
-router20.post("/goods-receiving/returns", async (req, res) => {
+router21.post("/goods-receiving/returns", async (req, res) => {
   const body = CreateGoodsReceiptReturnBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Return details are invalid. Check the date, reason, and quantities." });
@@ -73636,7 +73824,7 @@ router20.post("/goods-receiving/returns", async (req, res) => {
     client.release();
   }
 });
-router20.patch("/goods-receiving/:id/status", async (req, res) => {
+router21.patch("/goods-receiving/:id/status", async (req, res) => {
   const valid = ["Draft", "Verified", "Posted"];
   if (!valid.includes(req.body.status)) {
     res.status(400).json({ error: "Invalid status" });
@@ -73671,7 +73859,7 @@ router20.patch("/goods-receiving/:id/status", async (req, res) => {
     client.release();
   }
 });
-router20.post("/goods-receiving/:id/retry-inventory", async (req, res) => {
+router21.post("/goods-receiving/:id/retry-inventory", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -73755,7 +73943,7 @@ router20.post("/goods-receiving/:id/retry-inventory", async (req, res) => {
     client.release();
   }
 });
-router20.get("/purchase-requests", async (_req, res) => {
+router21.get("/purchase-requests", async (_req, res) => {
   try {
     const { rows } = await pool.query(
       "SELECT * FROM purchase_requests ORDER BY date DESC, id DESC"
@@ -73765,7 +73953,7 @@ router20.get("/purchase-requests", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router20.post("/purchase-requests", async (req, res) => {
+router21.post("/purchase-requests", async (req, res) => {
   try {
     const { requestedBy, branch, category, priority = "Normal", notes = "", lines = [] } = req.body;
     const date6 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -73788,7 +73976,7 @@ router20.post("/purchase-requests", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router20.patch("/purchase-requests/:id/status", async (req, res) => {
+router21.patch("/purchase-requests/:id/status", async (req, res) => {
   try {
     const valid = ["Draft", "Pending", "Approved", "Rejected", "Converted"];
     if (!valid.includes(req.body.status))
@@ -73830,14 +74018,14 @@ router20.patch("/purchase-requests/:id/status", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var procurement_entries_default = router20;
+var procurement_entries_default = router21;
 
 // src/routes/purchase-workspace.ts
-var import_express21 = __toESM(require_express2(), 1);
+var import_express22 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID15 } from "node:crypto";
 init_finance_posting();
-var router21 = (0, import_express21.Router)();
+var router22 = (0, import_express22.Router)();
 var fail4 = (message, statusCode = 409) => {
   throw Object.assign(new Error(message), { statusCode });
 };
@@ -73945,7 +74133,7 @@ async function buildSnapshot(client, req, input, confirming, excludeId) {
     ]
   };
 }
-router21.get("/procurement/workspace", async (req, res) => {
+router22.get("/procurement/workspace", async (req, res) => {
   const parsed = GetProcurementWorkspaceQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: "Choose a valid purchase view." });
@@ -73961,7 +74149,7 @@ router21.get("/procurement/workspace", async (req, res) => {
     respondError(req, res, error41);
   }
 });
-router21.post("/procurement/purchase-returns", async (req, res) => {
+router22.post("/procurement/purchase-returns", async (req, res) => {
   const body = CreatePurchaseCreditBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Check the invoice, LPO, date, positive quantity and return reason." });
@@ -73993,7 +74181,7 @@ router21.post("/procurement/purchase-returns", async (req, res) => {
     client?.release();
   }
 });
-router21.put("/procurement/purchase-returns/:id", async (req, res) => {
+router22.put("/procurement/purchase-returns/:id", async (req, res) => {
   const body = UpdatePurchaseCreditBody.safeParse(req.body);
   const params = UpdatePurchaseCreditParams.safeParse(req.params);
   if (!body.success || !params.success || body.data.version == null) {
@@ -74027,7 +74215,7 @@ router21.put("/procurement/purchase-returns/:id", async (req, res) => {
     client?.release();
   }
 });
-router21.post("/procurement/purchase-returns/:id/status", async (req, res) => {
+router22.post("/procurement/purchase-returns/:id/status", async (req, res) => {
   const body = ChangePurchaseCreditStatusBody.safeParse(req.body);
   const params = ChangePurchaseCreditStatusParams.safeParse(req.params);
   if (!body.success || !params.success) {
@@ -74099,13 +74287,13 @@ router21.post("/procurement/purchase-returns/:id/status", async (req, res) => {
     client?.release();
   }
 });
-var purchase_workspace_default = router21;
+var purchase_workspace_default = router22;
 
 // src/routes/config.ts
-var import_express22 = __toESM(require_express2(), 1);
+var import_express23 = __toESM(require_express2(), 1);
 init_src();
-var router22 = (0, import_express22.Router)();
-router22.get("/config/demo-dataset", async (_req, res) => {
+var router23 = (0, import_express23.Router)();
+router23.get("/config/demo-dataset", async (_req, res) => {
   try {
     const { rows } = await pool.query("SELECT value FROM company_settings WHERE key=$1", ["demo_dataset"]);
     if (!rows[0]) {
@@ -74124,11 +74312,11 @@ router22.get("/config/demo-dataset", async (_req, res) => {
     res.status(500).json({ error: "Dataset identification could not be loaded." });
   }
 });
-router22.get("/branches", async (_req, res) => {
+router23.get("/branches", async (_req, res) => {
   const { rows } = await pool.query(BRANCH_LOCATION_NAMES_SQL);
   res.json(rows.map((r) => r.name));
 });
-router22.get("/units", async (_req, res) => {
+router23.get("/units", async (_req, res) => {
   const { rows } = await pool.query(`
     SELECT DISTINCT unit AS name FROM inventory_items
     UNION
@@ -74139,10 +74327,10 @@ router22.get("/units", async (_req, res) => {
   `);
   res.json(rows.map((r) => r.name));
 });
-var config_default = router22;
+var config_default = router23;
 
 // src/routes/finance.ts
-var import_express23 = __toESM(require_express2(), 1);
+var import_express24 = __toESM(require_express2(), 1);
 init_opening_balances2();
 
 // src/lib/account-activity.ts
@@ -75480,7 +75668,7 @@ function normalizePettyCashLine(input, index2, standardVatRate) {
 
 // src/routes/finance.ts
 init_outlets();
-var router23 = (0, import_express23.Router)();
+var router24 = (0, import_express24.Router)();
 var q2 = (sql2, params = []) => pool.query(sql2, params);
 var num2 = (v) => v == null ? 0 : Number(v);
 var reviewNumber = (value) => {
@@ -75826,7 +76014,7 @@ async function readAccountMappings(branch) {
     throw Object.assign(new Error("Stored finance account mappings are not valid JSON"), { statusCode: 500 });
   }
 }
-router23.get("/finance/account-mappings", async (_req, res) => {
+router24.get("/finance/account-mappings", async (_req, res) => {
   try {
     const mappings2 = await readAccountMappings();
     res.json(mappings2);
@@ -75834,7 +76022,7 @@ router23.get("/finance/account-mappings", async (_req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.put("/finance/account-mappings", async (req, res) => {
+router24.put("/finance/account-mappings", async (req, res) => {
   try {
     if (!req.staff) {
       res.status(401).json({ error: "Authenticated staff session required" });
@@ -75859,7 +76047,7 @@ router23.put("/finance/account-mappings", async (req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.get("/finance/posting-events", async (req, res) => {
+router24.get("/finance/posting-events", async (req, res) => {
   try {
     const values = [];
     const where = [];
@@ -75926,7 +76114,7 @@ var normalizedReceiptLines = (lines) => Array.isArray(lines) ? lines.map((line2)
   unit: String(line2.unit ?? line2.unitName ?? line2.unit_name ?? ""),
   unitCost: Number(line2.unitCost ?? line2.unit_cost)
 })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : null;
-router23.post("/finance/posting-events/:id/correct-grn-account", async (req, res) => {
+router24.post("/finance/posting-events/:id/correct-grn-account", async (req, res) => {
   if (!req.staff) {
     res.status(401).json({ error: "Authenticated staff session required" });
     return;
@@ -76092,7 +76280,7 @@ router23.post("/finance/posting-events/:id/correct-grn-account", async (req, res
     client.release();
   }
 });
-router23.post("/finance/fixed-assets/:id/correct-posting", async (req, res) => {
+router24.post("/finance/fixed-assets/:id/correct-posting", async (req, res) => {
   if (!req.staff) {
     res.status(401).json({ error: "Authenticated staff session required" });
     return;
@@ -76130,7 +76318,7 @@ router23.post("/finance/fixed-assets/:id/correct-posting", async (req, res) => {
     client.release();
   }
 });
-router23.post("/finance/posting-events/:id/retry", async (req, res) => {
+router24.post("/finance/posting-events/:id/retry", async (req, res) => {
   if (!req.staff) {
     res.status(401).json({ error: "Authenticated staff session required" });
     return;
@@ -76151,7 +76339,7 @@ router23.post("/finance/posting-events/:id/retry", async (req, res) => {
     client.release();
   }
 });
-router23.get("/accounts", async (_req, res) => {
+router24.get("/accounts", async (_req, res) => {
   try {
     const { rows } = await q2(`SELECT * FROM accounts ORDER BY code, branch, name`);
     const aggregate = (id, visited = /* @__PURE__ */ new Set()) => {
@@ -76164,7 +76352,7 @@ router23.get("/accounts", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/accounts/:id/goods-receipts", async (req, res) => {
+router24.get("/accounts/:id/goods-receipts", async (req, res) => {
   const params = ListAccountGoodsReceiptsParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid account identifier." });
@@ -76208,7 +76396,7 @@ router23.get("/accounts/:id/goods-receipts", async (req, res) => {
     res.status(500).json({ error: "Unable to load the account's goods receipt notes." });
   }
 });
-router23.get("/accounts/activity", async (req, res) => {
+router24.get("/accounts/activity", async (req, res) => {
   const params = ListAccountActivityQueryParams.safeParse({
     accountId: req.query.accountId,
     page: req.query.page,
@@ -76260,31 +76448,31 @@ router23.get("/accounts/activity", async (req, res) => {
     res.status(500).json({ error: "Unable to load posted account activity." });
   }
 });
-router23.get("/finance/account-classifications", (_req, res) => {
+router24.get("/finance/account-classifications", (_req, res) => {
   res.json(ACCOUNT_CLASSIFICATIONS);
 });
-router23.post("/accounts", async (req, res) => {
+router24.post("/accounts", async (req, res) => {
   try {
     res.status(201).json(await maintainAccount(req.staff, req.body));
   } catch (e) {
     res.status(e.statusCode ?? (e.code === "23505" ? 409 : 500)).json({ error: e.code === "23505" ? "That account code or new code is already in use." : e.message });
   }
 });
-router23.put("/accounts/:id", async (req, res) => {
+router24.put("/accounts/:id", async (req, res) => {
   try {
     res.json(await maintainAccount(req.staff, req.body, req.params.id));
   } catch (e) {
     res.status(e.statusCode ?? (e.code === "23505" ? 409 : 500)).json({ error: e.code === "23505" ? "That account code or new code is already in use." : e.message });
   }
 });
-router23.patch("/accounts/:id/status", async (req, res) => {
+router24.patch("/accounts/:id/status", async (req, res) => {
   try {
     res.json(await maintainAccount(req.staff, { status: req.body.status }, req.params.id, req.body.status === "Inactive"));
   } catch (e) {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.delete("/accounts/:id", async (req, res) => {
+router24.delete("/accounts/:id", async (req, res) => {
   try {
     await maintainAccount(req.staff, {}, req.params.id, true);
     res.json({ ok: true, deactivated: true });
@@ -76292,7 +76480,7 @@ router23.delete("/accounts/:id", async (req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.get("/accounts/:id/audit", async (req, res) => {
+router24.get("/accounts/:id/audit", async (req, res) => {
   try {
     const { rows } = await q2(
       `SELECT id, account_id, action, changes, actor_name, created_at
@@ -76304,7 +76492,7 @@ router23.get("/accounts/:id/audit", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/finance/coa-import-report", async (_req, res) => {
+router24.get("/finance/coa-import-report", async (_req, res) => {
   try {
     const { rows } = await q2(`SELECT value FROM company_settings WHERE key='coa_import_report'`);
     if (!rows[0]?.value) {
@@ -76316,7 +76504,7 @@ router23.get("/finance/coa-import-report", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/finance/dimensions", async (_req, res) => {
+router24.get("/finance/dimensions", async (_req, res) => {
   try {
     const [dimensions, values] = await Promise.all([
       q2(`SELECT * FROM financial_dimensions ORDER BY display_order, name`),
@@ -76330,7 +76518,7 @@ router23.get("/finance/dimensions", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.post("/finance/dimensions/:id/values", async (req, res) => {
+router24.post("/finance/dimensions/:id/values", async (req, res) => {
   try {
     if (!req.staff) {
       res.status(401).json({ error: "Authenticated staff session required" });
@@ -76361,7 +76549,7 @@ router23.post("/finance/dimensions/:id/values", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.put("/finance/dimension-values/:id", async (req, res) => {
+router24.put("/finance/dimension-values/:id", async (req, res) => {
   try {
     if (!req.staff) {
       res.status(401).json({ error: "Authenticated staff session required" });
@@ -76386,7 +76574,7 @@ router23.put("/finance/dimension-values/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/accounts/:id/dimension-rules", async (req, res) => {
+router24.get("/accounts/:id/dimension-rules", async (req, res) => {
   try {
     const { rows } = await q2(
       `SELECT d.id AS dimension_id, d.name AS dimension_name,
@@ -76401,7 +76589,7 @@ router23.get("/accounts/:id/dimension-rules", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.put("/accounts/:id/dimension-rules", async (req, res) => {
+router24.put("/accounts/:id/dimension-rules", async (req, res) => {
   if (!req.staff) {
     res.status(401).json({ error: "Authenticated staff session required" });
     return;
@@ -76446,7 +76634,7 @@ router23.put("/accounts/:id/dimension-rules", async (req, res) => {
     client.release();
   }
 });
-router23.get("/journal-entries", async (req, res) => {
+router24.get("/journal-entries", async (req, res) => {
   try {
     if (req.query.page !== void 0) {
       const parsed = ListJournalEntriesPageQueryParams.safeParse(normalizeFinanceDateQuery(req.query));
@@ -76474,7 +76662,7 @@ router23.get("/journal-entries", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.post("/journal-entries", async (req, res) => {
+router24.post("/journal-entries", async (req, res) => {
   let client;
   try {
     const b = req.body;
@@ -76527,7 +76715,7 @@ router23.post("/journal-entries", async (req, res) => {
     client?.release();
   }
 });
-router23.put("/journal-entries/:id", async (req, res) => {
+router24.put("/journal-entries/:id", async (req, res) => {
   let client;
   try {
     const b = req.body;
@@ -76593,7 +76781,7 @@ router23.put("/journal-entries/:id", async (req, res) => {
     client?.release();
   }
 });
-router23.patch("/journal-entries/:id/status", async (req, res) => {
+router24.patch("/journal-entries/:id/status", async (req, res) => {
   try {
     const actor = req.staff;
     if (!actor) {
@@ -76659,7 +76847,7 @@ router23.patch("/journal-entries/:id/status", async (req, res) => {
     journalError(req, res, e);
   }
 });
-router23.delete("/journal-entries/:id", async (req, res) => {
+router24.delete("/journal-entries/:id", async (req, res) => {
   try {
     const current = await q2("SELECT * FROM journal_entries WHERE id=$1", [req.params.id]);
     if (!current.rows[0]) {
@@ -76680,7 +76868,7 @@ router23.delete("/journal-entries/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.post("/journal-entries/:id/reverse", async (req, res) => {
+router24.post("/journal-entries/:id/reverse", async (req, res) => {
   let client;
   try {
     const actor = req.staff;
@@ -76776,7 +76964,7 @@ router23.post("/journal-entries/:id/reverse", async (req, res) => {
     client?.release();
   }
 });
-router23.get("/finance/journal-approvals", async (_req, res) => {
+router24.get("/finance/journal-approvals", async (_req, res) => {
   try {
     await ensureApprovalLinkSchema();
     const { rows } = await q2(
@@ -76787,7 +76975,7 @@ router23.get("/finance/journal-approvals", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.patch("/finance/journal-approvals/:id/status", async (req, res) => {
+router24.patch("/finance/journal-approvals/:id/status", async (req, res) => {
   try {
     const status = req.body.status;
     if (!["Approved", "Rejected", "Returned"].includes(status)) {
@@ -76825,7 +77013,7 @@ router23.patch("/finance/journal-approvals/:id/status", async (req, res) => {
     journalError(req, res, e);
   }
 });
-router23.get("/journal-register", async (req, res) => {
+router24.get("/journal-register", async (req, res) => {
   try {
     if (req.query.page !== void 0) {
       const parsed = ListJournalRegisterPageQueryParams.safeParse(req.query);
@@ -76887,7 +77075,7 @@ function withHierarchy(rows, accounts2) {
     };
   });
 }
-router23.get("/general-ledger", async (req, res) => {
+router24.get("/general-ledger", async (req, res) => {
   try {
     if (req.query.page !== void 0) {
       const parsed = ListGeneralLedgerPageQueryParams.safeParse(normalizeFinanceDateQuery(req.query));
@@ -76998,7 +77186,7 @@ router23.get("/general-ledger", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/trial-balance", async (req, res) => {
+router24.get("/trial-balance", async (req, res) => {
   try {
     const currentMonthParts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Bahrain",
@@ -77074,7 +77262,7 @@ router23.get("/trial-balance", async (req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.get("/pnl", async (req, res) => {
+router24.get("/pnl", async (req, res) => {
   try {
     const todayParts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Bahrain",
@@ -77131,7 +77319,7 @@ router23.get("/pnl", async (req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.post("/year-end-close/draft", async (req, res) => {
+router24.post("/year-end-close/draft", async (req, res) => {
   let client;
   try {
     const actor = req.staff;
@@ -77304,7 +77492,7 @@ router23.post("/year-end-close/draft", async (req, res) => {
     client?.release();
   }
 });
-router23.get("/balance-sheet", async (req, res) => {
+router24.get("/balance-sheet", async (req, res) => {
   try {
     const todayParts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Bahrain",
@@ -77371,7 +77559,7 @@ router23.get("/balance-sheet", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/accounts-payable", async (req, res) => {
+router24.get("/accounts-payable", async (req, res) => {
   try {
     const report = await supplierPayableReport(
       { query: q2 },
@@ -77383,7 +77571,7 @@ router23.get("/accounts-payable", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/accounts-receivable", async (req, res) => {
+router24.get("/accounts-receivable", async (req, res) => {
   try {
     const { rows: legacyAll } = await q2(
       `SELECT i.*, c.name as customer_name_full
@@ -77465,7 +77653,7 @@ var deliverySalesBranchScope = (staff) => {
     branches: assigned.filter((branch) => RESTAURANT_OUTLETS.includes(branch))
   };
 };
-router23.get("/accounts-receivable/delivery-sales", async (req, res) => {
+router24.get("/accounts-receivable/delivery-sales", async (req, res) => {
   try {
     const rawFrom = typeof req.query.from === "string" ? req.query.from : void 0;
     const rawTo = typeof req.query.to === "string" ? req.query.to : void 0;
@@ -77553,7 +77741,7 @@ router23.get("/accounts-receivable/delivery-sales", async (req, res) => {
     });
   }
 });
-router23.get("/invoice-receipts", async (req, res) => {
+router24.get("/invoice-receipts", async (req, res) => {
   try {
     const [{ rows: events }, { rows: legacyInvoices }, { rows: backOfficeInvoices2 }] = await Promise.all([
       q2(
@@ -77605,7 +77793,7 @@ router23.get("/invoice-receipts", async (req, res) => {
     res.status(500).json({ error: "Invoice receipts could not be loaded." });
   }
 });
-router23.post("/invoice-receipts", async (req, res) => {
+router24.post("/invoice-receipts", async (req, res) => {
   const sourceType = String(req.body?.sourceType ?? "");
   const invoiceId = String(req.body?.invoiceId ?? "").trim();
   const amount2 = Number(req.body?.amount);
@@ -77732,7 +77920,7 @@ router23.post("/invoice-receipts", async (req, res) => {
     client.release();
   }
 });
-router23.get("/bank-transactions", async (req, res) => {
+router24.get("/bank-transactions", async (req, res) => {
   try {
     const { account } = req.query;
     const { rows } = account ? await q2(`SELECT * FROM bank_transactions WHERE bank_account_id=$1 ORDER BY date,id`, [account]) : await q2(`SELECT * FROM bank_transactions ORDER BY date,id`);
@@ -77795,7 +77983,7 @@ async function validateCashierAdjustmentAccounts(client, input) {
     }
   }
 }
-router23.get("/cashier-adjustments", async (_req, res) => {
+router24.get("/cashier-adjustments", async (_req, res) => {
   try {
     const { rows } = await q2(`SELECT * FROM cashier_adjustments ORDER BY date DESC, no DESC`);
     res.json(rows);
@@ -77803,7 +77991,7 @@ router23.get("/cashier-adjustments", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.post("/cashier-adjustments", async (req, res) => {
+router24.post("/cashier-adjustments", async (req, res) => {
   const actor = req.staff;
   if (!actor) {
     res.status(401).json({ error: "Authenticated staff session required" });
@@ -77851,7 +78039,7 @@ router23.post("/cashier-adjustments", async (req, res) => {
     client.release();
   }
 });
-router23.put("/cashier-adjustments/:id", async (req, res) => {
+router24.put("/cashier-adjustments/:id", async (req, res) => {
   const actor = req.staff;
   if (!actor) {
     res.status(401).json({ error: "Authenticated staff session required" });
@@ -77906,7 +78094,7 @@ router23.put("/cashier-adjustments/:id", async (req, res) => {
     client.release();
   }
 });
-router23.post("/cashier-adjustments/:id/submit", async (req, res) => {
+router24.post("/cashier-adjustments/:id/submit", async (req, res) => {
   const actor = req.staff;
   if (!actor) {
     res.status(401).json({ error: "Authenticated staff session required" });
@@ -77970,7 +78158,7 @@ router23.post("/cashier-adjustments/:id/submit", async (req, res) => {
     client.release();
   }
 });
-router23.post("/cashier-adjustments/:id/post", async (req, res) => {
+router24.post("/cashier-adjustments/:id/post", async (req, res) => {
   const actor = req.staff;
   if (!actor) {
     res.status(401).json({ error: "Authenticated staff session required" });
@@ -78044,7 +78232,7 @@ router23.post("/cashier-adjustments/:id/post", async (req, res) => {
     client.release();
   }
 });
-router23.post("/cashier-adjustments/:id/reverse", async (req, res) => {
+router24.post("/cashier-adjustments/:id/reverse", async (req, res) => {
   const actor = req.staff;
   const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
   if (!actor) {
@@ -78153,7 +78341,7 @@ router23.post("/cashier-adjustments/:id/reverse", async (req, res) => {
     client.release();
   }
 });
-router23.get("/revenue-management", async (_req, res) => {
+router24.get("/revenue-management", async (_req, res) => {
   try {
     const REVENUE_REPORT_START_DATE = await reportingStartDate(pool);
     const { rows: invs } = await q2(
@@ -78237,7 +78425,7 @@ router23.get("/revenue-management", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/vat-reports", async (_req, res) => {
+router24.get("/vat-reports", async (_req, res) => {
   try {
     let vatSettings = null;
     try {
@@ -78373,7 +78561,7 @@ router23.get("/vat-reports", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/cash-closings", async (_req, res) => {
+router24.get("/cash-closings", async (_req, res) => {
   try {
     const { rows } = await q2(`SELECT * FROM cash_closings ORDER BY date DESC, no DESC`);
     res.json(rows);
@@ -78381,7 +78569,7 @@ router23.get("/cash-closings", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.post("/cash-closings", async (req, res) => {
+router24.post("/cash-closings", async (req, res) => {
   let client;
   try {
     const b = req.body;
@@ -78505,10 +78693,10 @@ router23.post("/cash-closings", async (req, res) => {
     client?.release();
   }
 });
-router23.delete("/cash-closings/:id", async (_req, res) => {
+router24.delete("/cash-closings/:id", async (_req, res) => {
   res.status(409).json({ error: "Cash counts are audit records. Record a reviewed cashier adjustment instead of deleting a closing." });
 });
-router23.get("/petty-cash/config", async (_req, res) => {
+router24.get("/petty-cash/config", async (_req, res) => {
   try {
     const vat = await readPettyCashVatRate(pool);
     res.json(vat);
@@ -78516,7 +78704,7 @@ router23.get("/petty-cash/config", async (_req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.get("/petty-cash", async (_req, res) => {
+router24.get("/petty-cash", async (_req, res) => {
   try {
     const { rows } = await q2(`
       SELECT v.*,
@@ -78547,7 +78735,7 @@ router23.get("/petty-cash", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.post("/petty-cash", async (req, res) => {
+router24.post("/petty-cash", async (req, res) => {
   const b = req.body ?? {};
   if (!Array.isArray(b.lines)) {
     res.status(409).json({
@@ -78692,7 +78880,7 @@ router23.post("/petty-cash", async (req, res) => {
     client?.release();
   }
 });
-router23.put("/petty-cash/:id", async (req, res) => {
+router24.put("/petty-cash/:id", async (req, res) => {
   const b = req.body ?? {};
   let client;
   try {
@@ -78827,7 +79015,7 @@ router23.put("/petty-cash/:id", async (req, res) => {
     client?.release();
   }
 });
-router23.post("/petty-cash/:id/submit", async (req, res) => {
+router24.post("/petty-cash/:id/submit", async (req, res) => {
   try {
     if (!req.staff?.id) throw Object.assign(new Error("Sign in before submitting a petty-cash voucher for approval."), { statusCode: 401 });
     const { rows } = await q2("SELECT * FROM petty_cash_vouchers WHERE id=$1", [req.params.id]);
@@ -78862,7 +79050,7 @@ router23.post("/petty-cash/:id/submit", async (req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-router23.post("/petty-cash/:id/post", async (req, res) => {
+router24.post("/petty-cash/:id/post", async (req, res) => {
   let client;
   try {
     client = await pool.connect();
@@ -78986,7 +79174,7 @@ router23.post("/petty-cash/:id/post", async (req, res) => {
     client?.release();
   }
 });
-router23.delete("/petty-cash/:id", async (req, res) => {
+router24.delete("/petty-cash/:id", async (req, res) => {
   try {
     const { rows } = await q2("DELETE FROM petty_cash_vouchers WHERE id=$1 AND status='Draft' RETURNING id", [req.params.id]);
     if (!rows.length) {
@@ -78998,7 +79186,7 @@ router23.delete("/petty-cash/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.get("/fixed-assets", async (_req, res) => {
+router24.get("/fixed-assets", async (_req, res) => {
   try {
     const { rows } = await q2(`SELECT * FROM fixed_assets ORDER BY code`);
     res.json(rows);
@@ -79006,7 +79194,7 @@ router23.get("/fixed-assets", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.post("/fixed-assets", async (req, res) => {
+router24.post("/fixed-assets", async (req, res) => {
   try {
     await ensureApprovalLinkSchema();
     const client = await pool.connect();
@@ -79059,7 +79247,7 @@ router23.post("/fixed-assets", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.patch("/fixed-assets/:id/status", async (req, res) => {
+router24.patch("/fixed-assets/:id/status", async (req, res) => {
   try {
     const { rows: [asset] } = await q2(`SELECT * FROM fixed_assets WHERE id=$1`, [req.params.id]);
     if (!asset) {
@@ -79077,7 +79265,7 @@ router23.patch("/fixed-assets/:id/status", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router23.put("/fixed-assets/:id", async (req, res) => {
+router24.put("/fixed-assets/:id", async (req, res) => {
   try {
     const b = req.body;
     const { rows } = await q2(
@@ -79094,10 +79282,10 @@ router23.put("/fixed-assets/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var finance_default = router23;
+var finance_default = router24;
 
 // src/routes/bank-reconciliation.ts
-var import_express24 = __toESM(require_express2(), 1);
+var import_express25 = __toESM(require_express2(), 1);
 init_src();
 init_accounting_rules();
 init_finance_account_mappings();
@@ -79253,7 +79441,7 @@ function buildBankReconciliationSummary(input) {
 }
 
 // src/routes/bank-reconciliation.ts
-var router24 = (0, import_express24.Router)();
+var router25 = (0, import_express25.Router)();
 var q3 = (db2, sql2, params = []) => db2.query(sql2, params);
 var fail7 = (message, statusCode = 400) => {
   throw Object.assign(new Error(message), { statusCode });
@@ -79543,14 +79731,14 @@ async function loadSessionDetail(db2, req, sessionRow) {
   });
   return { session, statementLines, bookLines, summary };
 }
-router24.get("/bank-accounts", async (req, res) => {
+router25.get("/bank-accounts", async (req, res) => {
   try {
     res.json(await listAccounts(pool, req));
   } catch (error41) {
     res.status(errorStatus(error41)).json({ error: error41.statusCode ? error41.message : "Unable to load bank accounts." });
   }
 });
-router24.post("/bank-accounts", async (req, res) => {
+router25.post("/bank-accounts", async (req, res) => {
   const client = await pool.connect();
   try {
     const code = normalize3(req.body?.code, "Bank code", 32);
@@ -79619,7 +79807,7 @@ router24.post("/bank-accounts", async (req, res) => {
     client.release();
   }
 });
-router24.get("/bank-reconciliation", async (req, res) => {
+router25.get("/bank-reconciliation", async (req, res) => {
   try {
     const accounts2 = await listAccounts(pool, req);
     const branches = scopedBranches(req);
@@ -79640,7 +79828,7 @@ router24.get("/bank-reconciliation", async (req, res) => {
     res.status(errorStatus(error41)).json({ error: error41.statusCode ? error41.message : "Unable to load bank reconciliation." });
   }
 });
-router24.post("/bank-reconciliations", async (req, res) => {
+router25.post("/bank-reconciliations", async (req, res) => {
   const client = await pool.connect();
   try {
     const bankAccountId = normalize3(req.body?.bankAccountId, "Bank account", 100);
@@ -79742,7 +79930,7 @@ router24.post("/bank-reconciliations", async (req, res) => {
     client.release();
   }
 });
-router24.get("/bank-reconciliations/:id", async (req, res) => {
+router25.get("/bank-reconciliations/:id", async (req, res) => {
   try {
     const session = await getSession(pool, req, req.params.id);
     res.json(await loadSessionDetail(pool, req, session));
@@ -79750,7 +79938,7 @@ router24.get("/bank-reconciliations/:id", async (req, res) => {
     res.status(errorStatus(error41)).json({ error: error41.statusCode ? error41.message : "Unable to load reconciliation details." });
   }
 });
-router24.patch("/bank-reconciliations/:id", async (req, res) => {
+router25.patch("/bank-reconciliations/:id", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -79780,7 +79968,7 @@ router24.patch("/bank-reconciliations/:id", async (req, res) => {
     client.release();
   }
 });
-router24.post("/bank-reconciliations/:id/statement-lines", async (req, res) => {
+router25.post("/bank-reconciliations/:id/statement-lines", async (req, res) => {
   const client = await pool.connect();
   try {
     const incoming = req.body?.lines;
@@ -79832,7 +80020,7 @@ router24.post("/bank-reconciliations/:id/statement-lines", async (req, res) => {
     client.release();
   }
 });
-router24.delete("/bank-reconciliations/:id/statement-lines/:lineId", async (req, res) => {
+router25.delete("/bank-reconciliations/:id/statement-lines/:lineId", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -79856,7 +80044,7 @@ router24.delete("/bank-reconciliations/:id/statement-lines/:lineId", async (req,
     client.release();
   }
 });
-router24.post("/bank-reconciliations/:id/matches", async (req, res) => {
+router25.post("/bank-reconciliations/:id/matches", async (req, res) => {
   const client = await pool.connect();
   try {
     const statementLineId = normalize3(req.body?.statementLineId, "Statement line", 100);
@@ -79924,7 +80112,7 @@ router24.post("/bank-reconciliations/:id/matches", async (req, res) => {
     client.release();
   }
 });
-router24.delete("/bank-reconciliations/:id/matches/:matchId", async (req, res) => {
+router25.delete("/bank-reconciliations/:id/matches/:matchId", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -79945,7 +80133,7 @@ router24.delete("/bank-reconciliations/:id/matches/:matchId", async (req, res) =
     client.release();
   }
 });
-router24.post("/bank-reconciliations/:id/complete", async (req, res) => {
+router25.post("/bank-reconciliations/:id/complete", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -79977,17 +80165,17 @@ router24.post("/bank-reconciliations/:id/complete", async (req, res) => {
     client.release();
   }
 });
-var bank_reconciliation_default = router24;
+var bank_reconciliation_default = router25;
 
 // src/routes/opening-balances.ts
-var import_express25 = __toESM(require_express2(), 1);
+var import_express26 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID19 } from "node:crypto";
 init_accounting_rules();
 init_outlets();
 init_approval_links();
 init_opening_balances2();
-var router25 = (0, import_express25.Router)();
+var router26 = (0, import_express26.Router)();
 function allowed(req, branch) {
   const staff = req.staff;
   return Boolean(staff && (staff.role === "Super Admin" || staff.branch === "All Branches" || recordBranchesForOutlets(staff.outlets?.length ? staff.outlets : [staff.branch]).includes(branch)));
@@ -80026,7 +80214,7 @@ function parse4(schema, raw) {
   if (!parsed.success) return openingError(parsed.error.issues.map((issue2) => `${issue2.path.join(".")}: ${issue2.message}`).join("; "));
   return parsed.data;
 }
-router25.get("/finance/opening-balances", async (req, res) => {
+router26.get("/finance/opening-balances", async (req, res) => {
   try {
     const client = pool;
     const batchRows = (await client.query("SELECT id,branch FROM opening_balance_batches ORDER BY created_at DESC")).rows.filter((b) => allowed(req, b.branch));
@@ -80125,9 +80313,9 @@ async function save(req, res, id) {
     return CreateOpeningBalanceBatchResponse.parse(await loadOpeningBatch(client, batchId));
   }, id ? 200 : 201);
 }
-router25.post("/finance/opening-balances", (req, res) => save(req, res));
-router25.patch("/finance/opening-balances/:id", (req, res) => save(req, res, String(req.params.id)));
-router25.delete("/finance/opening-balances/:id", async (req, res) => {
+router26.post("/finance/opening-balances", (req, res) => save(req, res));
+router26.patch("/finance/opening-balances/:id", (req, res) => save(req, res, String(req.params.id)));
+router26.delete("/finance/opening-balances/:id", async (req, res) => {
   await tx(req, res, async (client) => {
     const id = String(req.params.id);
     const batch = await batchFor(req, client, id, true);
@@ -80137,7 +80325,7 @@ router25.delete("/finance/opening-balances/:id", async (req, res) => {
     await client.query("DELETE FROM opening_balance_batches WHERE id=$1", [id]);
   }, 204);
 });
-router25.post("/finance/opening-balances/:id/submit", async (req, res) => {
+router26.post("/finance/opening-balances/:id/submit", async (req, res) => {
   await tx(req, res, async (client) => {
     const id = String(req.params.id);
     const batch = await batchFor(req, client, id, true);
@@ -80149,7 +80337,7 @@ router25.post("/finance/opening-balances/:id/submit", async (req, res) => {
       type: "Opening Balance",
       sourceType: "opening_balance",
       sourceId: id,
-      sourceNo: batch.no,
+      sourceNo: `${current.kind === "vendor" ? "Supplier" : current.kind === "customer" ? "Customer" : "GL"} opening \xB7 ${current.branch}`,
       sourcePath: `/finance/opening-balances?batch=${id}`,
       submittedById: req.staff.id,
       submittedBy: req.staff.name,
@@ -80159,7 +80347,7 @@ router25.post("/finance/opening-balances/:id/submit", async (req, res) => {
     return loadOpeningBatch(client, id);
   });
 });
-router25.post("/finance/opening-balances/:id/decision", async (req, res) => {
+router26.post("/finance/opening-balances/:id/decision", async (req, res) => {
   try {
     if (!canApproveJournal(req.staff)) return openingError("Accounts & Finance approval access is required.", 403);
     const decision = parse4(DecideOpeningBalanceBatchBody, req.body);
@@ -80173,7 +80361,7 @@ router25.post("/finance/opening-balances/:id/decision", async (req, res) => {
     handleError(req, res, error41);
   }
 });
-router25.post("/finance/opening-balances/:id/settlements", async (req, res) => {
+router26.post("/finance/opening-balances/:id/settlements", async (req, res) => {
   await tx(req, res, async (client) => {
     const id = String(req.params.id);
     const batch = await batchFor(req, client, id, true);
@@ -80199,7 +80387,7 @@ router25.post("/finance/opening-balances/:id/settlements", async (req, res) => {
       type: "Opening Balance Settlement",
       sourceType: "opening_balance_settlement",
       sourceId: settlementId,
-      sourceNo: `OBS-${settlementId}`,
+      sourceNo: input.reference,
       sourcePath: `/finance/opening-balances?batch=${id}`,
       submittedById: req.staff.id,
       submittedBy: req.staff.name,
@@ -80209,7 +80397,7 @@ router25.post("/finance/opening-balances/:id/settlements", async (req, res) => {
     return loadOpeningBatch(client, id);
   }, 201);
 });
-router25.post("/finance/opening-balances/settlements/:settlementId/decision", async (req, res) => {
+router26.post("/finance/opening-balances/settlements/:settlementId/decision", async (req, res) => {
   try {
     if (!canApproveJournal(req.staff)) return openingError("Accounts & Finance approval access is required.", 403);
     const input = parse4(DecideOpeningBalanceSettlementBody, req.body);
@@ -80225,13 +80413,13 @@ router25.post("/finance/opening-balances/settlements/:settlementId/decision", as
     handleError(req, res, error41);
   }
 });
-var opening_balances_default = router25;
+var opening_balances_default = router26;
 
 // src/routes/shifts.ts
-var import_express26 = __toESM(require_express2(), 1);
+var import_express27 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID20 } from "node:crypto";
-var router26 = (0, import_express26.Router)();
+var router27 = (0, import_express27.Router)();
 var q4 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData = false;
 function unpackShiftEmployees(value) {
@@ -80327,7 +80515,7 @@ async function init() {
   }
 }
 if (process.env.NODE_ENV !== "production") init().catch(console.error);
-router26.get("/shifts", async (req, res) => {
+router27.get("/shifts", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, req.query.branch);
     const { rows } = await q4(`SELECT * FROM shifts ORDER BY start_time`);
@@ -80364,7 +80552,7 @@ router26.get("/shifts", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router26.post("/shifts", async (req, res) => {
+router27.post("/shifts", async (req, res) => {
   try {
     const { name, startTime, endTime, workDate } = req.body ?? {};
     const branch = String(req.body?.branch ?? "").trim();
@@ -80388,7 +80576,7 @@ router26.post("/shifts", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router26.put("/shifts/:id", async (req, res) => {
+router27.put("/shifts/:id", async (req, res) => {
   try {
     const { rows: currentRows } = await q4(`SELECT * FROM shifts WHERE id=$1`, [req.params.id]);
     const current = currentRows[0];
@@ -80492,7 +80680,7 @@ router26.put("/shifts/:id", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router26.delete("/shifts/:id", async (req, res) => {
+router27.delete("/shifts/:id", async (req, res) => {
   try {
     const { rows } = await q4(`SELECT * FROM shifts WHERE id=$1`, [req.params.id]);
     if (!rows[0]) {
@@ -80516,13 +80704,13 @@ router26.delete("/shifts/:id", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-var shifts_default = router26;
+var shifts_default = router27;
 
 // src/routes/timesheets.ts
-var import_express27 = __toESM(require_express2(), 1);
+var import_express28 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID21 } from "node:crypto";
-var router27 = (0, import_express27.Router)();
+var router28 = (0, import_express28.Router)();
 var q5 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData2 = false;
 async function init2() {
@@ -80565,7 +80753,7 @@ async function init2() {
   }
 }
 if (process.env.NODE_ENV !== "production") init2().catch(console.error);
-router27.get("/timesheets", async (req, res) => {
+router28.get("/timesheets", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, req.query.branch);
     const where = scope2 ? "WHERE employee_record.branch = ANY($1::text[])" : "";
@@ -80602,7 +80790,7 @@ router27.get("/timesheets", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router27.post("/timesheets", async (req, res) => {
+router28.post("/timesheets", async (req, res) => {
   try {
     const b = req.body;
     const employeeId = String(b.employeeId ?? "").trim();
@@ -80671,7 +80859,7 @@ router27.post("/timesheets", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router27.patch("/timesheets/:id/status", async (req, res) => {
+router28.patch("/timesheets/:id/status", async (req, res) => {
   try {
     const { rows: currentRows } = await q5(
       `SELECT t.*, employee_record.id AS employee_record_id, employee_record.branch AS employee_branch
@@ -80729,10 +80917,10 @@ router27.patch("/timesheets/:id/status", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-var timesheets_default = router27;
+var timesheets_default = router28;
 
 // src/routes/approvals.ts
-var import_express28 = __toESM(require_express2(), 1);
+var import_express29 = __toESM(require_express2(), 1);
 init_src();
 init_accounting_rules();
 
@@ -80751,7 +80939,7 @@ async function addApprovalSupplierNames(client, approvals) {
 
 // src/routes/approvals.ts
 init_approval_links();
-var router28 = (0, import_express28.Router)();
+var router29 = (0, import_express29.Router)();
 var q6 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData3 = false;
 async function init3() {
@@ -80809,7 +80997,7 @@ function mapRow(r) {
     decidedAt: r.decided_at ?? null
   };
 }
-router28.get("/approvals", async (req, res) => {
+router29.get("/approvals", async (req, res) => {
   try {
     await ensureApprovalLinkSchema();
     const { status, type } = req.query;
@@ -80832,7 +81020,7 @@ router28.get("/approvals", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router28.patch("/approvals/:id/status", async (req, res) => {
+router29.patch("/approvals/:id/status", async (req, res) => {
   try {
     const approval = await q6("SELECT * FROM approvals WHERE id=$1", [req.params.id]);
     if (["opening_balance", "opening_balance_settlement"].includes(approval.rows[0]?.source_type)) {
@@ -80922,7 +81110,7 @@ router28.patch("/approvals/:id/status", async (req, res) => {
     journalError(req, res, e);
   }
 });
-router28.post("/approvals/:id/resubmit", async (req, res) => {
+router29.post("/approvals/:id/resubmit", async (req, res) => {
   try {
     await ensureApprovalLinkSchema();
     const { rows } = await q6(`SELECT * FROM approvals WHERE id=$1`, [req.params.id]);
@@ -80984,12 +81172,12 @@ router28.post("/approvals/:id/resubmit", async (req, res) => {
     res.status(e.statusCode ?? 500).json({ error: e.message });
   }
 });
-var approvals_default = router28;
+var approvals_default = router29;
 
 // src/routes/delivery.ts
-var import_express29 = __toESM(require_express2(), 1);
+var import_express30 = __toESM(require_express2(), 1);
 init_src();
-var router29 = (0, import_express29.Router)();
+var router30 = (0, import_express30.Router)();
 var q7 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData4 = false;
 async function init4() {
@@ -81231,7 +81419,7 @@ function mapMenuItem(r) {
     lastSyncedJahez: r.last_synced_jahez
   };
 }
-router29.get("/delivery-platforms", async (_req, res) => {
+router30.get("/delivery-platforms", async (_req, res) => {
   try {
     const { rows } = await q7(`SELECT * FROM delivery_platforms ORDER BY created_at`);
     res.json(rows.map(mapPlatform));
@@ -81239,7 +81427,7 @@ router29.get("/delivery-platforms", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.post("/delivery-platforms", async (req, res) => {
+router30.post("/delivery-platforms", async (req, res) => {
   try {
     const b = req.body;
     const id = b.name.toLowerCase().replace(/\s+/g, "-");
@@ -81253,7 +81441,7 @@ router29.post("/delivery-platforms", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.put("/delivery-platforms/:id", async (req, res) => {
+router30.put("/delivery-platforms/:id", async (req, res) => {
   try {
     const b = req.body;
     const { rows } = await q7(
@@ -81266,7 +81454,7 @@ router29.put("/delivery-platforms/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.get("/delivery/platform/:platform/stats", async (req, res) => {
+router30.get("/delivery/platform/:platform/stats", async (req, res) => {
   try {
     const { platform } = req.params;
     const [pRow, statsRow, topRow, ratingRow] = await Promise.all([
@@ -81304,7 +81492,7 @@ router29.get("/delivery/platform/:platform/stats", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.get("/delivery/orders", async (req, res) => {
+router30.get("/delivery/orders", async (req, res) => {
   try {
     const { platform, status, date: date6 } = req.query;
     const conditions = [];
@@ -81336,7 +81524,7 @@ router29.get("/delivery/orders", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.patch("/delivery/orders/:id/status", async (req, res) => {
+router30.patch("/delivery/orders/:id/status", async (req, res) => {
   try {
     const { status } = req.body;
     const { rows } = await q7(
@@ -81349,7 +81537,7 @@ router29.patch("/delivery/orders/:id/status", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.get("/delivery/menu-sync", async (_req, res) => {
+router30.get("/delivery/menu-sync", async (_req, res) => {
   try {
     const { rows } = await q7(`SELECT * FROM delivery_menu_items ORDER BY category, name`);
     const summary = await q7(`SELECT
@@ -81364,7 +81552,7 @@ router29.get("/delivery/menu-sync", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.post("/delivery/menu-sync/:itemId/:platform", async (req, res) => {
+router30.post("/delivery/menu-sync/:itemId/:platform", async (req, res) => {
   try {
     const { itemId, platform } = req.params;
     const col = platform === "talabat" ? "sync_talabat" : "sync_jahez";
@@ -81380,7 +81568,7 @@ router29.post("/delivery/menu-sync/:itemId/:platform", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.post("/delivery/menu-sync/all/:platform", async (req, res) => {
+router30.post("/delivery/menu-sync/all/:platform", async (req, res) => {
   try {
     const { platform } = req.params;
     const col = platform === "talabat" ? "sync_talabat" : "sync_jahez";
@@ -81393,7 +81581,7 @@ router29.post("/delivery/menu-sync/all/:platform", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router29.get("/delivery/analytics", async (_req, res) => {
+router30.get("/delivery/analytics", async (_req, res) => {
   try {
     const [dailyRow, platformRow, topRow, statusRow] = await Promise.all([
       q7(`SELECT
@@ -81435,12 +81623,12 @@ router29.get("/delivery/analytics", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var delivery_default = router29;
+var delivery_default = router30;
 
 // src/routes/product-mix.ts
-var import_express30 = __toESM(require_express2(), 1);
+var import_express31 = __toESM(require_express2(), 1);
 init_src();
-var router30 = (0, import_express30.Router)();
+var router31 = (0, import_express31.Router)();
 var seedDemoData5 = false;
 async function ensureTable() {
   await pool.query(`
@@ -81535,7 +81723,7 @@ async function ensureTable() {
   }
 }
 if (process.env.NODE_ENV !== "production") ensureTable().catch(console.error);
-router30.get("/product-mix", async (req, res) => {
+router31.get("/product-mix", async (req, res) => {
   try {
     const { branch, category, shift, channel, platform } = req.query;
     const conditions = [];
@@ -81577,13 +81765,13 @@ router30.get("/product-mix", async (req, res) => {
     res.status(500).json({ error: "Failed to fetch product mix data" });
   }
 });
-var product_mix_default = router30;
+var product_mix_default = router31;
 
 // src/routes/settings.ts
-var import_express31 = __toESM(require_express2(), 1);
+var import_express32 = __toESM(require_express2(), 1);
 init_src();
 init_outlets();
-var router31 = (0, import_express31.Router)();
+var router32 = (0, import_express32.Router)();
 async function ensureTables() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS company_settings (
@@ -81632,7 +81820,7 @@ async function ensureTables() {
   }
 }
 if (process.env.NODE_ENV !== "production") ensureTables().catch(console.error);
-router31.get("/settings/company", async (_req, res) => {
+router32.get("/settings/company", async (_req, res) => {
   try {
     const { rows } = await pool.query(`SELECT key, value FROM company_settings`);
     const info = {};
@@ -81645,7 +81833,7 @@ router31.get("/settings/company", async (_req, res) => {
     res.status(500).json({ error: "Failed to fetch company settings" });
   }
 });
-router31.put("/settings/company", async (req, res) => {
+router32.put("/settings/company", async (req, res) => {
   try {
     const updates = req.body;
     for (const [key2, value] of Object.entries(updates)) {
@@ -81667,7 +81855,7 @@ router31.put("/settings/company", async (req, res) => {
     res.status(500).json({ error: "Failed to update company settings" });
   }
 });
-router31.get("/settings/branches", async (_req, res) => {
+router32.get("/settings/branches", async (_req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT * FROM branches WHERE name = ANY($1::text[]) ORDER BY type DESC, code ASC`,
@@ -81679,7 +81867,7 @@ router31.get("/settings/branches", async (_req, res) => {
     res.status(500).json({ error: "Failed to fetch branches" });
   }
 });
-router31.post("/settings/branches", async (req, res) => {
+router32.post("/settings/branches", async (req, res) => {
   try {
     const { code, name, type, manager, address, contact, vat } = req.body;
     if (!RESTAURANT_OUTLETS.includes(String(name ?? "").trim())) {
@@ -81700,7 +81888,7 @@ router31.post("/settings/branches", async (req, res) => {
     res.status(500).json({ error: "Failed to create branch" });
   }
 });
-router31.put("/settings/branches/:id", async (req, res) => {
+router32.put("/settings/branches/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const { code, name, type, manager, address, contact, vat } = req.body;
@@ -81722,7 +81910,7 @@ router31.put("/settings/branches/:id", async (req, res) => {
     res.status(500).json({ error: "Failed to update branch" });
   }
 });
-router31.patch("/settings/branches/:id/status", async (req, res) => {
+router32.patch("/settings/branches/:id/status", async (req, res) => {
   try {
     const { id } = req.params;
     const { rows } = await pool.query(
@@ -81738,10 +81926,10 @@ router31.patch("/settings/branches/:id/status", async (req, res) => {
     res.status(500).json({ error: "Failed to toggle branch status" });
   }
 });
-var settings_default = router31;
+var settings_default = router32;
 
 // src/routes/analytics.ts
-var import_express32 = __toESM(require_express2(), 1);
+var import_express33 = __toESM(require_express2(), 1);
 init_src();
 init_finance_account_mappings();
 
@@ -81947,7 +82135,7 @@ function buildWorkforceOverview(rows, asOf) {
 
 // src/routes/analytics.ts
 init_outlets();
-var router32 = (0, import_express32.Router)();
+var router33 = (0, import_express33.Router)();
 var PNL_TYPES = ["Revenue", "Cost of Goods Sold", "Expenses", "Other Income", "Other Expenses"];
 var round36 = (value) => Math.round((value + Number.EPSILON) * 1e3) / 1e3;
 var INVENTORY_STOCK_NUMERIC_SQL = "current_stock::text ~ '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$'";
@@ -82099,7 +82287,7 @@ async function readPostedPnlRows(from, to, locations) {
   );
   return rows;
 }
-router32.get("/analytics/sales", async (req, res) => {
+router33.get("/analytics/sales", async (req, res) => {
   try {
     const reportStartDate = await reportingStartDate(pool);
     const scope2 = resolveAnalyticsScope(req, reportStartDate);
@@ -82185,7 +82373,7 @@ router32.get("/analytics/sales", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router32.get("/analytics/revenue", async (req, res) => {
+router33.get("/analytics/revenue", async (req, res) => {
   try {
     const reportStartDate = await reportingStartDate(pool);
     const scope2 = resolveAnalyticsScope(req, reportStartDate);
@@ -82315,7 +82503,7 @@ router32.get("/analytics/revenue", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router32.get("/analytics/performance", async (req, res) => {
+router33.get("/analytics/performance", async (req, res) => {
   try {
     const reportStartDate = await reportingStartDate(pool);
     const scope2 = resolveAnalyticsScope(req, reportStartDate);
@@ -82443,7 +82631,7 @@ router32.get("/analytics/performance", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router32.get("/analytics/inventory", async (req, res) => {
+router33.get("/analytics/inventory", async (req, res) => {
   try {
     const scope2 = resolveAnalyticsScope(req);
     if (!scope2.ok) {
@@ -82525,7 +82713,7 @@ router32.get("/analytics/inventory", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router32.get("/analytics/floor-tables", async (req, res) => {
+router33.get("/analytics/floor-tables", async (req, res) => {
   try {
     const requestedLocation = typeof req.query.location === "string" ? req.query.location : "all";
     const permitted = req.staff && !isGlobalStaff(req.staff) ? req.staff.outlets : null;
@@ -82546,7 +82734,7 @@ router32.get("/analytics/floor-tables", async (req, res) => {
     res.status(500).json({ error: "Floor status could not be loaded." });
   }
 });
-router32.get("/analytics/executive-overview", async (req, res) => {
+router33.get("/analytics/executive-overview", async (req, res) => {
   try {
     const REPORT_START_DATE = await reportingStartDate(pool);
     const requestedLocation = typeof req.query.location === "string" ? req.query.location : "all";
@@ -82943,7 +83131,7 @@ router32.get("/analytics/executive-overview", async (req, res) => {
     res.status(500).json({ error: "Executive overview data could not be loaded." });
   }
 });
-router32.get("/analytics/executive", async (req, res) => {
+router33.get("/analytics/executive", async (req, res) => {
   try {
     const reportStartDate = await reportingStartDate(pool);
     const scope2 = resolveAnalyticsScope(req, reportStartDate);
@@ -83042,13 +83230,13 @@ router32.get("/analytics/executive", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var analytics_default = router32;
+var analytics_default = router33;
 
 // src/routes/hr-attendance.ts
-var import_express33 = __toESM(require_express2(), 1);
+var import_express34 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID22 } from "node:crypto";
-var router33 = (0, import_express33.Router)();
+var router34 = (0, import_express34.Router)();
 var q8 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData6 = false;
 async function init5() {
@@ -83120,7 +83308,7 @@ async function init5() {
   }
 }
 if (process.env.NODE_ENV !== "production") init5().catch(console.error);
-router33.get("/hr/attendance", async (req, res) => {
+router34.get("/hr/attendance", async (req, res) => {
   try {
     const { date: date6, employee, branch, department, status } = req.query;
     const clauses = [];
@@ -83169,7 +83357,7 @@ router33.get("/hr/attendance", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router33.get("/hr/attendance/summary", async (req, res) => {
+router34.get("/hr/attendance/summary", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, req.query.branch);
     const params = scope2 ? [scope2] : [];
@@ -83199,7 +83387,7 @@ router33.get("/hr/attendance/summary", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router33.get("/hr/attendance/by-employee", async (req, res) => {
+router34.get("/hr/attendance/by-employee", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, req.query.branch);
     const params = scope2 ? [scope2] : [];
@@ -83222,7 +83410,7 @@ router33.get("/hr/attendance/by-employee", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router33.post("/hr/attendance", async (req, res) => {
+router34.post("/hr/attendance", async (req, res) => {
   const client = await pool.connect();
   let transactionOpen = false;
   try {
@@ -83305,7 +83493,7 @@ router33.post("/hr/attendance", async (req, res) => {
     client.release();
   }
 });
-router33.patch("/hr/attendance/:id", async (req, res) => {
+router34.patch("/hr/attendance/:id", async (req, res) => {
   try {
     const b = req.body;
     const { rows: currentRows } = await q8(`SELECT * FROM hr_attendance WHERE id=$1`, [req.params.id]);
@@ -83362,10 +83550,10 @@ router33.patch("/hr/attendance/:id", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-var hr_attendance_default = router33;
+var hr_attendance_default = router34;
 
 // src/routes/hr-leaves.ts
-var import_express34 = __toESM(require_express2(), 1);
+var import_express35 = __toESM(require_express2(), 1);
 init_src();
 init_approval_links();
 import { randomUUID as randomUUID23 } from "node:crypto";
@@ -83413,7 +83601,7 @@ function shiftOverlapsHrLeave(shift, leave) {
 }
 
 // src/routes/hr-leaves.ts
-var router34 = (0, import_express34.Router)();
+var router35 = (0, import_express35.Router)();
 var q9 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData7 = false;
 var LEAVE_TYPES = ["Annual Leave", "Sick Leave", "Emergency Leave", "Unpaid Leave", "Maternity Leave", "Hajj Leave"];
@@ -83473,7 +83661,7 @@ async function init6() {
   }
 }
 if (process.env.NODE_ENV !== "production") init6().catch(console.error);
-router34.get("/hr/leaves", async (req, res) => {
+router35.get("/hr/leaves", async (req, res) => {
   try {
     const { status, employee, type } = req.query;
     const clauses = [];
@@ -83516,7 +83704,7 @@ router34.get("/hr/leaves", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router34.get("/hr/leaves/balances", async (req, res) => {
+router35.get("/hr/leaves/balances", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, req.query.branch);
     const params = scope2 ? [scope2] : [];
@@ -83550,7 +83738,7 @@ router34.get("/hr/leaves/balances", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router34.post("/hr/leaves", async (req, res) => {
+router35.post("/hr/leaves", async (req, res) => {
   const client = await pool.connect();
   try {
     const b = req.body;
@@ -83623,7 +83811,7 @@ router34.post("/hr/leaves", async (req, res) => {
     client.release();
   }
 });
-router34.patch("/hr/leaves/:id/status", async (req, res) => {
+router35.patch("/hr/leaves/:id/status", async (req, res) => {
   try {
     const { rows } = await q9(`SELECT * FROM hr_leaves WHERE id=$1`, [req.params.id]);
     if (!rows[0]) {
@@ -83636,7 +83824,7 @@ router34.patch("/hr/leaves/:id/status", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router34.post("/hr/leaves/:id/decision", async (req, res) => {
+router35.post("/hr/leaves/:id/decision", async (req, res) => {
   try {
     const status = req.body?.status;
     if (status !== "Approved" && status !== "Rejected") {
@@ -83702,13 +83890,13 @@ router34.post("/hr/leaves/:id/decision", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-var hr_leaves_default = router34;
+var hr_leaves_default = router35;
 
 // src/routes/hr-performance.ts
-var import_express35 = __toESM(require_express2(), 1);
+var import_express36 = __toESM(require_express2(), 1);
 init_src();
 import { randomUUID as randomUUID24 } from "node:crypto";
-var router35 = (0, import_express35.Router)();
+var router36 = (0, import_express36.Router)();
 var q10 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData8 = false;
 async function init7() {
@@ -83783,7 +83971,7 @@ async function init7() {
   }
 }
 if (process.env.NODE_ENV !== "production") init7().catch(console.error);
-router35.get("/hr/performance", async (req, res) => {
+router36.get("/hr/performance", async (req, res) => {
   try {
     const { period, employee, department, status } = req.query;
     const clauses = [];
@@ -83835,7 +84023,7 @@ router35.get("/hr/performance", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router35.get("/hr/performance/periods", async (req, res) => {
+router36.get("/hr/performance/periods", async (req, res) => {
   try {
     const scope2 = hrBranchScope(req.staff, req.query.branch);
     const { rows } = await q10(
@@ -83847,7 +84035,7 @@ router35.get("/hr/performance/periods", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router35.post("/hr/performance", async (req, res) => {
+router36.post("/hr/performance", async (req, res) => {
   try {
     const b = req.body;
     const employeeId = String(b.employeeId ?? "").trim();
@@ -83907,7 +84095,7 @@ router35.post("/hr/performance", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-router35.patch("/hr/performance/:id/status", async (req, res) => {
+router36.patch("/hr/performance/:id/status", async (req, res) => {
   try {
     const { status } = req.body;
     const allowed2 = ["Draft", "Submitted", "Reviewed"];
@@ -83939,12 +84127,12 @@ router35.patch("/hr/performance/:id/status", async (req, res) => {
     res.status(httpStatus(e)).json({ error: e.message });
   }
 });
-var hr_performance_default = router35;
+var hr_performance_default = router36;
 
 // src/routes/crm-loyalty.ts
-var import_express36 = __toESM(require_express2(), 1);
+var import_express37 = __toESM(require_express2(), 1);
 init_src();
-var router36 = (0, import_express36.Router)();
+var router37 = (0, import_express37.Router)();
 var q11 = (sql2, params = []) => pool.query(sql2, params);
 var seedDemoData9 = false;
 async function init8() {
@@ -84256,7 +84444,7 @@ var mapFb = (r) => ({
   response: r.response,
   createdAt: r.created_at
 });
-router36.get("/crm/loyalty", async (_req, res) => {
+router37.get("/crm/loyalty", async (_req, res) => {
   try {
     const { rows } = await q11(`SELECT * FROM crm_loyalty ORDER BY points_balance DESC`);
     const stats = await q11(`SELECT
@@ -84273,7 +84461,7 @@ router36.get("/crm/loyalty", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.get("/crm/loyalty/transactions", async (_req, res) => {
+router37.get("/crm/loyalty/transactions", async (_req, res) => {
   try {
     const { rows } = await q11(`SELECT * FROM crm_loyalty_transactions ORDER BY created_at DESC LIMIT 50`);
     res.json(rows.map((r) => ({ id: r.id, loyaltyId: r.loyalty_id, customerName: r.customer_name, type: r.type, points: Number(r.points), description: r.description, createdAt: r.created_at })));
@@ -84281,7 +84469,7 @@ router36.get("/crm/loyalty/transactions", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.post("/crm/loyalty/adjust", async (req, res) => {
+router37.post("/crm/loyalty/adjust", async (req, res) => {
   try {
     const { loyaltyId, type, points, description } = req.body;
     const id = `lt-${Date.now()}`;
@@ -84306,7 +84494,7 @@ router36.post("/crm/loyalty/adjust", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.get("/crm/membership/plans", async (_req, res) => {
+router37.get("/crm/membership/plans", async (_req, res) => {
   try {
     const { rows } = await q11(`SELECT * FROM crm_membership_plans ORDER BY price_monthly`);
     res.json(rows.map(mapPlan));
@@ -84314,7 +84502,7 @@ router36.get("/crm/membership/plans", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.get("/crm/membership", async (_req, res) => {
+router37.get("/crm/membership", async (_req, res) => {
   try {
     const { rows } = await q11(`SELECT * FROM crm_memberships ORDER BY created_at DESC`);
     const stats = await q11(`SELECT
@@ -84329,7 +84517,7 @@ router36.get("/crm/membership", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.post("/crm/membership", async (req, res) => {
+router37.post("/crm/membership", async (req, res) => {
   try {
     const b = req.body;
     const id = `mem-${Date.now()}`;
@@ -84343,7 +84531,7 @@ router36.post("/crm/membership", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.patch("/crm/membership/:id/status", async (req, res) => {
+router37.patch("/crm/membership/:id/status", async (req, res) => {
   try {
     const { status } = req.body;
     const { rows } = await q11(`UPDATE crm_memberships SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING *`, [status, req.params.id]);
@@ -84353,7 +84541,7 @@ router36.patch("/crm/membership/:id/status", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.get("/crm/feedback", async (req, res) => {
+router37.get("/crm/feedback", async (req, res) => {
   try {
     const { sentiment, status, rating, category } = req.query;
     const conds = [];
@@ -84390,7 +84578,7 @@ router36.get("/crm/feedback", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router36.patch("/crm/feedback/:id/status", async (req, res) => {
+router37.patch("/crm/feedback/:id/status", async (req, res) => {
   try {
     const { status, respondedBy, response: response3 } = req.body;
     const { rows } = await q11(
@@ -84403,10 +84591,10 @@ router36.patch("/crm/feedback/:id/status", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var crm_loyalty_default = router36;
+var crm_loyalty_default = router37;
 
 // src/routes/admin.ts
-var import_express37 = __toESM(require_express2(), 1);
+var import_express38 = __toESM(require_express2(), 1);
 init_src();
 
 // src/lib/staff-credentials.ts
@@ -84427,7 +84615,7 @@ var DEFAULT_STAFF_CREDENTIALS = [
 
 // src/routes/admin.ts
 init_outlets();
-var router37 = (0, import_express37.Router)();
+var router38 = (0, import_express38.Router)();
 var q12 = (sql2, params = []) => pool.query(sql2, params);
 var normalizeModuleAccess = (value) => {
   if (!Array.isArray(value)) return null;
@@ -84757,7 +84945,7 @@ var mapUser = (r) => ({
 });
 var mapRole = (r) => ({ id: r.id, name: r.name, description: r.description, permissions: r.permissions, userCount: r.user_count, color: r.color });
 var mapLog = (r) => ({ id: r.id, userName: r.user_name, userRole: r.user_role, action: r.action, module: r.module, description: r.description, ipAddress: r.ip_address, status: r.status, createdAt: r.created_at });
-router37.get("/admin/users", async (_req, res) => {
+router38.get("/admin/users", async (_req, res) => {
   try {
     const { rows } = await q12(`SELECT * FROM admin_users ORDER BY created_at`);
     const stats = await q12(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE status='Active') as active, COUNT(*) FILTER (WHERE status='Inactive') as inactive FROM admin_users`);
@@ -84766,7 +84954,7 @@ router37.get("/admin/users", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router37.post("/admin/users", async (req, res) => {
+router38.post("/admin/users", async (req, res) => {
   try {
     const b = req.body ?? {};
     const name = String(b.name ?? "").trim();
@@ -84790,7 +84978,7 @@ router37.post("/admin/users", async (req, res) => {
     return res.status(500).json({ error: e.message });
   }
 });
-router37.patch("/admin/users/:id/status", async (req, res) => {
+router38.patch("/admin/users/:id/status", async (req, res) => {
   try {
     const { status } = req.body;
     const { rows } = await q12(`UPDATE admin_users SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING *`, [status, req.params.id]);
@@ -84800,7 +84988,7 @@ router37.patch("/admin/users/:id/status", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router37.put("/admin/users/:id", async (req, res) => {
+router38.put("/admin/users/:id", async (req, res) => {
   try {
     const b = req.body ?? {};
     const name = String(b.name ?? "").trim();
@@ -84840,7 +85028,7 @@ router37.put("/admin/users/:id", async (req, res) => {
     return res.status(500).json({ error: e.message });
   }
 });
-router37.post("/admin/roles", async (req, res) => {
+router38.post("/admin/roles", async (req, res) => {
   try {
     const body = req.body ?? {};
     const name = String(body.name ?? "").trim().replace(/\s+/g, " ");
@@ -84874,7 +85062,7 @@ router37.post("/admin/roles", async (req, res) => {
     return res.status(500).json({ error: e.message });
   }
 });
-router37.put("/admin/roles/:id", async (req, res) => {
+router38.put("/admin/roles/:id", async (req, res) => {
   try {
     const body = req.body ?? {};
     const name = String(body.name ?? "").trim().replace(/\s+/g, " ");
@@ -84918,7 +85106,7 @@ router37.put("/admin/roles/:id", async (req, res) => {
     return res.status(500).json({ error: e.message });
   }
 });
-router37.delete("/admin/roles/:id", async (req, res) => {
+router38.delete("/admin/roles/:id", async (req, res) => {
   try {
     const existing = await q12(`SELECT id,name FROM admin_roles WHERE id=$1 LIMIT 1`, [req.params.id]);
     if (!existing.rows[0]) return res.status(404).json({ error: "Role not found." });
@@ -84936,7 +85124,7 @@ router37.delete("/admin/roles/:id", async (req, res) => {
     return res.status(500).json({ error: e.message });
   }
 });
-router37.get("/admin/roles", async (_req, res) => {
+router38.get("/admin/roles", async (_req, res) => {
   try {
     const { rows } = await q12(`SELECT * FROM admin_roles ORDER BY created_at`);
     res.json(rows.map(mapRole));
@@ -84944,7 +85132,7 @@ router37.get("/admin/roles", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router37.put("/admin/roles/:id/permissions", async (req, res) => {
+router38.put("/admin/roles/:id/permissions", async (req, res) => {
   try {
     const permissions = normalizeRolePermissions(req.body?.permissions);
     const { rows } = await q12(`UPDATE admin_roles SET permissions=$1,updated_at=NOW() WHERE id=$2 RETURNING *`, [JSON.stringify(permissions), req.params.id]);
@@ -84954,7 +85142,7 @@ router37.put("/admin/roles/:id/permissions", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router37.get("/admin/logs", async (req, res) => {
+router38.get("/admin/logs", async (req, res) => {
   try {
     const { module, action, status, user } = req.query;
     const conds = [];
@@ -84984,7 +85172,7 @@ router37.get("/admin/logs", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router37.post("/admin/logs", async (req, res) => {
+router38.post("/admin/logs", async (req, res) => {
   try {
     const b = req.body;
     const id = `log-${Date.now()}`;
@@ -84997,7 +85185,7 @@ router37.post("/admin/logs", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router37.get("/admin/settings", async (_req, res) => {
+router38.get("/admin/settings", async (_req, res) => {
   try {
     const { rows } = await q12(`SELECT * FROM admin_system_settings WHERE id='main'`);
     if (!rows[0]) return res.status(404).json({ error: "Not found" });
@@ -85007,7 +85195,7 @@ router37.get("/admin/settings", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router37.put("/admin/settings/:section", async (req, res) => {
+router38.put("/admin/settings/:section", async (req, res) => {
   try {
     const { section } = req.params;
     const allowed2 = ["general", "pos", "notifications", "security"];
@@ -85023,10 +85211,10 @@ router37.put("/admin/settings/:section", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var admin_default = router37;
+var admin_default = router38;
 
 // src/routes/reports.ts
-var import_express38 = __toESM(require_express2(), 1);
+var import_express39 = __toESM(require_express2(), 1);
 init_src();
 
 // src/lib/sales-report-cutoff.ts
@@ -85037,7 +85225,7 @@ function getSalesReportStartDate(requestedFrom) {
 
 // src/routes/reports.ts
 init_outlets();
-var router38 = (0, import_express38.Router)();
+var router39 = (0, import_express39.Router)();
 var q13 = (sql2, params = []) => pool.query(sql2, params);
 function salesReportBranches(req, requestedLocation) {
   if (requestedLocation !== "all" && !RESTAURANT_OUTLETS.includes(requestedLocation)) {
@@ -85051,7 +85239,7 @@ function salesReportBranches(req, requestedLocation) {
   }
   return { ok: true, branches: selectedLocations ?? assignedLocations };
 }
-router38.get("/reports/payment-totals", async (req, res) => {
+router39.get("/reports/payment-totals", async (req, res) => {
   const { from, to, location: requestedLocation = "all", scope: scope2 } = req.query;
   const validDate3 = (value) => {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -85076,7 +85264,7 @@ router38.get("/reports/payment-totals", async (req, res) => {
     res.status(500).json({ error: "Unable to load POS payment totals." });
   }
 });
-router38.get("/reports/sales", async (req, res) => {
+router39.get("/reports/sales", async (req, res) => {
   try {
     const {
       from: requestedFrom = SALES_REPORT_START_DATE,
@@ -85169,7 +85357,7 @@ router38.get("/reports/sales", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router38.get("/reports/procurement", async (req, res) => {
+router39.get("/reports/procurement", async (req, res) => {
   try {
     const { from = "2026-01-01", to = "2026-08-11" } = req.query;
     const [summary, byVendor, entries, grnCount, reqSummary] = await Promise.all([
@@ -85235,7 +85423,7 @@ router38.get("/reports/procurement", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router38.get("/reports/hr", async (req, res) => {
+router39.get("/reports/hr", async (req, res) => {
   try {
     const { month = "2026-08" } = req.query;
     const monthPrefix = month + "%";
@@ -85306,7 +85494,7 @@ router38.get("/reports/hr", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router38.get("/reports/financial", async (req, res) => {
+router39.get("/reports/financial", async (req, res) => {
   try {
     const todayParts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Bahrain",
@@ -85495,12 +85683,12 @@ router38.get("/reports/financial", async (req, res) => {
     res.status(500).json({ error: "Unable to load the financial report." });
   }
 });
-var reports_default = router38;
+var reports_default = router39;
 
 // src/routes/settings-extended.ts
-var import_express39 = __toESM(require_express2(), 1);
+var import_express40 = __toESM(require_express2(), 1);
 init_src();
-var router39 = (0, import_express39.Router)();
+var router40 = (0, import_express40.Router)();
 var q14 = (sql2, params = []) => pool.query(sql2, params);
 var paymentMethodSeed = [
   { id: "pm-1", name: "Cash", type: "cash", enabled: true, fee_type: "none", fee_value: 0, icon: "banknote", description: "Physical cash payment", sort_order: 1 },
@@ -85677,7 +85865,7 @@ async function init9() {
   }
 }
 if (process.env.NODE_ENV !== "production") init9().catch(console.error);
-router39.get("/settings/restaurant-config", async (_req, res) => {
+router40.get("/settings/restaurant-config", async (_req, res) => {
   try {
     const { rows } = await q14(`SELECT section, data FROM restaurant_config ORDER BY section`);
     const result = {};
@@ -85689,7 +85877,7 @@ router39.get("/settings/restaurant-config", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.put("/settings/restaurant-config/:section", async (req, res) => {
+router40.put("/settings/restaurant-config/:section", async (req, res) => {
   try {
     const { section } = req.params;
     const { rows } = await q14(
@@ -85702,7 +85890,7 @@ router39.put("/settings/restaurant-config/:section", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.get("/settings/payment-methods", async (_req, res) => {
+router40.get("/settings/payment-methods", async (_req, res) => {
   try {
     const { rows } = await q14(`SELECT * FROM payment_methods ORDER BY sort_order`);
     res.json(rows.map((row) => ({ ...row, fee_value: Number(row.fee_value) })));
@@ -85710,7 +85898,7 @@ router39.get("/settings/payment-methods", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.patch("/settings/payment-methods/:id/toggle", async (req, res) => {
+router40.patch("/settings/payment-methods/:id/toggle", async (req, res) => {
   try {
     const { rows } = await q14(
       `UPDATE payment_methods SET enabled = NOT enabled WHERE id = $1 RETURNING *`,
@@ -85722,7 +85910,7 @@ router39.patch("/settings/payment-methods/:id/toggle", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.put("/settings/payment-methods/:id", async (req, res) => {
+router40.put("/settings/payment-methods/:id", async (req, res) => {
   try {
     const { name, fee_type, fee_value, description } = req.body;
     const { rows } = await q14(
@@ -85736,7 +85924,7 @@ router39.put("/settings/payment-methods/:id", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.get("/settings/tax", async (_req, res) => {
+router40.get("/settings/tax", async (_req, res) => {
   try {
     const { rows } = await q14(`SELECT section, data FROM tax_settings ORDER BY section`);
     const result = {};
@@ -85748,7 +85936,7 @@ router39.get("/settings/tax", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.put("/settings/tax/:section", async (req, res) => {
+router40.put("/settings/tax/:section", async (req, res) => {
   try {
     const { section } = req.params;
     const { rows } = await q14(
@@ -85761,7 +85949,7 @@ router39.put("/settings/tax/:section", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.get("/settings/notifications-config", async (_req, res) => {
+router40.get("/settings/notifications-config", async (_req, res) => {
   try {
     const { rows } = await q14(`SELECT section, data FROM notification_settings ORDER BY section`);
     const result = {};
@@ -85773,7 +85961,7 @@ router39.get("/settings/notifications-config", async (_req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-router39.put("/settings/notifications-config/:section", async (req, res) => {
+router40.put("/settings/notifications-config/:section", async (req, res) => {
   try {
     const { section } = req.params;
     const { rows } = await q14(
@@ -85786,14 +85974,14 @@ router39.put("/settings/notifications-config/:section", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
-var settings_extended_default = router39;
+var settings_extended_default = router40;
 
 // src/routes/inventory-units.ts
-var import_express40 = __toESM(require_express2(), 1);
+var import_express41 = __toESM(require_express2(), 1);
 import { randomUUID as randomUUID25 } from "node:crypto";
 init_src();
 init_outlets();
-var router40 = (0, import_express40.Router)();
+var router41 = (0, import_express41.Router)();
 var STANDARD_INVENTORY_UNITS = ["kg", "g", "L", "mL", "pcs", "rolls", "boxes", "cans", "bags"];
 var standardUnitKeys = new Set(STANDARD_INVENTORY_UNITS.map((unit) => unit.toLowerCase()));
 function normalizeUnit(value) {
@@ -85824,7 +86012,7 @@ async function ensureInventoryUnitSettingsTable() {
     )
   `);
 }
-router40.get("/inventory/units", async (_req, res) => {
+router41.get("/inventory/units", async (_req, res) => {
   const { rows } = await pool.query(
     `
       SELECT MIN(BTRIM(available.name)) AS name
@@ -85849,7 +86037,7 @@ router40.get("/inventory/units", async (_req, res) => {
   );
   res.json(ListInventoryUnitsResponse.parse(rows.map((row) => row.name)));
 });
-router40.post("/inventory/units", async (req, res) => {
+router41.post("/inventory/units", async (req, res) => {
   const parsed = CreateInventoryUnitBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Enter a unit name between 1 and 64 characters." });
@@ -85879,7 +86067,7 @@ router40.post("/inventory/units", async (req, res) => {
     })
   );
 });
-router40.patch("/inventory/units", async (req, res) => {
+router41.patch("/inventory/units", async (req, res) => {
   const parsed = HideInventoryUnitBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Enter a valid unit name." });
@@ -85909,7 +86097,7 @@ router40.patch("/inventory/units", async (req, res) => {
     })
   );
 });
-router40.get("/inventory/item-unit-conversions", async (req, res) => {
+router41.get("/inventory/item-unit-conversions", async (req, res) => {
   const itemName = typeof req.query.itemName === "string" ? normalizeUnit(req.query.itemName) : "";
   const inventoryUnit = typeof req.query.inventoryUnit === "string" ? normalizeUnit(req.query.inventoryUnit) : "";
   const branchName = typeof req.query.branchName === "string" ? canonicalOutlet(req.query.branchName) : null;
@@ -85952,7 +86140,7 @@ router40.get("/inventory/item-unit-conversions", async (req, res) => {
     throw error41;
   }
 });
-router40.post("/inventory/item-unit-conversions", async (req, res) => {
+router41.post("/inventory/item-unit-conversions", async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only an administrator can manage package conversions." });
   const itemName = typeof req.body?.itemName === "string" ? normalizeUnit(req.body.itemName) : "";
   const inventoryUnit = typeof req.body?.inventoryUnit === "string" ? normalizeUnit(req.body.inventoryUnit) : "";
@@ -86023,7 +86211,7 @@ router40.post("/inventory/item-unit-conversions", async (req, res) => {
     throw error41;
   }
 });
-router40.patch("/inventory/item-unit-conversions/:id", async (req, res) => {
+router41.patch("/inventory/item-unit-conversions/:id", async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only an administrator can manage package conversions." });
   const hasFactor = Object.hasOwn(req.body ?? {}, "factor");
   const hasActive = Object.hasOwn(req.body ?? {}, "isActive");
@@ -86060,12 +86248,12 @@ router40.patch("/inventory/item-unit-conversions/:id", async (req, res) => {
     throw error41;
   }
 });
-var inventoryUnitsRouter = router40;
+var inventoryUnitsRouter = router41;
 
 // src/routes/inventory-categories.ts
-var import_express41 = __toESM(require_express2(), 1);
+var import_express42 = __toESM(require_express2(), 1);
 init_src();
-var router41 = (0, import_express41.Router)();
+var router42 = (0, import_express42.Router)();
 var STANDARD_INVENTORY_CATEGORIES = [
   "Meat & Poultry",
   "Seafood",
@@ -86095,7 +86283,7 @@ async function ensureInventoryCategorySettingsTable() {
     )
   `);
 }
-router41.get("/inventory/categories", async (_req, res) => {
+router42.get("/inventory/categories", async (_req, res) => {
   const { rows } = await pool.query(
     `
       SELECT MIN(BTRIM(available.name)) AS name
@@ -86120,7 +86308,7 @@ router41.get("/inventory/categories", async (_req, res) => {
   );
   res.json(ListInventoryCategoriesResponse.parse(rows.map((row) => row.name)));
 });
-router41.post("/inventory/categories", async (req, res) => {
+router42.post("/inventory/categories", async (req, res) => {
   const parsed = CreateInventoryCategoryBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Enter a category name between 1 and 64 characters." });
@@ -86150,7 +86338,7 @@ router41.post("/inventory/categories", async (req, res) => {
     })
   );
 });
-router41.patch("/inventory/categories", async (req, res) => {
+router42.patch("/inventory/categories", async (req, res) => {
   const parsed = HideInventoryCategoryBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Enter a valid category name." });
@@ -86180,14 +86368,14 @@ router41.patch("/inventory/categories", async (req, res) => {
     })
   );
 });
-var inventoryCategoriesRouter = router41;
+var inventoryCategoriesRouter = router42;
 
 // src/routes/qr-orders.ts
-var import_express42 = __toESM(require_express2(), 1);
+var import_express43 = __toESM(require_express2(), 1);
 init_src();
 init_accounting_rules();
-var publicQrRouter = (0, import_express42.Router)();
-var staffQrRouter = (0, import_express42.Router)();
+var publicQrRouter = (0, import_express43.Router)();
+var staffQrRouter = (0, import_express43.Router)();
 publicQrRouter.get("/public/qr-menu", async (req, res) => {
   try {
     const table = (await pool.query("SELECT id,number,location FROM restaurant_tables WHERE id=$1", [String(req.query.table ?? "")])).rows[0];
@@ -86300,7 +86488,7 @@ staffQrRouter.post("/qr-order-requests/:id/reject", async (req, res) => {
 });
 
 // src/routes/api-docs.ts
-var import_express43 = __toESM(require_express2(), 1);
+var import_express44 = __toESM(require_express2(), 1);
 var import_swagger_ui_express = __toESM(require_swagger_ui_express(), 1);
 init_src();
 
@@ -86399,7 +86587,7 @@ var requireAdmin = (req, res, next) => {
   next();
 };
 function createApiDocsRouter(getEndpoints) {
-  const router43 = (0, import_express43.Router)();
+  const router44 = (0, import_express44.Router)();
   const production = process.env.NODE_ENV === "production" && process.env.API_TEST_MODE !== "true";
   const writeTestingEnabled = !production && isIsolatedDatabaseTarget(
     process.env.API_TEST_DATABASE_URL,
@@ -86410,10 +86598,10 @@ function createApiDocsRouter(getEndpoints) {
       process.env.BACKUP_DATABASE_URL
     ]
   );
-  router43.get("/doc", requireAdmin, (_req, res) => {
+  router44.get("/doc", requireAdmin, (_req, res) => {
     res.redirect(308, "/api/docs");
   });
-  router43.get("/docs/openapi.json", requireAdmin, (_req, res) => {
+  router44.get("/docs/openapi.json", requireAdmin, (_req, res) => {
     res.json(buildOpenApiDocument(getEndpoints(), { production, writeTestingEnabled }));
   });
   const noStoreSwaggerAssets = import_swagger_ui_express.default.serveWithOptions({
@@ -86421,7 +86609,7 @@ function createApiDocsRouter(getEndpoints) {
       res.setHeader("Cache-Control", "no-store");
     }
   });
-  router43.use(
+  router44.use(
     "/docs",
     requireAdmin,
     (_req, res, next) => {
@@ -86439,7 +86627,7 @@ function createApiDocsRouter(getEndpoints) {
       }
     })
   );
-  return router43;
+  return router44;
 }
 
 // src/routes/api-endpoint-catalog.ts
@@ -86512,7 +86700,7 @@ function endpointGroup(path) {
   };
   return labels[firstSegment] ?? firstSegment.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
-function collectApiEndpoints(router43) {
+function collectApiEndpoints(router44) {
   const endpoints = /* @__PURE__ */ new Map();
   const visit = (layers, parentPath = "") => {
     for (const layer of layers) {
@@ -86532,61 +86720,62 @@ function collectApiEndpoints(router43) {
       }
     }
   };
-  visit(router43.stack ?? []);
+  visit(router44.stack ?? []);
   return [...endpoints.values()].sort(
     (left, right) => left.group.localeCompare(right.group) || left.path.localeCompare(right.path) || left.method.localeCompare(right.method)
   );
 }
 
 // src/routes/index.ts
-var router42 = (0, import_express44.Router)();
-router42.use(health_default);
-router42.use(publicAuthRouter);
-router42.use(publicQrRouter);
-router42.use(requireStaffAuth);
-router42.use(auth_default);
-router42.use(requireModulePermission);
-router42.use(enforceBranchScope);
-router42.use(createApiDocsRouter(() => collectApiEndpoints(router42)));
-router42.use(staffQrRouter);
-router42.use(inventoryUnitsRouter);
-router42.use(inventoryCategoriesRouter);
-router42.use(vendors_default);
-router42.use(customers_default);
-router42.use(employees_default);
-router42.use(hr_employee_approvals_default);
-router42.use(expenses_default);
-router42.use(procurement_default);
-router42.use(purchase_workspace_default);
-router42.use(invoicing_default);
-router42.use(payroll_default);
-router42.use(menu_default);
-router42.use(operations_default);
-router42.use(quotations_default);
-router42.use(sales_returns_default);
-router42.use(sales_refunds_default);
-router42.use(inventory_ops_default);
-router42.use(production_default);
-router42.use(procurement_entries_default);
-router42.use(config_default);
-router42.use(bank_reconciliation_default);
-router42.use(opening_balances_default);
-router42.use(finance_default);
-router42.use(shifts_default);
-router42.use(timesheets_default);
-router42.use(approvals_default);
-router42.use(delivery_default);
-router42.use(product_mix_default);
-router42.use(settings_default);
-router42.use(analytics_default);
-router42.use(hr_attendance_default);
-router42.use(hr_leaves_default);
-router42.use(hr_performance_default);
-router42.use(crm_loyalty_default);
-router42.use(admin_default);
-router42.use(reports_default);
-router42.use(settings_extended_default);
-var routes_default = router42;
+var router43 = (0, import_express45.Router)();
+router43.use(health_default);
+router43.use(publicAuthRouter);
+router43.use(publicQrRouter);
+router43.use(requireStaffAuth);
+router43.use(auth_default);
+router43.use(user_grid_preferences_default);
+router43.use(requireModulePermission);
+router43.use(enforceBranchScope);
+router43.use(createApiDocsRouter(() => collectApiEndpoints(router43)));
+router43.use(staffQrRouter);
+router43.use(inventoryUnitsRouter);
+router43.use(inventoryCategoriesRouter);
+router43.use(vendors_default);
+router43.use(customers_default);
+router43.use(employees_default);
+router43.use(hr_employee_approvals_default);
+router43.use(expenses_default);
+router43.use(procurement_default);
+router43.use(purchase_workspace_default);
+router43.use(invoicing_default);
+router43.use(payroll_default);
+router43.use(menu_default);
+router43.use(operations_default);
+router43.use(quotations_default);
+router43.use(sales_returns_default);
+router43.use(sales_refunds_default);
+router43.use(inventory_ops_default);
+router43.use(production_default);
+router43.use(procurement_entries_default);
+router43.use(config_default);
+router43.use(bank_reconciliation_default);
+router43.use(opening_balances_default);
+router43.use(finance_default);
+router43.use(shifts_default);
+router43.use(timesheets_default);
+router43.use(approvals_default);
+router43.use(delivery_default);
+router43.use(product_mix_default);
+router43.use(settings_default);
+router43.use(analytics_default);
+router43.use(hr_attendance_default);
+router43.use(hr_leaves_default);
+router43.use(hr_performance_default);
+router43.use(crm_loyalty_default);
+router43.use(admin_default);
+router43.use(reports_default);
+router43.use(settings_extended_default);
+var routes_default = router43;
 
 // src/lib/logger.ts
 var import_pino = __toESM(require_pino(), 1);
@@ -86607,7 +86796,7 @@ var logger = (0, import_pino.default)({
 });
 
 // src/app.ts
-var app = (0, import_express45.default)();
+var app = (0, import_express46.default)();
 app.use(
   (0, import_pino_http.default)({
     logger,
@@ -86629,8 +86818,8 @@ app.use(
 );
 app.use((0, import_cors.default)({ credentials: true, origin: true }));
 app.use((0, import_cookie_parser.default)());
-app.use(import_express45.default.json());
-app.use(import_express45.default.urlencoded({ extended: true }));
+app.use(import_express46.default.json());
+app.use(import_express46.default.urlencoded({ extended: true }));
 app.use(process.env.API_TEST_MODE === "true" ? "/api/test" : "/api", routes_default);
 var app_default = app;
 

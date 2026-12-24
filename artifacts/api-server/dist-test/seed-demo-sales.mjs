@@ -26303,6 +26303,27 @@ var init_delivery_payouts = __esm({
   }
 });
 
+// ../../lib/db/src/schema/user-grid-preferences.ts
+var userGridPreferencesTable;
+var init_user_grid_preferences = __esm({
+  "../../lib/db/src/schema/user-grid-preferences.ts"() {
+    "use strict";
+    init_pg_core();
+    userGridPreferencesTable = pgTable(
+      "user_grid_preferences",
+      {
+        staffId: text("staff_id").notNull(),
+        gridId: text("grid_id").notNull(),
+        columnState: jsonb("column_state").$type().notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
+      },
+      (table) => [
+        primaryKey({ columns: [table.staffId, table.gridId], name: "user_grid_preferences_pkey" })
+      ]
+    );
+  }
+});
+
 // ../../lib/db/src/schema/index.ts
 var schema_exports = {};
 __export(schema_exports, {
@@ -26362,6 +26383,7 @@ __export(schema_exports, {
   qrOrderRequests: () => qrOrderRequests,
   restaurantTables: () => restaurantTables,
   salesReturnRefunds: () => salesReturnRefunds,
+  userGridPreferencesTable: () => userGridPreferencesTable,
   vendorPayments: () => vendorPayments,
   vendors: () => vendors
 });
@@ -26383,6 +26405,7 @@ var init_schema2 = __esm({
     init_qr_order_requests();
     init_sales_return_refunds();
     init_delivery_payouts();
+    init_user_grid_preferences();
   }
 });
 
