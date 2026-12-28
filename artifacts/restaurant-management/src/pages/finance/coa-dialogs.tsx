@@ -15,6 +15,12 @@ const FIELD_LABELS: Record<string, string> = {
   hierarchyLevel: "Level", displayOrder: "Display order", dimensionRules: "Dimension rules",
 };
 
+function formatAuditDate(value: unknown) {
+  if (value == null || value === "") return "Date unavailable";
+  const date = new Date(value as string | number);
+  return Number.isFinite(date.getTime()) ? date.toLocaleString() : "Date unavailable";
+}
+
 export function AccountHistoryDialog({ account, accounts, onClose }: { account: any | null; accounts: any[]; onClose: () => void }) {
   const { data = [], isLoading, isError } = useQuery({
     queryKey: ["account-audit", account?.id],
@@ -41,7 +47,9 @@ export function AccountHistoryDialog({ account, accounts, onClose }: { account: 
               <div key={entry.id} className="rounded-xl border p-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
                   <span className="font-semibold">{entry.action}</span>
-                  <span className="text-xs text-muted-foreground">{new Date(entry.created_at).toLocaleString()} · {entry.actor_name || "System"}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatAuditDate(entry.createdAt ?? entry.created_at)} · {entry.actorName || entry.actor_name || "System"}
+                  </span>
                 </div>
                 <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                   {Object.entries(entry.changes ?? {}).filter(([field]) => field !== "code").map(([field, change]: [string, any]) => (
