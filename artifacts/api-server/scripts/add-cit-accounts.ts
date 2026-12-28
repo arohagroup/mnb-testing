@@ -8,7 +8,7 @@ const ACTOR = { id: null, name: "COA update: Corporate Income Tax", role: "Super
 const ACCOUNTS = [
   { newCode: "230350", name: "Corporate Income Tax", type: "Liabilities", parent: "230000", isGroupAccount: true },
   { newCode: "230351", name: "Provision for Corporate Income Tax", type: "Liabilities", classification: "Current Liabilities", parent: "230350", isGroupAccount: false },
-  { newCode: "420825", name: "Income Tax Expense", type: "Expenses", classification: "Expenses", parent: "420800", isGroupAccount: false },
+  { newCode: "420825", name: "Corporate Income Tax Expense", type: "Expenses", classification: "Expenses", parent: "420800", isGroupAccount: false },
 ];
 
 async function find(newCode: string) {
