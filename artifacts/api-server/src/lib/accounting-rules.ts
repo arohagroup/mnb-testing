@@ -80,13 +80,18 @@ export function isHierarchicalChart(accounts: any[]) {
 /** Digits a code at each level shares with its parent (1xxxxx → 11xxxx → 1101xx → 110101). */
 const LEVEL_PREFIX_LENGTH: Record<number, number> = { 1: 1, 2: 2, 3: 4, 4: 6 };
 
-/** Six-digit code shape for a hierarchy level: trailing zeros mark summary levels. */
+/**
+ * Six-digit code shape for a hierarchy level: trailing zeros mark summary levels.
+ * An account head may also end in 50 (e.g. 230350), opening a second head inside
+ * the same hundred block.
+ */
 export function codeMatchesLevel(code: string, level: number) {
   if (!/^\d{6}$/.test(code)) return false;
   const significant = LEVEL_PREFIX_LENGTH[level];
   if (!significant) return false;
   const own = code.slice(level === 1 ? 0 : LEVEL_PREFIX_LENGTH[level - 1], significant);
-  return /[1-9]/.test(own) && /^0*$/.test(code.slice(significant));
+  const tail = level === 3 ? /^(00|50)$/ : /^0*$/;
+  return /[1-9]/.test(own) && tail.test(code.slice(significant));
 }
 
 /**
@@ -105,7 +110,7 @@ export function validateHierarchy(input: any, accounts: any[], id?: string): num
   if (level > MAX_HIERARCHY_LEVEL) fail("Posting accounts must sit directly under an account head (level 3)");
   const newCode = String(input.newCode ?? "").trim();
   if (!codeMatchesLevel(newCode, level)) {
-    fail(`Level ${level} codes must have 6 digits${level < 4 ? ` ending in ${"0".repeat(6 - LEVEL_PREFIX_LENGTH[level])}` : " and must not end in 00"}`);
+    fail(`Level ${level} codes must have 6 digits${level === 3 ? " ending in 00 or 50" : level < 4 ? ` ending in ${"0".repeat(6 - LEVEL_PREFIX_LENGTH[level])}` : " and must not end in 00"}`);
   }
   if (parent) {
     const parentCode = String(parent.new_code ?? "");

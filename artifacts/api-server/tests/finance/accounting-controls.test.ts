@@ -41,6 +41,9 @@ test("four-level chart: class, group, account head and posting codes", () => {
   ];
   assert(codeMatchesLevel("100000", 1) && codeMatchesLevel("110000", 2) && codeMatchesLevel("110100", 3) && codeMatchesLevel("110101", 4));
   assert(!codeMatchesLevel("110100", 4) && !codeMatchesLevel("110101", 3) && !codeMatchesLevel("11010", 4));
+  // A head may end in 50; no other level or ending gains anything from that.
+  assert(codeMatchesLevel("230350", 3) && !codeMatchesLevel("230050", 3) && !codeMatchesLevel("230360", 3));
+  assert(!codeMatchesLevel("235000", 2) && !codeMatchesLevel("150000", 1));
   // Level 1 is presentation only: an Equity group may sit under the Liabilities class.
   assert.equal(validateHierarchy({ parentId: "l1", newCode: "220000", type: "Equity", isGroupAccount: true }, chart), 2);
   assert.equal(validateHierarchy({ parentId: "l3", newCode: "210102", type: "Equity", isGroupAccount: false }, chart), 4);

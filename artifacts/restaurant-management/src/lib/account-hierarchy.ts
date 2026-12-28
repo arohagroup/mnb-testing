@@ -13,7 +13,10 @@ export function accountCodeProblem(code: string, level: number, parentCode?: str
   const significant = LEVEL_PREFIX_LENGTH[level];
   if (!significant) return "Accounts can only be placed on levels 1 to 4.";
   const own = code.slice(level === 1 ? 0 : LEVEL_PREFIX_LENGTH[level - 1], significant);
-  if (!/[1-9]/.test(own) || !/^0*$/.test(code.slice(significant))) {
+  // An account head may also end in 50 (e.g. 230350).
+  const tail = level === 3 ? /^(00|50)$/ : /^0*$/;
+  if (!/[1-9]/.test(own) || !tail.test(code.slice(significant))) {
+    if (level === 3) return "Level 3 codes end in 00 or 50 (for example 110100).";
     return level < 4
       ? `Level ${level} codes end in ${"0".repeat(6 - significant)} (for example ${level === 1 ? "100000" : level === 2 ? "110000" : "110100"}).`
       : "Level 4 codes must not end in 00 (for example 110101).";
