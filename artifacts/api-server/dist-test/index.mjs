@@ -55484,7 +55484,8 @@ function codeMatchesLevel(code, level) {
   const significant = LEVEL_PREFIX_LENGTH[level];
   if (!significant) return false;
   const own = code.slice(level === 1 ? 0 : LEVEL_PREFIX_LENGTH[level - 1], significant);
-  return /[1-9]/.test(own) && /^0*$/.test(code.slice(significant));
+  const tail = level === 3 ? /^(00|50)$/ : /^0*$/;
+  return /[1-9]/.test(own) && tail.test(code.slice(significant));
 }
 function validateHierarchy(input, accounts2, id) {
   const fail8 = (message) => {
@@ -55497,7 +55498,7 @@ function validateHierarchy(input, accounts2, id) {
   if (level > MAX_HIERARCHY_LEVEL) fail8("Posting accounts must sit directly under an account head (level 3)");
   const newCode = String(input.newCode ?? "").trim();
   if (!codeMatchesLevel(newCode, level)) {
-    fail8(`Level ${level} codes must have 6 digits${level < 4 ? ` ending in ${"0".repeat(6 - LEVEL_PREFIX_LENGTH[level])}` : " and must not end in 00"}`);
+    fail8(`Level ${level} codes must have 6 digits${level === 3 ? " ending in 00 or 50" : level < 4 ? ` ending in ${"0".repeat(6 - LEVEL_PREFIX_LENGTH[level])}` : " and must not end in 00"}`);
   }
   if (parent) {
     const parentCode = String(parent.new_code ?? "");
