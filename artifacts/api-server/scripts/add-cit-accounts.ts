@@ -1,14 +1,14 @@
-// Adds the Corporate Income Tax provision accounts through the normal account
+// Adds the Corporate Income Tax provision and expense accounts through the normal account
 // maintenance service (same validation and audit trail as the screen).
-// Safe to re-run. `--rollback` deactivates both accounts.
+// Safe to re-run. `--rollback` deactivates these accounts.
 import { pool } from "@workspace/db";
 import { maintainAccount } from "../src/lib/account-maintenance";
 
 const ACTOR = { id: null, name: "COA update: Corporate Income Tax", role: "Super Admin", branch: "All Branches", outlets: [] };
-const PARENT = "230000";
 const ACCOUNTS = [
-  { newCode: "230350", name: "Corporate Income Tax", parent: PARENT, isGroupAccount: true },
-  { newCode: "230351", name: "Provision for Corporate Income Tax", parent: "230350", isGroupAccount: false },
+  { newCode: "230350", name: "Corporate Income Tax", type: "Liabilities", parent: "230000", isGroupAccount: true },
+  { newCode: "230351", name: "Provision for Corporate Income Tax", type: "Liabilities", classification: "Current Liabilities", parent: "230350", isGroupAccount: false },
+  { newCode: "420825", name: "Income Tax Expense", type: "Expenses", classification: "Expenses", parent: "420800", isGroupAccount: false },
 ];
 
 async function find(newCode: string) {
@@ -32,12 +32,12 @@ async function add() {
     await maintainAccount(ACTOR, {
       newCode: account.newCode,
       name: account.name,
-      type: "Liabilities",
+      type: account.type,
       parentId: parent.id,
       branch: "All Branches",
       status: "Active",
       isGroupAccount: account.isGroupAccount,
-      ...(account.isGroupAccount ? {} : { classification: "Current Liabilities" }),
+      ...(account.classification ? { classification: account.classification } : {}),
     });
     console.log(`${account.newCode} ${account.name} created.`);
   }
