@@ -429,3 +429,31 @@ mtime_ms = 1797833355739
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:ec79a749-47b6-469e-b020-92a7cd7d9480/04dc931f-0bdf-4826-919f-ffc56fa51600/d01426aa-6e7e-4faa-8533-8ef7c82206fd"
 storage_version_token = "1797833364952386"
 content_type = "text/html"
+
+[[outputs]]
+id = "VoYHI92qi2avjbVqLT5nY"
+uri = "file://exports/Financial-Statements-Level3-2026-12-30.xlsx"
+type = "table"
+title = "Financial Statements - Level 3"
+description = "Trial Balance, P&L and Balance Sheet at account head level, as of 30 Dec 2026"
+logical_id = "d69490fc-1a4e-44f2-8164-4030f2d0bfcd"
+content_hash = "sha256:db86d46f3672644f356a2695df5360a573d41005e1d428dab7bb2c8fe3dbb931"
+size = 59512
+mtime_ms = 1798621345424
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:8026451d-e4c8-41cd-a674-6bb288c98eb1/d69490fc-1a4e-44f2-8164-4030f2d0bfcd/5258d647-8ed8-48cd-a173-1f0dbe2ba082"
+storage_version_token = "1798621357332925"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "QobRURWPv-vi75Ex0j9vY"
+uri = "file://exports/Financial-Statements-Level4-2026-12-30.xlsx"
+type = "table"
+title = "Financial Statements - Level 4"
+description = "Trial Balance, P&L and Balance Sheet at posting account level, as of 30 Dec 2026"
+logical_id = "399889fc-16a4-4000-ad83-77ebf3dcfa2a"
+content_hash = "sha256:ee42a605f15b7eac6d2de9ca271f88e303e85a697dcf11d229b05eb45aab7a68"
+size = 191768
+mtime_ms = 1798621345476
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:8026451d-e4c8-41cd-a674-6bb288c98eb1/399889fc-16a4-4000-ad83-77ebf3dcfa2a/99f2a441-861a-49d9-a03a-060b5f95183c"
+storage_version_token = "1798621358735319"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
