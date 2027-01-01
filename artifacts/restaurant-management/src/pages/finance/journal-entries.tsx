@@ -52,6 +52,17 @@ function emptyLine(idx=0, branch="") {
   return { id: String(Date.now()+idx), accountId:"", description:"", debit:"", credit:"", costCenter:"", branch };
 }
 
+// Imported lines are stored without an id. Editing and removing match on id,
+// so every line in the form needs its own.
+function withLineIds(lines: any[]) {
+  const seen = new Set<string>();
+  return lines.map((line, index) => {
+    const id = line.id && !seen.has(String(line.id)) ? String(line.id) : `saved-line-${index}`;
+    seen.add(id);
+    return { ...line, id };
+  });
+}
+
 export default function JournalEntries() {
   const { staff } = useStaffAuth();
   const canDecide = staff?.role === "Super Admin" || staff?.permissions?.admin === true;
@@ -301,7 +312,7 @@ export default function JournalEntries() {
     setEditingEntry(entry);
     setFormBranch(branchOptions.includes(entry.branch) ? entry.branch : ""); setFormDate(entry.date); setFormVoucherType(entry.voucher_type);
     setFormRef(entry.reference_no); setFormDesc(entry.description);
-    setFormLines(getLines(entry).length ? getLines(entry).map((line:any)=>({...line,branch:branchOptions.includes(line.branch)?line.branch:""})) : [emptyLine(0),emptyLine(1)]);
+    setFormLines(getLines(entry).length ? withLineIds(getLines(entry)).map((line:any)=>({...line,branch:branchOptions.includes(line.branch)?line.branch:""})) : [emptyLine(0),emptyLine(1)]);
     setView("create");
   };
 
